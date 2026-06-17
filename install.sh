@@ -281,7 +281,7 @@ install_packages_for_distro() {
         zsh git curl wget unzip zip tmux fzf bat eza fd ripgrep jq zoxide starship
         openssh neovim alacritty python python-pip nodejs npm go lazygit github-cli git-delta
         base-devel pkgconf openssl graphviz tree-sitter-cli stylua wl-clipboard xclip
-        docker docker-compose ollama
+        direnv docker docker-compose ollama
       )
       ;;
     apt)
@@ -290,7 +290,7 @@ install_packages_for_distro() {
         zsh git curl wget unzip zip zstd p7zip-full tmux fzf bat ripgrep fd-find jq
         ca-certificates build-essential pkg-config libssl-dev clang libclang-dev cmake net-tools
         openssh-client neovim python3 python3-pip python3-venv nodejs npm golang-go
-        gh graphviz xclip wl-clipboard docker.io docker-compose-plugin
+        direnv gh graphviz xclip wl-clipboard docker.io docker-compose-plugin
       )
       if [[ "$HAS_GUI" == true ]]; then
         pkgs+=(alacritty)
@@ -302,7 +302,7 @@ install_packages_for_distro() {
     dnf)
       pkgs=(
         zsh git curl wget unzip zip tmux fzf bat eza fd-find ripgrep jq zoxide starship
-        openssh-clients neovim alacritty python3 python3-pip nodejs npm golang lazygit gh git-delta
+        direnv openssh-clients neovim alacritty python3 python3-pip nodejs npm golang lazygit gh git-delta
         gcc make pkgconf-pkg-config openssl-devel graphviz tree-sitter-cli stylua
         wl-clipboard xclip docker docker-compose
       )
@@ -311,7 +311,7 @@ install_packages_for_distro() {
     zypper)
       pkgs=(
         zsh git curl wget unzip zip tmux fzf bat eza fd ripgrep jq zoxide starship
-        openssh neovim alacritty python3 python3-pip nodejs npm go lazygit gh git-delta
+        direnv openssh neovim alacritty python3 python3-pip nodejs npm go lazygit gh git-delta
         gcc make pkgconf-pkg-config libopenssl-devel graphviz tree-sitter-cli stylua
         wl-clipboard xclip docker docker-compose
       )
@@ -845,6 +845,7 @@ verify_bootstrap() {
   verify_command_group "graphviz/dot" dot
   verify_command_group "tree-sitter CLI" tree-sitter
   verify_command_group "stylua" stylua
+  verify_command_group "direnv" direnv
   verify_command_group "clipboard" wl-copy xclip pbcopy clip.exe
   if [[ "$HAS_GUI" == true ]]; then
     verify_command_group "alacritty" alacritty
