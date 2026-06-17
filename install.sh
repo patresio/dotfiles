@@ -352,6 +352,24 @@ install_packages() {
 }
 
 # ==============================
+# mise (version manager) bootstrap
+# ==============================
+install_mise() {
+  if command -v mise >/dev/null 2>&1; then
+    log_success "OK: mise já instalado ($(command -v mise))"
+    return
+  fi
+
+  log_info "Instalando mise via instalador oficial..."
+  run_cmd "mkdir -p '$HOME_DIR/.local/bin'"
+  if run_cmd "curl -fsSL https://mise.run | MISE_INSTALL_DIR=$HOME_DIR/.local/bin bash"; then
+    log_success "mise instalado com sucesso."
+  else
+    log_warn "Falha na instalação do mise. Version management ficará indisponível."
+  fi
+}
+
+# ==============================
 # cargo / rustup bootstrap
 # ==============================
 ensure_path_helpers() {
@@ -846,6 +864,13 @@ verify_bootstrap() {
   verify_command_group "tree-sitter CLI" tree-sitter
   verify_command_group "stylua" stylua
   verify_command_group "direnv" direnv
+  if command -v mise >/dev/null 2>&1; then
+    log_success "OK: version manager (mise)"
+  elif command -v asdf >/dev/null 2>&1; then
+    log_success "OK: version manager (asdf fallback)"
+  else
+    log_warn "Pendente: version manager (neither mise nor asdf found)"
+  fi
   verify_command_group "clipboard" wl-copy xclip pbcopy clip.exe
   if [[ "$HAS_GUI" == true ]]; then
     verify_command_group "alacritty" alacritty
@@ -878,12 +903,13 @@ main() {
   log_info "Iniciando instalador dos dotfiles em: $SCRIPT_DIR"
 
   install_packages
+  ensure_path_helpers
+  install_mise
   ensure_cargo
   install_cargo_tools
   install_go_tools
   install_ollama
   install_ai_clis
-  ensure_path_helpers
 
   install_zinit
   apply_dotfiles

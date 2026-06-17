@@ -38,8 +38,14 @@ zinit wait lucid for \
   OMZL::git.zsh \
   OMZL::grep.zsh \
   OMZP::git \
-  OMZP::asdf \
   OMZP::sudo
+
+# Version manager: mise-first, asdf-fallback
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate zsh)"
+elif command -v asdf >/dev/null 2>&1; then
+  source <(asdf completions zsh)
+fi
 
 # History plugin — precisa estar pronto desde o primeiro comando
 zinit lucid for OMZL::history.zsh
