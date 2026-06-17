@@ -281,7 +281,7 @@ install_packages_for_distro() {
         zsh git curl wget unzip zip tmux fzf bat eza fd ripgrep jq zoxide starship
         openssh neovim alacritty python python-pip nodejs npm go lazygit github-cli git-delta
         base-devel pkgconf openssl graphviz tree-sitter-cli stylua wl-clipboard xclip
-        direnv docker docker-compose ollama
+        direnv docker docker-compose
       )
       ;;
     apt)
@@ -306,7 +306,6 @@ install_packages_for_distro() {
         gcc make pkgconf-pkg-config openssl-devel graphviz tree-sitter-cli stylua
         wl-clipboard xclip docker docker-compose
       )
-      install_pkg ollama
       ;;
     zypper)
       pkgs=(
@@ -315,7 +314,6 @@ install_packages_for_distro() {
         gcc make pkgconf-pkg-config libopenssl-devel graphviz tree-sitter-cli stylua
         wl-clipboard xclip docker docker-compose
       )
-      install_pkg ollama
       ;;
     *)
       log_warn "Sem gerenciador de pacotes suportado. Pulando instalação automática."
@@ -528,15 +526,6 @@ ensure_npm() {
   if ! command -v npm >/dev/null 2>&1; then
     log_warn "npm ainda indisponível; CLIs via npm serão pulados."
   fi
-}
-
-install_ollama() {
-  if command -v ollama >/dev/null 2>&1; then
-    return
-  fi
-
-  log_info "Instalando ollama via instalador oficial..."
-  run_cmd "curl -fsSL https://ollama.com/install.sh | sh" || log_warn "Não foi possível instalar ollama automaticamente via script oficial."
 }
 
 install_ai_clis() {
@@ -877,7 +866,6 @@ verify_bootstrap() {
     verify_command_group "alacritty" alacritty
   fi
   verify_command_group "docker" docker
-  verify_command_group "ollama" ollama
   log_info "Verificando CLIs de IA opcionais..."
   verify_command_group "codex CLI opcional" codex
   verify_command_group "claude CLI opcional" claude
@@ -909,7 +897,6 @@ main() {
   ensure_cargo
   install_cargo_tools
   install_go_tools
-  install_ollama
   install_ai_clis
 
   install_zinit

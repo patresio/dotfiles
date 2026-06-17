@@ -73,12 +73,10 @@ export LC_CTYPE=pt_BR.UTF-8
 #   CONTEXT_SEVEN_API_KEY       — Chave de API do Context7
 #   OPENCODE_DISABLE_CLAUDE_CODE_SKILLS — Desabilitar skills (0 ou 1)
 #   OPENCODE_DISABLE_CLAUDE_CODE        — Desabilitar Claude Code (0 ou 1)
-#   OLLAMA_GPU                          — Usar GPU no Ollama (0 ou 1)
 # ==============================================================================
 
 export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
 export OPENCODE_DISABLE_CLAUDE_CODE=1
-export OLLAMA_GPU=0
 
 # export LS_COLORS="di=38;5;109:ln=38;5;103:so=38;5;131:pi=38;5;172:ex=38;5;142:bd=38;5;94;48;5;235:cd=38;5;66;48;5;235:su=38;5;124:sg=38;5;172:tw=38;5;94:ow=38;5;94:st=38;5;208:*.md=38;5;109:*.txt=38;5;246:*.json=38;5;109:*.yml=38;5;137:*.yaml=38;5;137:*.toml=38;5;138:*.lock=38;5;241:*.js=38;5;142:*.ts=38;5;109:*.tsx=38;5;74:*.jsx=38;5;74:*.py=38;5;109:*.java=38;5;167:*.go=38;5;74:*.rs=38;5;172:*.sh=38;5;108:*.bash=38;5;108:*.zsh=38;5;108:*.css=38;5;74:*.scss=38;5;132:*.html=38;5;173:*.xml=38;5;173:*.sql=38;5;109:*.db=38;5;241:*.png=38;5;96:*.jpg=38;5;96:*.jpeg=38;5;96:*.gif=38;5;96:*.webp=38;5;96:*.mp4=38;5;131:*.mp3=38;5;131:*.flac=38;5;131"
 

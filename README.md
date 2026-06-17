@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/OS-Linux%20%7C%20WSL-00A3E0?style=for-the-badge&logo=linux&logoColor=white">
   <img src="https://img.shields.io/badge/Shell-Zsh-FFD300?style=for-the-badge&logo=gnu-bash&logoColor=black">
   <img src="https://img.shields.io/badge/Prompt-Starship-DD0B78?style=for-the-badge&logo=starship&logoColor=white">
-  <img src="https://img.shields.io/badge/AI-Ollama-FF6B6B?style=for-the-badge&logo=ai&logoColor=white">
+  <img src="https://img.shields.io/badge/AI-9Router-FF6B6B?style=for-the-badge&logo=ai&logoColor=white">
   <img src="https://img.shields.io/badge/Navegação-FZF%20%2B%20FD-4BC51D?style=for-the-badge&logo=fzf&logoColor=white">
   <img src="https://img.shields.io/badge/Visualização-BAT-ff6b81?style=for-the-badge">
   <img src="https://img.shields.io/badge/Listagem-EZA-00E7FF?style=for-the-badge">
@@ -38,7 +38,7 @@ Se o terminal é seu **ambiente de batalha**, isso aqui é seu **kit tático**.
 | ---------- | --------------------------- | --------------------------------------------- |
 | Shell      | **Zsh + Zinit**             | Performance modular + plugins rápidos (turbo) |
 | Prompt     | **Starship**                | Informativo, bonito e rápido (Rust)           |
-| IA         | **Ollama + OpenRouter**     | Assistente local para gerar/explicar comandos |
+| IA         | **9Router**                 | Assistente via API (OpenAI-compatible)        |
 | Listagem   | **eza**                     | Ícones, cores, melhor leitura                 |
 | Preview    | **bat**                     | Syntax highlight + paginação                  |
 | Busca      | **fzf + fd**                | Busca fuzzy instantânea                       |
@@ -256,8 +256,7 @@ O `install.sh` vai:
 8. ✅ Instalar plugins do tmux via TPM automaticamente quando disponível
 9. ✅ Copiar template `zshenv.local.example`
 10. ✅ Compilar configs para performance (.zwc)
-11. ✅ Instalar Ollama via script oficial (`curl -fsSL https://ollama.com/install.sh | sh`)
-12. ✅ Instalar/validar CLIs de IA (`claude`, `codex`, `opencode`, `9router`) com ordem segura (`npm` antes dos CLIs npm)
+11. ✅ Instalar CLIs de IA (`claude`, `codex`, `opencode`, `9router`) com ordem segura (`npm` antes dos CLIs npm)
 13. ✅ Verificar ferramentas configuradas e mostrar pendências opcionais
 
 ### Flags úteis
@@ -338,7 +337,7 @@ minhas_configs_zsh/
  ├─ zsh_functions_pkg_suse.zsh   # Wrappers de pacote openSUSE
  ├─ zsh_functions_git.zsh        # Funções Git interativas
  ├─ zsh_functions_docker.zsh     # Funções Docker interativas
- ├─ zsh_functions_ai.zsh         # Funções IA (Ollama)
+ ├─ zsh_functions_ai.zsh         # Funções IA (9Router)
  ├─ zsh_functions_extra.zsh      # Funções extras (sysupdate)
  ├─ nvim/                        # Config do Neovim (~/.config/nvim)
  ├─ starship.toml                # Config do prompt
@@ -418,7 +417,7 @@ Edite `starship.toml`. O prompt usa duas linhas: contexto de trabalho na primeir
 - tmux (multiplexer)
 - Neovim + Node/Go/Python para LazyVim
 - Alacritty
-- ollama (IA local)
+- 9Router (IA via API — sem dependência local)
 
 > 💡 O `install.sh` agora instala automaticamente em Arch, Ubuntu/Debian, Fedora e openSUSE.
 

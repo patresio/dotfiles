@@ -127,14 +127,28 @@ _ai_9router_request() {
       return 1
     fi
 
+    # Strip SSE terminator (data: [DONE]) that may appear after JSON
+    local clean_body
+    clean_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
+    # Handle both streaming (data: {json} per line) and non-streaming (single JSON)
+    if grep -q '^data: ' "$tmp_body"; then
+      # Streaming: extract JSON from data: lines, get last complete chunk
+      sed -n 's/^data: //p' "$tmp_body" | grep -v '^\[DONE\]' | tail -1 > "$clean_body"
+    else
+      # Non-streaming: use raw body
+      cp "$tmp_body" "$clean_body"
+    fi
+
     # Validar JSON e extrair conteúdo
-    if ! jq . "$tmp_body" >/dev/null 2>&1; then
+    if ! jq . "$clean_body" >/dev/null 2>&1; then
       logerr "Resposta JSON inválida."
+      rm -f -- "$clean_body"
       return 1
     fi
 
     local content
-    content=$(jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
+    content=$(jq -r '.choices[0].message.content // .choices[0].delta.content // empty' "$clean_body" 2>/dev/null)
+    rm -f -- "$clean_body"
 
     if [[ -z "$content" ]]; then
       logerr "Resposta vazia da API."

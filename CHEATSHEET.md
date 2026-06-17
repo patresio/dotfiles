@@ -6,7 +6,7 @@
 
 ## 📑 Índice Rápido
 
-1. [🤖 IA (Ollama)](#-ia-ollama--assistente-de-terminal)
+1. [🤖 IA (9Router)](#-ia-9router--assistente-de-terminal)
 2. [🐙 Git — Fluxo Completo](#-git--fluxo-de-trabalho-produtivo)
 3. [🐳 Docker / Compose](#-docker--compose)
 4. [🚀 Navegação e Produtividade](#-navegação-e-qualidade-de-vida)
@@ -25,16 +25,16 @@
 
 ---
 
-## 🤖 IA (Ollama) — Assistente de Terminal
+## 🤖 IA (9Router) — Assistente de Terminal
 
-> Requer: `ollama` instalado. Modelo padrão: `llama3` (mude com `export OLLAMA_MODEL=seu_modelo`).
+> Backend: 9Router (API OpenAI-compatible). Modelo padrão: `combo-cheap` (mude com `export NINEROUTER_MODEL=seu_modelo`).
 
 | Comando | O que faz | Exemplo |
 |---------|-----------|---------|
 | `ask "pergunta"` | Gera comando shell a partir de linguagem natural | `ask "listar arquivos por tamanho"` |
 | `explain "cmd"` | Explica o que um comando faz | `explain "tar -xzvf backup.tar.gz"` |
-| `review` | Revisa o último comando do histórico | `review` |
-| `review arquivo` | Revisa código de um arquivo | `review app.py` |
+| `review` | Revisa diff unstaged do repositório Git | `review` |
+| `review --cached` | Revisa diff staged (preparado para commit) | `review --cached` |
 
 **Fluxo do `ask`**: gera o comando → mostra → pergunta se quer executar → executa.
 
@@ -438,7 +438,7 @@ Mapeamento atual dos wrappers:
 | `TABSIZE` | Tamanho do tab (2) |
 | `PIPENV_VENV_IN_PROJECT` | Pipenv cria `.venv` no projeto (1) |
 | `GIT_PRIMARY_BRANCH` | Nome do branch principal (`main`) |
-| `OLLAMA_MODEL` | Modelo padrão da IA (`llama3`) |
+| `NINEROUTER_MODEL` | Modelo padrão da IA (`combo-cheap`) |
 | `OPENROUTER_API_KEY` | Chave da API OpenRouter (em `~/.zshenv.local`) |
 | `SSH_CONNECTION` / `SSH_CLIENT` | Detectadas pelo prompt para mostrar origem de acesso SSH |
 | `PATH` | Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin` |

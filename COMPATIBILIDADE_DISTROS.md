@@ -70,7 +70,6 @@ Este documento separa o que e **universal**, o que e **especifico por distro**, 
 ## 4) Dependencias opcionais (nao quebram o shell)
 
 - `docker` / `docker compose`
-- `ollama`
 - `code`
 - `antigravity`, `lazygit`
 - `jq`, `fzf`, `zoxide`, `eza`/`exa`, `bat`/`batcat`, `fd`/`fdfind`
