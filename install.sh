@@ -646,6 +646,7 @@ files_to_link=(
   "zsh_functions_docker.zsh:$HOME_DIR/.zsh_functions_docker"
   "zsh_functions_extra.zsh:$HOME_DIR/.zsh_functions_extra.zsh"
   "zsh_functions_ai.zsh:$HOME_DIR/.zsh_functions_ai.zsh"
+  "zsh_functions_ai_9router.zsh:$HOME_DIR/.zsh_functions_ai_9router.zsh"
   "fzf_setup.zsh:$HOME_DIR/.fzf.zsh"
   "fzf_options.zsh:$HOME_DIR/.fzf_options.zsh"
   "zsh_config.zsh:$HOME_DIR/.zsh_config.zsh"
