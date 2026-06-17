@@ -50,6 +50,14 @@ _ai_9router_resolve_model() {
   printf '%s' "${NINEROUTER_MODEL:-combo-cheap}"
 }
 
+# --- Timeouts configuráveis ---------------------------------------------------
+# Sobrescrever via env: NINEROUTER_CONNECT_TIMEOUT, NINEROUTER_TIMEOUT, etc.
+: "${NINEROUTER_CONNECT_TIMEOUT:=3}"
+: "${NINEROUTER_TIMEOUT:=15}"
+: "${NINEROUTER_REVIEW_TIMEOUT:=120}"
+: "${NINEROUTER_GCT_TIMEOUT:=60}"
+: "${NINEROUTER_HEALTH_TIMEOUT:=10}"
+
 # --- Validação de dependências ------------------------------------------------
 _ai_9router_check() {
   _ai_9router_base_url >/dev/null 2>&1 || return 1
@@ -100,8 +108,8 @@ _ai_9router_request() {
     # Chamada HTTP
     local http_code
     http_code=$(curl \
-      --connect-timeout 3 \
-      --max-time 15 \
+      --connect-timeout "$NINEROUTER_CONNECT_TIMEOUT" \
+      --max-time "$NINEROUTER_TIMEOUT" \
       --silent \
       --show-error \
       --output "$tmp_body" \
@@ -127,35 +135,55 @@ _ai_9router_request() {
       return 1
     fi
 
-    # Strip SSE terminator (data: [DONE]) that may appear after JSON
-    local clean_body
-    clean_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
-    # Handle both streaming (data: {json} per line) and non-streaming (single JSON)
-    if grep -q '^data: ' "$tmp_body"; then
-      # Streaming: extract JSON from data: lines, get last complete chunk
-      sed -n 's/^data: //p' "$tmp_body" | grep -v '^\[DONE\]' | tail -1 > "$clean_body"
-    else
-      # Non-streaming: use raw body
-      cp "$tmp_body" "$clean_body"
-    fi
-
-    # Validar JSON e extrair conteúdo
-    if ! jq . "$clean_body" >/dev/null 2>&1; then
-      logerr "Resposta JSON inválida."
-      rm -f -- "$clean_body"
+    # --- Detectar formato da resposta ---
+    local body_size first_line
+    body_size=$(command wc -c < "$tmp_body" 2>/dev/null || echo 0)
+    if [[ "$body_size" -eq 0 ]]; then
+      logerr "Resposta vazia do servidor."
       return 1
     fi
+    first_line=$(command head -1 "$tmp_body" 2>/dev/null)
 
-    local content
-    content=$(jq -r '.choices[0].message.content // .choices[0].delta.content // empty' "$clean_body" 2>/dev/null)
-    rm -f -- "$clean_body"
+    # --- Formato SSE: primeira linha começa com "data: " ---
+    if [[ "$first_line" == data:\ * ]]; then
+      local content="" chunk json
+      while IFS= read -r line; do
+        [[ "$line" == data:\ * ]] || continue
+        json="${line#data: }"
+        [[ "$json" == "[DONE]" || -z "$json" ]] && continue
+        chunk=$(print -r -- "$json" | command jq -r '
+          if (.choices | type) == "array" and (.choices | length) > 0
+          then .choices[0].delta.content // empty
+          else empty
+          end' 2>/dev/null) || continue
+        [[ -n "$chunk" ]] && content+="$chunk"
+      done < "$tmp_body"
 
-    if [[ -z "$content" ]]; then
-      logerr "Resposta vazia da API."
-      return 1
+      if [[ -z "$content" ]]; then
+        logerr "Resposta SSE sem conteúdo extraível."
+        return 1
+      fi
+      printf '%s' "$content"
+      return 0
     fi
 
-    printf '%s' "$content"
+    # --- Formato JSON normal: validar e extrair diretamente de tmp_body ---
+    if command jq -e . "$tmp_body" >/dev/null 2>&1; then
+      local content
+      content=$(command jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
+      if [[ -z "$content" ]]; then
+        logerr "Resposta JSON válida mas sem conteúdo."
+        return 1
+      fi
+      printf '%s' "$content"
+      return 0
+    fi
+
+    # --- Formato inválido: diagnóstico sanitizado ---
+    local snippet
+    snippet=$(command head -c 200 "$tmp_body" 2>/dev/null | command tr -cd '[:print:]\n' 2>/dev/null)
+    logerr "Resposta com formato desconhecido (${body_size} bytes). Trecho: ${snippet:-<vazio>}"
+    return 1
   } always {
     rm -f -- "$tmp_body" "$tmp_http"
   }
@@ -178,8 +206,8 @@ ai-health() {
   {
     local http_code
     http_code=$(curl \
-      --connect-timeout 3 \
-      --max-time 15 \
+      --connect-timeout "$NINEROUTER_CONNECT_TIMEOUT" \
+      --max-time "$NINEROUTER_HEALTH_TIMEOUT" \
       --silent \
       --show-error \
       --output "$tmp_body" \

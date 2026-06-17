@@ -53,18 +53,25 @@ else
   ok "ai-health no rm -I"
 fi
 
-# Check that command prefix is used for grep in streaming detection
-if echo "$request_body" | grep -q 'command grep'; then
-  ok "Streaming detection uses command grep (alias-safe)"
+# Check that format detection uses command head (alias-safe)
+if echo "$request_body" | grep -q 'command head'; then
+  ok "Format detection uses command head (alias-safe)"
 else
-  fail "Streaming detection does not use command grep"
+  fail "Format detection does not use command head"
 fi
 
-# Check that print -r is used instead of cp for non-streaming path
-if echo "$request_body" | grep -q 'print -r --'; then
-  ok "Non-streaming uses print -r (no cp alias risk)"
+# Check that jq uses command prefix (alias-safe)
+if echo "$request_body" | grep -q 'command jq'; then
+  ok "Response parsing uses command jq (alias-safe)"
 else
-  fail "Non-streaming does not use print -r"
+  fail "Response parsing does not use command jq"
+fi
+
+# Non-streaming path: direct jq on tmp_body (no clean_body intermediary)
+if echo "$request_body" | grep -q 'jq -e.*tmp_body'; then
+  ok "Non-streaming validates JSON directly on tmp_body"
+else
+  fail "Non-streaming does not validate directly on tmp_body"
 fi
 
 # ==============================================================================
@@ -73,20 +80,14 @@ fi
 echo ""
 echo "=== 2. SSE parsing ==="
 
-if echo "$request_body" | grep -q 'while IFS= read -r chunk'; then
+if echo "$request_body" | grep -q 'while IFS= read -r line'; then
   ok "SSE parses each data: line individually"
 else
   fail "SSE does not parse data: lines individually"
 fi
 
-if echo "$request_body" | grep -q 'content_chunk'; then
-  ok "SSE extracts content_chunk per line"
-else
-  fail "SSE missing content_chunk extraction"
-fi
-
-if echo "$request_body" | grep -q '>> "$clean_body"'; then
-  ok "SSE concatenates content (append mode)"
+if echo "$request_body" | grep -q 'content+="$chunk"'; then
+  ok "SSE concatenates content chunks"
 else
   fail "SSE does not concatenate content"
 fi
@@ -97,10 +98,15 @@ else
   fail "SSE missing delta.content extraction"
 fi
 
-if echo "$request_body" | grep -v 'tail -1' | grep -q 'clean_body'; then
-  ok "SSE does not use tail -1 (old bug fixed)"
+if echo "$request_body" | grep -q 'no clean_body'; then
+  ok "No clean_body intermediary"
 else
-  fail "SSE may still use tail -1"
+  # Check that clean_body is not used at all
+  if ! echo "$request_body" | grep -q 'clean_body'; then
+    ok "No clean_body intermediary"
+  else
+    fail "clean_body still present"
+  fi
 fi
 
 if echo "$request_body" | grep -q '\[DONE\]'; then
@@ -276,15 +282,11 @@ fi
 echo ""
 echo "=== 6. Non-streaming path ==="
 
-if echo "$request_body" | grep -q 'print -r --.*tmp_body.*clean_body'; then
-  ok "Non-streaming uses print -r (safe)"
+# Non-streaming: direct jq on tmp_body, no clean_body intermediary
+if echo "$request_body" | grep -q 'command jq -e.*tmp_body'; then
+  ok "Non-streaming uses command jq directly on tmp_body"
 else
-  # Fallback check
-  if echo "$request_body" | grep -A2 'Non-streaming' | grep -q 'print -r'; then
-    ok "Non-streaming uses print -r (safe)"
-  else
-    fail "Non-streaming may use unsafe copy"
-  fi
+  fail "Non-streaming does not use command jq on tmp_body"
 fi
 
 # Should not have bare cp in the function body (only command cp would be safe)
@@ -294,8 +296,15 @@ else
   ok "No bare cp in function body"
 fi
 
+# Should not reference clean_body at all
+if echo "$request_body" | grep -q 'clean_body'; then
+  fail "clean_body still referenced"
+else
+  ok "No clean_body reference"
+fi
+
 # ==============================================================================
-# 7. always block cleanup includes clean_body
+# 7. always block cleanup
 # ==============================================================================
 echo ""
 echo "=== 7. Cleanup ==="
@@ -306,11 +315,18 @@ else
   fail "always block missing"
 fi
 
-# clean_body should be cleaned up within the always block or before return
-if echo "$request_body" | grep -q 'rm -f.*clean_body'; then
-  ok "clean_body is cleaned up"
+# cleanup should use command rm (alias-safe)
+if echo "$request_body" | grep -q 'command rm\|rm -f --'; then
+  ok "Cleanup uses safe rm"
 else
-  fail "clean_body may leak"
+  fail "Cleanup may use unsafe rm"
+fi
+
+# No abandoned temp files — only tmp_body and tmp_http in always block
+if echo "$request_body" | grep -A2 'always {' | grep -q 'tmp_body.*tmp_http'; then
+  ok "always block cleans up tmp_body and tmp_http"
+else
+  fail "always block missing cleanup targets"
 fi
 
 # ==============================================================================

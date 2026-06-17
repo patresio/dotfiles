@@ -172,7 +172,7 @@ echo ""
 echo "=== 8. Validação de resposta ==="
 
 grep -q "http_code" "$AI_FILE" && ok "HTTP status validado" || fail "HTTP status não validado"
-grep -q 'JSON inválida\|json.*inválid' "$AI_FILE" && ok "JSON inválido tratado" || fail "JSON não tratado"
+grep -q 'JSON.*inválid\|formato desconhecido\|sem conteúdo' "$AI_FILE" && ok "JSON inválido tratado" || fail "JSON não tratado"
 grep -q 'Resposta vazia' "$AI_FILE" && ok "Resposta vazia tratada" || fail "Resposta vazia não tratada"
 grep -q 'curl_exit' "$AI_FILE" && ok "Exit status do curl tratado" || fail "Curl exit não tratado"
 grep -q 'delta\.content' "$AI_FILE" && ok "Streaming SSE suportado (delta.content)" || fail "Streaming não suportado"
