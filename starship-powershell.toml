@@ -1,0 +1,268 @@
+# ~/.config/starship-powershell.toml
+# Theme PowerShell - Senior Cockpit (Python, Docker, K8s, Node, Bun, Go)
+
+add_newline = true
+command_timeout = 2500
+scan_timeout = 100
+
+format = """
+$username[on ](bold muted)$os[  in ](bold muted)$hostname$directory$git_branch$git_state$git_status$git_metrics$python$bun$nodejs$golang$rust$julia$package$conda$direnv$custom$docker_context$kubernetes$terraform$helm$aws$gcloud$container$fill$status$jobs$cmd_duration$time$memory_usage
+$shell$shlvl$character"""
+
+palette = "senior_pwsh"
+
+[palettes.senior_pwsh]
+directory = "220"
+git = "51"
+git_state = "203"
+git_added = "48"
+git_removed = "197"
+runtime_py = "226"
+runtime_bun = "208"
+runtime_node = "47"
+runtime_go = "45"
+runtime_rust = "203"
+runtime_misc = "177"
+docker = "39"
+kube = "141"
+cloud = "111"
+infra = "214"
+muted = "245"
+accent = "255"
+ok = "84"
+warn = "214"
+err = "203"
+
+[username]
+show_always = true
+style_user = "bold cloud"
+format = "[$user ]($style)"
+
+[hostname]
+ssh_only = true
+style = "bold muted"
+format = "[$hostname]($style) "
+trim_at = "-"
+disabled = false
+
+[directory]
+style = "bold directory"
+truncation_length = 4
+fish_style_pwd_dir_length = 2
+truncation_symbol = "…/"
+read_only = " 🔒"
+read_only_style = "bold err"
+format = "[📁 $path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = "🍣 "
+style = "bold git"
+format = "on [$symbol$branch]($style) "
+truncation_length = 28
+truncation_symbol = "…"
+
+[git_state]
+style = "bold git_state"
+format = "[[$state( $progress_current/$progress_total)]]($style) "
+
+[git_status]
+style = "bold accent"
+format = "[$all_status$ahead_behind]($style)"
+conflicted = " 🥊 ${count}"
+ahead = " 🚀 ${count}"
+behind = " 🐢 ${count}"
+diverged = " 🔱 ${ahead_count}/${behind_count}"
+untracked = " 📭 ${count}"
+stashed = " 📦 ${count}"
+modified = " 📝 ${count}"
+staged = " 📚 ${count}"
+renamed = " 📛 ${count}"
+deleted = " 🚮 ${count}"
+up_to_date = ""
+
+[git_metrics]
+disabled = false
+only_nonzero_diffs = true
+added_style = "bold git_added"
+deleted_style = "bold git_removed"
+format = " ([+$added]($added_style) [-$deleted]($deleted_style)) "
+
+[python]
+symbol = "🐍 "
+style = "bold runtime_py"
+format = "[${symbol}${pyenv_prefix}(${version} )(\\($virtualenv\\) )]($style) "
+detect_env_vars = []
+
+[bun]
+symbol = "🥟 "
+style = "bold runtime_bun"
+format = "[${symbol}${version}]($style) "
+
+[nodejs]
+symbol = "⬢ "
+style = "bold runtime_node"
+format = "[${symbol}${version}]($style) "
+
+[golang]
+symbol = "🐹 "
+style = "bold runtime_go"
+format = "[${symbol}${version}]($style) "
+
+[rust]
+symbol = "🦀 "
+style = "bold runtime_rust"
+format = "[${symbol}${version}]($style) "
+
+[julia]
+symbol = "ஃ "
+style = "bold runtime_misc"
+format = "[${symbol}${version}]($style) "
+
+[package]
+symbol = "📦 "
+style = "bold runtime_misc"
+format = "[$symbol$version]($style) "
+disabled = false
+
+[conda]
+format = "[🧪 $environment](bold runtime_misc) "
+
+[direnv]
+disabled = false
+symbol = "env "
+style = "muted"
+format = "[$symbol$loaded]($style) "
+
+[custom.docker_project]
+when = "test -f Dockerfile || test -f docker-compose.yml || test -f docker-compose.yaml || test -f compose.yml || test -f compose.yaml"
+command = "echo 🐳"
+style = "bold docker"
+format = "[$output]($style) "
+
+[docker_context]
+only_with_files = true
+symbol = "🐳 "
+style = "bold docker"
+format = "[$symbol$context]($style) "
+
+[kubernetes]
+disabled = false
+symbol = "☸ "
+style = "bold kube"
+format = "[$symbol$context( \\($namespace\\))]($style) "
+detect_files = ["k8s.yaml", "k8s.yml", "kubernetes.yaml", "kubernetes.yml", "helmfile.yaml", "Chart.yaml"]
+detect_folders = ["k8s", "kubernetes", "helm"]
+
+[terraform]
+disabled = false
+symbol = "🏗 "
+style = "bold infra"
+format = "[$symbol$workspace]($style) "
+
+[helm]
+disabled = false
+symbol = "⎈ "
+style = "bold kube"
+format = "[$symbol$version]($style) "
+
+[aws]
+disabled = false
+symbol = "☁ "
+style = "bold cloud"
+format = "[$symbol$profile( @$region)]($style) "
+
+[gcloud]
+disabled = false
+symbol = "🌩 "
+style = "bold cloud"
+format = "[$symbol$account( \\($project\\))]($style) "
+
+[container]
+disabled = false
+symbol = "📦 "
+style = "bold muted"
+format = "[$symbol$name]($style) "
+
+[fill]
+symbol = " "
+style = "muted"
+
+[status]
+disabled = false
+symbol = "✖ "
+success_symbol = ""
+style = "bold err"
+format = "[$symbol$status]($style) "
+map_symbol = false
+recognize_signal_code = true
+pipestatus = true
+pipestatus_separator = "|"
+pipestatus_format = "[$pipestatus]($style) "
+
+[jobs]
+disabled = false
+symbol = "⚙ "
+style = "bold muted"
+number_threshold = 1
+format = "[$symbol$number]($style) "
+
+[cmd_duration]
+min_time = 1500
+style = "bold warn"
+format = "[⏱ $duration]($style) "
+
+[time]
+disabled = false
+time_format = "%R"
+style = "accent"
+format = "[🕙 $time]($style) "
+
+[memory_usage]
+disabled = false
+threshold = 80
+symbol = "🧠 "
+style = "bold muted"
+format = "[$symbol${ram}( | ${swap})]($style) "
+
+[battery]
+disabled = true
+
+[os]
+disabled = false
+style = "bold runtime_go"
+format = "[$symbol]($style)"
+
+[os.symbols]
+Windows = ""
+Ubuntu = ""
+Arch = ""
+Debian = ""
+Macos = ""
+NixOS = ""
+Unknown = "󰘥"
+
+[shell]
+disabled = false
+style = "bold muted"
+format = "[$indicator]($style) "
+bash_indicator = ""
+zsh_indicator = ""
+fish_indicator = "󰈺"
+powershell_indicator = ""
+cmd_indicator = ""
+nu_indicator = "ν"
+unknown_indicator = "shell"
+
+[shlvl]
+disabled = false
+threshold = 3
+symbol = "↕ "
+style = "bold muted"
+format = "[$symbol$shlvl]($style) "
+
+[character]
+success_symbol = "[❯](bold ok) "
+error_symbol = "[❯](bold err) "
+vimcmd_symbol = "[❮](bold warn) "
+vimcmd_visual_symbol = "[❮](bold kube) "
+vimcmd_replace_symbol = "[❮](bold runtime_rust) "

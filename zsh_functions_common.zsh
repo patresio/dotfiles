@@ -1,0 +1,315 @@
+# ==============================================================================
+# FUNÇÕES GERAIS — utilitárias e enxutas
+# ==============================================================================
+
+# --- Paleta simples para logs ------------------------------------------------
+RED=$'%F{red}'; GREEN=$'%F{green}'; CYAN=$'%F{cyan}'; YELLOW=$'%F{yellow}'; RESET=$'%f'
+log()       { printf "${CYAN}%s${RESET}\n" "$*"; }
+loginfo()   { printf "🔵 ${CYAN}%s${RESET}\n" "$*"; }
+logok()     { printf "🟢 ${GREEN}%s${RESET}\n" "$*"; }
+logwarn()   { printf "🟡 ${YELLOW}%s${RESET}\n" "$*"; }
+logerr()    { printf "🔴 ${RED}%s${RESET}\n" "$*" 1>&2; }
+
+# --- Requer comando ----------------------------------------------------------
+_require() { command -v "$1" >/dev/null 2>&1 || { logerr "Comando '$1' não encontrado."; return 1; }; }
+typeset -f df_sudo >/dev/null 2>&1 || df_sudo() { if command -v sudo >/dev/null 2>&1; then sudo "$@"; else "$@"; fi; }
+
+# --- Python venv (auto Windows/Linux) ----------------------------------------
+uvsh() {
+  local v=${1:-".venv"}
+  local act=""
+  [[ -d $WINDIR ]] && act="$v/Scripts/activate" || act="$v/bin/activate"
+  [[ -f "$act" ]] || { logerr "Venv não encontrado: $act"; return 1; }
+  # shellcheck disable=SC1090
+  . "$act" && logok "Venv '$v' ativado."
+}
+
+# --- mkcd / mkbak / extract / dtouch -----------------------------------------
+mkcd() { [[ -z "$1" ]] && { logerr "Uso: mkcd <dir>"; return 1; }; mkdir -p -- "$1" && cd -- "$1" || return; }
+mkbak() {
+  [[ -z "$1" ]] && { logerr "Uso: mkbak <arquivo|dir>"; return 1; }
+  local t ts; t="$1"; ts=$(date +%Y%m%d%H%M%S)
+  if [[ -f "$t" ]]; then cp -iv -- "$t" "${t}.${ts}.bak"
+  elif [[ -d "$t" ]]; then tar -czvf "${t%/}.${ts}.tar.gz" "$t"
+  else logerr "Alvo não encontrado: $t"; return 1; fi
+}
+extract() {
+  [[ $# -eq 0 ]] && { logerr "Uso: extract <arquivo(s)>"; return 1; }
+  for f in "$@"; do
+    [[ -f "$f" ]] || { logerr "Arquivo não encontrado: $f"; continue; }
+    case "$f" in
+      *.tar.bz2|*.tbz2) tar xjvf "$f" ;;
+      *.tar.gz|*.tgz)   tar xzvf "$f" ;;
+      *.tar.xz|*.txz)   tar xJvf "$f" ;;
+      *.tar.zst|*.tzst)
+        if tar --help 2>/dev/null | grep -q -- '--zstd'; then
+          tar --zstd -xvf "$f"
+        elif command -v zstd >/dev/null 2>&1; then
+          zstd -dc "$f" | tar -xvf -
+        else
+          logwarn "Sem suporte zstd para extrair: $f"
+        fi
+        ;;
+      *.tar)            tar xvf "$f" ;;
+      *.gz)             gunzip "$f" ;;
+      *.bz2)            bunzip2 "$f" ;;
+      *.xz)             unxz "$f" ;;
+      *.zst)
+        if command -v unzstd >/dev/null 2>&1; then
+          unzstd "$f"
+        elif command -v zstd >/dev/null 2>&1; then
+          zstd -d "$f"
+        else
+          logwarn "Comando unzstd/zstd não encontrado para: $f"
+        fi
+        ;;
+      *.rar)
+        if command -v unrar >/dev/null 2>&1; then
+          unrar x "$f"
+        else
+          logwarn "Comando 'unrar' não encontrado para: $f"
+        fi
+        ;;
+      *.zip|*.jar)      unzip "$f" ;;
+      *.7z)
+        if command -v 7z >/dev/null 2>&1; then
+          7z x "$f"
+        elif command -v 7za >/dev/null 2>&1; then
+          7za x "$f"
+        else
+          logwarn "Comando 7z/7za não encontrado para: $f"
+        fi
+        ;;
+      *)                logwarn "Formato desconhecido: $f" ;;
+    esac
+  done
+}
+dtouch() { [[ -z "$1" ]] && { logerr "Uso: dtouch <caminho/arquivo>"; return 1; }; mkdir -p -- "$(dirname -- "$1")" && : > "$1"; }
+
+# --- HTTP local ---------------------------------------------------------------
+servehere() {
+  local port="${1:-8000}"
+  local ip=""
+  local pybin="python3"
+  if command -v ip >/dev/null 2>&1; then
+    ip=$(ip -4 addr show | awk '/inet / && $2 !~ /^127\\./ {sub(/\\/.*$/, \"\", $2); print $2; exit}')
+  fi
+  if [[ -z "$ip" ]] && command -v hostname >/dev/null 2>&1; then
+    ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  fi
+  [[ -z "$ip" ]] && ip="127.0.0.1"
+  if ! command -v python3 >/dev/null 2>&1 && command -v python >/dev/null 2>&1; then
+    pybin="python"
+  fi
+  command -v "$pybin" >/dev/null 2>&1 || { logerr "Python não encontrado (python3/python)."; return 1; }
+  loginfo "HTTP → http://localhost:$port  e  http://$ip:$port"
+  log "Ctrl+C para encerrar."
+  "$pybin" -m http.server "$port"
+}
+
+# --- portas em uso ------------------------------------------------------------
+ports() {
+  local proto="$1"
+  if command -v ss >/dev/null 2>&1; then
+    [[ "$proto" == "tcp" ]] && df_sudo ss -tulnp | grep -E '^tcp' && return
+    [[ "$proto" == "udp" ]] && df_sudo ss -tulnp | grep -E '^udp' && return
+    df_sudo ss -tulnp
+  elif command -v netstat >/dev/null 2>&1; then
+    [[ "$proto" == "tcp" ]] && df_sudo netstat -tulpen | grep -E '^tcp' && return
+    [[ "$proto" == "udp" ]] && df_sudo netstat -tulpen | grep -E '^udp' && return
+    df_sudo netstat -tulpen
+  else
+    logerr "Nem 'ss' nem 'netstat' disponíveis."
+    return 1
+  fi
+}
+
+# --- fkill com FZF ------------------------------------------------------------
+fkill() {
+  _require fzf || return 1
+  local pid; pid=$(ps -eo pid,ppid,comm,%mem,%cpu --sort=-%cpu | sed '1!b; s/^/PID  PPID  CMD            MEM  CPU\n/' | fzf --header="Selecione processo(s) (TAB multi)" -m | awk '{print $1}')
+  [[ -z "$pid" ]] && { logwarn "Nada selecionado."; return 0; }
+  echo "$pid" | xargs -r kill -"${1:-9}"
+}
+
+# --- memória de processos -----------------------------------------------------
+memoryUsage() {
+  [[ -z "$1" ]] && { logerr "Uso: memoryUsage <regex processo>"; return 1; }
+  ps -A -o rss,comm | grep -E "$1" | grep -v grep | awk '{ sum += $1 } END { printf "%.2f MB\n", sum / 1024 }'
+}
+
+# --- limpeza caches python ----------------------------------------------------
+deletePythonCache() {
+  loginfo "Limpando caches/artefatos Python…"
+  find . -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".tox" -o -name "*.egg-info" -o -name "build" -o -name "dist" \) -exec rm -rf {} +
+  find . -type f \( -name "*.pyc" -o -name "*.pyo" \) -delete
+  logok "Concluído."
+}
+
+#Cria layout de desenvolvimento padrão em uma nova janela tmux
+#tdev() {
+#  tmux new-window -n dev
+#  tmux send-keys -t dev:1 'clear' C-m
+#  tmux split-window -v -t dev
+#  tmux resize-pane -D -t dev -y 8
+#  tmux split-window -h -t dev.2
+#  tmux select-pane -t dev.1
+#}
+
+# Layout de desenvolvimento tmux:
+# tdev              -> nvim + terminal inferior
+# tdev claude       -> nvim + terminal inferior
+# tdev codex        -> nvim + codex + terminal inferior
+# tdev opencode     -> nvim + opencode + terminal inferior
+# tdev openclaude   -> nvim + openclaude + terminal inferior
+# tdev codex nome   -> cria janela/sessão com nome customizado
+_tdev_activate_venv() {
+  local candidate=""
+
+  for candidate in .venv/bin/activate venv/bin/activate env/bin/activate; do
+    if [[ -f "$candidate" ]]; then
+      # shellcheck disable=SC1090
+      source "$candidate"
+      return 0
+    fi
+  done
+
+  return 0
+}
+
+tdev() {
+  local name="${1:-dev}"
+  local cwd="$PWD"
+  local session="$name"
+  local shell_bin="${SHELL:-/bin/zsh}"
+  local activate='if [[ -f .venv/bin/activate ]]; then source .venv/bin/activate; elif [[ -f venv/bin/activate ]]; then source venv/bin/activate; elif [[ -f env/bin/activate ]]; then source env/bin/activate; fi'
+  local is_python_project=0
+  local w
+  local cmd_nvim cmd_term
+
+  session="${session//[^[:alnum:]_-]/-}"
+  [[ -z "$session" ]] && session="dev"
+  name="${name//[^[:alnum:]_-]/-}"
+  [[ -z "$name" ]] && name="dev"
+
+  if [[ -f pyproject.toml || -f requirements.txt || -f manage.py || -f setup.py || -f setup.cfg || -f Pipfile ]]; then
+    is_python_project=1
+  fi
+
+  if (( is_python_project )); then
+    cmd_nvim="$shell_bin -ic '$activate; nvim .; exec $shell_bin -i'"
+    cmd_term="$shell_bin -ic '$activate; exec $shell_bin -i'"
+  else
+    cmd_nvim="$shell_bin -ic 'nvim .; exec $shell_bin -i'"
+    cmd_term="$shell_bin -ic 'exec $shell_bin -i'"
+  fi
+
+  if [[ -z "$TMUX" ]]; then
+    if tmux has-session -t "$session" 2>/dev/null; then
+      w="$(tmux new-window -P -F "#{window_id}" -t "$session:" -n "$name" -c "$cwd" "$cmd_term")"
+    else
+      tmux new-session -d -s "$session" -n "$name" -c "$cwd" "$cmd_term"
+      w="$(tmux list-windows -t "$session" -F "#{window_id}" | head -n 1)"
+    fi
+  else
+    w="$(tmux new-window -P -F "#{window_id}" -n "$name" -c "$cwd" "$cmd_term")"
+  fi
+
+  tmux split-window -h -p 70 -t "$w" -c "$cwd" "$cmd_nvim"
+  tmux select-pane -t "$w.2"
+  tmux select-window -t "$w"
+
+  if [[ -z "$TMUX" ]]; then
+    tmux attach -t "$session"
+  fi
+}
+
+# --- Limpeza de Sistema (multi-distro / WSL) ---------------------------------
+# Limpa cache de pacotes, órfãos, temporários e caches locais.
+cleanup() {
+    loginfo "🧹 Iniciando limpeza do sistema..."
+
+    local space_before space_after
+    space_before=$(df -h / | awk 'NR==2 {print $4}')
+    loginfo "Espaço disponível antes: $space_before"
+
+    echo ""
+    loginfo "1️⃣  Limpando cache de pacotes..."
+    if typeset -f pkg_cache_clean >/dev/null 2>&1; then
+        pkg_cache_clean || logwarn "Falha parcial ao limpar cache de pacotes."
+    else
+        logwarn "Wrapper pkg_cache_clean indisponível."
+    fi
+
+    echo ""
+    loginfo "2️⃣  Removendo órfãos/autoremove..."
+    if typeset -f pkg_remove_orphans >/dev/null 2>&1; then
+        pkg_remove_orphans || logwarn "Falha parcial ao remover órfãos."
+    else
+        logwarn "Wrapper pkg_remove_orphans indisponível."
+    fi
+
+    echo ""
+    loginfo "3️⃣  Limpando arquivos temporários..."
+    df_sudo rm -rf /tmp/* 2>/dev/null || true
+    df_sudo rm -rf /var/tmp/* 2>/dev/null || true
+
+    echo ""
+    loginfo "4️⃣  Limpando logs antigos (>7 dias)..."
+    if command -v journalctl >/dev/null 2>&1; then
+        df_sudo journalctl --vacuum-time=7d || true
+    else
+        logwarn "journalctl não disponível."
+    fi
+
+    echo ""
+    loginfo "5️⃣  Limpando cache de thumbnails..."
+    rm -rf ~/.cache/thumbnails/* 2>/dev/null || true
+
+    if command -v npm >/dev/null 2>&1; then
+        echo ""
+        loginfo "6️⃣  Limpando cache do npm..."
+        npm cache clean --force 2>/dev/null || true
+    fi
+
+    if command -v pip >/dev/null 2>&1; then
+        echo ""
+        loginfo "7️⃣  Limpando cache do pip..."
+        pip cache purge 2>/dev/null || true
+    elif command -v pip3 >/dev/null 2>&1; then
+        echo ""
+        loginfo "7️⃣  Limpando cache do pip3..."
+        pip3 cache purge 2>/dev/null || true
+    fi
+
+    # WSL específico: dica de compactação do disco virtual
+    if grep -qi microsoft /proc/version 2>/dev/null; then
+        echo ""
+        loginfo "8️⃣  WSL detectado!"
+        logwarn "Para compactar o disco virtual do WSL, execute no PowerShell:"
+        echo "   wsl --shutdown"
+        echo "   Optimize-VHD -Path \"\$env:LOCALAPPDATA\\Packages\\<SuaDistro>\\LocalState\\ext4.vhdx\" -Mode Full"
+    fi
+
+    echo ""
+    space_after=$(df -h / | awk 'NR==2 {print $4}')
+    logok "✅ Limpeza concluída!"
+    loginfo "Espaço disponível antes:  $space_before"
+    loginfo "Espaço disponível depois: $space_after"
+}
+
+# --- Zcompile Optimization ---------------------------------------------------
+# Compila arquivos de configuração do Zsh para .zwc para carregamento mais rápido
+zcompile_configs() {
+    local config_dir="$HOME/minhas_configs_zsh"
+    echo "Compilando configurações em $config_dir..."
+    
+    for file in "$config_dir"/*.zsh; do
+        if [[ -f "$file" ]]; then
+            echo "Compilando $file..."
+            zcompile "$file"
+        fi
+    done
+    
+    echo "Compilação concluída! Reinicie o shell para ver o efeito."
+}

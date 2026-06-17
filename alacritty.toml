@@ -1,0 +1,150 @@
+# ===========================
+# ALACRITTY - CYBERPUNK RETROWAVE CLEAN
+# Powered by Patrese 🧠⚡
+# Otimizado para Windows 11 + WSL
+# ===========================
+
+[window]
+padding = { x = 8, y = 6 }
+decorations = "Full"
+opacity = 0.85  # Aumentei um pouco para melhor legibilidade
+startup_mode = "Maximized"
+dynamic_title = true
+# Melhora performance no Windows
+dynamic_padding = false
+
+[scrolling]
+history = 10000
+multiplier = 3
+
+[font]
+normal = { family = "CaskaydiaCove Nerd Font", style = "Regular" }
+bold = { family = "CaskaydiaCove Nerd Font", style = "Bold" }
+italic = { family = "CaskaydiaCove Nerd Font", style = "Italic" }
+size = 13.0
+# Melhora renderização de fontes
+builtin_box_drawing = true
+
+[terminal.shell]
+program = "wsl.exe"
+args = ["-d", "ArchLinux", "--cd", "~"]
+
+[cursor]
+style = { shape = "Beam", blinking = "On" }
+thickness = 0.25
+# Desativa cursor quando inativo (economiza bateria)
+unfocused_hollow = true
+
+# ===========================
+# 🎨 TEMA: DARK HACKER CLEAN (Tokyo Night)
+# ===========================
+
+[colors.primary]
+background = "#0A0B0D"   # Preto profundo suave
+foreground = "#C0CAF5"   # Cinza-azulado legível
+
+[colors.normal]
+black   = "#1D202F"
+red     = "#F7768E"
+green   = "#9ECE6A"
+yellow  = "#E0AF68"
+blue    = "#7AA2F7"
+magenta = "#BB9AF7"
+cyan    = "#7DCFFF"
+white   = "#A9B1D6"
+
+[colors.bright]
+black   = "#414868"
+red     = "#F7768E"
+green   = "#9ECE6A"
+yellow  = "#E0AF68"
+blue    = "#7AA2F7"
+magenta = "#BB9AF7"
+cyan    = "#7DCFFF"
+white   = "#C0CAF5"
+
+# Cores de seleção
+[colors.selection]
+text = "#0A0B0D"
+background = "#7AA2F7"
+
+# Cores de busca
+[colors.search.matches]
+foreground = "#0A0B0D"
+background = "#E0AF68"
+
+[colors.search.focused_match]
+foreground = "#0A0B0D"
+background = "#9ECE6A"
+
+# ===========================
+# ⌨️ KEYBINDINGS ERGONÔMICOS
+# ===========================
+
+[[keyboard.bindings]]
+key = "N"
+mods = "Control|Shift"
+action = "SpawnNewInstance"
+
+[[keyboard.bindings]]
+key = "C"
+mods = "Control|Shift"
+action = "Copy"
+
+[[keyboard.bindings]]
+key = "V"
+mods = "Control|Shift"
+action = "Paste"
+
+# Zoom
+[[keyboard.bindings]]
+key = "Equals"
+mods = "Control"
+action = "IncreaseFontSize"
+
+[[keyboard.bindings]]
+key = "Minus"
+mods = "Control"
+action = "DecreaseFontSize"
+
+[[keyboard.bindings]]
+key = "Key0"
+mods = "Control"
+action = "ResetFontSize"
+
+# Busca
+[[keyboard.bindings]]
+key = "F"
+mods = "Control|Shift"
+action = "SearchForward"
+
+# Limpar tela (Ctrl+L alternativo)
+[[keyboard.bindings]]
+key = "K"
+mods = "Control|Shift"
+action = "ClearHistory"
+
+# Scroll rápido
+[[keyboard.bindings]]
+key = "PageUp"
+mods = "Shift"
+action = "ScrollPageUp"
+
+[[keyboard.bindings]]
+key = "PageDown"
+mods = "Shift"
+action = "ScrollPageDown"
+
+# ===========================
+# 🚀 PERFORMANCE (Windows 11)
+# ===========================
+
+[env]
+# Força True Color no WSL
+TERM = "xterm-256color"
+
+# Melhorias de performance
+[debug]
+# Desativa para melhor performance
+render_timer = false
+persistent_logging = false

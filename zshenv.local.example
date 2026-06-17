@@ -1,0 +1,46 @@
+# ==============================================================================
+# SEGREDO LOCAL (~/.zshenv.local) — NÃO VERSIONAR NO GIT
+# ==============================================================================
+# Contém chaves de API, tokens e variáveis sensíveis.
+# Este arquivo é ignorado pelo .gitignore — NUNCA será commitado.
+#
+# Uso:
+#   1. Copie este arquivo: cp zshenv.local.example ~/.zshenv.local
+#   2. Edite com seus valores reais
+#   3. O ~/.zshenv já carrega este arquivo automaticamente
+# ==============================================================================
+
+# --- Google AI (Gemini) ---
+# export GEMINI_API_KEY="replace-with-your-key"
+# export GOOGLE_API_KEY="replace-with-your-key"
+
+# --- 9Router (roteador local) ---
+# export BASE_URL_9ROUTER="http://localhost:20128/v1"
+# export HOMELAB_AI_CODING_MCP_URL="http://localhost:8811/mcp"
+# export NINEROUTER_API_KEY="replace-with-your-key"
+
+# --- Context7 ---
+# export CONTEXT_SEVEN_API_KEY="replace-with-your-key"
+
+# --- OpenRouter API Key (para funções AI no terminal) ---
+# Obtenha em: https://openrouter.ai/keys
+# export OPENROUTER_API_KEY="replace-with-your-key"
+
+# --- OpenCode / Ollama (ajustes funcionais) ---
+# export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
+# export OPENCODE_DISABLE_CLAUDE_CODE=1
+# export OLLAMA_GPU=0
+
+# --- Claude/OpenRouter via roteador local (opcional) ---
+# export ANTHROPIC_BASE_URL="http://localhost:20128/v1"
+# export ANTHROPIC_AUTH_TOKEN="replace-with-your-key"
+# export ANTHROPIC_API_KEY=""
+
+# --- Outras chaves de API (exemplos) ---
+# export GITHUB_TOKEN="replace-with-your-token"
+# export AWS_ACCESS_KEY_ID="replace-with-your-key"
+# export AWS_SECRET_ACCESS_KEY="replace-with-your-key"
+
+# ==============================================================================
+# FIM DO ~/.zshenv.local
+# ==============================================================================

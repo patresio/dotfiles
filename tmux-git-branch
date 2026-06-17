@@ -1,0 +1,8 @@
+#!/bin/sh
+# tmux-git-branch — Mostra o branch git atual para a status bar do tmux
+# Uso: tmux-git-branch <caminho_do_diretorio>
+# Saída: nome do branch ou hash do commit (curto)
+
+git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit
+branch=$(git -C "$1" symbolic-ref --short HEAD 2>/dev/null || git -C "$1" rev-parse --short HEAD 2>/dev/null)
+printf "%s" "$branch"

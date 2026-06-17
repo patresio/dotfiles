@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+preview='if [ -d {} ]; then
+  if command -v eza >/dev/null 2>&1; then eza --icons --tree -L 2 --color=always {};
+  elif command -v exa >/dev/null 2>&1; then exa --icons --tree -L 2 --color=always {};
+  else ls -la {};
+  fi
+else
+  if command -v bat >/dev/null 2>&1; then bat --color=always --style=numbers --line-range=:200 {};
+  elif command -v batcat >/dev/null 2>&1; then batcat --color=always --style=numbers --line-range=:200 {};
+  else sed -n "1,200p" {};
+  fi
+fi'
+
+file=$(fzf --prompt='files > ' --height=90% --layout=reverse --border=rounded --preview="$preview" --preview-window=right:60%:wrap)
+
+[[ -z "${file:-}" ]] && exit 0
+
+${EDITOR:-nvim} "$file"

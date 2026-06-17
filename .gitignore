@@ -1,0 +1,16 @@
+# Zsh compiled files
+*.zwc
+
+# Backups
+*.bak
+*.old
+backup/
+.dotfiles_backup_*/
+
+# Temporary files
+.DS_Store
+
+# Secrets (local-only, NEVER commit)
+.zshenv.local
+.env
+*.env

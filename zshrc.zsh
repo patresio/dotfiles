@@ -1,0 +1,119 @@
+# ==============================================================================
+# ~/.zshrc — Configuração principal do shell interativo
+# Este arquivo é carregado SOMENTE em shells interativos.
+# Todas as variáveis de ambiente estão em ~/.zshenv (symlink para minhas_configs_zsh)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1) Carrega o Zinit (Plugin Manager performático)
+# ------------------------------------------------------------------------------
+if [[ ! -f $HOME/.local/share/zinit/zinit.git/zinit.zsh ]]; then
+  echo "Instalando Zinit..."
+  command mkdir -p "$HOME/.local/share/zinit"
+  command git clone https://github.com/zdharma-continuum/zinit "$HOME/.local/share/zinit/zinit.git"
+fi
+
+source "$HOME/.local/share/zinit/zinit.git/zinit.zsh"
+autoload -Uz _zinit
+(( ${+_comps} )) && _comps[zinit]=_zinit
+
+# Anexos úteis do Zinit
+zinit light-mode for \
+  zdharma-continuum/zinit-annex-as-monitor \
+  zdharma-continuum/zinit-annex-bin-gem-node \
+  zdharma-continuum/zinit-annex-patch-dl \
+  zdharma-continuum/zinit-annex-rust
+
+# ------------------------------------------------------------------------------
+# 2) Plugins (Substituindo Oh My Zsh por Zinit Snippets)
+# ------------------------------------------------------------------------------
+#
+# IMPORTANTE:
+# Recursos ligados à linha de comando (history/autosuggest/highlight/completion)
+# devem carregar de forma síncrona para funcionarem no primeiro prompt e evitar
+# artefatos visuais ("letras fantasmas") em tmux/terminais rápidos.
+
+# OMZ libs/plugins utilitários (carregamento adiado)
+zinit wait lucid for \
+  OMZL::git.zsh \
+  OMZL::grep.zsh \
+  OMZP::git \
+  OMZP::asdf \
+  OMZP::sudo
+
+# History plugin — precisa estar pronto desde o primeiro comando
+zinit lucid for OMZL::history.zsh
+
+# Compleções (compinit) — carrega no startup para completar imediatamente
+zinit lucid atinit='zpcompinit; zpcdreplay' for zsh-users/zsh-completions
+
+# Autosuggestions assíncrono costuma causar redraw glitches em alguns terminais
+typeset -g ZSH_AUTOSUGGEST_USE_ASYNC=0
+zinit lucid for zsh-users/zsh-autosuggestions
+
+# ------------------------------------------------------------------------------
+# 3) FZF (deve ser carregado ANTES de funções e aliases)
+# ------------------------------------------------------------------------------
+[ -f ~/.fzf_options.zsh ] && source ~/.fzf_options.zsh
+[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+
+# ------------------------------------------------------------------------------
+# 4) Zoxide (Substituto inteligente do cd)
+# ------------------------------------------------------------------------------
+eval "$(zoxide init zsh)"
+
+# ------------------------------------------------------------------------------
+# 5) Configurações personalizadas (mantidas na sua pasta `minhas_configs_zsh`)
+# ------------------------------------------------------------------------------
+# Nota: ~/.zshenv já é carregado automaticamente pelo zsh antes do ~/.zshrc.
+#       Aqui carregamos apenas os arquivos de configuração complementares.
+[ -f ~/.zsh_config.zsh ] && source ~/.zsh_config.zsh
+
+# Plataforma/distro (wrappers de pacote e compatibilidade)
+[ -f ~/.zsh_functions_platform ] && source ~/.zsh_functions_platform
+
+# Aliases
+[ -f ~/.zsh_aliases ] && source ~/.zsh_aliases
+
+# Funções personalizadas
+[ -f ~/.zsh_functions ] && source ~/.zsh_functions
+[ -f ~/.zsh_functions_git ] && source ~/.zsh_functions_git
+[ -f ~/.zsh_functions_docker ] && source ~/.zsh_functions_docker
+[ -f ~/.zsh_functions_extra.zsh ] && source ~/.zsh_functions_extra.zsh
+[ -f ~/.zsh_functions_ai.zsh ] && source ~/.zsh_functions_ai.zsh
+
+# ------------------------------------------------------------------------------
+# 6) Prompt (Starship) — deixe por último para evitar conflitos de redraw
+# ------------------------------------------------------------------------------
+eval "$(starship init zsh)"
+
+# Syntax highlighting deve ser o último a ser carregado para hookar widgets
+# de edição corretamente e evitar artefatos visuais no prompt.
+zinit lucid for zdharma-continuum/fast-syntax-highlighting
+
+# ------------------------------------------------------------------------------
+# 7) Finalização
+# ------------------------------------------------------------------------------
+# O compinit já é tratado pelo snippet 'zpcompinit' no bloco do zinit acima.
+# Não execute compinit aqui novamente para evitar lentidão.
+
+# --- Direnv (opcional — carrega apenas se instalado) ---
+if command -v direnv >/dev/null 2>&1; then
+  eval "$(direnv hook zsh)"
+fi
+
+# Garante retorno 0 mesmo se algum arquivo opcional não existir
+true
+
+# --- FIM DO ~/.zshrc ---
+
+if [[ -d "$HOME/.opencode/bin" ]]; then
+  export PATH="$HOME/.opencode/bin:$PATH"
+fi
+export PATH="$HOME/.local/bin:$PATH"
+
+export LANG=pt_BR.UTF-8
+export LC_CTYPE=pt_BR.UTF-8
+
+# x-cmd é opcional; quando instalado, carrega seus aliases/funções.
+[[ ! -f "$HOME/.x-cmd.root/X" ]] || source "$HOME/.x-cmd.root/X"
