@@ -23,12 +23,14 @@ _ai_9router_resolve_key() {
 }
 
 # --- Construção de base URL ---------------------------------------------------
+# Deriva a origem canônica de BASE_URL_9ROUTER.
 # Aceita qualquer formato e produz exatamente a raiz sem /v1 e sem barra final.
-# Exemplos de entrada → saída:
-#   http://localhost:20128        → http://localhost:20128
-#   http://localhost:20128/       → http://localhost:20128
-#   http://localhost:20128/v1     → http://localhost:20128
-#   http://localhost:20128/v1/    → http://localhost:20128
+# A URL pode apontar para homelab, VPS, Tailscale ou domínio público.
+# Exemplos de entrada → saída (comentar no .zshenv.local):
+#   https://myhost:20128        → https://myhost:20128
+#   https://myhost:20128/       → https://myhost:20128
+#   https://myhost:20128/v1     → https://myhost:20128
+#   https://myhost:20128/v1/    → https://myhost:20128
 _ai_9router_base_url() {
   local raw="${BASE_URL_9ROUTER:-}"
   if [[ -z "$raw" ]]; then
@@ -146,11 +148,12 @@ _ai_9router_request() {
 # --- Health check manual ------------------------------------------------------
 # Uso: ai-health
 # Consulta /api/health e informa status. Nunca vaza a chave.
+# Usa exclusivamente BASE_URL_9ROUTER — sem fallback para localhost.
 ai-health() {
-  local base_url key endpoint
-  base_url=$(_ai_9router_base_url) || return 1
-  key=$(_ai_9router_resolve_key) || return 1
-  endpoint="${base_url}/api/health"
+  local origin key endpoint
+  origin=$(_ai_9router_base_url) || return 1
+  key=$(_ai_9router_resolve_key) 2>/dev/null || key=""
+  endpoint="${origin}/api/health"
 
   local tmp_body tmp_http
   tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
@@ -158,6 +161,8 @@ ai-health() {
   trap "rm -f '$tmp_body' '$tmp_http'" RETURN
 
   local http_code
+  local curl_auth=()
+  [[ -n "$key" ]] && curl_auth=(-H "Authorization: Bearer ${key}")
   http_code=$(curl \
     --connect-timeout 3 \
     --max-time 15 \
@@ -165,7 +170,7 @@ ai-health() {
     --show-error \
     --output "$tmp_body" \
     --write-out '%{http_code}' \
-    -H "Authorization: Bearer ${key}" \
+    "${curl_auth[@]}" \
     "$endpoint" 2>"$tmp_http")
 
   local curl_exit=$?

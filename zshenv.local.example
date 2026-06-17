@@ -14,8 +14,11 @@
 # export GEMINI_API_KEY="replace-with-your-key"
 # export GOOGLE_API_KEY="replace-with-your-key"
 
-# --- 9Router (roteador local / API OpenAI-compatible) ---
-# export BASE_URL_9ROUTER="http://localhost:20128/v1"
+# --- 9Router (API OpenAI-compatible) ---
+# A URL pode apontar para homelab, VPS, Tailscale ou domínio público.
+# Com ou sem /v1 — o helper normaliza automaticamente.
+# export BASE_URL_9ROUTER="https://your-host:20128/v1"
+# export BASE_URL_9ROUTER="https://your-host:20128"
 # export HOMELAB_AI_CODING_MCP_URL="http://localhost:8811/mcp"
 # export NINEROUTER_API_KEY="replace-with-your-key"
 # export NINEROUTER_MODEL="combo-cheap"        # padrão se omitido
