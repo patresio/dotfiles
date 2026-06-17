@@ -136,19 +136,49 @@ _ai_9router_request() {
     fi
 
     # --- Detectar formato da resposta ---
-    local body_size first_line
+    local body_size
     body_size=$(command wc -c < "$tmp_body" 2>/dev/null || echo 0)
     if [[ "$body_size" -eq 0 ]]; then
       logerr "Resposta vazia do servidor."
       return 1
     fi
-    first_line=$(command head -1 "$tmp_body" 2>/dev/null)
 
-    # --- Formato SSE: primeira linha começa com "data: " ---
-    if [[ "$first_line" == data:\ * ]]; then
-      local content="" chunk json
+    # Remover BOM UTF-8 se presente (ef ef bb bf)
+    if command head -c 3 "$tmp_body" 2>/dev/null | command od -An -tx1 | command grep -q 'ef bb bf'; then
+      command tail -c +4 "$tmp_body" > "${tmp_body}.nobom" 2>/dev/null && \
+        command mv -- "${tmp_body}.nobom" "$tmp_body" 2>/dev/null
+    fi
+
+    # 1) JSON completo válido — caminho direto
+    if command jq -e 'type == "object"' "$tmp_body" >/dev/null 2>&1; then
+      local content
+      content=$(command jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
+      if [[ -z "$content" ]]; then
+        logerr "Resposta JSON válida mas sem conteúdo."
+        return 1
+      fi
+      printf '%s' "$content"
+      return 0
+    fi
+
+    # 2) Híbrido — JSON seguido de lixo ([DONE], data:, etc.)
+    #    Extrair o primeiro objeto JSON completo antes de tentar SSE puro
+    local extracted
+    extracted=$(command jq -c 'select(type == "object")' "$tmp_body" 2>/dev/null | command head -1)
+    if [[ -n "$extracted" ]] && print -r -- "$extracted" | command jq -e 'type == "object"' >/dev/null 2>&1; then
+      local content
+      content=$(print -r -- "$extracted" | command jq -r '.choices[0].message.content // empty' 2>/dev/null)
+      if [[ -n "$content" ]]; then
+        printf '%s' "$content"
+        return 0
+      fi
+    fi
+
+    # 3) SSE puro — corpo contém linhas "data:" com chunks de delta
+    if command grep -q '^data:[[:space:]]' "$tmp_body" 2>/dev/null; then
+      local content="" line json chunk
       while IFS= read -r line; do
-        [[ "$line" == data:\ * ]] || continue
+        [[ "$line" == data:* ]] || continue
         json="${line#data: }"
         [[ "$json" == "[DONE]" || -z "$json" ]] && continue
         chunk=$(print -r -- "$json" | command jq -r '
@@ -167,19 +197,7 @@ _ai_9router_request() {
       return 0
     fi
 
-    # --- Formato JSON normal: validar e extrair diretamente de tmp_body ---
-    if command jq -e . "$tmp_body" >/dev/null 2>&1; then
-      local content
-      content=$(command jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
-      if [[ -z "$content" ]]; then
-        logerr "Resposta JSON válida mas sem conteúdo."
-        return 1
-      fi
-      printf '%s' "$content"
-      return 0
-    fi
-
-    # --- Formato inválido: diagnóstico sanitizado ---
+    # 4) Formato inválido
     local snippet
     snippet=$(command head -c 200 "$tmp_body" 2>/dev/null | command tr -cd '[:print:]\n' 2>/dev/null)
     logerr "Resposta com formato desconhecido (${body_size} bytes). Trecho: ${snippet:-<vazio>}"
