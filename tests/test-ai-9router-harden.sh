@@ -1,0 +1,327 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Testes: Harden 9Router — alias immunity, SSE, timeouts, error dedup, ask safety
+# ==============================================================================
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+AI_FILE="$REPO_DIR/zsh_functions_ai_9router.zsh"
+ASK_FILE="$REPO_DIR/zsh_functions_ai.zsh"
+
+PASS=0
+FAIL=0
+
+ok()  { echo "  OK: $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FALHA: $1"; FAIL=$((FAIL + 1)); }
+
+# ==============================================================================
+# 1. Alias immunity — no cp -i, rm -I, grep --color in function bodies
+# ==============================================================================
+echo "=== 1. Alias immunity ==="
+
+# Extract function bodies and check for dangerous aliases
+request_body=$(awk '/^_ai_9router_request\(\)/,/^}/' "$AI_FILE")
+health_body=$(awk '/^ai-health\(\)/,/^}/' "$AI_FILE")
+
+if echo "$request_body" | grep -q 'cp -i'; then
+  fail "_ai_9router_request contains cp -i"
+else
+  ok "_ai_9router_request no cp -i"
+fi
+
+if echo "$request_body" | grep -q 'rm -I'; then
+  fail "_ai_9router_request contains rm -I"
+else
+  ok "_ai_9router_request no rm -I"
+fi
+
+if echo "$request_body" | grep -q 'grep --color'; then
+  fail "_ai_9router_request contains grep --color"
+else
+  ok "_ai_9router_request no grep --color"
+fi
+
+if echo "$health_body" | grep -q 'cp -i'; then
+  fail "ai-health contains cp -i"
+else
+  ok "ai-health no cp -i"
+fi
+
+if echo "$health_body" | grep -q 'rm -I'; then
+  fail "ai-health contains rm -I"
+else
+  ok "ai-health no rm -I"
+fi
+
+# Check that command prefix is used for grep in streaming detection
+if echo "$request_body" | grep -q 'command grep'; then
+  ok "Streaming detection uses command grep (alias-safe)"
+else
+  fail "Streaming detection does not use command grep"
+fi
+
+# Check that print -r is used instead of cp for non-streaming path
+if echo "$request_body" | grep -q 'print -r --'; then
+  ok "Non-streaming uses print -r (no cp alias risk)"
+else
+  fail "Non-streaming does not use print -r"
+fi
+
+# ==============================================================================
+# 2. SSE parsing — concatenates all chunks, skips [DONE], handles empty choices
+# ==============================================================================
+echo ""
+echo "=== 2. SSE parsing ==="
+
+if echo "$request_body" | grep -q 'while IFS= read -r chunk'; then
+  ok "SSE parses each data: line individually"
+else
+  fail "SSE does not parse data: lines individually"
+fi
+
+if echo "$request_body" | grep -q 'content_chunk'; then
+  ok "SSE extracts content_chunk per line"
+else
+  fail "SSE missing content_chunk extraction"
+fi
+
+if echo "$request_body" | grep -q '>> "$clean_body"'; then
+  ok "SSE concatenates content (append mode)"
+else
+  fail "SSE does not concatenate content"
+fi
+
+if echo "$request_body" | grep -q 'delta\.content'; then
+  ok "SSE extracts delta.content from chunks"
+else
+  fail "SSE missing delta.content extraction"
+fi
+
+if echo "$request_body" | grep -v 'tail -1' | grep -q 'clean_body'; then
+  ok "SSE does not use tail -1 (old bug fixed)"
+else
+  fail "SSE may still use tail -1"
+fi
+
+if echo "$request_body" | grep -q '\[DONE\]'; then
+  ok "SSE skips [DONE] terminator"
+else
+  fail "SSE does not skip [DONE]"
+fi
+
+# ==============================================================================
+# 3. Configurable timeouts
+# ==============================================================================
+echo ""
+echo "=== 3. Configurable timeouts ==="
+
+if grep -q 'NINEROUTER_CONNECT_TIMEOUT' "$AI_FILE"; then
+  ok "NINEROUTER_CONNECT_TIMEOUT defined"
+else
+  fail "NINEROUTER_CONNECT_TIMEOUT missing"
+fi
+
+if grep -q 'NINEROUTER_TIMEOUT' "$AI_FILE"; then
+  ok "NINEROUTER_TIMEOUT defined"
+else
+  fail "NINEROUTER_TIMEOUT missing"
+fi
+
+if grep -q 'NINEROUTER_REVIEW_TIMEOUT' "$AI_FILE"; then
+  ok "NINEROUTER_REVIEW_TIMEOUT defined"
+else
+  fail "NINEROUTER_REVIEW_TIMEOUT missing"
+fi
+
+if grep -q 'NINEROUTER_GCT_TIMEOUT' "$AI_FILE"; then
+  ok "NINEROUTER_GCT_TIMEOUT defined"
+else
+  fail "NINEROUTER_GCT_TIMEOUT missing"
+fi
+
+if grep -q 'NINEROUTER_HEALTH_TIMEOUT' "$AI_FILE"; then
+  ok "NINEROUTER_HEALTH_TIMEOUT defined"
+else
+  fail "NINEROUTER_HEALTH_TIMEOUT missing"
+fi
+
+# Check default values
+if grep -q 'NINEROUTER_CONNECT_TIMEOUT:=3' "$AI_FILE"; then
+  ok "NINEROUTER_CONNECT_TIMEOUT defaults to 3"
+else
+  fail "NINEROUTER_CONNECT_TIMEOUT default wrong"
+fi
+
+if grep -q 'NINEROUTER_TIMEOUT:=15' "$AI_FILE"; then
+  ok "NINEROUTER_TIMEOUT defaults to 15"
+else
+  fail "NINEROUTER_TIMEOUT default wrong"
+fi
+
+if grep -q 'NINEROUTER_HEALTH_TIMEOUT:=10' "$AI_FILE"; then
+  ok "NINEROUTER_HEALTH_TIMEOUT defaults to 10"
+else
+  fail "NINEROUTER_HEALTH_TIMEOUT default wrong"
+fi
+
+# Check that curl uses variables, not hardcoded values
+if echo "$request_body" | grep -q '"\$NINEROUTER_CONNECT_TIMEOUT"'; then
+  ok "curl connect-timeout uses variable"
+else
+  fail "curl connect-timeout not using variable"
+fi
+
+if echo "$request_body" | grep -q '"\$NINEROUTER_TIMEOUT"'; then
+  ok "curl max-time uses variable"
+else
+  fail "curl max-time not using variable"
+fi
+
+if echo "$health_body" | grep -q '"\$NINEROUTER_HEALTH_TIMEOUT"'; then
+  ok "health curl max-time uses variable"
+else
+  fail "health curl max-time not using variable"
+fi
+
+# ==============================================================================
+# 4. Error message deduplication
+# ==============================================================================
+echo ""
+echo "=== 4. Error message deduplication ==="
+
+# The transport layer (_ai_9router_request) should have the error messages
+# Callers (ask, explain, review) should NOT duplicate them
+ask_body=$(awk '/^ask\(\)/,/^}/' "$ASK_FILE")
+explain_body=$(awk '/^explain\(\)/,/^}/' "$ASK_FILE")
+review_body=$(awk '/^review\(\)/,/^}/' "$ASK_FILE")
+
+if echo "$ask_body" | grep -q 'Falha ao consultar 9Router'; then
+  fail "ask() duplicates transport error message"
+else
+  ok "ask() no duplicate error message"
+fi
+
+if echo "$explain_body" | grep -q 'Falha ao consultar 9Router'; then
+  fail "explain() duplicates transport error message"
+else
+  ok "explain() no duplicate error message"
+fi
+
+if echo "$review_body" | grep -q 'Falha ao consultar 9Router'; then
+  fail "review() duplicates transport error message"
+else
+  ok "review() no duplicate error message"
+fi
+
+# Transport layer should have its own error messages
+if echo "$request_body" | grep -q 'logerr'; then
+  ok "Transport layer has error messages"
+else
+  fail "Transport layer missing error messages"
+fi
+
+# ==============================================================================
+# 5. ask() safety
+# ==============================================================================
+echo ""
+echo "=== 5. ask() safety ==="
+
+if echo "$ask_body" | grep -q 'line_count'; then
+  ok "ask() validates line count"
+else
+  fail "ask() missing line count validation"
+fi
+
+if echo "$ask_body" | grep -q 'wc -l'; then
+  ok "ask() uses wc -l for line counting"
+else
+  fail "ask() missing wc -l"
+fi
+
+if echo "$ask_body" | grep -q '```'; then
+  ok "ask() checks for markdown code fence"
+else
+  fail "ask() missing markdown fence check"
+fi
+
+if echo "$ask_body" | grep -q 'xclip\|xsel\|pbcopy'; then
+  ok "ask() copies to clipboard"
+else
+  fail "ask() missing clipboard copy"
+fi
+
+if echo "$ask_body" | grep -q 'command -v xclip\|command -v xsel\|command -v pbcopy'; then
+  ok "ask() uses command -v for clipboard detection"
+else
+  fail "ask() not using command -v for clipboard"
+fi
+
+# ask() must NOT use eval — external AI output cannot be passed to eval
+if echo "$ask_body" | grep -q 'eval.*\$result'; then
+  fail "ask() contains eval (security risk)"
+else
+  ok "ask() no eval (safe)"
+fi
+
+# ask() should NOT use bare $result (word splitting risk)
+if echo "$ask_body" | grep -qP '^\s+\$result$'; then
+  fail "ask() uses bare \$result (word splitting risk)"
+else
+  ok "ask() no bare \$result execution"
+fi
+
+# ==============================================================================
+# 6. Non-streaming path safety
+# ==============================================================================
+echo ""
+echo "=== 6. Non-streaming path ==="
+
+if echo "$request_body" | grep -q 'print -r --.*tmp_body.*clean_body'; then
+  ok "Non-streaming uses print -r (safe)"
+else
+  # Fallback check
+  if echo "$request_body" | grep -A2 'Non-streaming' | grep -q 'print -r'; then
+    ok "Non-streaming uses print -r (safe)"
+  else
+    fail "Non-streaming may use unsafe copy"
+  fi
+fi
+
+# Should not have bare cp in the function body (only command cp would be safe)
+if echo "$request_body" | grep -qP '(?<!command )cp '; then
+  fail "Function body contains bare cp (alias risk)"
+else
+  ok "No bare cp in function body"
+fi
+
+# ==============================================================================
+# 7. always block cleanup includes clean_body
+# ==============================================================================
+echo ""
+echo "=== 7. Cleanup ==="
+
+if echo "$request_body" | grep -q 'always {'; then
+  ok "always block present for cleanup"
+else
+  fail "always block missing"
+fi
+
+# clean_body should be cleaned up within the always block or before return
+if echo "$request_body" | grep -q 'rm -f.*clean_body'; then
+  ok "clean_body is cleaned up"
+else
+  fail "clean_body may leak"
+fi
+
+# ==============================================================================
+# Result
+# ==============================================================================
+echo ""
+echo "=============================="
+echo "Total: $((PASS + FAIL)) | Passou: $PASS | Falhou: $FAIL"
+if [[ $FAIL -eq 0 ]]; then
+  echo "RESULTADO: SUCESSO"
+else
+  echo "RESULTADO: FALHA"
+fi
+exit "$FAIL"

@@ -29,12 +29,34 @@ ask() {
     local prompt="You are a command line assistant. Provide only the shell command to solve the following request for ${distro} Linux using zsh. Do not provide explanations, markdown formatting, or code blocks. Just the command. Request: $query"
 
     local result
-    result=$(_ai_9router_request "$prompt") || {
-        logerr "Falha ao consultar 9Router."
+    result=$(_ai_9router_request "$prompt") || return 1
+
+    # Rejeitar saída multiline (a IA deve retornar apenas um comando)
+    local line_count
+    line_count=$(printf '%s' "$result" | wc -l)
+    if [[ "$line_count" -gt 1 ]]; then
+        echo "⚠️  Resposta da IA contém múltiplas linhas. Comando não executado."
+        echo "$result"
         return 1
-    }
+    fi
+
+    # Rejeitar saída com markdown code fence
+    if [[ "$result" == '```'* ]]; then
+        echo "⚠️  Resposta da IA contém markdown. Comando não executado."
+        echo "$result"
+        return 1
+    fi
 
     echo -e "\033[1;32m> $result\033[0m"
+
+    # Copiar para clipboard se disponível
+    if command -v xclip >/dev/null 2>&1; then
+        printf '%s' "$result" | xclip -selection clipboard 2>/dev/null
+    elif command -v xsel >/dev/null 2>&1; then
+        printf '%s' "$result" | xsel --clipboard 2>/dev/null
+    elif command -v pbcopy >/dev/null 2>&1; then
+        printf '%s' "$result" | pbcopy 2>/dev/null
+    fi
 
     # Nunca executar em shell não interativo
     if [[ ! -t 0 || ! -t 1 ]]; then
@@ -42,14 +64,13 @@ ask() {
         return 0
     fi
 
-    echo -n "Executar este comando? [y/N] "
+    echo -n "Adicionar ao histórico? [y/N] "
     read -r answer
     if [[ "$answer" =~ ^[Yy]$ ]]; then
         print -s "$result"
-        # shellcheck disable=SC2086
-        $result
+        echo "Comando adicionado ao histórico."
     else
-        echo "Comando não executado."
+        echo "Comando não adicionado."
     fi
 }
 
@@ -64,10 +85,7 @@ explain() {
 
     local prompt="Explain the following shell command concisely in Portuguese. Highlight risks if it contains destructive operations (rm, reset, drop, delete, prune, force). Command: $cmd"
 
-    _ai_9router_request "$prompt" || {
-        logerr "Falha ao consultar 9Router."
-        return 1
-    }
+    _ai_9router_request "$prompt" || return 1
 }
 
 # --- review: Revisa diff de um repositório Git ---
@@ -141,8 +159,5 @@ ${diff_names}
 Diff content ${truncated}:
 ${diff_content}"
 
-    _ai_9router_request "$prompt" || {
-        logerr "Falha ao consultar 9Router."
-        return 1
-    }
+    _ai_9router_request "$prompt" || return 1
 }

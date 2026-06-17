@@ -3,12 +3,58 @@
 # ==============================================================================
 
 # --- Paleta simples para logs ------------------------------------------------
-RED=$'%F{red}'; GREEN=$'%F{green}'; CYAN=$'%F{cyan}'; YELLOW=$'%F{yellow}'; RESET=$'%f'
-log()       { printf "${CYAN}%s${RESET}\n" "$*"; }
-loginfo()   { printf "🔵 ${CYAN}%s${RESET}\n" "$*"; }
-logok()     { printf "🟢 ${GREEN}%s${RESET}\n" "$*"; }
-logwarn()   { printf "🟡 ${YELLOW}%s${RESET}\n" "$*"; }
-logerr()    { printf "🔴 ${RED}%s${RESET}\n" "$*" 1>&2; }
+# Usar print -P SOMENTE para formatação controlada (prompt expansion %F{cor}).
+# Usar print -r -- para conteúdo variável (nunca printf com %F).
+# NO_COLOR suportado: https://no-color.org/
+_log_use_color() {
+  [[ -t 1 && -z "${NO_COLOR:-}" ]]
+}
+log() {
+  if _log_use_color; then
+    print -Pn -- '%F{cyan}'
+    print -r -- "$*"
+    print -Pn -- '%f'
+  else
+    print -r -- "$*"
+  fi
+}
+loginfo() {
+  if _log_use_color; then
+    print -Pn -- '%F{cyan}🔵 '
+    print -r -- "$*"
+    print -Pn -- '%f'
+  else
+    print -r -- "$*"
+  fi
+}
+logok() {
+  if _log_use_color; then
+    print -Pn -- '%F{green}🟢 '
+    print -r -- "$*"
+    print -Pn -- '%f'
+  else
+    print -r -- "$*"
+  fi
+}
+logwarn() {
+  if _log_use_color; then
+    print -Pn -- '%F{yellow}🟡 '
+    print -r -- "$*"
+    print -Pn -- '%f'
+  else
+    print -r -- "AVISO: $*"
+  fi
+}
+logerr() {
+  local message="$*"
+  if [[ -t 2 && -z "${NO_COLOR:-}" ]]; then
+    print -u2 -Pn -- '%F{red}🔴 '
+    print -u2 -r -- "$message"
+    print -u2 -Pn -- '%f'
+  else
+    print -u2 -r -- "ERRO: $message"
+  fi
+}
 
 # --- Requer comando ----------------------------------------------------------
 _require() { command -v "$1" >/dev/null 2>&1 || { logerr "Comando '$1' não encontrado."; return 1; }; }

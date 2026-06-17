@@ -146,8 +146,11 @@ fi
 echo ""
 echo "=== 6. curl flags ==="
 
-grep -q 'connect-timeout 3' "$AI_FILE" && ok "connect-timeout 3" || fail "connect-timeout 3 ausente"
-grep -q 'max-time 15' "$AI_FILE" && ok "max-time 15" || fail "max-time 15 ausente"
+grep -q 'connect-timeout' "$AI_FILE" && ok "connect-timeout presente" || fail "connect-timeout ausente"
+grep -q 'max-time' "$AI_FILE" && ok "max-time presente" || fail "max-time ausente"
+grep -q 'NINEROUTER_CONNECT_TIMEOUT' "$AI_FILE" && ok "connect-timeout configurável" || fail "connect-timeout não configurável"
+grep -q 'NINEROUTER_TIMEOUT' "$AI_FILE" && ok "timeout configurável" || fail "timeout não configurável"
+grep -q 'NINEROUTER_HEALTH_TIMEOUT' "$AI_FILE" && ok "health timeout configurável" || fail "health timeout não configurável"
 grep -q 'silent' "$AI_FILE" && ok "silent" || fail "silent ausente"
 grep -q 'show-error' "$AI_FILE" && ok "show-error" || fail "show-error ausente"
 
