@@ -81,17 +81,54 @@ gnewb() {
   git checkout -b "$name"
 }
 
-# --- gct — commit semântico guiado -------------------------------------------
+# --- gct — commit semântico guiado (AI + fallback manual) --------------------
+# Limite de diff para contexto IA (bytes). Sobrescrever com GCT_AI_MAX_DIFF_BYTES.
+: "${GCT_AI_MAX_DIFF_BYTES:=12288}"
+# Habilitar/desabilitar IA. Sobrescrever com GCT_AI_ENABLED=false.
+: "${GCT_AI_ENABLED:=true}"
+
 gct() {
   _git_or_die || return 1
-  # auto add se nada staged
-  git diff --quiet --cached || true
-  if git diff --quiet --cached; then
-    vared -p "Nada staged. Adicionar tudo? [s/N]: " -c addall
-    [[ "$addall" =~ ^[sS]$ ]] && git add .
-  fi
-  git diff --quiet --cached && { echo "Sem alterações para commit."; return 1; }
 
+  if git diff --quiet --cached; then
+    echo "Nada staged. Prepare o staging (git add) e execute gct novamente."
+    return 1
+  fi
+
+  local staged_files
+  staged_files=$(git diff --cached --name-only -z | tr '\0' '\n')
+
+  # Detectar arquivos sensíveis
+  local file_array=()
+  while IFS= read -r f; do
+    [[ -n "$f" ]] && file_array+=("$f")
+  done <<< "$staged_files"
+
+  if _ai_is_sensitive "${file_array[@]}"; then
+    echo "⚠️  Arquivos sensíveis detectados no staged. Commit manual recomendado."
+    echo "Fluxo manual:"
+    _gct_manual_commit
+    return $?
+  fi
+
+  # Tentar IA se habilitada e helper disponível
+  if [[ "$GCT_AI_ENABLED" == true ]] && typeset -f _ai_9router_request >/dev/null 2>&1; then
+    _gct_ai_commit
+    local ai_status=$?
+    if [[ $ai_status -eq 0 ]]; then
+      return 0
+    fi
+    # Falha na IA — informar e usar fallback manual
+    echo ""
+    echo "ℹ️  IA indisponível. Usando fluxo manual."
+    echo ""
+  fi
+
+  _gct_manual_commit
+}
+
+# --- Fluxo manual (FZF) -----------------------------------------------------
+_gct_manual_commit() {
   local opts=(
     "✨ feat     Nova funcionalidade"
     "🐛 fix      Correção de bug"
@@ -103,10 +140,7 @@ gct() {
     "📦 build    Build/Deps"
     "🤖 ci       CI/CD"
     "🔧 chore    Tarefas"
-    "🧹 cleanup  Limpeza"
-    "🗑️ remove   Remoção"
-    "🚑 hotfix   Hotfix"
-    "🎉 init     Inicial"
+    "⏪ revert   Reverter commit"
   )
   local pick; pick=$(printf "%s\n" "${opts[@]}" | fzf --height=50% --border --prompt="Tipo> " --preview="echo {}") || return 1
   local emoji type; emoji=$(echo "$pick" | awk '{print $1}'); type=$(echo "$pick" | awk '{print $2}')
@@ -116,6 +150,148 @@ gct() {
 
   if read -q "more? Abrir editor para corpo/rodapé? [y/N] "; then echo; git commit -m "$header" --edit
   else git commit -m "$header"; fi
+}
+
+# --- Fluxo IA ----------------------------------------------------------------
+_gct_ai_commit() {
+  # Coletar contexto do diff
+  local diff_stat diff_names diff_content
+  diff_stat=$(git diff --cached --stat)
+  diff_names=$(git diff --cached --name-status)
+  diff_content=$(git diff --cached | head -c "$GCT_AI_MAX_DIFF_BYTES")
+
+  local total_diff_bytes
+  total_diff_bytes=$(git diff --cached | wc -c)
+  local truncated=""
+  if [[ "$total_diff_bytes" -gt "$GCT_AI_MAX_DIFF_BYTES" ]]; then
+    truncated="(truncado — diff total: ${total_diff_bytes} bytes)"
+  fi
+
+  local prompt="Generate exactly one Conventional Commit message for this diff.
+Rules:
+- Format: type(scope): description
+- Valid types only: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+- Max 72 characters total
+- Single line, no markdown, no explanations, no period
+- English only
+- Do NOT include git commit -m or any shell syntax
+
+Diff stat:
+${diff_stat}
+
+Files changed:
+${diff_names}
+
+Diff content ${truncated}:
+${diff_content}"
+
+  local raw_msg
+  raw_msg=$(_ai_9router_request "$prompt") || return 1
+
+  # Normalizar e validar
+  local msg
+  msg=$(_gct_normalize_message "$raw_msg") || {
+    logerr "Não foi possível normalizar a resposta da IA."
+    return 1
+  }
+
+  if ! _gct_validate_message "$msg"; then
+    logwarn "Mensagem da IA não passou na validação: $msg"
+    return 1
+  fi
+
+  # Mostrar sugestão e permitir ação
+  _gct_interact_with_suggestion "$msg"
+}
+
+# --- Interação com sugestão IA ------------------------------------------------
+_gct_interact_with_suggestion() {
+  local msg="$1"
+  local attempts=0
+  local max_attempts=2
+
+  while [[ $attempts -lt $max_attempts ]]; do
+    echo ""
+    echo "📝 Sugestão: ${GREEN}${msg}${RESET}"
+    echo ""
+    echo "[Enter] Aceitar  [e] Editar  [r] Regenerar  [c] Cancelar"
+    echo -n "> "
+    read -r action
+
+    case "$action" in
+      ""|"\n")
+        # Aceitar
+        git commit -m "$msg"
+        return 0
+        ;;
+      [eE])
+        # Editar
+        vared -p "Editar mensagem: " -c msg
+        if _gct_validate_message "$msg"; then
+          git commit -m "$msg"
+          return 0
+        else
+          logwarn "Mensagem inválida após edição."
+        fi
+        ;;
+      [rR])
+        # Regenerar
+        attempts=$((attempts + 1))
+        if [[ $attempts -ge $max_attempts ]]; then
+          logwarn "Limite de regenerações atingido."
+          return 1
+        fi
+        echo "🔄 Regenerando..."
+        local new_msg
+        new_msg=$(_gct_ai_commit_suggest) || return 1
+        msg="$new_msg"
+        ;;
+      [cC]|*)
+        echo "Cancelado."
+        return 1
+        ;;
+    esac
+  done
+  return 1
+}
+
+# --- Sugerir mensagem (usado pela regeneração) --------------------------------
+_gct_ai_commit_suggest() {
+  local diff_stat diff_names diff_content
+  diff_stat=$(git diff --cached --stat)
+  diff_names=$(git diff --cached --name-status)
+  diff_content=$(git diff --cached | head -c "$GCT_AI_MAX_DIFF_BYTES")
+
+  local total_diff_bytes
+  total_diff_bytes=$(git diff --cached | wc -c)
+  local truncated=""
+  if [[ "$total_diff_bytes" -gt "$GCT_AI_MAX_DIFF_BYTES" ]]; then
+    truncated="(truncado — diff total: ${total_diff_bytes} bytes)"
+  fi
+
+  local prompt="Generate exactly one Conventional Commit message for this diff.
+Rules:
+- Format: type(scope): description
+- Valid types only: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+- Max 72 characters total
+- Single line, no markdown, no explanations, no period
+- English only
+
+Diff stat:
+${diff_stat}
+
+Files changed:
+${diff_names}
+
+Diff content ${truncated}:
+${diff_content}"
+
+  local raw_msg
+  raw_msg=$(_ai_9router_request "$prompt") || return 1
+
+  local msg
+  msg=$(_gct_normalize_message "$raw_msg") || return 1
+  _gct_validate_message "$msg" && printf '%s' "$msg"
 }
 
 # --- gpsf — push seguro (protege main/master) --------------------------------

@@ -89,6 +89,7 @@ eval "$(zoxide init zsh)"
 [ -f ~/.zsh_functions_docker ] && source ~/.zsh_functions_docker
 [ -f ~/.zsh_functions_extra.zsh ] && source ~/.zsh_functions_extra.zsh
 [ -f ~/.zsh_functions_ai.zsh ] && source ~/.zsh_functions_ai.zsh
+[ -f ~/.zsh_functions_ai_9router.zsh ] && source ~/.zsh_functions_ai_9router.zsh
 
 # ------------------------------------------------------------------------------
 # 6) Prompt (Starship) — deixe por último para evitar conflitos de redraw
