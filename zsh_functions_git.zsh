@@ -220,6 +220,37 @@ gcheckm() {
   git diff "origin/$base...$cur" --stat --color
 }
 
+# --- greset — hard reset seguro (sem git add) --------------------------------
+greset() {
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "❌ Fora de um repositório Git."
+    return 1
+  fi
+
+  local untracked
+  untracked=$(git ls-files --others --exclude-standard 2>/dev/null | wc -l)
+  local staged
+  staged=$(git diff --cached --name-only 2>/dev/null | wc -l)
+  local modified
+  modified=$(git diff --name-only 2>/dev/null | wc -l)
+
+  echo "⚠️  git reset --hard descartará:"
+  echo "   • $modified arquivo(s) modificado(s) (não staged)"
+  echo "   • $staged arquivo(s) staged (não commitado(s))"
+  [[ "$untracked" -gt 0 ]] && echo "   • $untracked arquivo(s) não rastreado(s) NÃO serão afetados"
+  echo ""
+  echo "Esta ação é IRREVERSÍVEL."
+  echo -n "Digite RESET para confirmar: "
+  read -r confirm
+  if [[ "$confirm" != "RESET" ]]; then
+    echo "❌ Cancelado."
+    return 1
+  fi
+
+  git reset --hard
+  echo "✅ Reset concluído."
+}
+
 # --- gclni — git clean seguro -------------------------------------------------
 gclni() {
   if [[ $# -eq 0 ]]; then

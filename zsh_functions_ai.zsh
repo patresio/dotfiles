@@ -17,22 +17,29 @@ ask() {
     fi
 
     echo -e "\033[1;34m🤖 Perguntando ao $OLLAMA_MODEL...\033[0m"
-    
-    # Prompt otimizado para gerar apenas o comando
+
     local distro="${DOTFILES_DISTRO_ID:-linux}"
     local prompt="You are a command line assistant. Provide only the shell command to solve the following request for ${distro} Linux using zsh. Do not provide explanations, markdown formatting, or code blocks. Just the command. Request: $query"
-    
-    local cmd=$(ollama run "$OLLAMA_MODEL" "$prompt")
-    
+
+    local cmd
+    cmd=$(ollama run "$OLLAMA_MODEL" "$prompt")
+
     echo -e "\033[1;32m> $cmd\033[0m"
-    
-    # Opção para executar o comando
-    echo -n "Executar? [y/N] "
+
+    # Nunca executar automaticamente em shell não interativo
+    if [[ ! -t 0 || ! -t 1 ]]; then
+        echo "(Shell não interativo — comando exibido mas não executado.)"
+        return 0
+    fi
+
+    echo -n "Executar este comando? [y/N] "
     read -r answer
     if [[ "$answer" =~ ^[Yy]$ ]]; then
-        eval "$cmd"
-        # Salva no histórico se executado
         print -s "$cmd"
+        # shellcheck disable=SC2086
+        $cmd
+    else
+        echo "Comando não executado."
     fi
 }
 
@@ -46,7 +53,7 @@ explain() {
     fi
 
     echo -e "\033[1;34m🤖 Analisando com $OLLAMA_MODEL...\033[0m"
-    
+
     local prompt="Explain the following shell command concisely in Portuguese: '$cmd'"
     ollama run "$OLLAMA_MODEL" "$prompt"
 }
@@ -55,13 +62,11 @@ explain() {
 # Uso: review arquivo.py (ou apenas review para o último comando)
 review() {
     if [[ -z "$1" ]]; then
-        # Revisa o último comando do histórico
         local last_cmd=$(fc -ln -1)
         echo -e "\033[1;34m🤖 Revisando último comando: $last_cmd\033[0m"
         local prompt="Review this shell command for potential issues or improvements in Portuguese: '$last_cmd'"
         ollama run "$OLLAMA_MODEL" "$prompt"
     else
-        # Revisa um arquivo
         local file="$1"
         if [[ ! -f "$file" ]]; then
             echo "Arquivo não encontrado: $file"

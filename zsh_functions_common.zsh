@@ -12,7 +12,7 @@ logerr()    { printf "🔴 ${RED}%s${RESET}\n" "$*" 1>&2; }
 
 # --- Requer comando ----------------------------------------------------------
 _require() { command -v "$1" >/dev/null 2>&1 || { logerr "Comando '$1' não encontrado."; return 1; }; }
-typeset -f df_sudo >/dev/null 2>&1 || df_sudo() { if command -v sudo >/dev/null 2>&1; then sudo "$@"; else "$@"; fi; }
+
 
 # --- Python venv (auto Windows/Linux) ----------------------------------------
 uvsh() {
@@ -227,6 +227,14 @@ tdev() {
 # --- Limpeza de Sistema (multi-distro / WSL) ---------------------------------
 # Limpa cache de pacotes, órfãos, temporários e caches locais.
 cleanup() {
+    echo "⚠️  Limpeza do sistema: remove cache de pacotes, órfãos, /tmp/*, /var/tmp/* e logs >7d."
+    echo -n "Confirmar limpeza? Digite 'sim' para prosseguir: "
+    read -r confirm
+    if [[ "$confirm" != "sim" ]]; then
+        echo "❌ Cancelado."
+        return 1
+    fi
+
     loginfo "🧹 Iniciando limpeza do sistema..."
 
     local space_before space_after

@@ -70,7 +70,6 @@ alias gsu='git stash push -u'
 alias gsl='git stash list'
 alias gsp='git stash pop'
 alias gsa='git stash apply'
-alias greset='git add . && git reset --hard'
 alias gget='f(){ git clone git@github.com:patresio/"$@"; unset -f f; }; f'
 
 # --- Python venv -------------------------------------------------------------
