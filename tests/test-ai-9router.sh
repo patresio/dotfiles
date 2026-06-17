@@ -274,6 +274,27 @@ else
   fail "ai-health não consulta /api/health"
 fi
 
+# ai-health inclui header Authorization
+if echo "$health_body" | grep -q 'Authorization: Bearer'; then
+  ok "ai-health envia header Authorization"
+else
+  fail "ai-health não envia header Authorization"
+fi
+
+# ai-health usa _ai_9router_resolve_key (chave obrigatória)
+if echo "$health_body" | grep -q '_ai_9router_resolve_key'; then
+  ok "ai-health usa _ai_9router_resolve_key"
+else
+  fail "ai-health não usa _ai_9router_resolve_key"
+fi
+
+# ai-health não tolera chave ausente (retorna erro antes do curl)
+if echo "$health_body" | grep -q '_ai_9router_resolve_key) || return 1\|_ai_9router_resolve_key) || return'; then
+  ok "ai-health retorna erro sem chave"
+else
+  fail "ai-health pode chamar curl sem chave"
+fi
+
 # ai-health não vaza chave
 if echo "$health_body" | grep -q 'echo.*\$\{.*KEY\|echo.*\$[A-Z_]*KEY\b\|print.*\$\{.*KEY\|printf.*\$\{.*KEY'; then
   fail "ai-health pode vazar chave"

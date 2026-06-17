@@ -148,11 +148,11 @@ _ai_9router_request() {
 # --- Health check manual ------------------------------------------------------
 # Uso: ai-health
 # Consulta /api/health e informa status. Nunca vaza a chave.
-# Usa exclusivamente BASE_URL_9ROUTER — sem fallback para localhost.
+# Chave é obrigatória — sem chave, não executa curl.
 ai-health() {
   local origin key endpoint
   origin=$(_ai_9router_base_url) || return 1
-  key=$(_ai_9router_resolve_key) 2>/dev/null || key=""
+  key=$(_ai_9router_resolve_key) || return 1
   endpoint="${origin}/api/health"
 
   local tmp_body tmp_http
@@ -161,8 +161,6 @@ ai-health() {
   trap "rm -f '$tmp_body' '$tmp_http'" RETURN
 
   local http_code
-  local curl_auth=()
-  [[ -n "$key" ]] && curl_auth=(-H "Authorization: Bearer ${key}")
   http_code=$(curl \
     --connect-timeout 3 \
     --max-time 15 \
@@ -170,7 +168,7 @@ ai-health() {
     --show-error \
     --output "$tmp_body" \
     --write-out '%{http_code}' \
-    "${curl_auth[@]}" \
+    -H "Authorization: Bearer ${key}" \
     "$endpoint" 2>"$tmp_http")
 
   local curl_exit=$?
