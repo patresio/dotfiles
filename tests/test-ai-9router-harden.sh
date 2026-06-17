@@ -158,8 +158,8 @@ else
   fail "NINEROUTER_CONNECT_TIMEOUT default wrong"
 fi
 
-if grep -q 'NINEROUTER_TIMEOUT:=15' "$AI_FILE"; then
-  ok "NINEROUTER_TIMEOUT defaults to 15"
+if grep -q 'NINEROUTER_TIMEOUT:=60' "$AI_FILE"; then
+  ok "NINEROUTER_TIMEOUT defaults to 60"
 else
   fail "NINEROUTER_TIMEOUT default wrong"
 fi
@@ -170,23 +170,79 @@ else
   fail "NINEROUTER_HEALTH_TIMEOUT default wrong"
 fi
 
-# Check that curl uses variables, not hardcoded values
-if echo "$request_body" | grep -q '"\$NINEROUTER_CONNECT_TIMEOUT"'; then
-  ok "curl connect-timeout uses variable"
+# Check that curl uses resolved variables (not hardcoded)
+if echo "$request_body" | grep -q '"\$connect_timeout"'; then
+  ok "curl connect-timeout uses resolved variable"
 else
-  fail "curl connect-timeout not using variable"
+  fail "curl connect-timeout not using resolved variable"
 fi
 
-if echo "$request_body" | grep -q '"\$NINEROUTER_TIMEOUT"'; then
-  ok "curl max-time uses variable"
+if echo "$request_body" | grep -q '"\$max_timeout"'; then
+  ok "curl max-time uses resolved variable"
 else
-  fail "curl max-time not using variable"
+  fail "curl max-time not using resolved variable"
 fi
 
-if echo "$health_body" | grep -q '"\$NINEROUTER_HEALTH_TIMEOUT"'; then
-  ok "health curl max-time uses variable"
+if echo "$health_body" | grep -q '"\$health_timeout"'; then
+  ok "health curl max-time uses resolved variable"
 else
-  fail "health curl max-time not using variable"
+  fail "health curl max-time not using resolved variable"
+fi
+
+# Check operation-specific timeout resolution
+if grep -q '_ai_9router_resolve_timeout' "$AI_FILE"; then
+  ok "_ai_9router_resolve_timeout exists"
+else
+  fail "_ai_9router_resolve_timeout missing"
+fi
+
+if grep -q '_ai_9router_validate_timeout' "$AI_FILE"; then
+  ok "_ai_9router_validate_timeout exists"
+else
+  fail "_ai_9router_validate_timeout missing"
+fi
+
+# Check operation-specific defaults in resolve function
+resolve_body=$(awk '/^_ai_9router_resolve_timeout\(\)/,/^}/' "$AI_FILE")
+
+if echo "$resolve_body" | grep -q 'review)'; then
+  ok "resolve_timeout handles review operation"
+else
+  fail "resolve_timeout missing review"
+fi
+
+if echo "$resolve_body" | grep -q 'gct)'; then
+  ok "resolve_timeout handles gct operation"
+else
+  fail "resolve_timeout missing gct"
+fi
+
+if echo "$resolve_body" | grep -q 'health)'; then
+  ok "resolve_timeout handles health operation"
+else
+  fail "resolve_timeout missing health"
+fi
+
+# Check no hardcoded --max-time 15 remains
+if grep -q '\-\-max-time 15' "$AI_FILE"; then
+  fail "hardcoded --max-time 15 found"
+else
+  ok "no hardcoded --max-time 15"
+fi
+
+# Check no hardcoded --max-time 120 in _ai_9router_request (should use variable)
+request_body=$(awk '/^_ai_9router_request\(\)/,/^}/' "$AI_FILE")
+if echo "$request_body" | grep -q '\-\-max-time [0-9]'; then
+  fail "_ai_9router_request has hardcoded max-time"
+else
+  ok "_ai_9router_request max-time uses variable"
+fi
+
+# Check _ai_9router_request accepts second parameter
+if grep -q 'operation=.*2:-ask' "$AI_FILE" || grep -q 'operation=.*\${2:-ask}' "$AI_FILE"; then
+  ok "_ai_9router_request accepts operation parameter"
+else
+  fail "_ai_9router_request missing operation parameter"
 fi
 
 # ==============================================================================
@@ -217,6 +273,41 @@ if echo "$review_body" | grep -q 'Falha ao consultar 9Router'; then
   fail "review() duplicates transport error message"
 else
   ok "review() no duplicate error message"
+fi
+
+# Check callers pass operation parameter
+if echo "$ask_body" | grep -q '_ai_9router_request.*ask'; then
+  ok "ask() passes 'ask' operation"
+else
+  fail "ask() missing operation parameter"
+fi
+
+if echo "$explain_body" | grep -q '_ai_9router_request.*explain'; then
+  ok "explain() passes 'explain' operation"
+else
+  fail "explain() missing operation parameter"
+fi
+
+if echo "$review_body" | grep -q '_ai_9router_request.*review'; then
+  ok "review() passes 'review' operation"
+else
+  fail "review() missing operation parameter"
+fi
+
+# Check _gct_ai_commit passes gct operation
+GIT_FILE="$REPO_DIR/zsh_functions_git.zsh"
+gct_body=$(awk '/^_gct_ai_commit\(\)/,/^}/' "$GIT_FILE")
+if echo "$gct_body" | grep -q '_ai_9router_request.*gct'; then
+  ok "_gct_ai_commit() passes 'gct' operation"
+else
+  fail "_gct_ai_commit() missing operation parameter"
+fi
+
+gct_suggest_body=$(awk '/^_gct_ai_commit_suggest\(\)/,/^}/' "$GIT_FILE")
+if echo "$gct_suggest_body" | grep -q '_ai_9router_request.*gct'; then
+  ok "_gct_ai_commit_suggest() passes 'gct' operation"
+else
+  fail "_gct_ai_commit_suggest() missing operation parameter"
 fi
 
 # Transport layer should have its own error messages

@@ -52,12 +52,32 @@ _ai_9router_resolve_model() {
 
 # --- Timeouts configuráveis ---------------------------------------------------
 # Sobrescrever via env: NINEROUTER_CONNECT_TIMEOUT, NINEROUTER_TIMEOUT, etc.
+# Validação: somente inteiros positivos; valores inválidos caem no padrão seguro.
+_ai_9router_validate_timeout() {
+  local val="${1:-}" default="${2:-}"
+  [[ -z "$val" ]] && { printf '%s' "$default"; return; }
+  [[ "$val" =~ ^[0-9]+$ ]] && [[ "$val" -gt 0 ]] && { printf '%s' "$val"; return; }
+  printf '%s' "$default"
+}
 : "${NINEROUTER_CONNECT_TIMEOUT:=3}"
-: "${NINEROUTER_TIMEOUT:=15}"
+: "${NINEROUTER_TIMEOUT:=60}"
 : "${NINEROUTER_REVIEW_TIMEOUT:=120}"
 : "${NINEROUTER_GCT_TIMEOUT:=60}"
 : "${NINEROUTER_HEALTH_TIMEOUT:=10}"
 : "${NINEROUTER_MAX_TOKENS:=1024}"
+
+# --- Resolução de timeout por operação ----------------------------------------
+_ai_9router_resolve_timeout() {
+  local operation="${1:-}"
+  local val
+  case "$operation" in
+    review)  val=$(_ai_9router_validate_timeout "$NINEROUTER_REVIEW_TIMEOUT" 120) ;;
+    gct)     val=$(_ai_9router_validate_timeout "$NINEROUTER_GCT_TIMEOUT" 60) ;;
+    health)  val=$(_ai_9router_validate_timeout "$NINEROUTER_HEALTH_TIMEOUT" 10) ;;
+    ask|explain|*) val=$(_ai_9router_validate_timeout "$NINEROUTER_TIMEOUT" 60) ;;
+  esac
+  printf '%s' "$val"
+}
 
 # --- Validação de dependências ------------------------------------------------
 _ai_9router_check() {
@@ -75,12 +95,13 @@ _ai_9router_check() {
 }
 
 # --- Helper genérico: prompt → texto -----------------------------------------
-# Uso: _ai_9router_request "prompt"
+# Uso: _ai_9router_request "prompt" [operation]
+# Operation: ask, explain, review, gct, health (default: ask)
 # Retorna: conteúdo textual da resposta (ou retorna 1 em caso de falha).
 # Este helper é genérico — não valida formato, não remove markdown,
 # não seleciona linha. O caller é responsável por processar o resultado.
 _ai_9router_request() {
-  local prompt="${1:-}"
+  local prompt="${1:-}" operation="${2:-ask}"
   if [[ -z "$prompt" ]]; then
     logerr "_ai_9router_request: prompt vazio."
     return 1
@@ -93,6 +114,10 @@ _ai_9router_request() {
   key=$(_ai_9router_resolve_key) || return 1
   model=$(_ai_9router_resolve_model)
   endpoint="${base_url}/v1/chat/completions"
+
+  local connect_timeout max_timeout
+  connect_timeout=$(_ai_9router_validate_timeout "$NINEROUTER_CONNECT_TIMEOUT" 3)
+  max_timeout=$(_ai_9router_resolve_timeout "$operation")
 
   local tmp_body tmp_http
   tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
@@ -110,8 +135,8 @@ _ai_9router_request() {
     # Chamada HTTP
     local http_code
     http_code=$(curl \
-      --connect-timeout "$NINEROUTER_CONNECT_TIMEOUT" \
-      --max-time "$NINEROUTER_TIMEOUT" \
+      --connect-timeout "$connect_timeout" \
+      --max-time "$max_timeout" \
       --silent \
       --show-error \
       --output "$tmp_body" \
@@ -230,6 +255,10 @@ ai-health() {
   key=$(_ai_9router_resolve_key) || return 1
   endpoint="${origin}/api/health"
 
+  local connect_timeout health_timeout
+  connect_timeout=$(_ai_9router_validate_timeout "$NINEROUTER_CONNECT_TIMEOUT" 3)
+  health_timeout=$(_ai_9router_resolve_timeout "health")
+
   local tmp_body tmp_http
   tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
   tmp_http=$(mktemp) || { rm -f "$tmp_body"; logerr "Falha ao criar temporário."; return 1; }
@@ -237,8 +266,8 @@ ai-health() {
   {
     local http_code
     http_code=$(curl \
-      --connect-timeout "$NINEROUTER_CONNECT_TIMEOUT" \
-      --max-time "$NINEROUTER_HEALTH_TIMEOUT" \
+      --connect-timeout "$connect_timeout" \
+      --max-time "$health_timeout" \
       --silent \
       --show-error \
       --output "$tmp_body" \

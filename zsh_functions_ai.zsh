@@ -29,7 +29,7 @@ ask() {
     local prompt="You are a command line assistant. Provide only the shell command to solve the following request for ${distro} Linux using zsh. Do not provide explanations, markdown formatting, or code blocks. Just the command. Request: $query"
 
     local result
-    result=$(_ai_9router_request "$prompt") || return 1
+    result=$(_ai_9router_request "$prompt" ask) || return 1
 
     # Rejeitar saída multiline (a IA deve retornar apenas um comando)
     local line_count
@@ -85,7 +85,7 @@ explain() {
 
     local prompt="Explain the following shell command concisely in Portuguese. Highlight risks if it contains destructive operations (rm, reset, drop, delete, prune, force). Command: $cmd"
 
-    _ai_9router_request "$prompt" || return 1
+    _ai_9router_request "$prompt" explain || return 1
 }
 
 # --- review: Revisa diff de um repositório Git ---
@@ -159,5 +159,5 @@ ${diff_names}
 Diff content ${truncated}:
 ${diff_content}"
 
-    _ai_9router_request "$prompt" || return 1
+    _ai_9router_request "$prompt" review || return 1
 }

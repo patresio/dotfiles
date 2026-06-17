@@ -186,7 +186,7 @@ Diff content ${truncated}:
 ${diff_content}"
 
   local raw_msg
-  raw_msg=$(_ai_9router_request "$prompt") || return 1
+  raw_msg=$(_ai_9router_request "$prompt" gct) || return 1
 
   # Normalizar e validar
   local msg
@@ -287,7 +287,7 @@ Diff content ${truncated}:
 ${diff_content}"
 
   local raw_msg
-  raw_msg=$(_ai_9router_request "$prompt") || return 1
+  raw_msg=$(_ai_9router_request "$prompt" gct) || return 1
 
   local msg
   msg=$(_gct_normalize_message "$raw_msg") || return 1
