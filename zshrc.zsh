@@ -33,11 +33,8 @@ zinit light-mode for \
 # devem carregar de forma síncrona para funcionarem no primeiro prompt e evitar
 # artefatos visuais ("letras fantasmas") em tmux/terminais rápidos.
 
-# OMZ libs/plugins utilitários (carregamento adiado)
+# OMZ plugins utilitários (carregamento adiado)
 zinit wait lucid for \
-  OMZL::git.zsh \
-  OMZL::grep.zsh \
-  OMZP::git \
   OMZP::sudo
 
 # Version manager: mise-first, asdf-fallback
