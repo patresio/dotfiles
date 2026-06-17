@@ -10,8 +10,16 @@
 # export ZSH="$HOME/.oh-my-zsh"
 
 # --- Caminhos (PATH) ---
-# Adiciona diretórios de binários do usuário, Cargo (Rust) e Go ao PATH.
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/go/bin:$PATH"
+# Array deduplicado; garante que ~/.local/bin (onde vive o mise) está sempre no PATH.
+typeset -U path PATH
+path=(
+  "$HOME/.local/bin"
+  "$HOME/.cargo/bin"
+  "$HOME/go/bin"
+  "$HOME/.opencode/bin"
+  $path
+)
+export PATH
 
 # --- Configurações Python ---
 # Garante que o Pipenv crie o .venv dentro da pasta do projeto.
@@ -44,6 +52,10 @@ export TABSIZE=2
 export SSH_TERM="xterm-256color"
 
 # export BAT_THEME="gruvbox-dark"
+
+# --- Locale ---
+export LANG=pt_BR.UTF-8
+export LC_CTYPE=pt_BR.UTF-8
 
 # ==============================================================================
 # VARIÁVEIS DE AMBIENTE PRIVADAS

@@ -16,9 +16,8 @@ else
 fi
 
 # 2. Verifica que asdf não é carregado quando mise existe
-# Procura linhas de código (não comentários) com comandos reais
-MISE_LINE=$(grep -n 'command -v mise\|mise activate\|mise init' "$ZSHRC" | head -1 | cut -d: -f1)
-ASDF_LINE=$(grep -n 'asdf completions\|asdf init\|asdf global' "$ZSHRC" | head -1 | cut -d: -f1)
+MISE_LINE=$(grep -n 'command -v mise\|mise activate' "$ZSHRC" | head -1 | cut -d: -f1)
+ASDF_LINE=$(grep -n '\.asdf\.sh\|command -v asdf' "$ZSHRC" | head -1 | cut -d: -f1)
 
 if [[ -n "$MISE_LINE" && -n "$ASDF_LINE" ]]; then
   if [[ "$ASDF_LINE" -gt "$MISE_LINE" ]]; then
@@ -28,7 +27,6 @@ if [[ -n "$MISE_LINE" && -n "$ASDF_LINE" ]]; then
     FAIL=1
   fi
 
-  # Verifica que asdf está dentro de um bloco elif/else condicional
   ASDF_CONTEXT=$(sed -n "$((ASDF_LINE-2)),$((ASDF_LINE+1))p" "$ZSHRC")
   if echo "$ASDF_CONTEXT" | grep -q 'elif\|else.*asdf\|command -v asdf'; then
     echo "OK: asdf é condicional à ausência de mise."
@@ -37,7 +35,7 @@ if [[ -n "$MISE_LINE" && -n "$ASDF_LINE" ]]; then
     FAIL=1
   fi
 else
-  echo "AVISO: não foi possível verificar ordem mise/asdf (misse_line=$MISE_LINE, asdf_line=$ASDF_LINE)."
+  echo "AVISO: não foi possível verificar ordem mise/asdf."
 fi
 
 # 3. Verifica que OMZP::asdf foi removido

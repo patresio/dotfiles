@@ -44,7 +44,12 @@ zinit wait lucid for \
 if command -v mise >/dev/null 2>&1; then
   eval "$(mise activate zsh)"
 elif command -v asdf >/dev/null 2>&1; then
-  source <(asdf completions zsh)
+  if [[ -f "$HOME/.asdf/asdf.sh" ]]; then
+    source "$HOME/.asdf/asdf.sh"
+  fi
+  if [[ -f "$HOME/.asdf/completions/asdf.bash" ]]; then
+    source "$HOME/.asdf/completions/asdf.bash"
+  fi
 fi
 
 # History plugin — precisa estar pronto desde o primeiro comando
@@ -112,14 +117,6 @@ fi
 true
 
 # --- FIM DO ~/.zshrc ---
-
-if [[ -d "$HOME/.opencode/bin" ]]; then
-  export PATH="$HOME/.opencode/bin:$PATH"
-fi
-export PATH="$HOME/.local/bin:$PATH"
-
-export LANG=pt_BR.UTF-8
-export LC_CTYPE=pt_BR.UTF-8
 
 # x-cmd é opcional; quando instalado, carrega seus aliases/funções.
 [[ ! -f "$HOME/.x-cmd.root/X" ]] || source "$HOME/.x-cmd.root/X"
