@@ -85,64 +85,66 @@ _ai_9router_request() {
   model=$(_ai_9router_resolve_model)
   endpoint="${base_url}/v1/chat/completions"
 
-  # Temporários com trap para limpeza
   local tmp_body tmp_http
   tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
   tmp_http=$(mktemp) || { rm -f "$tmp_body"; logerr "Falha ao criar temporário."; return 1; }
-  trap "rm -f '$tmp_body' '$tmp_http'" RETURN
 
-  # Payload
-  local payload
-  payload=$(jq -nc \
-    --arg model "$model" \
-    --arg content "$prompt" \
-    '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:256}')
+  {
+    # Payload
+    local payload
+    payload=$(jq -nc \
+      --arg model "$model" \
+      --arg content "$prompt" \
+      '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:256}')
 
-  # Chamada HTTP
-  local http_code
-  http_code=$(curl \
-    --connect-timeout 3 \
-    --max-time 15 \
-    --silent \
-    --show-error \
-    --output "$tmp_body" \
-    --write-out '%{http_code}' \
-    -H "Authorization: Bearer ${key}" \
-    -H "Content-Type: application/json" \
-    -d "$payload" \
-    "$endpoint" 2>"$tmp_http")
+    # Chamada HTTP
+    local http_code
+    http_code=$(curl \
+      --connect-timeout 3 \
+      --max-time 15 \
+      --silent \
+      --show-error \
+      --output "$tmp_body" \
+      --write-out '%{http_code}' \
+      -H "Authorization: Bearer ${key}" \
+      -H "Content-Type: application/json" \
+      -d "$payload" \
+      "$endpoint" 2>"$tmp_http")
 
-  local curl_exit=$?
+    local curl_exit=$?
 
-  # Tratar falha de conexão/timeout do curl
-  if [[ $curl_exit -ne 0 ]]; then
-    local curl_err
-    curl_err=$(<"$tmp_http")
-    logerr "Falha na conexão: ${curl_err:-exit $curl_exit}"
-    return 1
-  fi
+    # Tratar falha de conexão/timeout do curl
+    if [[ $curl_exit -ne 0 ]]; then
+      local curl_err
+      curl_err=$(<"$tmp_http")
+      logerr "Falha na conexão: ${curl_err:-exit $curl_exit}"
+      return 1
+    fi
 
-  # Tratar HTTP errors
-  if [[ "$http_code" -ne 200 ]]; then
-    logerr "HTTP $http_code: $(<"$tmp_body" | jq -r '.error.message // .error // "erro desconhecido"' 2>/dev/null)"
-    return 1
-  fi
+    # Tratar HTTP errors
+    if [[ "$http_code" -ne 200 ]]; then
+      logerr "HTTP $http_code: $(<"$tmp_body" | jq -r '.error.message // .error // "erro desconhecido"' 2>/dev/null)"
+      return 1
+    fi
 
-  # Validar JSON e extrair conteúdo
-  if ! jq . "$tmp_body" >/dev/null 2>&1; then
-    logerr "Resposta JSON inválida."
-    return 1
-  fi
+    # Validar JSON e extrair conteúdo
+    if ! jq . "$tmp_body" >/dev/null 2>&1; then
+      logerr "Resposta JSON inválida."
+      return 1
+    fi
 
-  local content
-  content=$(jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
+    local content
+    content=$(jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
 
-  if [[ -z "$content" ]]; then
-    logerr "Resposta vazia da API."
-    return 1
-  fi
+    if [[ -z "$content" ]]; then
+      logerr "Resposta vazia da API."
+      return 1
+    fi
 
-  printf '%s' "$content"
+    printf '%s' "$content"
+  } always {
+    rm -f -- "$tmp_body" "$tmp_http"
+  }
 }
 
 # --- Health check manual ------------------------------------------------------
@@ -158,44 +160,47 @@ ai-health() {
   local tmp_body tmp_http
   tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
   tmp_http=$(mktemp) || { rm -f "$tmp_body"; logerr "Falha ao criar temporário."; return 1; }
-  trap "rm -f '$tmp_body' '$tmp_http'" RETURN
 
-  local http_code
-  http_code=$(curl \
-    --connect-timeout 3 \
-    --max-time 15 \
-    --silent \
-    --show-error \
-    --output "$tmp_body" \
-    --write-out '%{http_code}' \
-    -H "Authorization: Bearer ${key}" \
-    "$endpoint" 2>"$tmp_http")
+  {
+    local http_code
+    http_code=$(curl \
+      --connect-timeout 3 \
+      --max-time 15 \
+      --silent \
+      --show-error \
+      --output "$tmp_body" \
+      --write-out '%{http_code}' \
+      -H "Authorization: Bearer ${key}" \
+      "$endpoint" 2>"$tmp_http")
 
-  local curl_exit=$?
+    local curl_exit=$?
 
-  if [[ $curl_exit -ne 0 ]]; then
-    local curl_err
-    curl_err=$(<"$tmp_http")
-    echo "❌ 9Router indisponível: ${curl_err:-timeout/erro de conexão}"
-    return 1
-  fi
-
-  case "$http_code" in
-    200)
-      echo "✅ 9Router disponível (HTTP $http_code)"
-      ;;
-    401|403)
-      echo "🔑 Erro de autenticação (HTTP $http_code). Verifique NINEROUTER_API_KEY."
+    if [[ $curl_exit -ne 0 ]]; then
+      local curl_err
+      curl_err=$(<"$tmp_http")
+      echo "❌ 9Router indisponível: ${curl_err:-timeout/erro de conexão}"
       return 1
-      ;;
-    *)
-      echo "⚠️  9Router respondeu com HTTP $http_code"
-      if [[ -s "$tmp_body" ]]; then
-        jq -r '.error.message // . // empty' "$tmp_body" 2>/dev/null
-      fi
-      return 1
-      ;;
-  esac
+    fi
+
+    case "$http_code" in
+      200)
+        echo "✅ 9Router disponível (HTTP $http_code)"
+        ;;
+      401|403)
+        echo "🔑 Erro de autenticação (HTTP $http_code). Verifique NINEROUTER_API_KEY."
+        return 1
+        ;;
+      *)
+        echo "⚠️  9Router respondeu com HTTP $http_code"
+        if [[ -s "$tmp_body" ]]; then
+          jq -r '.error.message // . // empty' "$tmp_body" 2>/dev/null
+        fi
+        return 1
+        ;;
+    esac
+  } always {
+    rm -f -- "$tmp_body" "$tmp_http"
+  }
 }
 
 # --- Detecção de arquivos sensíveis -------------------------------------------

@@ -158,7 +158,8 @@ echo ""
 echo "=== 7. Temporários e cleanup ==="
 
 grep -q 'mktemp' "$AI_FILE" && ok "mktemp para temporários" || fail "mktemp ausente"
-grep -q 'trap.*RETURN' "$AI_FILE" && ok "trap RETURN para limpeza" || fail "trap ausente"
+grep -q 'always {' "$AI_FILE" && ok "always block para limpeza" || fail "always block ausente"
+! grep -q 'trap.*RETURN' "$AI_FILE" && ok "sem trap RETURN" || fail "trap RETURN ainda presente"
 grep -q 'rm -f' "$AI_FILE" && ok "rm -f para cleanup" || fail "rm -f ausente"
 
 # ==============================================================================
