@@ -57,6 +57,7 @@ _ai_9router_resolve_model() {
 : "${NINEROUTER_REVIEW_TIMEOUT:=120}"
 : "${NINEROUTER_GCT_TIMEOUT:=60}"
 : "${NINEROUTER_HEALTH_TIMEOUT:=10}"
+: "${NINEROUTER_MAX_TOKENS:=1024}"
 
 # --- Validação de dependências ------------------------------------------------
 _ai_9router_check() {
@@ -103,7 +104,8 @@ _ai_9router_request() {
     payload=$(jq -nc \
       --arg model "$model" \
       --arg content "$prompt" \
-      '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:256}')
+      --argjson max_tokens "$NINEROUTER_MAX_TOKENS" \
+      '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:$max_tokens}')
 
     # Chamada HTTP
     local http_code
@@ -149,12 +151,23 @@ _ai_9router_request() {
         command mv -- "${tmp_body}.nobom" "$tmp_body" 2>/dev/null
     fi
 
+    # Remover sufixo SSE "data: [DONE]" se presente (pode estar na mesma linha do JSON)
+    if command grep -q 'data: \[DONE\]' "$tmp_body" 2>/dev/null; then
+      command sed 's/data: \[DONE\]//g' "$tmp_body" > "${tmp_body}.clean" 2>/dev/null && \
+        command mv -- "${tmp_body}.clean" "$tmp_body" 2>/dev/null
+    fi
+
     # 1) JSON completo válido — caminho direto
     if command jq -e 'type == "object"' "$tmp_body" >/dev/null 2>&1; then
-      local content
+      local content finish_reason
       content=$(command jq -r '.choices[0].message.content // empty' "$tmp_body" 2>/dev/null)
+      finish_reason=$(command jq -r '.choices[0].finish_reason // empty' "$tmp_body" 2>/dev/null)
       if [[ -z "$content" ]]; then
-        logerr "Resposta JSON válida mas sem conteúdo."
+        if [[ "$finish_reason" == "length" ]]; then
+          logerr "Resposta truncada (finish_reason=length). Aumente NINEROUTER_MAX_TOKENS (atual: $NINEROUTER_MAX_TOKENS)."
+        else
+          logerr "Resposta JSON válida mas sem conteúdo."
+        fi
         return 1
       fi
       printf '%s' "$content"
