@@ -1,6 +1,10 @@
 # FZF options com fallback multi-distro (fd/fdfind, bat/batcat, eza/exa/ls)
+# ---------------------------------------------------------------------------
+# Carregado ANTES de fzf_setup.zsh para definir variáveis que os bindings
+# padrão do fzf respeitam (FZF_DEFAULT_OPTS, FZF_DEFAULT_COMMAND, etc).
+# ---------------------------------------------------------------------------
 
-# --- comando base de busca ----------------------------------------------------
+# --- Comando base de busca (fd → fdfind → find) -----------------------------
 if command -v fd >/dev/null 2>&1; then
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git --exclude node_modules --exclude target'
 elif command -v fdfind >/dev/null 2>&1; then
@@ -9,18 +13,8 @@ else
   export FZF_DEFAULT_COMMAND='find . -type f -not -path "*/.git/*" -not -path "*/node_modules/*" -not -path "*/target/*"'
 fi
 
-# --- preview command (diretório/arquivo) -------------------------------------
-# Usa fallback em runtime para rodar em várias distros sem quebrar.
-export FZF_DEFAULT_OPTS="
---height=80%
---layout=reverse
---border=rounded
---margin=1
---padding=1
---info=inline
---pointer='▶'
---marker='✓'
---preview '
+# --- Preview command (diretório → eza/ls; arquivo → bat/sed) ----------------
+_fzf_preview_cmd='
 if [ -d {} ]; then
   if command -v eza >/dev/null 2>&1; then
     eza --icons --tree -L 2 --color=always {};
@@ -37,18 +31,52 @@ else
   else
     sed -n "1,200p" {};
   fi
+fi'
+
+# --- Cores: respeitar fundo do terminal se possible -------------------------
+# Se COLORTERM=truecolor ou 24bit está disponível, usar tema adaptativo.
+# Caso contrário, usar cores seguras de 256 cores.
+if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
+  _fzf_color_opts="--color=fg:-1,bg:-1,hl:#61afef,fg+:-1,bg+:-1,hl+:#98c379
+--color=info:#c678dd,prompt:#61afef,pointer:#e06c75
+--color=marker:#98c379,spinner:#61afef,header:#e5c07b,border:-1"
+else
+  _fzf_color_opts="--color=fg:252,bg:235,hl:75,fg+:252,bg+:236,hl+:114
+--color=info:170,prompt:75,pointer:204
+--color=marker:114,spinner:75,header:229,border:238"
 fi
-'
+
+# --- FZF_DEFAULT_OPTS (respeitado por todos os bindings) ---------------------
+export FZF_DEFAULT_OPTS="
+--height=80%
+--layout=reverse
+--border=rounded
+--margin=1
+--padding=1
+--info=inline
+--pointer='▶'
+--marker='✓'
+--preview '${_fzf_preview_cmd}'
 --preview-window=right:60%:wrap,border-rounded
 --bind='ctrl-space:toggle-preview'
 --bind='ctrl-u:preview-half-page-up,ctrl-d:preview-half-page-down'
 --bind='alt-s:execute(code {})+abort'
---bind='alt-e:execute($EDITOR {})+abort'
---bind='ctrl-y:execute-silent(if command -v wl-copy >/dev/null 2>&1; then printf "%s" {} | wl-copy; elif command -v xclip >/dev/null 2>&1; then printf "%s" {} | xclip -selection clipboard; elif command -v pbcopy >/dev/null 2>&1; then printf "%s" {} | pbcopy; elif command -v clip.exe >/dev/null 2>&1; then printf "%s" {} | clip.exe; fi)+abort'
---color='fg:#abb2bf,bg:#282c34,hl:#61afef'
---color='fg+:#c8ccd4,bg+:#282c34,hl+:#98c379'
---color='info:#c678dd,prompt:#61afef,pointer:#e06c75'
---color='marker:#98c379,spinner:#61afef,header:#e5c07b,border:#3b4048'
-"
+--bind='alt-e:execute(\${EDITOR:-nvim} {})+abort'
+--bind='ctrl-y:execute-silent(if command -v wl-copy >/dev/null 2>&1; then printf \"%s\" {} | wl-copy; elif command -v xclip >/dev/null 2>&1; then printf \"%s\" {} | xclip -selection clipboard; elif command -v pbcopy >/dev/null 2>&1; then printf \"%s\" {} | pbcopy; elif command -v clip.exe >/dev/null 2>&1; then printf \"%s\" {} | clip.exe; fi)+abort'
+${_fzf_color_opts}"
 
+# --- Ctrl+T: buscar arquivos ------------------------------------------------
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+export FZF_CTRL_T_OPTS="--preview '_fzf_preview_cmd' --preview-window=right:60%:wrap"
+
+# --- Alt+C: navegar diretórios ----------------------------------------------
+if command -v fd >/dev/null 2>&1; then
+  export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git --exclude node_modules --exclude target'
+elif command -v fdfind >/dev/null 2>&1; then
+  export FZF_ALT_C_COMMAND='fdfind --type d --hidden --follow --exclude .git --exclude node_modules --exclude target'
+else
+  export FZF_ALT_C_COMMAND='find . -type d -not -path "*/.git/*" -not -path "*/node_modules/*" -not -path "*/target/*"'
+fi
+
+# Limpar variáveis de helper
+unset _fzf_preview_cmd _fzf_color_opts

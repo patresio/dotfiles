@@ -343,6 +343,8 @@ minhas_configs_zsh/
  ├─ starship.toml                # Config do prompt
  ├─ .tmux.conf                   # Config do Tmux
  ├─ tmux-git-branch              # Script para status bar do tmux
+ ├─ tmux-fzf.sh                  # Seletor de sessões/janelas via FZF
+ ├─ fzf-preview                  # File picker com preview (bat/eza)
  ├─ install.sh                   # Script de instalação
  ├─ zshenv.local.example         # Template para segredos
  ├─ COMPATIBILIDADE_DISTROS.md   # Matriz de compat por distro

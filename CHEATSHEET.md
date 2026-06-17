@@ -287,8 +287,8 @@ Mapeamento atual dos wrappers:
 ### FZF Config
 
 - **Busca padrão**: `fd --type f --hidden --follow` (ignora `.git`, `node_modules`, `target`)
-- **Preview**: `bat` para arquivos, `eza --tree` para diretórios
-- **Tema**: Tokyo Night cores
+- **Preview**: `bat` para arquivos, `eza --tree` para diretórios (fallbacks: `sed`/`ls`)
+- **Cores**: adaptativas — truecolor quando disponível, 256 cores como fallback
 
 ---
 
@@ -380,12 +380,10 @@ Mapeamento atual dos wrappers:
 
 | Plugin | Uso |
 |--------|-----|
-| `tmux-prefix-highlight` | Mostra visualmente quando o prefix está ativo |
-| `tmux-copycat` | Busca/copia padrões úteis no histórico do pane |
 | `tmux-yank` | Integra cópia do tmux com clipboard do sistema |
-| `vim-tmux-navigator` | Navegação integrada entre splits do Neovim e panes do tmux |
+| `vim-tmux-navigator` | Navegação integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix) |
 | `tmux-resurrect` | Salva/restaura sessões tmux |
-| `tmux-continuum` | Salva sessões automaticamente |
+| `tmux-continuum` | Salva sessões automaticamente (intervalo: 15 min) |
 
 ### 🛠️ Funções Tmux
 

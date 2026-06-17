@@ -709,18 +709,28 @@ install_tmux_helpers() {
   run_cmd "cp '$SCRIPT_DIR/tmux-git-branch' '$HOME_DIR/.local/bin/tmux-git-branch'"
   run_cmd "chmod +x '$HOME_DIR/.local/bin/tmux-git-branch'"
 
-  if [[ -f "$SCRIPT_DIR/tmux-fzf.sh" ]]; then
-    run_cmd "cp '$SCRIPT_DIR/tmux-fzf.sh' '$HOME_DIR/.local/bin/tmux-fzf.sh'"
-    run_cmd "chmod +x '$HOME_DIR/.local/bin/tmux-fzf.sh'"
-  else
-    log_warn "tmux-fzf.sh não encontrado no repositório."
-  fi
-
+  # fzf-preview requer fzf
   if [[ -f "$SCRIPT_DIR/fzf-preview" ]]; then
-    run_cmd "cp '$SCRIPT_DIR/fzf-preview' '$HOME_DIR/.local/bin/fzf-preview'"
-    run_cmd "chmod +x '$HOME_DIR/.local/bin/fzf-preview'"
+    if command -v fzf >/dev/null 2>&1; then
+      run_cmd "cp '$SCRIPT_DIR/fzf-preview' '$HOME_DIR/.local/bin/fzf-preview'"
+      run_cmd "chmod +x '$HOME_DIR/.local/bin/fzf-preview'"
+    else
+      log_warn "fzf não encontrado; fzf-preview não instalado."
+    fi
   else
     log_warn "fzf-preview não encontrado no repositório."
+  fi
+
+  # tmux-fzf.sh requer fzf e tmux
+  if [[ -f "$SCRIPT_DIR/tmux-fzf.sh" ]]; then
+    if command -v fzf >/dev/null 2>&1 && command -v tmux >/dev/null 2>&1; then
+      run_cmd "cp '$SCRIPT_DIR/tmux-fzf.sh' '$HOME_DIR/.local/bin/tmux-fzf.sh'"
+      run_cmd "chmod +x '$HOME_DIR/.local/bin/tmux-fzf.sh'"
+    else
+      log_warn "fzf ou tmux não encontrado; tmux-fzf.sh não instalado."
+    fi
+  else
+    log_warn "tmux-fzf.sh não encontrado no repositório."
   fi
 
   log_info "Verificando TPM (Tmux Plugin Manager)..."
@@ -849,6 +859,7 @@ verify_bootstrap() {
   verify_command_group "cargo" cargo
   verify_command_group "GitHub CLI" gh
   verify_command_group "lazygit" lazygit
+  verify_command_group "eza/exa" eza exa
   verify_command_group "git-delta" delta
   verify_command_group "graphviz/dot" dot
   verify_command_group "tree-sitter CLI" tree-sitter
