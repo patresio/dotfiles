@@ -1,23 +1,57 @@
 # ==============================================================================
 # AI — Helper centralizado via 9Router (API OpenAI-compatible)
 # ==============================================================================
-# Requer: BASE_URL_9ROUTER, NINEROUTER_API_KEY (em ~/.zshenv.local)
-# Opcional: NINEROUTER_MODEL (padrão: combo-cheap)
-#           GCT_AI_ENABLED (padrão: true)
+# Variáveis canônicas (em ~/.zshenv.local):
+#   BASE_URL_9ROUTER   — URL base do 9Router (com ou sem /v1, com ou sem /)
+#   NINEROUTER_API_KEY — chave de API (canônica)
+#   NINEROUTER_KEY     — fallback legado (NINEROUTER_API_KEY tem prioridade)
+#   NINEROUTER_MODEL   — modelo (padrão: combo-cheap)
+#   GCT_AI_ENABLED     — habilitar IA no gct (padrão: true)
 #
-# Este arquivo NÃO chamada curl no startup — somente quando invocado.
+# Este arquivo NÃO executa curl no startup — somente quando invocado.
 # ==============================================================================
 
-# --- Validação de dependências ------------------------------------------------
-_ai_9router_check() {
-  if [[ -z "${BASE_URL_9ROUTER:-}" ]]; then
+# --- Resolução de chave -------------------------------------------------------
+# Retorna a chave ativa: NINEROUTER_API_KEY > NINEROUTER_KEY.
+_ai_9router_resolve_key() {
+  local key="${NINEROUTER_API_KEY:-${NINEROUTER_KEY:-}}"
+  if [[ -z "$key" ]]; then
+    logerr "NINEROUTER_API_KEY (ou NINEROUTER_KEY) não definido. Configure em ~/.zshenv.local"
+    return 1
+  fi
+  printf '%s' "$key"
+}
+
+# --- Construção de base URL ---------------------------------------------------
+# Aceita qualquer formato e produz exatamente a raiz sem /v1 e sem barra final.
+# Exemplos de entrada → saída:
+#   http://localhost:20128        → http://localhost:20128
+#   http://localhost:20128/       → http://localhost:20128
+#   http://localhost:20128/v1     → http://localhost:20128
+#   http://localhost:20128/v1/    → http://localhost:20128
+_ai_9router_base_url() {
+  local raw="${BASE_URL_9ROUTER:-}"
+  if [[ -z "$raw" ]]; then
     logerr "BASE_URL_9ROUTER não definido. Configure em ~/.zshenv.local"
     return 1
   fi
-  if [[ -z "${NINEROUTER_API_KEY:-}" ]]; then
-    logerr "NINEROUTER_API_KEY não definido. Configure em ~/.zshenv.local"
-    return 1
-  fi
+  # Remover barra final
+  raw="${raw%/}"
+  # Remover /v1 final (qualquer variação: /v1, /v1/)
+  raw="${raw%/v1}"
+  raw="${raw%/v1/}"
+  printf '%s' "$raw"
+}
+
+# --- Resolução de modelo ------------------------------------------------------
+_ai_9router_resolve_model() {
+  printf '%s' "${NINEROUTER_MODEL:-combo-cheap}"
+}
+
+# --- Validação de dependências ------------------------------------------------
+_ai_9router_check() {
+  _ai_9router_base_url >/dev/null 2>&1 || return 1
+  _ai_9router_resolve_key >/dev/null 2>&1 || return 1
   if ! command -v curl >/dev/null 2>&1; then
     logerr "curl não encontrado."
     return 1
@@ -43,10 +77,11 @@ _ai_9router_request() {
 
   _ai_9router_check || return 1
 
-  # Normalizar URL: remover barra final
-  local base_url="${BASE_URL_9ROUTER%/}"
-  local endpoint="${base_url}/chat/completions"
-  local model="${NINEROUTER_MODEL:-combo-cheap}"
+  local base_url endpoint model key
+  base_url=$(_ai_9router_base_url) || return 1
+  key=$(_ai_9router_resolve_key) || return 1
+  model=$(_ai_9router_resolve_model)
+  endpoint="${base_url}/v1/chat/completions"
 
   # Temporários com trap para limpeza
   local tmp_body tmp_http
@@ -70,7 +105,7 @@ _ai_9router_request() {
     --show-error \
     --output "$tmp_body" \
     --write-out '%{http_code}' \
-    -H "Authorization: Bearer ${NINEROUTER_API_KEY}" \
+    -H "Authorization: Bearer ${key}" \
     -H "Content-Type: application/json" \
     -d "$payload" \
     "$endpoint" 2>"$tmp_http")
@@ -108,12 +143,64 @@ _ai_9router_request() {
   printf '%s' "$content"
 }
 
+# --- Health check manual ------------------------------------------------------
+# Uso: ai-health
+# Consulta /api/health e informa status. Nunca vaza a chave.
+ai-health() {
+  local base_url key endpoint
+  base_url=$(_ai_9router_base_url) || return 1
+  key=$(_ai_9router_resolve_key) || return 1
+  endpoint="${base_url}/api/health"
+
+  local tmp_body tmp_http
+  tmp_body=$(mktemp) || { logerr "Falha ao criar temporário."; return 1; }
+  tmp_http=$(mktemp) || { rm -f "$tmp_body"; logerr "Falha ao criar temporário."; return 1; }
+  trap "rm -f '$tmp_body' '$tmp_http'" RETURN
+
+  local http_code
+  http_code=$(curl \
+    --connect-timeout 3 \
+    --max-time 15 \
+    --silent \
+    --show-error \
+    --output "$tmp_body" \
+    --write-out '%{http_code}' \
+    -H "Authorization: Bearer ${key}" \
+    "$endpoint" 2>"$tmp_http")
+
+  local curl_exit=$?
+
+  if [[ $curl_exit -ne 0 ]]; then
+    local curl_err
+    curl_err=$(<"$tmp_http")
+    echo "❌ 9Router indisponível: ${curl_err:-timeout/erro de conexão}"
+    return 1
+  fi
+
+  case "$http_code" in
+    200)
+      echo "✅ 9Router disponível (HTTP $http_code)"
+      ;;
+    401|403)
+      echo "🔑 Erro de autenticação (HTTP $http_code). Verifique NINEROUTER_API_KEY."
+      return 1
+      ;;
+    *)
+      echo "⚠️  9Router respondeu com HTTP $http_code"
+      if [[ -s "$tmp_body" ]]; then
+        jq -r '.error.message // . // empty' "$tmp_body" 2>/dev/null
+      fi
+      return 1
+      ;;
+  esac
+}
+
 # --- Detecção de arquivos sensíveis -------------------------------------------
 # Uso: _ai_is_sensitive <file1> <file2> ...
 # Retorna 0 se algum arquivo for sensível.
 _ai_is_sensitive() {
   local patterns=(
-    '\.env$' '\.env\.' 
+    '\.env$' '\.env\.'
     '\.key$' '\.pem$' '\.p12$' '\.pfx$' '\.keystore$'
     'id_rsa' 'id_ed25519' 'id_ecdsa'
     '\.ssh/' '\.aws/' '\.gnupg/'
@@ -127,11 +214,9 @@ _ai_is_sensitive() {
     local basename_file="${file##*/}"
     local dir_path="${file%/*}"
     for pat in "${patterns[@]}"; do
-      # Checar contra basename (evita falsos positivos em paths)
       if [[ "$basename_file" =~ $pat ]]; then
         return 0
       fi
-      # Checar contra path completo para padrões de diretório
       if [[ "$pat" == *"/" ]] && [[ "$file" =~ $pat ]]; then
         return 0
       fi
@@ -148,15 +233,11 @@ _gct_normalize_message() {
   [[ -z "$raw" ]] && return 1
 
   local line
-  # Remover blocos markdown ``` ... ```
   line=$(printf '%s' "$raw" | sed '/^```/,/^```/d')
-  # Remover linhas que são só explicação (começam com #, >, ou são muito longas)
-  # Pegar primeira linha que parece Conventional Commit
   line=$(printf '%s\n' "$line" | while IFS= read -r l; do
-    l="${l#"${l%%[![:space:]]*}"}"  # trim leading
-    l="${l%"${l##*[![:space:]]}"}"  # trim trailing
+    l="${l#"${l%%[![:space:]]*}"}"
+    l="${l%"${l##*[![:space:]]}"}"
     [[ -z "$l" ]] && continue
-    # Pular linhas de explicação
     [[ "$l" =~ ^[[:space:]]*# ]] && continue
     [[ "$l" =~ ^[[:space:]]*\> ]] && continue
     [[ ${#l} -gt 100 ]] && continue
@@ -177,22 +258,17 @@ _gct_validate_message() {
   local msg="${1:-}"
   [[ -z "$msg" ]] && return 1
 
-  # Exatamente uma linha
   local line_count
   line_count=$(printf '%s' "$msg" | wc -l)
   [[ "$line_count" -ne 1 ]] && return 1
 
-  # Máximo 72 caracteres
   [[ ${#msg} -gt 72 ]] && return 1
 
-  # Sem markdown
   [[ "$msg" =~ '```' ]] && return 1
   [[ "$msg" =~ ^[[:space:]]*\*{1,2} ]] && return 1
 
-  # Sem ponto final
   [[ "$msg" =~ \.$ ]] && return 1
 
-  # Formato Conventional Commit
   local valid_types="${_GCT_VALID_TYPES}"
   if [[ ! "$msg" =~ ^($valid_types)(\(.+\))?\:\ .+ ]]; then
     return 1

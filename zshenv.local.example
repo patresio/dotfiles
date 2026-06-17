@@ -14,11 +14,14 @@
 # export GEMINI_API_KEY="replace-with-your-key"
 # export GOOGLE_API_KEY="replace-with-your-key"
 
-# --- 9Router (roteador local) ---
+# --- 9Router (roteador local / API OpenAI-compatible) ---
 # export BASE_URL_9ROUTER="http://localhost:20128/v1"
 # export HOMELAB_AI_CODING_MCP_URL="http://localhost:8811/mcp"
 # export NINEROUTER_API_KEY="replace-with-your-key"
 # export NINEROUTER_MODEL="combo-cheap"        # padrão se omitido
+#
+# Compatibilidade legado: NINEROUTER_KEY ainda é aceito como fallback,
+# mas NINEROUTER_API_KEY sempre tem prioridade.
 
 # --- Context7 ---
 # export CONTEXT_SEVEN_API_KEY="replace-with-your-key"
