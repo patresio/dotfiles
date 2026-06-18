@@ -67,7 +67,7 @@ ${_fzf_color_opts}"
 
 # --- Ctrl+T: buscar arquivos ------------------------------------------------
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_CTRL_T_OPTS="--preview '_fzf_preview_cmd' --preview-window=right:60%:wrap"
+export FZF_CTRL_T_OPTS="--preview '${_fzf_preview_cmd}' --preview-window=right:60%:wrap"
 
 # --- Alt+C: navegar diretórios ----------------------------------------------
 if command -v fd >/dev/null 2>&1; then
