@@ -1,0 +1,26 @@
+# ==============================================================================
+# zshenv.local — Template para variáveis privadas
+# ==============================================================================
+# Copie este arquivo para ~/.zshenv.local e preencha com seus valores.
+# NUNCA versionize ~/.zshenv.local — ele contém chaves de API.
+#
+# cp zshenv.local.example ~/.zshenv.local
+# ==============================================================================
+
+# --- AI / 9Router ---
+# export BASE_URL_9ROUTER="https://9router.example.com"
+# export NINEROUTER_API_KEY="sk-..."
+
+# --- Google AI Studio ---
+# export GEMINI_API_KEY="..."
+# export GOOGLE_API_KEY="..."
+
+# --- MCP ---
+# export HOMELAB_AI_CODING_MCP_URL="http://localhost:3000"
+
+# --- Context7 ---
+# export CONTEXT_SEVEN_API_KEY="..."
+
+# --- OpenCode ---
+# export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=0
+# export OPENCODE_DISABLE_CLAUDE_CODE=0
