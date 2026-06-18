@@ -1,7 +1,7 @@
 # ==============================================================================
 # ~/.zshrc — Configuração principal do shell interativo
 # Este arquivo é carregado SOMENTE em shells interativos.
-# Todas as variáveis de ambiente estão em ~/.zshenv (symlink para minhas_configs_zsh)
+# Todas as variáveis de ambiente estão em ~/.zshenv (symlink para DOTFILES_ROOT)
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -71,7 +71,7 @@ zinit lucid for zsh-users/zsh-autosuggestions
 eval "$(zoxide init zsh)"
 
 # ------------------------------------------------------------------------------
-# 5) Configurações personalizadas (mantidas na sua pasta `minhas_configs_zsh`)
+# 5) Configurações personalizadas (mantidas na pasta de dotfiles)
 # ------------------------------------------------------------------------------
 # Nota: ~/.zshenv já é carregado automaticamente pelo zsh antes do ~/.zshrc.
 #       Aqui carregamos apenas os arquivos de configuração complementares.

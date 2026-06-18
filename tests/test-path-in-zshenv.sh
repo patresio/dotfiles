@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHENV="$REPO_DIR/zshenv.zsh"
+ZSHENV="$REPO_DIR/shell/zsh/zshenv.zsh"
 
 # Verifica que zshenv.zsh contém ~/.local/bin no PATH
 if grep -q '\.local/bin' "$ZSHENV"; then

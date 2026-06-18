@@ -5,8 +5,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-AI_FILE="$REPO_DIR/zsh_functions_ai_9router.zsh"
-ASK_FILE="$REPO_DIR/zsh_functions_ai.zsh"
+AI_FILE="$REPO_DIR/shell/zsh/functions/ai-9router.zsh"
+ASK_FILE="$REPO_DIR/shell/zsh/functions/ai.zsh"
 
 PASS=0
 FAIL=0
@@ -295,7 +295,7 @@ else
 fi
 
 # Check _gct_ai_commit passes gct operation
-GIT_FILE="$REPO_DIR/zsh_functions_git.zsh"
+GIT_FILE="$REPO_DIR/shell/zsh/functions/git.zsh"
 gct_body=$(awk '/^_gct_ai_commit\(\)/,/^}/' "$GIT_FILE")
 if echo "$gct_body" | grep -q '_ai_9router_request.*gct'; then
   ok "_gct_ai_commit() passes 'gct' operation"
@@ -426,7 +426,7 @@ fi
 echo ""
 echo "=== 8. gct safety ==="
 
-GIT_FILE="$REPO_DIR/zsh_functions_git.zsh"
+GIT_FILE="$REPO_DIR/shell/zsh/functions/git.zsh"
 gct_fn=$(awk '/^gct\(\)/,/^}/' "$GIT_FILE")
 
 # gct must NOT use tr command (aliased to eza in some sessions)

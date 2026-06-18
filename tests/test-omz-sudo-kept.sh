@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHRC="$REPO_DIR/zshrc.zsh"
+ZSHRC="$REPO_DIR/shell/zsh/zshrc.zsh"
 
 if grep -q 'OMZP::sudo' "$ZSHRC"; then
   echo "OK: OMZP::sudo continua presente."

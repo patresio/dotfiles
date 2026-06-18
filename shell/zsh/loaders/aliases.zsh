@@ -11,9 +11,15 @@ _df_source_alias_file() {
     return 0
   fi
 
-  if [[ -f "$HOME/minhas_configs_zsh/${base}.zsh" ]]; then
+  if [[ -f "$DOTFILES_ROOT/shell/zsh/aliases/${base##zsh_aliases_}.zsh" ]]; then
     # shellcheck disable=SC1091
-    source "$HOME/minhas_configs_zsh/${base}.zsh"
+    source "$DOTFILES_ROOT/shell/zsh/aliases/${base##zsh_aliases_}.zsh"
+    return 0
+  fi
+
+  if [[ -f "$DOTFILES_ROOT/shell/zsh/aliases/platform/${base##zsh_aliases_}.zsh" ]]; then
+    # shellcheck disable=SC1091
+    source "$DOTFILES_ROOT/shell/zsh/aliases/platform/${base##zsh_aliases_}.zsh"
     return 0
   fi
 

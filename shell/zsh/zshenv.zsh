@@ -5,6 +5,29 @@
 # Ideal para definir PATH e outras variáveis de ambiente essenciais.
 # ==============================================================================
 
+# --- DOTFILES_ROOT — raiz canônica do repositório ---
+# Resolve o caminho físico real (segue symlinks).
+# Não usa fallback para caminhos fixos.
+if [[ -z "${DOTFILES_ROOT:-}" ]]; then
+  # Resolver pelo symlink ~/.zshenv (se existir e apontar para um diretório real)
+  if [[ -L "$HOME/.zshenv" ]]; then
+    local _target
+    _target="$(readlink "$HOME/.zshenv" 2>/dev/null)" || true
+    # Se for caminho relativo, resolver相对于 $HOME
+    if [[ "$_target" != /* ]]; then
+      _target="$HOME/$_target"
+    fi
+    # Normalizar: cd + pwd -P resolve symlinks encadeados
+    DOTFILES_ROOT="$(cd "${_target:h}" 2>/dev/null && pwd -P)" || true
+    unset _target
+  fi
+  # Fallback: caminho físico do script atual (${0:A} resolve symlinks em Zsh)
+  if [[ -z "${DOTFILES_ROOT:-}" ]]; then
+    DOTFILES_ROOT="${0:A:h}"
+  fi
+fi
+export DOTFILES_ROOT
+
 # --- Configuração do Oh My Zsh ---
 # (Removido: Oh My Zsh substituído por Zinit)
 # export ZSH="$HOME/.oh-my-zsh"

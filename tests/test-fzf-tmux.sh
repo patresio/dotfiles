@@ -15,7 +15,7 @@ fail() { echo "FALHA: $1"; FAIL=1; }
 echo ""
 echo "=== 1. fzf_setup.zsh ==="
 
-SETUP="$REPO_DIR/fzf_setup.zsh"
+SETUP="$REPO_DIR/terminal/fzf/setup.zsh"
 
 # Não deve conter `fzf --zsh` como comando (excluindo comentários)
 if grep -v '^\s*#' "$SETUP" | grep -q 'fzf --zsh'; then
@@ -51,7 +51,7 @@ fi
 echo ""
 echo "=== 2. fzf_options.zsh ==="
 
-OPTS="$REPO_DIR/fzf_options.zsh"
+OPTS="$REPO_DIR/terminal/fzf/options.zsh"
 
 # Deve definir FZF_DEFAULT_OPTS
 if grep -q 'FZF_DEFAULT_OPTS' "$OPTS"; then
@@ -115,7 +115,7 @@ fi
 echo ""
 echo "=== 3. .tmux.conf ==="
 
-TMUX_CONF="$REPO_DIR/.tmux.conf"
+TMUX_CONF="$REPO_DIR/terminal/tmux/tmux.conf"
 
 # Deve ter prefix C-a
 if grep -q 'prefix C-a' "$TMUX_CONF"; then
@@ -229,7 +229,7 @@ fi
 echo ""
 echo "=== 7. Scripts ==="
 
-for script in fzf-preview tmux-fzf.sh tmux-git-branch; do
+for script in terminal/fzf/scripts/preview terminal/tmux/tmux-fzf.sh terminal/tmux/tmux-git-branch; do
   if [[ -f "$REPO_DIR/$script" ]]; then
     ok "Script $script existe"
     if [[ -x "$REPO_DIR/$script" ]]; then
@@ -248,7 +248,7 @@ done
 echo ""
 echo "=== 8. Shebangs ==="
 
-for script in fzf-preview tmux-fzf.sh tmux-git-branch; do
+for script in terminal/fzf/scripts/preview terminal/tmux/tmux-fzf.sh terminal/tmux/tmux-git-branch; do
   if head -1 "$REPO_DIR/$script" | grep -qE '^#!/bin/(ba)?sh|^#!/usr/bin/env (ba)?sh'; then
     ok "$script tem shebang POSIX"
   else
@@ -262,7 +262,7 @@ done
 echo ""
 echo "=== 9. Sem caminhos hardcoded ==="
 
-for script in fzf-preview tmux-fzf.sh tmux-git-branch; do
+for script in terminal/fzf/scripts/preview terminal/tmux/tmux-fzf.sh terminal/tmux/tmux-git-branch; do
   if grep -qE '/home/[a-zA-Z]+' "$REPO_DIR/$script"; then
     fail "$script contém caminho hardcoded de usuário"
   else
@@ -305,7 +305,7 @@ fi
 echo ""
 echo "=== 11. Startup limpo ==="
 
-for file in fzf_setup.zsh fzf_options.zsh; do
+for file in terminal/fzf/setup.zsh terminal/fzf/options.zsh; do
   if grep -q 'curl\|wget' "$REPO_DIR/$file"; then
     fail "$file contém chamada de rede"
   else
@@ -319,7 +319,7 @@ done
 echo ""
 echo "=== 12. fzf-preview ==="
 
-PREVIEW="$REPO_DIR/fzf-preview"
+PREVIEW="$REPO_DIR/terminal/fzf/scripts/preview"
 
 # Deve ter fallback bat → batcat → sed
 if grep -q 'command -v bat' "$PREVIEW" && grep -q 'command -v batcat' "$PREVIEW"; then
@@ -348,7 +348,7 @@ fi
 echo ""
 echo "=== 13. tmux-fzf.sh ==="
 
-TMUX_FZF="$REPO_DIR/tmux-fzf.sh"
+TMUX_FZF="$REPO_DIR/terminal/tmux/tmux-fzf.sh"
 
 if grep -q 'command -v fzf' "$TMUX_FZF"; then
   ok "tmux-fzf.sh verifica fzf"

@@ -5,11 +5,11 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-AI_FILE="$REPO_DIR/zsh_functions_ai_9router.zsh"
-GIT_FILE="$REPO_DIR/zsh_functions_git.zsh"
-ZSHRC="$REPO_DIR/zshrc.zsh"
-ZSHENV="$REPO_DIR/zshenv.zsh"
-EXAMPLE="$REPO_DIR/zshenv.local.example"
+AI_FILE="$REPO_DIR/shell/zsh/functions/ai-9router.zsh"
+GIT_FILE="$REPO_DIR/shell/zsh/functions/git.zsh"
+ZSHRC="$REPO_DIR/shell/zsh/zshrc.zsh"
+ZSHENV="$REPO_DIR/shell/zsh/zshenv.zsh"
+EXAMPLE="$REPO_DIR/shell/zsh/zshenv.local.example"
 
 PASS=0
 FAIL=0
@@ -354,10 +354,10 @@ echo "$gct_body" | grep -q 'git push' && fail "gct contém push" || ok "gct sem 
 echo ""
 echo "=== 18. Preservação ==="
 
-[[ -f "$REPO_DIR/zsh_functions_ai.zsh" ]] && ok "zsh_functions_ai.zsh preservado" || fail "Removido"
-grep -q '^ask()' "$REPO_DIR/zsh_functions_ai.zsh" && ok "ask() preservada" || fail "ask() removida"
-grep -q '^explain()' "$REPO_DIR/zsh_functions_ai.zsh" && ok "explain() preservada" || fail "explain() removida"
-grep -q '^review()' "$REPO_DIR/zsh_functions_ai.zsh" && ok "review() preservada" || fail "review() removida"
+[[ -f "$REPO_DIR/shell/zsh/functions/ai.zsh" ]] && ok "zsh_functions_ai.zsh preservado" || fail "Removido"
+grep -q '^ask()' "$REPO_DIR/shell/zsh/functions/ai.zsh" && ok "ask() preservada" || fail "ask() removida"
+grep -q '^explain()' "$REPO_DIR/shell/zsh/functions/ai.zsh" && ok "explain() preservada" || fail "explain() removida"
+grep -q '^review()' "$REPO_DIR/shell/zsh/functions/ai.zsh" && ok "review() preservada" || fail "review() removida"
 
 # ==============================================================================
 # 19. Payload limitado

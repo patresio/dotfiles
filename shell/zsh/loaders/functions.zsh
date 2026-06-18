@@ -11,9 +11,17 @@ _df_source_functions_file() {
     return 0
   fi
 
-  if [[ -f "$HOME/minhas_configs_zsh/${base}.zsh" ]]; then
+  local short="${base##zsh_functions_}"
+
+  if [[ -f "$DOTFILES_ROOT/shell/zsh/functions/${short}.zsh" ]]; then
     # shellcheck disable=SC1091
-    source "$HOME/minhas_configs_zsh/${base}.zsh"
+    source "$DOTFILES_ROOT/shell/zsh/functions/${short}.zsh"
+    return 0
+  fi
+
+  if [[ -f "$DOTFILES_ROOT/shell/zsh/functions/platform/${short}.zsh" ]]; then
+    # shellcheck disable=SC1091
+    source "$DOTFILES_ROOT/shell/zsh/functions/platform/${short}.zsh"
     return 0
   fi
 

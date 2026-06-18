@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-AI="$REPO_DIR/zsh_functions_ai.zsh"
+AI="$REPO_DIR/shell/zsh/functions/ai.zsh"
 
 FAIL=0
 

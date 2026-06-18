@@ -355,7 +355,7 @@ cleanup() {
 # --- Zcompile Optimization ---------------------------------------------------
 # Compila arquivos de configuração do Zsh para .zwc para carregamento mais rápido
 zcompile_configs() {
-    local config_dir="$HOME/minhas_configs_zsh"
+    local config_dir="${DOTFILES_ROOT:?DOTFILES_ROOT não definido}"
     echo "Compilando configurações em $config_dir..."
     
     for file in "$config_dir"/*.zsh; do

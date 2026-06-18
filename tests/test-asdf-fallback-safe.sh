@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHRC="$REPO_DIR/zshrc.zsh"
+ZSHRC="$REPO_DIR/shell/zsh/zshrc.zsh"
 
 # Verifica que o fallback asdf referencia ~/.asdf/asdf.sh
 if grep -q '\$HOME/\.asdf/asdf\.sh\|~/.asdf/asdf\.sh' "$ZSHRC"; then

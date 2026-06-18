@@ -3,8 +3,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-COMMON="$REPO_DIR/zsh_functions_common.zsh"
-PLATFORM="$REPO_DIR/zsh_functions_platform.zsh"
+COMMON="$REPO_DIR/shell/zsh/functions/common.zsh"
+PLATFORM="$REPO_DIR/shell/zsh/loaders/platform.zsh"
 
 FAIL=0
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHENV="$REPO_DIR/zshenv.zsh"
+ZSHENV="$REPO_DIR/shell/zsh/zshenv.zsh"
 
 # zsh -f deve ser capaz de carregar zshenv sem erros
 if zsh -f -c "source '$ZSHENV'" 2>/dev/null; then

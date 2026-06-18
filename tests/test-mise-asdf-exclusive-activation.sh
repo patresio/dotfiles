@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHRC="$REPO_DIR/zshrc.zsh"
+ZSHRC="$REPO_DIR/shell/zsh/zshrc.zsh"
 
 # Procura o bloco de version manager
 VM_BLOCK=$(sed -n '/mise activate/,/^fi$/p' "$ZSHRC")

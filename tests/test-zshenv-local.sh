@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHENV="$REPO_DIR/zshenv.zsh"
+ZSHENV="$REPO_DIR/shell/zsh/zshenv.zsh"
 
 # Pré-condição: zsh deve estar disponível
 if ! command -v zsh >/dev/null 2>&1; then

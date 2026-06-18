@@ -21,15 +21,15 @@ check_confirmation() {
 }
 
 # Docker
-check_confirmation "$REPO_DIR/zsh_functions_docker.zsh" "dcleanall" "dcleanall"
-check_confirmation "$REPO_DIR/zsh_functions_docker.zsh" "drmalli" "drmalli"
+check_confirmation "$REPO_DIR/shell/zsh/functions/docker.zsh" "dcleanall" "dcleanall"
+check_confirmation "$REPO_DIR/shell/zsh/functions/docker.zsh" "drmalli" "drmalli"
 
 # Git
-check_confirmation "$REPO_DIR/zsh_functions_git.zsh" "gclni" "gclni"
-check_confirmation "$REPO_DIR/zsh_functions_git.zsh" "greset" "greset"
+check_confirmation "$REPO_DIR/shell/zsh/functions/git.zsh" "gclni" "gclni"
+check_confirmation "$REPO_DIR/shell/zsh/functions/git.zsh" "greset" "greset"
 
 # Common — cleanup usa read para confirmação?
-if grep -A 40 "^cleanup()" "$REPO_DIR/zsh_functions_common.zsh" | grep -q "read -r\|read.*\?"; then
+if grep -A 40 "^cleanup()" "$REPO_DIR/shell/zsh/functions/common.zsh" | grep -q "read -r\|read.*\?"; then
   echo "OK: cleanup tem confirmação."
 else
   echo "FALHA: cleanup NÃO tem confirmação."

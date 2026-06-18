@@ -3,8 +3,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ALIASES="$REPO_DIR/zsh_aliases_common.zsh"
-FUNCS_GIT="$REPO_DIR/zsh_functions_git.zsh"
+ALIASES="$REPO_DIR/shell/zsh/aliases_common.zsh"
+FUNCS_GIT="$REPO_DIR/shell/zsh/functions/git.zsh"
 
 FAIL=0
 

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ZSHRC="$REPO_DIR/zshrc.zsh"
+ZSHRC="$REPO_DIR/shell/zsh/zshrc.zsh"
 
 # Não deve haver nenhuma chamada a 'asdf completions' no zshrc
 if grep -q 'asdf completions' "$ZSHRC"; then

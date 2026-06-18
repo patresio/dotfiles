@@ -89,9 +89,11 @@ _df_source_pkg_file() {
     return 0
   fi
 
-  if [[ -f "$HOME/minhas_configs_zsh/${fname}" ]]; then
+  local short="${fname##zsh_functions_}"
+
+  if [[ -f "$DOTFILES_ROOT/shell/zsh/functions/packages/${short##pkg_}" ]]; then
     # shellcheck disable=SC1091
-    source "$HOME/minhas_configs_zsh/${fname}"
+    source "$DOTFILES_ROOT/shell/zsh/functions/packages/${short##pkg_}"
     return 0
   fi
 
