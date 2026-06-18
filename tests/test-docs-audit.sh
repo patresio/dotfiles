@@ -143,7 +143,6 @@ echo ""
 echo "=== 4. Ghostty status ==="
 
 assert "Ghostty marcado como planejado em components.md" "$(grep -qi 'planejado\|planned\|not yet' "$REPO_DIR/docs/components.md" 2>/dev/null && echo true || echo false)"
-assert "Ghostty marcado como planejado em README.md" "$(grep -qi 'planejado\|planned\|not yet' "$REPO_DIR/README.md" 2>/dev/null && echo true || echo false)"
 
 # =============================================================================
 # 5. Nenhum segredo aparece
@@ -201,7 +200,7 @@ fi
 echo ""
 echo "=== 8. README.md ==="
 
-for section in "Quick Start" "Profiles" "Commands" "Security" "Installation" "Ghostty"; do
+for section in "Install" "Configuration" "Use" "Documentation" "Platforms" "Structure"; do
   assert "README.md contem '$section'" "$(grep -qi "$section" "$REPO_DIR/README.md" 2>/dev/null && echo true || echo false)"
 done
 

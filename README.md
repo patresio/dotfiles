@@ -1,140 +1,107 @@
 # patrese dotfiles
 
-> **Status: v0.9.0 release candidate** — architecture complete, awaiting validation on Fedora/CachyOS clean machine.
+> **Status: v0.9.0 release candidate** — awaiting validation on Fedora/CachyOS.
 
-Multiplatform dotfiles system for terminal development. Declarative profiles, automated installation, comprehensive testing.
+Multiplatform dotfiles for terminal development. Declarative profiles, automated installation.
 
-## Quick Start
+## Install
 
 ```bash
 git clone git@github.com:patresio/dotfiles.git
 cd dotfiles
-./install.sh --profile desktop --dry-run
-./install.sh --profile desktop
+./install.sh --profile desktop --dry-run  # preview
+./install.sh --profile desktop             # install
 ```
 
-## Profiles
+Profiles: `desktop` (13 components), `server` (8), `wsl` (12), `minimal` (2).
 
-| Profile | Components | Use Case |
-|---------|-----------|----------|
-| desktop | 13 | Full dev environment with GUI tools |
-| server | 8 | Headless, no GUI required |
-| wsl | 12 | Linux + Windows integration |
-| minimal | 2 | Just Zsh and Git |
+## Configuration
 
-See [docs/profiles.md](docs/profiles.md) for details.
+After install, create your local secrets file:
 
-## Commands
+```bash
+cp zshenv.local.example ~/.zshenv.local
+# edit ~/.zshenv.local with your API keys
+exec zsh
+```
+
+Key configs:
+
+| File | Purpose |
+|------|---------|
+| `~/.zshenv.local` | API keys, tokens (never versioned) |
+| `manifests/profiles.conf` | Which components to install |
+| `manifests/packages.conf` | Per-platform packages |
+
+## Use
 
 ### AI
 
-| Command | Description |
-|---------|-------------|
-| `ask "question"` | Natural language to shell command |
-| `explain "command"` | Explain what a command does |
-| `review` | Review unstaged git diff |
-| `review --cached` | Review staged git diff |
+```zsh
+ask "list files modified today"     # natural language → command
+explain "docker ps -a"              # explain a command
+review                              # review unstaged git diff
+```
 
 ### Git
 
-| Command | Description |
-|---------|-------------|
-| `gct` | Semantic commit (AI-powered) |
-| `gnewb` | Guided branch creation |
-| `gdone` | Finish branch (push, merge, delete) |
-| `gcob` | Checkout branch via FZF |
-| `gs` | Git status (compact) |
+```zsh
+gct                                 # semantic commit (AI message)
+gnewb feature/new-thing             # guided branch creation
+gdone                               # finish branch (push, merge, delete)
+gs                                  # compact git status
+```
 
 ### Docker
 
-| Command | Description |
-|---------|-------------|
-| `dstartch` | Start containers via FZF |
-| `dexin container` | Exec into container |
-| `dcleanall` | Nuclear cleanup (with confirmation) |
+```zsh
+dstartch                            # start containers via FZF
+dexin container                     # exec into container
+dcleanall                           # nuclear cleanup (typed confirmation)
+```
 
 ### System
 
-| Command | Description |
-|---------|-------------|
-| `sysupdate` | Update packages + plugins |
-| `zshreload` | Reload shell config |
-| `cleanup` | Full system cleanup |
-
-See [docs/commands.md](docs/commands.md) for the complete reference or open `docs/cheatsheet/index.html` for the interactive cheatsheet.
-
-## Security
-
-- Secrets in `~/.zshenv.local` (never versioned)
-- Template: `zshenv.local.example`
-- No API keys in logs, README, or tracked files
-
-See [docs/secrets.md](docs/secrets.md).
-
-## Installation
-
-```bash
-./install.sh --profile desktop --dry-run  # Preview
-./install.sh --profile desktop             # Install
+```zsh
+sysupdate                           # update packages + plugins
+zshreload                           # reload shell config
+cleanup                             # full system cleanup
 ```
 
-Flags: `--yes`, `--skip-packages`, `--skip-cargo`, `--list`, `--version`
-
-See [docs/installation.md](docs/installation.md) for full guide.
-
-## Platforms
-
-| Platform | Status | Package Manager |
-|----------|--------|----------------|
-| Arch / CachyOS | Validated | yay / pacman |
-| Fedora | Simulated | dnf |
-| Debian / Ubuntu | Simulated | apt |
-| openSUSE | Simulated | zypper |
-| WSL | Partial | (uses base distro) |
-
-See [docs/platforms.md](docs/platforms.md).
+Open `docs/cheatsheet/index.html` for the interactive cheatsheet (106 commands).
 
 ## Documentation
 
-| Document | Description |
-|----------|-------------|
-| [docs/architecture.md](docs/architecture.md) | System design and load order |
-| [docs/installation.md](docs/installation.md) | Installation guide |
-| [docs/profiles.md](docs/profiles.md) | Profile definitions |
-| [docs/platforms.md](docs/platforms.md) | Platform compatibility |
-| [docs/components.md](docs/components.md) | Component reference |
-| [docs/secrets.md](docs/secrets.md) | Secrets management |
-| [docs/commands.md](docs/commands.md) | Command reference |
-| [docs/updating.md](docs/updating.md) | Update guide |
-| [docs/rollback.md](docs/rollback.md) | Rollback procedures |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Common issues and fixes |
-| [docs/cheatsheet/index.html](docs/cheatsheet/index.html) | Interactive cheatsheet |
+| Doc | Description |
+|-----|-------------|
+| [Installation](docs/installation.md) | Full install guide |
+| [Profiles](docs/profiles.md) | Profile definitions |
+| [Platforms](docs/platforms.md) | Per-platform compatibility |
+| [Commands](docs/commands.md) | Complete command reference |
+| [Secrets](docs/secrets.md) | Secrets management |
+| [Troubleshooting](docs/troubleshooting.md) | Common issues |
 
-## Reloading
+## Reload
 
-| What Changed | Command |
-|--------------|---------|
-| Aliases, functions, options | `zshreload` |
-| Environment variables, PATH | `exec zsh` |
-| Tmux config | `Prefix + r` |
+| Changed | Command |
+|---------|---------|
+| Aliases, functions | `zshreload` |
+| PATH, env vars | `exec zsh` |
 | Secrets | `exec zsh` |
+| Tmux | `Prefix + r` |
 
-## Reinstalling
+## Platforms
 
-Running the installer again is safe (idempotent). Already-correct symlinks are skipped.
-
-## Ghostty
-
-Ghostty terminal configuration is **planned** but not yet implemented. It will be configured after real installation on Fedora/CachyOS.
+Arch/CachyOS (validated), Fedora, Debian, openSUSE (simulated), WSL.
 
 ## Structure
 
 ```
-shell/zsh/         Zsh configuration (aliases, functions, loaders)
-terminal/          Tmux, FZF, Starship configs
-editors/nvim/      Neovim configuration (LazyVim)
-manifests/         Declarative component/profile/package/link definitions
-bootstrap/         Installer modules (detect, profiles, components, packages, plan, ui, cli)
-tests/             Test suites (45 files, 314+ tests)
+shell/zsh/         Zsh (aliases, functions, loaders)
+terminal/          Tmux, FZF, Starship
+editors/nvim/      Neovim (LazyVim)
+manifests/         Components, profiles, packages, symlinks
+bootstrap/         Installer modules
+tests/             45 suites, 314+ tests
 install.sh         Main installer
 ```
