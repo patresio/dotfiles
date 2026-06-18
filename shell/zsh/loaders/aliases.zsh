@@ -49,9 +49,8 @@ case "${DOTFILES_DISTRO_PROFILE:-generic}" in
     alias instala='pkg_install'
     alias remove='pkg_remove'
     alias busca='pkg_search'
-    alias info='pkg_info'
-    alias limpa-yay='pkg_cache_clean'
-    alias limpa-pkg='pkg_cache_clean'
+    alias info-pkg='pkg_info'
+    alias limpa-cache='pkg_cache_clean'
     ;;
 esac
 

@@ -29,20 +29,3 @@ _df_source_functions_file() {
 }
 
 _df_source_functions_file "zsh_functions_common" || true
-
-case "${DOTFILES_DISTRO_PROFILE:-generic}" in
-  arch)
-    _df_source_functions_file "zsh_functions_arch" || true
-    ;;
-  debian)
-    _df_source_functions_file "zsh_functions_debian" || true
-    ;;
-  fedora)
-    _df_source_functions_file "zsh_functions_fedora" || true
-    ;;
-  suse)
-    _df_source_functions_file "zsh_functions_suse" || true
-    ;;
-  *)
-    ;;
-esac

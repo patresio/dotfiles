@@ -357,13 +357,14 @@ cleanup() {
 zcompile_configs() {
     local config_dir="${DOTFILES_ROOT:?DOTFILES_ROOT não definido}"
     echo "Compilando configurações em $config_dir..."
-    
-    for file in "$config_dir"/*.zsh; do
-        if [[ -f "$file" ]]; then
-            echo "Compilando $file..."
-            zcompile "$file"
+
+    local count=0
+    for file in "$config_dir"/shell/zsh/*.zsh \
+                "$config_dir"/shell/zsh/**/*.zsh; do
+        if [[ -f "$file" && "$file" != *.zwc ]]; then
+            zcompile "$file" 2>/dev/null && (( count++ ))
         fi
     done
-    
-    echo "Compilação concluída! Reinicie o shell para ver o efeito."
+
+    echo "Compilação concluída ($count arquivos). Reinicie o shell para ver o efeito."
 }

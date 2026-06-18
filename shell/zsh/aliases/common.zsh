@@ -22,7 +22,6 @@ if command -v eza >/dev/null 2>&1; then
   alias lla="eza -la --icons"
   alias tree="eza --icons --tree"
   alias lt="eza --icons --tree -L 2"
-  alias tr="eza --tree --icons --ignore-glob='__pycache__|node_modules|.git|.venv|dist|.DS_Store|*.egg*'"
 elif command -v exa >/dev/null 2>&1; then
   alias ls="exa --icons"
   alias lsa="exa -a --icons"
@@ -30,7 +29,6 @@ elif command -v exa >/dev/null 2>&1; then
   alias lla="exa -la --icons"
   alias tree="exa --icons --tree"
   alias lt="exa --icons --tree -L 2"
-  alias tr="exa --tree --icons --ignore-glob='__pycache__|node_modules|.git|.venv|dist|.DS_Store|*.egg*'"
 fi
 
 # --- Visualizacao (bat/batcat/cat) ------------------------------------------
