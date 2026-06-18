@@ -204,3 +204,18 @@ sudo apt-get install xclip
 sudo usermod -aG docker $USER
 # Logout/login or restart WSL
 ```
+
+## Remote URL After Repository Rename
+
+**Symptom**: `git push` fails with "repository not found" or authentication errors after the repository was renamed from `minhas_configs_zsh` to `dotfiles`.
+
+**Cause**: The local remote URL still points to the old repository name. Since this is a private repository, GitHub does not redirect old URLs.
+
+**Fix**:
+```bash
+git remote set-url origin git@github.com:patresio/dotfiles.git
+git fetch origin
+git status
+```
+
+This only affects clones made before the rename. New clones use the correct URL automatically.

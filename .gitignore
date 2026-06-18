@@ -1,5 +1,7 @@
 # Zsh compiled files
 *.zwc
+*.zwc.old
+*.zwc.zwc
 
 # Backups
 *.bak
