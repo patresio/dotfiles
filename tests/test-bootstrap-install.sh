@@ -60,8 +60,8 @@ assert "install.sh usa ui_profile_summary" "$c"
 
 # --- Test 9: --version funciona ---
 output=$(bash "$REPO_DIR/install.sh" --version 2>&1)
-if [[ "$output" == "0.1.0" ]]; then
-  echo "OK: --version mostra 0.1.0"
+if [[ "$output" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "OK: --version mostra $output"
   PASS=$((PASS+1))
 else
   echo "FALHA: --version output='$output'"

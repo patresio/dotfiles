@@ -1,28 +1,8 @@
-# ZSH Dev Environment
+# patrese dotfiles
+
+> **Status: v0.9.0 release candidate** — architecture complete, awaiting validation on Fedora/CachyOS clean machine.
 
 Multiplatform dotfiles system for terminal development. Declarative profiles, automated installation, comprehensive testing.
-
-## Status
-
-- **Version**: 0.1.0
-- **Test suites**: 45 (314+ tests, all passing)
-- **Profiles**: desktop, server, wsl, minimal
-- **Components**: 14
-- **Platforms**: Arch (validated), Fedora/Debian/openSUSE (simulated)
-
-## What This Does
-
-Configures a complete terminal development environment with:
-
-- **Zsh** with zinit plugin manager, completions, and syntax highlighting
-- **Starship** prompt with git, language, and container info
-- **FZF** fuzzy finder for files, history, and directories
-- **Tmux** with vim-style navigation, TPM plugins, and session management
-- **Neovim** with LazyVim framework (desktop/wsl profiles)
-- **Git** workflow helpers with AI-powered commit messages
-- **Docker** helper functions with FZF selection
-- **AI** functions via 9Router API (ask, explain, review)
-- **Version management** via mise with asdf fallback
 
 ## Quick Start
 
