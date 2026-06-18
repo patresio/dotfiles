@@ -421,6 +421,98 @@ else
 fi
 
 # ==============================================================================
+# 8. gct safety — no tr alias, NUL-safe, no rg injection
+# ==============================================================================
+echo ""
+echo "=== 8. gct safety ==="
+
+GIT_FILE="$REPO_DIR/zsh_functions_git.zsh"
+gct_fn=$(awk '/^gct\(\)/,/^}/' "$GIT_FILE")
+
+# gct must NOT use tr command (aliased to eza in some sessions)
+# Exclude comments (lines starting with #)
+if echo "$gct_fn" | grep -v '^\s*#' | grep -qP '^\s+.*\btr\b'; then
+  fail "gct() uses tr command"
+else
+  ok "gct() no tr command"
+fi
+
+# gct must use Zsh (@0) expansion for NUL-separated paths
+if echo "$gct_fn" | grep -q '${(@0)'; then
+  ok "gct() uses Zsh (@0) expansion"
+else
+  fail "gct() missing (@0) expansion"
+fi
+
+# gct must declare staged_files as array
+if echo "$gct_fn" | grep -q 'local -a staged_files'; then
+  ok "gct() declares staged_files as array"
+else
+  fail "gct() staged_files not an array"
+fi
+
+# gct must not pass \0 or \n as literal strings
+if echo "$gct_fn" | grep -qP "['\"]\\\\0['\"]|['\"]\\\\n['\"]"; then
+  fail "gct() passes literal \\0 or \\n"
+else
+  ok "gct() no literal \\0/\\n"
+fi
+
+# gct must not use while read <<< (NUL injection risk)
+if echo "$gct_fn" | grep -q 'while IFS= read.*<<<'; then
+  fail "gct() uses while read <<< (NUL risk)"
+else
+  ok "gct() no while read <<<"
+fi
+
+# _gct_ai_commit must not use tr command
+gct_ai_fn=$(awk '/^_gct_ai_commit\(\)/,/^}/' "$GIT_FILE")
+if echo "$gct_ai_fn" | grep -qP '^\s+.*\btr\b'; then
+  fail "_gct_ai_commit() uses tr"
+else
+  ok "_gct_ai_commit() no tr"
+fi
+
+# _gct_ai_commit_suggest must not use tr command
+gct_suggest_fn=$(awk '/^_gct_ai_commit_suggest\(\)/,/^}/' "$GIT_FILE")
+if echo "$gct_suggest_fn" | grep -qP '^\s+.*\btr\b'; then
+  fail "_gct_ai_commit_suggest() uses tr"
+else
+  ok "_gct_ai_commit_suggest() no tr"
+fi
+
+# _gct_interact_with_suggestion must handle Enter (empty string)
+interact_fn=$(awk '/^_gct_interact_with_suggestion\(\)/,/^}/' "$GIT_FILE")
+if echo "$interact_fn" | grep -q '""'; then
+  ok "_gct_interact handles empty input (Enter)"
+else
+  fail "_gct_interact missing empty input handling"
+fi
+
+# gct must not run git add (only mention it in user-facing text)
+# Exclude comments and echo/printf strings
+if echo "$gct_fn" | grep -v '^\s*#' | grep -v 'echo\|printf\|print ' | grep -qP '^\s+.*\bgit add\b'; then
+  fail "gct() runs git add"
+else
+  ok "gct() no git add execution"
+fi
+
+# gct must not run git push
+# Exclude comments and echo/printf strings
+if echo "$gct_fn" | grep -v '^\s*#' | grep -v 'echo\|printf\|print ' | grep -qP '^\s+.*\bgit push\b'; then
+  fail "gct() runs git push"
+else
+  ok "gct() no git push execution"
+fi
+
+# gct must not use eval
+if echo "$gct_fn" | grep -q 'eval'; then
+  fail "gct() uses eval"
+else
+  ok "gct() no eval"
+fi
+
+# ==============================================================================
 # Result
 # ==============================================================================
 echo ""

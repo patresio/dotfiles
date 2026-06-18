@@ -212,7 +212,7 @@ _ai_9router_request() {
       fi
     fi
 
-    # 3) SSE puro — corpo contém linhas "data:" com chunks de delta
+    # 3) SSE puro — corpo contém linhas "data:" com chunks de delta ou message
     if command grep -q '^data:[[:space:]]' "$tmp_body" 2>/dev/null; then
       local content="" line json chunk
       while IFS= read -r line; do
@@ -221,7 +221,7 @@ _ai_9router_request() {
         [[ "$json" == "[DONE]" || -z "$json" ]] && continue
         chunk=$(print -r -- "$json" | command jq -r '
           if (.choices | type) == "array" and (.choices | length) > 0
-          then .choices[0].delta.content // empty
+          then (.choices[0].delta.content // .choices[0].message.content // empty)
           else empty
           end' 2>/dev/null) || continue
         [[ -n "$chunk" ]] && content+="$chunk"
@@ -368,16 +368,16 @@ _gct_validate_message() {
   local msg="${1:-}"
   [[ -z "$msg" ]] && return 1
 
+  # Count non-empty lines (wc -l returns 0 without trailing newline)
   local line_count
-  line_count=$(printf '%s' "$msg" | wc -l)
+  line_count=$(printf '%s\n' "$msg" | command grep -c '.' 2>/dev/null || echo 0)
   [[ "$line_count" -ne 1 ]] && return 1
 
   [[ ${#msg} -gt 72 ]] && return 1
 
   [[ "$msg" =~ '```' ]] && return 1
-  [[ "$msg" =~ ^[[:space:]]*\*{1,2} ]] && return 1
-
-  [[ "$msg" =~ \.$ ]] && return 1
+  [[ "$msg" =~ "^[[:space:]]*\\*{1,2}" ]] && return 1
+  [[ "$msg" =~ "\\."$ ]] && return 1
 
   local valid_types="${_GCT_VALID_TYPES}"
   if [[ ! "$msg" =~ ^($valid_types)(\(.+\))?\:\ .+ ]]; then

@@ -237,8 +237,8 @@ echo "=== 12. Validação Conventional Commit ==="
 
 grep -q '_gct_validate_message' "$AI_FILE" && ok "_gct_validate_message definida" || fail "Ausente"
 grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -q '72' && ok "Limite 72 chars" || fail "Limite 72 ausente"
-grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -q 'wc -l' && ok "Valida 1 linha" || fail "Validação 1 linha ausente"
-grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -qF '\.$' && ok "Sem ponto final" || fail "Validação ponto final ausente"
+grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -q 'grep -c' && ok "Valida 1 linha" || fail "Validação 1 linha ausente"
+grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -qF '\\."$' && ok "Sem ponto final" || fail "Validação ponto final ausente"
 grep -A 25 '_gct_validate_message' "$AI_FILE" | grep -q 'markdown\|```' && ok "Sem markdown" || fail "Validação markdown ausente"
 
 # ==============================================================================

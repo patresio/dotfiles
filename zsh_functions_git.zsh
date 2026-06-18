@@ -95,16 +95,12 @@ gct() {
     return 1
   fi
 
-  local staged_files
-  staged_files=$(git diff --cached --name-only -z | tr '\0' '\n')
+  # NUL-separated paths — Zsh (@0) expansion, no tr alias risk
+  local -a staged_files
+  staged_files=("${(@0)$(git diff --cached --name-only -z)}")
 
   # Detectar arquivos sensíveis
-  local file_array=()
-  while IFS= read -r f; do
-    [[ -n "$f" ]] && file_array+=("$f")
-  done <<< "$staged_files"
-
-  if _ai_is_sensitive "${file_array[@]}"; then
+  if _ai_is_sensitive "${staged_files[@]}"; then
     echo "⚠️  Arquivos sensíveis detectados no staged. Commit manual recomendado."
     echo "Fluxo manual:"
     _gct_manual_commit
@@ -219,7 +215,7 @@ _gct_interact_with_suggestion() {
     read -r action
 
     case "$action" in
-      ""|"\n")
+      ""|"\n"|"\r")
         # Aceitar
         git commit -m "$msg"
         return 0
