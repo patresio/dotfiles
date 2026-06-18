@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dotfiles Cheatsheet</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span>~</span>/dotfiles Cheatsheet</h1>
+    <div class="controls">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="search" placeholder="Search commands... ( / )" autofocus>
+      </div>
+      <select id="cat-filter"><option value="">All Categories</option></select>
+      <select id="profile-filter">
+        <option value="">All Profiles</option>
+        <option value="desktop">desktop</option>
+        <option value="server">server</option>
+        <option value="wsl">wsl</option>
+        <option value="minimal">minimal</option>
+      </select>
+      <select id="risk-filter">
+        <option value="">All Risk Levels</option>
+        <option value="safe">Safe</option>
+        <option value="review">Review</option>
+        <option value="destructive">Destructive</option>
+      </select>
+      <button id="theme-toggle" title="Toggle light/dark mode">Theme</button>
+    </div>
+  </header>
+  <div class="stats" id="stats">Loading...</div>
+  <div class="grid" id="grid"></div>
+  <footer>Offline cheatsheet. No network calls. No data collection.</footer>
+</div>
+<script>
+// Populate category filter from data.json
+fetch('data.json').then(r=>r.json()).then(data=>{
+  const cats=[...new Set(data.map(d=>d.category))].sort();
+  const sel=document.getElementById('cat-filter');
+  cats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o)});
+});
+</script>
+<script src="app.js"></script>
+</body>
+</html>
