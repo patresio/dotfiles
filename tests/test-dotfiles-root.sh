@@ -137,6 +137,7 @@ FAKE_REPO="$TMP_HOME/my-dotfiles"
 mkdir -p "$FAKE_REPO"
 cp "$REPO_DIR/shell/zsh/zshenv.zsh" "$FAKE_REPO/"
 cp "$REPO_DIR/shell/zsh/zshrc.zsh" "$FAKE_REPO/"
+cp "$REPO_DIR/VERSION" "$FAKE_REPO/"
 
 # Create symlink
 ln -sf "$FAKE_REPO/zshenv.zsh" "$TMP_HOME/.zshenv"
@@ -187,6 +188,7 @@ SPACE_DIR="$TMP_HOME/my dotfiles"
 mkdir -p "$SPACE_DIR"
 cp "$REPO_DIR/shell/zsh/zshenv.zsh" "$SPACE_DIR/"
 cp "$REPO_DIR/shell/zsh/zshrc.zsh" "$SPACE_DIR/"
+cp "$REPO_DIR/VERSION" "$SPACE_DIR/"
 
 # Create a dedicated tmpdir for this test to avoid quoting issues
 SPACE_HOME=$(mktemp -d)

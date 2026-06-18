@@ -18,8 +18,16 @@ if [[ -z "${DOTFILES_ROOT:-}" ]]; then
       _target="$HOME/$_target"
     fi
     # Normalizar: cd + pwd -P resolve symlinks encadeados
-    DOTFILES_ROOT="$(cd "${_target:h}" 2>/dev/null && pwd -P)" || true
-    unset _target
+    local _dir
+    _dir="$(cd "${_target:h}" 2>/dev/null && pwd -P)" || true
+    # Subir até encontrar VERSION (raiz do repo)
+    while [[ "$_dir" != "/" && ! -f "$_dir/VERSION" ]]; do
+      _dir="${_dir:h}"
+    done
+    if [[ -f "$_dir/VERSION" ]]; then
+      DOTFILES_ROOT="$_dir"
+    fi
+    unset _target _dir
   fi
   # Fallback: caminho físico do script atual (${0:A} resolve symlinks em Zsh)
   if [[ -z "${DOTFILES_ROOT:-}" ]]; then
