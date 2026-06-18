@@ -11,8 +11,8 @@
 ## Quick Start
 
 ```bash
-git clone git@github.com:patresio/minhas_configs_zsh.git
-cd minhas_configs_zsh
+git clone git@github.com:patresio/dotfiles.git
+cd dotfiles
 ./install.sh --profile desktop --dry-run
 ./install.sh --profile desktop
 ```
@@ -143,7 +143,7 @@ Running the installer again is safe (idempotent):
 ## Updating
 
 ```bash
-cd minhas_configs_zsh
+cd dotfiles
 git pull
 ./install.sh --profile <your-profile> --dry-run
 ./install.sh --profile <your-profile>

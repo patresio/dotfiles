@@ -3,7 +3,7 @@
 ## Standard Update Flow
 
 ```bash
-cd minhas_configs_zsh
+cd dotfiles
 git pull
 ./install.sh --profile <your-profile> --dry-run
 ./install.sh --profile <your-profile>

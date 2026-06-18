@@ -27,8 +27,8 @@ Configures a complete terminal development environment with:
 ## Quick Start
 
 ```bash
-git clone git@github.com:patresio/minhas_configs_zsh.git
-cd minhas_configs_zsh
+git clone git@github.com:patresio/dotfiles.git
+cd dotfiles
 ./install.sh --profile desktop --dry-run
 ./install.sh --profile desktop
 ```

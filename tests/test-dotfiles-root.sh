@@ -103,6 +103,56 @@ else
 fi
 
 # ==============================================================================
+# 4b. Nome antigo ausente em documentação ativa
+# ==============================================================================
+echo ""
+echo "=== 4b. Rename check ==="
+
+# README.md must use new name
+if grep -q 'patresio/dotfiles' "$REPO_DIR/README.md" 2>/dev/null; then
+  ok "README.md usa patresio/dotfiles"
+else
+  fail "README.md não usa patresio/dotfiles"
+fi
+
+# README.md must NOT contain old clone URL
+if grep -q 'patresio/minhas_configs_zsh' "$REPO_DIR/README.md" 2>/dev/null; then
+  fail "README.md still contains old URL"
+else
+  ok "README.md sem URL antiga"
+fi
+
+# docs must use new name in clone examples
+old_url_count=$(grep -rl 'patresio/minhas_configs_zsh' "$REPO_DIR/docs/" 2>/dev/null | wc -l || true)
+if [[ "$old_url_count" -gt 0 ]]; then
+  fail "docs/ still contain old URL ($old_url_count files)"
+else
+  ok "docs/ sem URL antiga"
+fi
+
+# banner uses new name
+if grep -q 'patrese dotfiles' "$REPO_DIR/bootstrap/ui.sh" 2>/dev/null; then
+  ok "Banner usa 'patrese dotfiles'"
+else
+  fail "Banner não usa 'patrese dotfiles'"
+fi
+
+# cheatsheet data.json must NOT contain old name
+if grep -q 'minhas_configs_zsh' "$REPO_DIR/docs/cheatsheet/data.json" 2>/dev/null; then
+  fail "data.json still contains old name"
+else
+  ok "data.json sem nome antigo"
+fi
+
+# No executable code references old name (broader check)
+exec_old=$(grep -rl --include='*.sh' --include='*.zsh' --include='*.md' --include='*.json' --include='*.toml' --include='*.conf' --include='*.html' --include='*.js' --include='*.css' 'minhas_configs_zsh' "$REPO_DIR/shell/" "$REPO_DIR/install.sh" "$REPO_DIR/bootstrap/" 2>/dev/null | wc -l || true)
+if [[ "$exec_old" -gt 0 ]]; then
+  fail "Executable code still contains old name ($exec_old files)"
+else
+  ok "Código executável sem nome antigo"
+fi
+
+# ==============================================================================
 # 5. Loaders usam $DOTFILES_ROOT
 # ==============================================================================
 echo ""
