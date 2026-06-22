@@ -18,9 +18,7 @@ unfocused-split-opacity = 0.88
 
 # Abas no Linux
 window-show-tab-bar = never
-gtk-titlebar-style = tabs
-gtk-tabs-location = top
-gtk-wide-tabs = false
+gtk-titlebar-style = native
 
 # Mouse e clipboard
 copy-on-select = clipboard
