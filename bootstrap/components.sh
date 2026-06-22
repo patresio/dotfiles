@@ -22,6 +22,7 @@ declare -gA COMPONENT_STEPS=(
   [direnv]=""
   [ai]="install_ai_clis"
   [nvim]="sync_neovim_plugins"
+  [alacritty]="install_alacritty"
   [ghostty]=""
   [lazygit]=""
   [scripts]=""

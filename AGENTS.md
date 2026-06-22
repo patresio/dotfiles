@@ -1,35 +1,133 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-This repository is a modular Zsh setup plus terminal tooling. Core entry points are `zshenv.zsh`, `zshrc.zsh`, `zsh_aliases.zsh`, and `zsh_functions.zsh`. Shared behavior lives in `zsh_aliases_common.zsh` and `zsh_functions_common.zsh`; distro-specific overrides live in files such as `zsh_aliases_arch.zsh` or `zsh_functions_pkg_debian.zsh`. Terminal app configs live at the root (`starship.toml`, `alacritty.toml`, `.tmux.conf`). User-facing docs are `README.md`, `CHEATSHEET.md`, and `COMPATIBILIDADE_DISTROS.md`.
+This is a modular dotfiles repo with a component/profile installer, not a flat dotfiles dump. Source files live under `shell/zsh/`, not at the repo root. The installer symlinks them to `$HOME`.
+
+**Real directory layout:**
+```
+shell/zsh/              Zsh source (aliases, functions, loaders, config)
+shell/zsh/loaders/      Dynamic loader scripts (aliases.zsh, functions.zsh, platform.zsh)
+shell/zsh/aliases/      Common + platform-specific alias files
+shell/zsh/functions/    Common + domain-specific function files (git, docker, ai, extra)
+shell/zsh/functions/packages/   Per-distro package manager wrappers
+terminal/               Tmux, FZF, Starship, Alacritty configs
+editors/nvim/           LazyVim config (symlinked to ~/.config/nvim)
+manifests/              Declarative installer data (profiles, components, packages, links)
+bootstrap/              Installer modules (detect, cli, profiles, components, packages, plan, ui)
+tests/                  46 test suites (bash-based, no framework)
+```
+
+**Key distinction:** Files like `starship.toml` and `.tmux.conf` are NOT at the repo root. They are at `terminal/starship/starship.toml` and `terminal/tmux/tmux.conf`. The symlinks in `manifests/links.conf` map them to `$HOME`. Alacritty has platform-specific configs: `terminal/alacritty/alacritty.toml` (Linux native) and `terminal/alacritty/alacritty-wsl.toml` (WSL with `wsl.exe`).
 
 ## Build, Test, and Development Commands
-Use the installer for a full bootstrap:
 
 ```bash
-./install.sh --yes
-./install.sh --dry --yes
+./install.sh --dry --yes            # Preview install (safe, no changes)
+./install.sh --yes                  # Full install
+./install.sh --yes --skip-packages  # Skip package installation
+./install.sh --yes --skip-cargo     # Skip cargo bootstrap
+./install.sh --profile desktop --dry-run  # Profile-specific dry run
 ```
 
-`--dry` previews package installs, symlinks, and backups without changing the system. For day-to-day iteration, reload shell code with `zshreload`; use `exec zsh` after changing environment variables or `PATH`. Rebuild compiled Zsh files with `zcompile_configs` when you need to refresh `.zwc` artifacts manually.
+**Reload after changes:**
+- Aliases/functions changed → `zshreload`
+- PATH, env vars, secrets changed → `exec zsh`
+- Tmux config → `Prefix + r` or `tmux source-file .tmux.conf`
+
+**Validation (run in this order):**
+```bash
+bash tests/run-tests.sh                                                    # All 46 test suites
+zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh shell/zsh/aliases/common.zsh shell/zsh/functions/common.zsh  # Syntax check changed files
+./install.sh --dry --yes                                                    # Installer dry run
+```
+
+**Neovim validation:**
+```bash
+nvim --headless '+Lazy! sync' '+qa'
+nvim --headless '+checkhealth' '+qa'
+stylua editors/nvim/lua
+```
+
+## Architecture: How It Fits Together
+
+### Installer (`install.sh`)
+1. Sources 7 bootstrap modules from `bootstrap/`
+2. Detects distro/package-manager via `/etc/os-release`
+3. Reads `manifests/profiles.conf` → resolves components from `manifests/components.conf`
+4. Resolves per-platform packages from `manifests/packages.conf`
+5. Generates and executes an installation plan
+6. Creates symlinks defined in `manifests/links.conf` (29 entries)
+7. Bootstraps Zinit, TPM, cargo, mise, and optional AI CLIs
+8. Compiles Zsh files to `.zwc` for startup performance
+
+### Zsh Loading Order (`zshrc.zsh`)
+The loading order matters — plugins must load before functions that depend on them:
+1. Zinit plugin manager
+2. FZF (before functions/aliases that reference fzf widgets)
+3. Zoxide
+4. Platform detection (`~/.zsh_functions_platform`)
+5. Aliases (`~/.zsh_aliases`)
+6. Functions (`~/.zsh_functions`, `_git`, `_docker`, `_extra`, `_ai`, `_ai_9router`)
+7. Starship prompt
+8. Fast-syntax-highlighting (must be last — hooks edit widgets)
+
+### Platform/Distro System
+- `shell/zsh/loaders/platform.zsh` detects distro, sets `DOTFILES_DISTRO_PROFILE` (arch|debian|fedora|suse|generic)
+- Loaders in `shell/zsh/loaders/aliases.zsh` and `functions.zsh` auto-source common + distro-specific files
+- Package wrappers live in `shell/zsh/functions/packages/{arch,debian,fedora,suse,common}.zsh`
+- Helper functions: `df_has()`, `df_is_wsl()`, `df_sudo()`, `df_cmd_fd()`, `df_cmd_bat()`
+
+### Profiles
+| Profile | Components |
+|---------|-----------|
+| desktop | zsh, git, starship, fzf, tmux, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts |
+| server | zsh, git, starship, fzf, tmux, mise, zoxide, scripts |
+| wsl | zsh, git, starship, fzf, tmux, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras |
+| minimal | zsh, git |
 
 ## Coding Style & Naming Conventions
-Shell files use compact Bash/Zsh style with lowercase snake-case function names such as `pkg_install` and short aliases such as `gct`. Keep new modules in the existing `zsh_aliases_*` / `zsh_functions_*` naming scheme. Match current formatting: short functions, 2-space indentation inside blocks, and brief comments only where behavior is not obvious. Prefer portable shell patterns and guard optional commands with `command -v` checks.
+- Shell files use compact Bash/Zsh style with lowercase snake-case function names (e.g., `pkg_install`)
+- Short aliases: `gct`, `gs`, `gnewb`, `dstartch`
+- 2-space indentation inside blocks; brief comments only where behavior is non-obvious
+- New modules: add to `shell/zsh/aliases/` or `shell/zsh/functions/` following the `common.zsh` / `platform/` split
+- Guard optional commands with `command -v` checks
+- Prefer portable shell patterns; avoid bashisms in zsh files unless intentional
 
 ## Testing Guidelines
-Validate changes with automated tests and syntax checks:
-
-```bash
-bash tests/run-tests.sh
-zsh -n zshrc.zsh zshenv.zsh zsh_functions*.zsh zsh_aliases*.zsh
-./install.sh --dry --yes
-zshreload
-```
-
-If you touch distro-specific loaders, test the fallback path and the targeted profile. When adding dynamic `source` logic, keep ShellCheck suppressions narrow and justified.
+- Tests are bash scripts in `tests/` — no framework, just `set -euo pipefail`
+- Run all: `bash tests/run-tests.sh`
+- Run one: `bash tests/test-zsh-syntax.sh`
+- Tests validate: syntax, no tracked secrets, no exports in zshrc, bootstrap audit, installer behavior
+- The bootstrap audit (`test-bootstrap-audit.sh`) runs 204 checks across 15 sections
+- If you touch distro-specific loaders, test the fallback path and the targeted profile
 
 ## Commit & Pull Request Guidelines
-Recent history follows conventional prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, and `chore:`. Keep commit subjects short, imperative, and scoped to one change. For pull requests, include: what changed, why it changed, how you verified it, and any distro-specific impact. Add screenshots only for visual config changes such as prompt, Alacritty, or tmux appearance.
+- Conventional prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `chore:`
+- Commit subjects: short, imperative, scoped to one change
+- PRs include: what changed, why, how verified, distro-specific impact
+- Screenshots only for visual config changes (prompt, Alacritty, tmux)
 
 ## Configuration & Safety Notes
-Do not commit machine-local secrets; use `zshenv.local.example` as the template for local overrides. Avoid editing generated `.zwc` files directly; update the matching `.zsh` source and recompile.
+- **Secrets:** Never commit API keys. Use `zshenv.local.example` as template → `~/.zshenv.local`
+- **Compiled files:** Never edit `.zwc` files. Edit the `.zsh` source, then recompile with `zcompile_configs`
+- **DOTFILES_ROOT:** Resolved by walking up from `~/.zshenv` symlink to `VERSION` marker. Works regardless of clone location.
+- **Idempotent installer:** Safe to re-run. Symlinks skip if already correct; backups created only when overwriting.
+- **Root guard:** Installer refuses to run as root unless `DOTFILES_ALLOW_ROOT=1` is set.
+
+## Quick Reference
+| Task | Command |
+|------|---------|
+| Syntax check all Zsh | `zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh` |
+| Syntax check one file | `zsh -n <file>` |
+| Full test suite | `bash tests/run-tests.sh` |
+| Dry run | `./install.sh --dry --yes` |
+| Reload aliases | `zshreload` |
+| Reload env | `exec zsh` |
+| Recompile .zwc | `zcompile_configs` |
+| Validate installer | `./install.sh --profile desktop --dry-run` |
+
+## Existing Instruction Files
+- `CLAUDE.md` — detailed architecture for Claude Code sessions (Neovim layout, installation flow, secrets)
+- `README.md` — user-facing docs, profiles, quick-start
+- `CHEATSHEET.md` — command reference (106 commands)
+- `COMPATIBILIDADE_DISTROS.md` — per-distro compatibility matrix

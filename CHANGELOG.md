@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Alacritty cross-platform support: separate configs for Linux native and WSL (`terminal/alacritty/`)
+- Alacritty added as declarative component in `components.conf` and `profiles.conf`
+
+### Changed
+- Alacritty symlink moved from hardcoded in `install.sh` to platform-aware `install_alacritty` function
+- Alacritty config moved from repo root to `terminal/alacritty/`
+
+### Removed
+- Hardcoded `alacritty.toml` from repo root (replaced by `terminal/alacritty/alacritty.toml` + `alacritty-wsl.toml`)
+
 ## [0.9.0] - 2026-06-18
 
 ### Added

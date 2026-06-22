@@ -599,12 +599,6 @@ load_links_conf() {
 
 load_links_conf
 
-if [[ "$HAS_GUI" == true ]]; then
-  LINKS+=("alacritty.toml:$HOME_DIR/.config/alacritty/alacritty.toml")
-else
-  log_info "Ambiente sem GUI detectado; Alacritty será ignorado."
-fi
-
 files_to_copy=(
   "zshenv.local.example:$HOME_DIR/.zshenv.local.example"
 )
@@ -701,6 +695,31 @@ sync_neovim_plugins() {
 
   log_info "Sincronizando plugins do Neovim (Lazy.nvim)..."
   run_cmd "nvim --headless '+Lazy! sync' '+qa'" || log_warn "Lazy sync falhou; abra o Neovim para concluir manualmente."
+}
+
+install_alacritty() {
+  if [[ "$HAS_GUI" == false ]]; then
+    log_info "Ambiente sem GUI detectado; Alacritty será ignorado."
+    return
+  fi
+
+  local alacritty_dest="$HOME_DIR/.config/alacritty/alacritty.toml"
+  local alacritty_src
+
+  if [[ "$IS_WSL" == true ]]; then
+    alacritty_src="$DOTFILES_ROOT/terminal/alacritty/alacritty-wsl.toml"
+    log_info "Alacritty WSL: usando config com wsl.exe"
+  else
+    alacritty_src="$DOTFILES_ROOT/terminal/alacritty/alacritty.toml"
+    log_info "Alacritty Linux: usando config nativo"
+  fi
+
+  if [[ ! -f "$alacritty_src" ]]; then
+    log_warn "Alacritty config não encontrado: $alacritty_src"
+    return
+  fi
+
+  link_with_backup "$alacritty_src" "$alacritty_dest"
 }
 
 warn_docker_group() {

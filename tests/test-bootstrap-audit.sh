@@ -325,6 +325,7 @@ declare -A COMPONENT_STEPS=(
   [direnv]=""
   [ai]="install_ai_clis"
   [nvim]="sync_neovim_plugins"
+  [alacritty]="install_alacritty"
   [ghostty]=""
   [lazygit]=""
   [scripts]=""
@@ -522,14 +523,14 @@ assert "links.conf não está vazio" "$([ -s "$REPO_DIR/manifests/links.conf" ] 
 echo ""
 echo "=== 12: Consistência de contagens ==="
 
-# 12.1: components.conf tem 14 componentes declarados
+# 12.1: components.conf tem 15 componentes declarados
 comp_declared=0
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ -z "${line// /}" ]] && continue
   comp_declared=$((comp_declared + 1))
 done < "$REPO_DIR/manifests/components.conf"
-assert "components.conf tem 14 componentes" "$([ "$comp_declared" -eq 14 ] && echo true || echo false)"
+assert "components.conf tem 15 componentes" "$([ "$comp_declared" -eq 15 ] && echo true || echo false)"
 
 # 12.2: profiles.conf tem 4 perfis
 prof_declared=0
