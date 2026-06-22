@@ -17,6 +17,7 @@ background-blur = true
 unfocused-split-opacity = 0.88
 
 # Abas no Linux
+window-show-tab-bar = never
 gtk-titlebar-style = tabs
 gtk-tabs-location = top
 gtk-wide-tabs = false
@@ -78,4 +79,4 @@ keybind = ctrl+g>r=reload_config
 # Tema e fonte por último
 font-family = CaskaydiaCove Nerd Font
 font-size = 12
-theme = Ayu
+theme = Catppuccin Mocha
