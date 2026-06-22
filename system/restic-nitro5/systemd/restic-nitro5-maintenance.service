@@ -1,0 +1,15 @@
+[Unit]
+Description=Manutenção semanal do repositório Restic
+RequiresMountsFor=/backup
+Conflicts=restic-nitro5-backup.service
+
+[Service]
+Type=oneshot
+User=patrese
+Group=patrese
+UMask=0077
+ExecStart=/usr/local/sbin/restic-nitro5-maintenance
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=infinity

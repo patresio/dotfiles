@@ -16,3 +16,6 @@ backup/
 .zshenv.local
 .env
 *.env
+
+# Neovim
+editors/nvim/lazy-lock.json

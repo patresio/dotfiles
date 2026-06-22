@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+CONFIG="/home/patrese/.config/restic"
+ENV_FILE="$CONFIG/restic.env"
+EXCLUDES="$CONFIG/excludes.txt"
+
+[[ -r "$ENV_FILE" ]] || {
+    echo "ERRO: $ENV_FILE não encontrado."
+    exit 1
+}
+
+[[ -r "$EXCLUDES" ]] || {
+    echo "ERRO: $EXCLUDES não encontrado."
+    exit 1
+}
+
+mountpoint -q /data || {
+    echo "ERRO: /data não está montado."
+    exit 1
+}
+
+mountpoint -q /backup || {
+    echo "ERRO: /backup não está montado."
+    exit 1
+}
+
+set -a
+source "$ENV_FILE"
+set +a
+
+paths=(
+    /data/projetos
+    /data/second-brain
+    /data/pessoais
+    /data/privados
+    /home/patrese/.ssh
+)
+
+[[ -d /home/patrese/dotfiles ]] &&
+    paths+=(/home/patrese/dotfiles)
+
+echo "============================================================"
+echo "RESTIC — BACKUP NITRO 5"
+echo "Início: $(date --iso-8601=seconds)"
+echo "============================================================"
+
+echo
+echo "=== CRIANDO SNAPSHOT ==="
+
+/usr/bin/restic backup \
+    "${paths[@]}" \
+    --exclude-file="$EXCLUDES" \
+    --exclude-caches \
+    --tag nitro5 \
+    --tag backup-diario \
+    --verbose
+
+echo
+echo "=== APLICANDO RETENÇÃO ==="
+
+/usr/bin/restic forget \
+    --tag nitro5 \
+    --keep-last 1 \
+    --keep-daily 7 \
+    --keep-weekly 4 \
+    --keep-monthly 6 \
+    --group-by host,paths
+
+echo
+echo "=== SNAPSHOTS ==="
+/usr/bin/restic snapshots --tag nitro5
+
+echo
+echo "Fim: $(date --iso-8601=seconds)"

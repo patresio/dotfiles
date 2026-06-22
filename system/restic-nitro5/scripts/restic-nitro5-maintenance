@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+CONFIG="/home/patrese/.config/restic"
+ENV_FILE="$CONFIG/restic.env"
+
+[[ -r "$ENV_FILE" ]] || {
+    echo "ERRO: $ENV_FILE não encontrado."
+    exit 1
+}
+
+mountpoint -q /backup || {
+    echo "ERRO: /backup não está montado."
+    exit 1
+}
+
+set -a
+source "$ENV_FILE"
+set +a
+
+echo "============================================================"
+echo "RESTIC — MANUTENÇÃO"
+echo "Início: $(date --iso-8601=seconds)"
+echo "============================================================"
+
+echo
+echo "=== VERIFICAÇÃO ANTES DO PRUNE ==="
+/usr/bin/restic check
+
+echo
+echo "=== PRUNE ==="
+/usr/bin/restic prune
+
+echo
+echo "=== VERIFICAÇÃO APÓS O PRUNE ==="
+/usr/bin/restic check
+
+echo
+echo "=== ESPAÇO ==="
+/usr/bin/du -sh /backup/restic
+/usr/bin/df -h /backup
+
+echo
+echo "Fim: $(date --iso-8601=seconds)"

@@ -1,0 +1,11 @@
+[Unit]
+Description=Executa manutenção semanal do Restic
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+AccuracySec=10min
+Unit=restic-nitro5-maintenance.service
+
+[Install]
+WantedBy=timers.target

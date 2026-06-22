@@ -1,0 +1,11 @@
+[Unit]
+Description=Executa diariamente o backup Restic do Nitro 5
+
+[Timer]
+OnCalendar=*-*-* 20:00:00
+Persistent=true
+AccuracySec=5min
+Unit=restic-nitro5-backup.service
+
+[Install]
+WantedBy=timers.target

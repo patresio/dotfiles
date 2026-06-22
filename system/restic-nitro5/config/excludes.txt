@@ -1,0 +1,59 @@
+# ==========================================================
+# JavaScript / TypeScript — dependências e builds
+# ==========================================================
+**/node_modules/**
+**/.next/**
+**/.nuxt/**
+**/.angular/**
+**/.turbo/**
+**/dist/**
+**/build/**
+**/coverage/**
+**/*.tsbuildinfo
+
+# ==========================================================
+# Python — ambientes e caches
+# ==========================================================
+**/.venv/**
+**/venv/**
+**/__pycache__/**
+**/.pytest_cache/**
+**/.mypy_cache/**
+**/.ruff_cache/**
+**/.tox/**
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.egg-info/**
+
+# ==========================================================
+# Outras linguagens e ferramentas
+# ==========================================================
+**/target/**
+**/.gradle/**
+**/.cache/**
+**/*.zwc
+
+# ==========================================================
+# Arquivos do sistema
+# ==========================================================
+**/.DS_Store
+**/Thumbs.db
+
+# ==========================================================
+# Runtime do pipeline VOD
+# Código, Git, documentação e segredos continuam no backup
+# ==========================================================
+/data/privados/vod-system/data/**
+
+# ==========================================================
+# Downloads gerados pelo Script-DownloadMusicWithPython
+# ==========================================================
+/data/pessoais/Script-DownloadMusicWithPython/MusicsByPython_*/**
+
+# ==========================================================
+# Artefatos temporários do SSH
+# As chaves e configurações continuam incluídas
+# ==========================================================
+/home/patrese/.ssh/agent*
+/home/patrese/.ssh/*.sock
