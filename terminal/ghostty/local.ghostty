@@ -12,7 +12,7 @@ window-padding-y = 8
 window-padding-balance = true
 
 # Aparência
-background-opacity = 0.78
+background-opacity = 0.94
 background-blur = true
 unfocused-split-opacity = 0.88
 
@@ -77,4 +77,4 @@ keybind = ctrl+g>r=reload_config
 # Tema e fonte por último
 font-family = CaskaydiaCove Nerd Font
 font-size = 12
-theme = Catppuccin Mocha
+theme = cyberdream
