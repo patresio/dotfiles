@@ -549,24 +549,24 @@ else
 fi
 
 # ==============================================================================
-# 11. PALETA CYBERDREAM
+# 11. PALETA ADWAITA DARK
 # ==============================================================================
 echo ""
-echo "=== 11. Paleta Cyberdream ==="
+echo "=== 11. Paleta Adwaita Dark ==="
 
-for color in "#16181a" "#ffffff" "#7b8496" "#3c4048" "#5eff6c" "#5ef1ff" "#5ea1ff" "#bd5eff" "#f1ff5e"; do
-  if grep -qi "$color" "$TMUX_CONF"; then
-    ok "Cor Cyberdream $color presente"
+for color in "#1d1d20" "#ffffff" "#5e5c64" "#c0bfbc" "#241f31" "#57e389" "#51a1ff" "#4fd2fd" "#c061cb" "#f8e45c"; do
+  if grep -Fqi "$color" "$TMUX_CONF"; then
+    ok "Cor Adwaita Dark $color presente"
   else
-    fail "Cor Cyberdream $color ausente"
+    fail "Cor Adwaita Dark $color ausente"
   fi
 done
 
-for color in "#1e1e2e" "#cdd6f4" "#a6e3a1" "#89b4fa" "#585b70" "#45475a" "#cba6f7" "#f9e2af"; do
-  if grep -qi "$color" "$TMUX_CONF"; then
-    fail "Cor Catppuccin $color ainda presente"
+for color in "#16181a" "#7b8496" "#3c4048" "#5eff6c" "#5ef1ff" "#5ea1ff" "#bd5eff" "#f1ff5e" "#1e1e2e" "#cdd6f4" "#a6e3a1" "#89b4fa" "#585b70" "#45475a" "#cba6f7" "#f9e2af"; do
+  if grep -Fqi "$color" "$TMUX_CONF"; then
+    fail "Cor antiga $color ainda presente"
   else
-    ok "Cor Catppuccin $color ausente"
+    ok "Cor antiga $color ausente"
   fi
 done
 
