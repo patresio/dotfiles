@@ -4,10 +4,10 @@
 add_newline = true
 command_timeout = 2200
 scan_timeout = 80
-palette = "cyberdream"
+palette = "ayu_mirage"
 
 format = '''
-${custom.ssh_origin}[\[ ](bold grey)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold grey)
+${custom.ssh_origin}[\[ ](bold muted)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold muted)
 $os$shell$character'''
 
 [directory]
@@ -71,7 +71,7 @@ format = " | [[$output](fg:blue)]($style)"
 when = 'test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"'
 command = 'origin="${SSH_CONNECTION%% *}"; origin="${origin:-${SSH_CLIENT%% *}}"; printf " %s@%s ← %s" "${USER:-user}" "$(hostname -s 2>/dev/null || hostname)" "${origin:-ssh}"'
 style = "bold magenta"
-format = '[\[ ](bold grey)[$output](bold magenta)[ \]](bold grey) '
+format = '[\[ ](bold muted)[$output](bold magenta)[ \]](bold muted) '
 
 [kubernetes]
 disabled = false
@@ -83,7 +83,7 @@ detect_folders = ["k8s", "kubernetes", "helm"]
 
 [os]
 disabled = false
-style = "bold grey"
+style = "bold muted"
 format = "[$symbol]($style) "
 
 [os.symbols]
@@ -96,7 +96,7 @@ Unknown = "󰘥"
 
 [shell]
 disabled = false
-style = "bold grey"
+style = "bold muted"
 format = "[$indicator]($style) "
 bash_indicator = ""
 zsh_indicator = ""
@@ -112,13 +112,13 @@ vimcmd_symbol = '[❮](bold green) '
 vimcmd_visual_symbol = '[❮](bold yellow) '
 vimcmd_replace_symbol = '[❮](bold purple) '
 
-[palettes.cyberdream]
-grey = "#7b8496"
-cyan = "#5ef1ff"
-yellow = "#f1ff5e"
-orange = "#ffbd5e"
-green = "#5eff6c"
-blue = "#5ea1ff"
-purple = "#bd5eff"
-magenta = "#ff5ef1"
-red = "#ff6e5e"
+[palettes.ayu_mirage]
+muted = "#686868"
+red = "#f28779"
+green = "#87d96c"
+yellow = "#facc6e"
+orange = "#ffd173"
+blue = "#73d0ff"
+cyan = "#95e6cb"
+magenta = "#dabafa"
+purple = "#dfbfff"

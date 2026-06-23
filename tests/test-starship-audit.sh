@@ -150,16 +150,22 @@ for custom in docker_project ssh_origin; do
 done
 
 # Palette
-if grep -q 'palette = "cyberdream"' "$STARSHIP_TOML"; then
-  ok "Palette cyberdream referenciada"
+if grep -q 'palette = "ayu_mirage"' "$STARSHIP_TOML"; then
+  ok "Palette ayu_mirage referenciada"
 else
   fail "Palette não referenciada"
 fi
 
-if grep -q '\[palettes.cyberdream\]' "$STARSHIP_TOML"; then
-  ok "Palette cyberdream definida"
+if grep -q '\[palettes.ayu_mirage\]' "$STARSHIP_TOML"; then
+  ok "Palette ayu_mirage definida"
 else
-  fail "Palette cyberdream ausente"
+  fail "Palette ayu_mirage ausente"
+fi
+
+if grep -Fq '[palettes.cyberdream]' "$STARSHIP_TOML"; then
+  fail "Bloco Cyberdream antigo ainda presente"
+else
+  ok "Bloco Cyberdream antigo ausente"
 fi
 
 # No undefined module refs in format
@@ -347,31 +353,31 @@ else
 fi
 
 # ==============================================================================
-# 9. PALETA CYBERDREAM E SÍMBOLOS PROTEGIDOS
+# 9. PALETA AYU MIRAGE E SÍMBOLOS PROTEGIDOS
 # ==============================================================================
 echo ""
-echo "=== 9. Paleta Cyberdream e Símbolos ==="
+echo "=== 9. Paleta Ayu Mirage e Símbolos ==="
 
 for expected in \
-  'grey = "#7b8496"' \
-  'cyan = "#5ef1ff"' \
-  'yellow = "#f1ff5e"' \
-  'orange = "#ffbd5e"' \
-  'green = "#5eff6c"' \
-  'blue = "#5ea1ff"' \
-  'purple = "#bd5eff"' \
-  'magenta = "#ff5ef1"' \
-  'red = "#ff6e5e"'
+  'muted = "#686868"' \
+  'red = "#f28779"' \
+  'green = "#87d96c"' \
+  'yellow = "#facc6e"' \
+  'orange = "#ffd173"' \
+  'blue = "#73d0ff"' \
+  'cyan = "#95e6cb"' \
+  'magenta = "#dabafa"' \
+  'purple = "#dfbfff"'
 do
   if grep -Fqx "$expected" "$STARSHIP_TOML"; then
-    ok "Declaração Cyberdream presente: $expected"
+    ok "Declaração Ayu Mirage presente: $expected"
   else
-    fail "Declaração Cyberdream ausente: $expected"
+    fail "Declaração Ayu Mirage ausente: $expected"
   fi
 done
 
 for alias in \
-  bracket muted spark frost nova \
+  bracket grey spark frost nova \
   runtime_py runtime_bun runtime_node runtime_go runtime_rust \
   docker kube ssh lime ember iris text
 do
@@ -383,7 +389,7 @@ do
 done
 
 for alias in \
-  bracket spark frost nova \
+  bracket grey spark frost nova \
   runtime_py runtime_bun runtime_node runtime_go runtime_rust \
   lime ember iris
 do
