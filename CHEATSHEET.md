@@ -1,80 +1,81 @@
-# 🧠 CHEATSHEET COMPLETO — ZSH Dev Environment (Patrese Edition)
+# CHEATSHEET COMPLETO — ZSH Dev Environment (Patrese Edition)
 
-> **Filosofia**: terminal como cockpit. Ação fluida. Sem decorar nada.
-
----
-
-## 📑 Índice Rápido
-
-1. [🤖 IA (9Router)](#-ia-9router--assistente-de-terminal)
-2. [🐙 Git — Fluxo Completo](#-git--fluxo-de-trabalho-produtivo)
-3. [🐳 Docker / Compose](#-docker--compose)
-4. [🚀 Navegação e Produtividade](#-navegação-e-qualidade-de-vida)
-5. [🐍 Python & Django](#-python--django)
-6. [🧹 Sistema e Performance](#-sistema-e-performance)
-7. [📦 Pacotes (Multi-distro)](#-pacotes-multi-distro)
-8. [🔍 FZF — Busca Turbo](#-fzf--navegação-turbo)
-9. [🧭 WSL / Windows](#-windows--wsl)
-10. [🔑 SSH](#-ssh)
-11. [💻 Editor & Workspace](#-editor--workspace)
-12. [🛡️ Segurança](#-segurança)
-13. [🎮 Tmux](#-tmux--multiplexador)
-14. [🖥️ Alacritty](#-alacritty--terminal)
-15. [⚡ Variáveis de Ambiente](#-variáveis-de-ambiente)
-16. [🔄 Recarga de Configurações](#-recarga-de-configurações-guia-rápido)
+> **Filosofia**: terminal como cockpit. Acao fluida. Sem decorar nada.
 
 ---
 
-## 🤖 IA (9Router) — Assistente de Terminal
+## Indice Rapido
 
-> Backend: 9Router (API OpenAI-compatible). Modelo padrão: `combo-cheap` (mude com `export NINEROUTER_MODEL=seu_modelo`).
+1. [IA (9Router)](#-ia-9router--assistente-de-terminal)
+2. [Git — Fluxo Completo](#-git--fluxo-de-trabalho-produtivo)
+3. [Docker / Compose](#-docker--compose)
+4. [Navegacao e Produtividade](#-navegacao-e-qualidade-de-vida)
+5. [Python & Django](#-python--django)
+6. [Sistema e Performance](#-sistema-e-performance)
+7. [Pacotes (Multi-distro)](#-pacotes-multi-distro)
+8. [FZF — Busca Turbo](#-fzf--navegacao-turbo)
+9. [WSL / Windows](#-windows--wsl)
+10. [SSH](#-ssh)
+11. [Editor & Workspace](#-editor--workspace)
+12. [Seguranca](#-seguranca)
+13. [Tmux](#-tmux--multiplexador)
+14. [Neovim](#-neovim)
+15. [Ghostty](#ghostty--terminal-emulator)
+16. [Alacritty](#-alacritty--terminal)
+17. [Variaveis de Ambiente](#-variaveis-de-ambiente)
+18. [Recarga de Configuracoes](#-recarga-de-configuracoes-guia-rapido)
+
+---
+
+## IA (9Router) — Assistente de Terminal
+
+> Backend: 9Router (API OpenAI-compatible). Modelo padrao: `combo-cheap` (mude com `export NINEROUTER_MODEL=seu_modelo`).
 
 | Comando | O que faz | Exemplo |
 |---------|-----------|---------|
 | `ask "pergunta"` | Gera comando shell a partir de linguagem natural | `ask "listar arquivos por tamanho"` |
 | `explain "cmd"` | Explica o que um comando faz | `explain "tar -xzvf backup.tar.gz"` |
-| `review` | Revisa diff unstaged do repositório Git | `review` |
+| `review` | Revisa diff unstaged do repositorio Git | `review` |
 | `review --cached` | Revisa diff staged (preparado para commit) | `review --cached` |
+| `ai-health` | Valida configuracao da API 9Router | `ai-health` |
 
-**Fluxo do `ask`**: gera o comando → mostra → pergunta se quer executar → executa.
+**Fluxo do `ask`**: gera o comando -> mostra -> pergunta se quer executar -> executa.
 
 ---
 
-## 🐙 Git — Fluxo de Trabalho Produtivo
+## Git — Fluxo de Trabalho Produtivo
 
-### 🔥 Pipeline Principal (3 passos)
+### Pipeline Principal (3 passos)
 
 | Comando | Significado | O que faz |
 |---------|-------------|-----------|
-| `gnewb` | Git New Branch | Cria branch guiado: tipo semântico + slug + ID da tarefa (opcional) |
-| `gct` | Git Commit Typed | Commit semântico interativo com emoji, escopo e mensagem |
-| `gdone` | Git Done | Finaliza branch: push → merge na main → push → remove branch |
+| `gnewb` | Git New Branch | Cria branch guiado: tipo semantico + slug + ID da tarefa (opcional) |
+| `gct` | Git Commit Typed | Commit semantico com mensagem gerada por IA |
+| `gdone` | Git Done | Finaliza branch: push -> merge na main -> push -> remove branch |
 
-> **Fluxo completo**: `gnewb` → trabalha → `gct` → `gdone`
+> **Fluxo completo**: `gnewb` -> trabalha -> `gct` -> `gdone`
 
----
+### Navegacao de Branches
 
-### 🎯 Navegação de Branches
-
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `gcob` | Checkout de branch via **FZF** com preview do log (local + remoto) |
 | `gcbc <nome>` | Cria branch a partir do branch principal (atualizado com rebase) |
 | `gmain` | Vai para o branch principal (`main`/`master`) e faz pull --rebase |
-| `gdelb` | Deleta branches locais via **FZF** (multi-seleção) |
+| `gdelb` | Deleta branches locais via **FZF** (multi-selecao) |
 
-### 📜 Log e Histórico
+### Log e Historico
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `glgc` | Log gráfico cinematográfico (grafo + cores + autor + tempo relativo) |
+| `glgc` | Log grafico cinematografico (grafo + cores + autor + tempo relativo) |
 | `glogg` | Log compacto: `git log --all --graph --decorate --oneline` |
 | `gchc` | Checkout por commit (detached HEAD) via **FZF** com preview |
-| `gcheckm` | Pré-merge: mostra commits e diff do que seria mergeado |
+| `gcheckm` | Pre-merge: mostra commits e diff do que seria mergeado |
 
-### 🔧 Gerenciamento de Stash
+### Gerenciamento de Stash
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `gstf` | Gerencia stashes via **FZF** (pop, apply, drop, diff) |
 | `gst` | `git stash` |
@@ -83,7 +84,7 @@
 | `gsp` | `git stash pop` |
 | `gsa` | `git stash apply` |
 
-### ⚡ Aliases Git Rápidos
+### Aliases Git Rapidos
 
 | Alias | Comando | Uso |
 |-------|---------|-----|
@@ -94,48 +95,56 @@
 | `gpull` | `git pull` | Pull normal |
 | `gpullr` | `git pull --rebase` | Pull com rebase |
 | `gamend` | `git commit --amend --no-edit` | Amend sem editar msg |
-| `gamendm` | `git commit --amend` | Amend com edição |
-| `greset` | `git add . && git reset --hard` | Reset total (⚠️ destrutivo) |
-| `gget` | `git clone git@github.com:patresio/...` | Clone rápido dos seus repos |
+| `gamendm` | `git commit --amend` | Amend com edicao |
+| `gget` | `git clone git@github.com:patresio/...` | Clone rapido dos seus repos |
 
-### 🧹 Git Clean
+### Git Clean
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `gclni` | Dry-run: mostra o que seria removido |
-| `gclni -f` | Remove arquivos não rastreados (com confirmação) |
-| `gclni -fx` | Remove não rastreados + ignorados (confirmação extra) |
+| `gclni -f` | Remove arquivos nao rastreados (com confirmacao) |
+| `gclni -fx` | Remove nao rastreados + ignorados (confirmacao extra) |
 
-### 🛡️ Push Seguro
+### Push Seguro
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `gpsf` | Push com proteção do branch principal (pergunta antes) |
+| `gpsf` | Push com protecao do branch principal (pergunta antes) |
+
+### Operacoes Destrutivas Git
+
+| Comando | O que faz | Confirmacao |
+|---------|-----------|-------------|
+| `greset` | `git reset --hard` | Digitar RESET |
+| `gclni -f` | `git clean -f` | Digitar sim |
+| `gclni -fx` | `git clean -fx` | Digitar sim |
+| `gdelb` | Deletar branches | FZF multi-select |
 
 ---
 
-## 🐳 Docker / Compose
+## Docker / Compose
 
-### 🔁 Controle Interativo (FZF)
+### Controle Interativo (FZF)
 
-| Comando | Descrição | Preview |
+| Comando | Descricao | Preview |
 |---------|-----------|---------|
 | `dstartch` | Inicia containers parados via FZF (multi) | `docker inspect` |
 | `drmimg` | Remove imagens via FZF (multi) | `docker history` |
 | `dtopc` | Stats de containers selecionados via FZF | — |
 
-### 🔧 Operações Diretas
+### Operacoes Diretas
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `dexin <container>` | Entra no container (detecta bash ou sh automaticamente) |
 | `dexin <container> <cmd>` | Executa comando no container |
 | `dlf <container>` | Logs ao vivo (`docker logs -f`) |
 | `dport <container>` | Mostra portas mapeadas |
 | `dip <container>` | Mostra IP do container |
-| `dinspect <container>` | Inspeciona container (formatado com jq se disponível) |
+| `dinspect <container>` | Inspeciona container (formatado com jq se disponivel) |
 
-### 🐳 Compose
+### Compose
 
 | Alias | Comando |
 |-------|---------|
@@ -146,16 +155,16 @@
 | `dcbuild` | `docker compose build` |
 | `dcrestart` | `docker compose restart` |
 
-### 🧹 Limpeza Docker
+### Limpeza Docker
 
-| Comando | Ação | Perigo |
+| Comando | Acao | Perigo |
 |---------|------|--------|
-| `dprune` | `docker system prune -f` | ✅ Seguro |
-| `dprune-all` | `docker system prune -af` | ⚠️ Remove tudo não usado |
-| `dcleanall` | Remove **TUDO** (containers, redes, imagens, volumes) | ☠️ Kamikaze — confirmação explícita |
-| `drmalli` | Força remoção de TODOS os containers | ⚠️ Confirmação explícita |
+| `dprune` | `docker system prune -f` | Seguro |
+| `dprune-all` | `docker system prune -af` | Remove tudo nao usado |
+| `dcleanall` | Remove **TUDO** (containers, redes, imagens, volumes) | Kamikaze — confirmacao explicita |
+| `drmalli` | Forca remocao de TODOS os containers | Confirmacao explicita |
 
-### 📊 Aliases Docker Rápidos
+### Aliases Docker Rapidos
 
 | Alias | Comando |
 |-------|---------|
@@ -167,22 +176,30 @@
 | `drm` | `docker rm -i` |
 | `dusage` | `docker system df` |
 
+### Operacoes Destrutivas Docker
+
+| Comando | O que faz | Confirmacao |
+|---------|-----------|-------------|
+| `dcleanall` | Remove tudo Docker | Digitar sim |
+| `drmalli` | Forca remocao de todos containers | Digitar sim |
+| `drmimg` | Remove imagens Docker | FZF multi-select |
+
 ---
 
-## 🚀 Navegação e Qualidade de Vida
+## Navegacao e Qualidade de Vida
 
-### 📂 Navegação
+### Navegacao
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `..` | Sobe 1 nível |
-| `...` | Sobe 2 níveis |
-| `....` | Sobe 3 níveis |
-| `.....` | Sobe 4 níveis |
-| `--` | Volta ao diretório anterior (`cd -`) |
-| `auto_cd` | Digite o nome do diretório para entrar (sem `cd`) |
+| `..` | Sobe 1 nivel |
+| `...` | Sobe 2 niveis |
+| `....` | Sobe 3 niveis |
+| `.....` | Sobe 4 niveis |
+| `--` | Volta ao diretorio anterior (`cd -`) |
+| `auto_cd` | Digite o nome do diretorio para entrar (sem `cd`) |
 
-### 📋 Listagem (eza)
+### Listagem (eza)
 
 | Alias | Comando |
 |-------|---------|
@@ -194,69 +211,70 @@
 | `lt` | `eza --icons --tree -L 2` |
 | `tr` | Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist` |
 
-### 📦 Arquivos
+### Arquivos
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `cat` | Usa `bat` (syntax highlight, numerado, bonito) |
-| `mkcd <dir>` | Cria diretório e entra nele |
+| `mkcd <dir>` | Cria diretorio e entra nele |
 | `mkbak <arquivo>` | Cria backup com timestamp (`arquivo.20260414.bak`) |
-| `mkbak <dir>` | Cria tar.gz do diretório |
-| `dtouch <caminho/arq>` | Cria arquivo criando diretórios pai se necessário |
+| `mkbak <dir>` | Cria tar.gz do diretorio |
+| `dtouch <caminho/arq>` | Cria arquivo criando diretorios pai se necessario |
 | `extract <arq(s)>` | Extrai qualquer formato compactado (tar, gz, zip, rar, 7z, zst, etc) |
 
-### 🌐 Rede
+### Rede
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `meuip` | Mostra IP público (via ifconfig.me) |
+| `meuip` | Mostra IP publico (via ifconfig.me) |
 | `meuip-all` | Mostra JSON completo de info de IP |
-| `servehere [porta]` | Servidor HTTP local (padrão: 8000), mostra URL local + rede |
+| `servehere [porta]` | Servidor HTTP local (padrao: 8000), mostra URL local + rede |
 | `ports [tcp/udp]` | Mostra portas em uso (usa `ss` ou `netstat`) |
-| `fkill` | Mata processo via **FZF** (ordenado por CPU, multi-seleção) |
-| `memoryUsage <regex>` | Mostra uso de memória de um processo (em MB) |
+| `fkill` | Mata processo via **FZF** (ordenado por CPU, multi-selecao) |
+| `memoryUsage <regex>` | Mostra uso de memoria de um processo (em MB) |
 
 ---
 
-## 🐍 Python & Django
+## Python & Django
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `uvsh [venv]` | Ativa virtualenv (auto-detecta Linux/Windows) |
 | `cvenv` | Cria `.venv` no projeto |
-| `venv <path>` | Ativa venv específico |
+| `venv <path>` | Ativa venv especifico |
 | `manage` | `python $VIRTUAL_ENV/../manage.py` (atalho Django) |
 | `deletePythonCache` | Remove `__pycache__`, `.pytest_cache`, `.tox`, `.egg-info`, `build`, `dist` |
 
 ---
 
-## 🧹 Sistema e Performance
+## Sistema e Performance
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `cleanup` | Limpeza completa: cache pkg, órfãos/autoremove, tmp, logs, npm, pip, thumbnails |
+| `cleanup` | Limpeza completa: cache pkg, orfaos/autoremove, tmp, logs, npm, pip, thumbnails |
 | `sysupdate` | Atualiza TUDO: sistema (distro atual), Zinit plugins, Tmux plugins (TPM) |
 | `zshreload` | Recompila configs (.zwc) + recarrega zshenv + zshrc |
-| `zshbench` | Benchmark: mede tempo de startup do zsh (10 execuções) |
+| `zshbench` | Benchmark: mede tempo de startup do zsh (10 execucoes) |
 | `zcompile_configs` | Compila manualmente todos `.zsh` para `.zwc` |
 
-> **💡 Dica**: Para recarregar variáveis de ambiente novas, use `exec zsh` (substitui o shell).
-> `zshreload` é ideal para aliases/funções, mas `exec zsh` garante ambiente 100% limpo.
+> **Dica**: Para recarregar variaveis de ambiente novas, use `exec zsh` (substitui o shell).
+> `zshreload` e ideal para aliases/funcoes, mas `exec zsh` garante ambiente 100% limpo.
 
 ---
 
-## 📦 Pacotes (Multi-distro)
+## Pacotes (Multi-distro)
 
-| Alias | Comando | Descrição |
+| Alias | Comando | Descricao |
 |-------|---------|-----------|
 | `atualiza` | `pkg_update` | Atualiza sistema conforme distro |
 | `instala` | `pkg_install` | Instala pacote(s) conforme distro |
 | `remove` | `pkg_remove` | Remove pacote(s) conforme distro |
 | `busca` | `pkg_search` | Busca pacote conforme distro |
-| `info` | `pkg_info` | Info do pacote conforme distro |
-| `limpa-yay` / `limpa-pkg` | `pkg_cache_clean` | Limpa cache de pacotes conforme distro |
+| `info-pkg` | `pkg_info` | Info do pacote conforme distro |
+| `limpa-cache` | `pkg_cache_clean` | Limpa cache de pacotes conforme distro |
+| `limpa-yay` | `yay -Sc` | Limpa cache yay/pacman (Arch only) |
 
-Mapeamento atual dos wrappers:
+Mapeamento dos wrappers:
 - Arch/Manjaro/Endeavour: `yay` ou `pacman`
 - Ubuntu/Debian: `apt-get`
 - Fedora/RHEL-like: `dnf`
@@ -264,60 +282,60 @@ Mapeamento atual dos wrappers:
 
 ---
 
-## 🔍 FZF — Navegação Turbo
+## FZF — Navegacao Turbo
 
-| Atalho | Ação |
+| Atalho | Acao |
 |--------|------|
-| `Ctrl+T` | Buscar arquivos no diretório atual (preview com bat/eza) |
-| `Ctrl+R` | Buscar no histórico de comandos |
-| `Alt+C` | Navegar para diretórios via FZF |
+| `Ctrl+T` | Buscar arquivos no diretorio atual (preview com bat/eza) |
+| `Ctrl+R` | Buscar no historico de comandos |
+| `Alt+C` | Navegar para diretorios via FZF |
 
 ### Dentro do FZF
 
-| Tecla | Ação |
+| Tecla | Acao |
 |-------|------|
-| `Tab` | Selecionar múltiplos itens |
+| `Tab` | Selecionar multiplos itens |
 | `Ctrl+Space` | Toggle preview |
-| `Ctrl+U` | Preview meia página acima |
-| `Ctrl+D` | Preview meia página abaixo |
+| `Ctrl+U` | Preview meia pagina acima |
+| `Ctrl+D` | Preview meia pagina abaixo |
 | `Alt+S` | Abrir no VS Code (aborta fzf) |
 | `Alt+E` | Abrir no $EDITOR (aborta fzf) |
 | `Ctrl+Y` | Copiar para clipboard |
 
 ### FZF Config
 
-- **Busca padrão**: `fd --type f --hidden --follow` (ignora `.git`, `node_modules`, `target`)
-- **Preview**: `bat` para arquivos, `eza --tree` para diretórios (fallbacks: `sed`/`ls`)
-- **Cores**: adaptativas — truecolor quando disponível, 256 cores como fallback
+- **Busca padrao**: `fd --type f --hidden --follow` (ignora `.git`, `node_modules`, `target`)
+- **Preview**: `bat` para arquivos, `eza --tree` para diretorios (fallbacks: `sed`/`ls`)
+- **Cores**: adaptativas — truecolor quando disponivel, 256 cores como fallback
 
 ---
 
-## 🧭 Windows / WSL
+## Windows / WSL
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `explorer` | Abre Explorer na pasta atual |
 | `pbcopy` | Copia para clipboard do Windows |
-| `meuip` | Mostra IP público |
+| `meuip` | Mostra IP publico |
 | `meuip-all` | Mostra todas as infos de IP (JSON) |
 
-> ⚠️ `explorer` e `pbcopy` só funcionam no WSL.
-> `BROWSER='chrome.exe'` só é definido no WSL.
+> `explorer` e `pbcopy` so funcionam no WSL.
+> `BROWSER='chrome.exe'` so e definido no WSL.
 
 ---
 
-## 🔑 SSH
+## SSH
 
-| Alias | Descrição |
+| Alias | Descricao |
 |-------|-----------|
 | `agentssh` | Inicia ssh-agent |
 | `patresio` | Adiciona chave GitHub (patresio) |
-| `ssh-aws-connect` | Adiciona chave AWS |
 | `patrese` | Adiciona chave pessoal (patrese) |
+| `ssh-aws-connect` | Adiciona chave AWS |
 
 ---
 
-## 💻 Editor & Workspace
+## Editor & Workspace
 
 | Alias | Comando |
 |-------|---------|
@@ -328,154 +346,410 @@ Mapeamento atual dos wrappers:
 
 ---
 
-## 🛡️ Segurança
+## Seguranca
 
-| Alias | Comando | Descrição |
+| Alias | Comando | Descricao |
 |-------|---------|-----------|
 | `rm` | `rm -I` | Prompt apenas para 3+ arquivos (menos intrusivo) |
 | `cp` | `cp -i` | Confirma sobrescrita |
 | `mv` | `mv -i` | Confirma sobrescrita |
 | `grep` | `grep --color=auto` | Destaca matches |
-| `mkdir` | `mkdir -p` | Cria diretórios pai automaticamente |
+| `mkdir` | `mkdir -p` | Cria diretorios pai automaticamente |
 
 ---
 
-## 🎮 Tmux — Multiplexador de Terminal
+## Tmux — Multiplexador de Terminal
 
-> **Prefix**: `Ctrl+a` (mais ergonômico que `Ctrl+b`)
+> **Prefix**: `Ctrl+a` (mais ergonomico que `Ctrl+b`)
 
-### ⌨️ Keybindings Principais
+### Keybindings Principais
 
-| Sequência | Ação |
+| Sequencia | Acao |
 |-----------|------|
 | `Prefix + c` | Nova janela |
-| `Prefix + \|` | Split vertical |
-| `Prefix + -` | Split horizontal |
-| `Prefix + h/j/k/l` | Navegar painéis (vim-style) |
-| `Prefix + H/J/K/L` | Redimensionar painéis |
-| `Prefix + a` | Sincronizar painéis (digita em todos) |
+| `Prefix + \|` | Split vertical (atalho) |
+| `Prefix + -` | Split horizontal (atalho) |
+| `Prefix + "` | Split horizontal (herda diretorio) |
+| `Prefix + %` | Split vertical (herda diretorio) |
+| `Prefix + h/j/k/l` | Navegar paineis (vim-style) |
+| `Prefix + H/J/K/L` | Redimensionar paineis (5 celulas) |
+| `Prefix + a` | Sincronizar paineis (digita em todos) |
 | `Prefix + r` | Recarrega config |
-| `Prefix + D` | Cria layout Dev + AI |
-| `Prefix + p` | Popup de sessões (fzf) |
-| `Prefix + P` | Popup de projetos (fzf) |
-| `Prefix + g` | LazyGit em popup grande (95%) no diretório atual |
-| `Prefix + u` | Popup de URLs do pane |
-| `Prefix + ?` | Histórico do pane em popup com fzf |
-| `Prefix + /` | Busca clássica no histórico do pane |
-| `Prefix + I` | Instala plugins TPM (o instalador já tenta rodar isso automaticamente) |
+| `Prefix + D` | Cria layout Dev: nvim + git + codex (3 paineis) |
+| `Prefix + C` | Abre Codex em split horizontal |
+| `Prefix + O` | Abre OpenCode em split horizontal |
+| `Prefix + A` | Abre Claude em split horizontal |
+| `Prefix + p` | Popup de sessoes (FZF) |
+| `Prefix + P` | Popup de projetos (FZF) |
+| `Prefix + g` | LazyGit em popup grande (95%) no diretorio atual |
+| `Prefix + u` | Extrai URLs do pane via FZF |
+| `Prefix + ?` | Historico do pane em popup com FZF |
+| `Prefix + /` | Busca classica no historico do pane |
+| `Prefix + C-l` | Troca window/session via FZF |
+| `Prefix + f` | FZF file picker em nova janela |
+| `Prefix + C-f` | FZF file picker em popup (60%) |
+| `Prefix + I` | Instala plugins TPM |
 | `Prefix + U` | Atualiza plugins TPM |
-| `Prefix + [` | Modo cópia (navegue com vim keys) |
-| `Prefix + d` | Detach da sessão |
+| `Prefix + [` | Modo copia (navegue com vim keys) |
+| `Prefix + d` | Detach da sessao |
 | `Prefix + x` | Fecha painel atual |
 
-### 📋 Modo Cópia (Vi Mode)
+### Modo Copia (Vi Mode)
 
-| Tecla | Ação |
+| Tecla | Acao |
 |-------|------|
-| `v` | Inicia seleção |
+| `Prefix + [` | Entrar no modo copia |
+| `v` | Inicia selecao |
 | `y` | Copia e sai |
 | `q` | Sai sem copiar |
 
-### 🔌 Plugins Tmux Ativos
+### Plugins Tmux Ativos
 
 | Plugin | Uso |
 |--------|-----|
-| `tmux-yank` | Integra cópia do tmux com clipboard do sistema |
-| `vim-tmux-navigator` | Navegação integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix) |
-| `tmux-resurrect` | Salva/restaura sessões tmux |
-| `tmux-continuum` | Salva sessões automaticamente (intervalo: 15 min) |
+| `tmux-yank` | Integra copia do tmux com clipboard do sistema |
+| `vim-tmux-navigator` | Navegacao integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix) |
+| `tmux-resurrect` | Salva/restaura sessoes tmux |
+| `tmux-continuum` | Salva sessoes automaticamente (intervalo: 15 min) |
 
-### 🛠️ Funções Tmux
+### Funcoes Tmux
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
-| `tdev [nome]` | Cria layout de desenvolvimento: **terminal 30% (esquerda) \\| nvim 70% (direita)**, com auto-venv em projetos Python |
+| `tdev [nome]` | Cria layout de desenvolvimento: **terminal 30% (esquerda) \| nvim 70% (direita)**, com auto-venv em projetos Python |
 
-> 💡 `tdev` é uma **função Zsh**, não um bind do tmux. Funciona em qualquer sessão tmux ativa.
+> `tdev` e uma **funcao Zsh**, nao um bind do tmux. Funciona em qualquer sessao tmux ativa.
 
 ---
 
-## 📝 Neovim
+## Neovim
 
-| Sequência | Ação |
+> Baseado em LazyVim. Leader = `<Space>`. Bordas LSP: `winborder=rounded`. Clipboard: OSC 52 (SSH/tmux).
+
+### Navegacao de Janelas
+
+| Sequencia | Acao |
 |-----------|------|
-| `<leader>e` | Explorer do Snacks à direita |
-| `<leader>gg` | LazyGit dentro do Neovim |
-| `<leader>ft` | Terminal flutuante/alternável |
-| `<leader>xx` | Diagnósticos com Trouble |
-| `K` | Hover do LSP ou popup do diagnóstico da linha |
-| `<leader>cd` | Popup explicando erro/warning da linha |
-| `<leader>ca` | Code action/correção sugerida pelo LSP |
-| `<leader>cI` | Copia o diagnóstico atual e abre IA disponível |
-| `]d` / `[d` | Próximo/anterior diagnóstico com popup |
+| `Ctrl+h` | Ir para janela esquerda |
+| `Ctrl+j` | Ir para janela inferior |
+| `Ctrl+k` | Ir para janela superior |
+| `Ctrl+l` | Ir para janela direita |
+
+### Smart Splits (Alt keys)
+
+| Sequencia | Acao |
+|-----------|------|
+| `Alt+h` | Mover cursor para split esquerdo |
+| `Alt+j` | Mover cursor para split inferior |
+| `Alt+k` | Mover cursor para split superior |
+| `Alt+l` | Mover cursor para split direito |
+| `Alt+Shift+h` | Redimensionar split esquerdo (5 celulas) |
+| `Alt+Shift+j` | Redimensionar split inferior (5 celulas) |
+| `Alt+Shift+k` | Redimensionar split superior (5 celulas) |
+| `Alt+Shift+l` | Redimensionar split direito (5 celulas) |
+
+### Redimensionamento de Janelas
+
+| Sequencia | Acao |
+|-----------|------|
+| `Ctrl+Up` | Aumentar altura da janela |
+| `Ctrl+Down` | Diminuir altura da janela |
+| `Ctrl+Left` | Diminuir largura da janela |
+| `Ctrl+Right` | Aumentar largura da janela |
+
+### Splits
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + -` | Split horizontal |
+| `Leader + \|` | Split vertical |
+| `Leader + wd` | Fechar janela |
+| `Leader + wm` | Toggle zoom |
+
+### Zen Mode
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + uz` | Toggle modo Zen (escrita sem distracao) |
+
+### Buffers
+
+| Sequencia | Acao |
+|-----------|------|
+| `Shift+h` | Buffer anterior |
+| `Shift+l` | Proximo buffer |
+| `[b` | Buffer anterior (alternativo) |
+| `]b` | Proximo buffer (alternativo) |
+| `Leader + bb` | Trocar para outro buffer |
+| `Leader + bd` | Deletar buffer |
+| `Leader + bo` | Deletar outros buffers |
+| `Leader + bi` | Deletar buffers invisiveis |
+| `Leader + bD` | Deletar buffer e janela |
+
+### Mover Linhas
+
+| Sequencia | Acao |
+|-----------|------|
+| `Alt+j` | Mover linha para baixo (insert/visual/normal) |
+| `Alt+k` | Mover linha para cima (insert/visual/normal) |
+
+### Geral
+
+| Sequencia | Acao |
+|-----------|------|
+| `Ctrl+s` | Salvar arquivo |
+| `Escape` | Sair e limpar highlight de busca |
+| `ga` | Alinhar texto (mini.align) |
+| `gA` | Alinhar com preview (mini.align) |
+| `gco` | Adicionar comentario abaixo |
+| `gcO` | Adicionar comentario acima |
+
+### Multi-cursor
+
+| Sequencia | Acao |
+|-----------|------|
+| `Ctrl+n` | Selecionar proxima correspondencia (vim-visual-multi) |
+| `Ctrl+Down` | Adicionar cursor abaixo |
+| `Ctrl+Up` | Adicionar cursor acima |
+
+### Codigo
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + cf` | Formatar codigo |
+| `Leader + fn` | Novo arquivo |
+| `Leader + ur` | Abrir terminal Runner (30% inferior) |
+| `Leader + ui` | Inspecionar posicao (highlights sob cursor) |
+| `Leader + uI` | Inspecionar arvore treesitter |
+
+### Quickfix
+
+| Sequencia | Acao |
+|-----------|------|
+| `[q` | Quickfix anterior |
+| `]q` | Proximo quickfix |
+| `Leader + xq` | Toggle lista quickfix |
+| `Leader + xl` | Toggle location list |
+
+### Toggles
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + us` | Toggle spell checking |
+| `Leader + uw` | Toggle wrap |
+| `Leader + uL` | Toggle numeros de linha relativos |
+| `Leader + ul` | Toggle numeros de linha absolutos |
+| `Leader + ud` | Toggle diagnosticos |
+| `Leader + ug` | Toggle guias de indentacao |
+| `Leader + uh` | Toggle inlay hints |
+| `Leader + uf` | Toggle format on save |
+| `Leader + ub` | Toggle fundo dark/light |
+| `Leader + ua` | Toggle animacoes |
+| `Leader + uS` | Toggle scroll animations |
+
+### Explorer / Git
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + e` | Abrir file explorer (Snacks sidebar direita) |
+| `Leader + gg` | Abrir LazyGit dentro do Neovim |
+| `Leader + gG` | Abrir LazyGit (cwd) |
+| `Leader + gD` | Diffview open |
+| `Leader + gH` | Historico do arquivo (diffview) |
+| `Leader + gC` | Diffview close |
+| `Leader + gL` | Git log (cwd) |
+| `Leader + gl` | Git log (root dir) |
+| `Leader + gb` | Git blame da linha |
+| `Leader + gf` | Historico do arquivo atual |
+| `Leader + gB` | Git browse (abrir no browser) |
+| `Leader + gY` | Git browse (copiar URL) |
+
+### IA
+
+| Sequencia | Acao |
+|-----------|------|
+| `Ctrl+l` (insert) | Aceitar sugestao IA (supermaven) |
+| `Ctrl+]` (insert) | Limpar sugestao IA |
+| `Ctrl+j` (insert) | Aceitar proxima palavra IA |
+| `Leader + cI` | Copiar diagnostico e enviar para IA corrigir |
+
+### Terminal
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + ft` | Toggle terminal |
+| `Leader + fT` | Abrir terminal (cwd) |
+| `Ctrl+/` | Focar terminal |
+
+### LSP
+
+| Sequencia | Acao |
+|-----------|------|
+| `K` | Hover do LSP ou popup do diagnostico da linha |
+| `Leader + ca` | Code action / correcao sugerida pelo LSP |
+| `Leader + cd` | Popup explicando erro/warning da linha |
+| `]d` | Proximo diagnostico |
+| `[d` | Diagnostico anterior |
+| `]e` | Proximo erro |
+| `[e` | Erro anterior |
+| `]w` | Proximo warning |
+| `[w` | Warning anterior |
+
+### Trouble
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + xx` | Trouble: diagnosticos |
+| `Leader + xX` | Trouble: diagnosticos do buffer |
+| `Leader + cs` | Trouble: simbolos |
+| `Leader + cS` | Trouble: referencias LSP |
+
+### LazyVim
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + l` | Abrir Lazy (plugin manager) |
+| `Leader + L` | LazyVim changelog |
+| `Leader + qq` | Sair de tudo |
+
+### Tabs
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + <tab><tab>` | Nova tab |
+| `Leader + <tab>]` | Proxima tab |
+| `Leader + <tab>[` | Tab anterior |
+| `Leader + <tab>d` | Fechar tab |
+| `Leader + <tab>o` | Fechar outras tabs |
+
+### Performance
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + dpp` | Toggle profiler |
+| `Leader + dph` | Toggle profiler highlights |
 
 ---
 
-## 🖥️ Alacritty — Terminal
+## Ghostty — Terminal Emulator
 
-| Atalho | Ação |
+> GPU-accelerated, written in Zig. Config em `terminal/ghostty/local.ghostty`.
+
+### Keybindings Principais
+
+| Atalho | Acao |
 |--------|------|
-| `Ctrl+Shift+N` | Nova instância |
+| `Ctrl+Shift+Enter` | Novo split (auto) |
+| `Ctrl+Shift+H/J/K/L` | Navegar entre splits |
+| `Ctrl+Shift+Z` | Toggle zoom split |
+| `Ctrl+Shift+P` | Paleta de comandos |
+| `Ctrl+Shift+F` | Buscar no terminal |
+| `Ctrl+Shift+X` | Modo somente leitura |
+| `Ctrl+Backquote` | Quick terminal (quake-style, 40%) |
+
+### Sequencias (Ctrl+G)
+
+| Sequencia | Acao |
+|-----------|------|
+| `Ctrl+G > V` | Split a direita |
+| `Ctrl+G > S` | Split abaixo |
+| `Ctrl+G > Z` | Toggle zoom |
+| `Ctrl+G > E` | Equalizar splits |
+| `Ctrl+G > R` | Recarregar config |
+
+### Tmux Integration (prefix = Ctrl+a)
+
+| Atalho | Acao |
+|--------|------|
+| `Ctrl+A > Ctrl+S` | Salva buffer tmux |
+| `Ctrl+A > Ctrl+Z` | Toggle zoom pane tmux |
+
+> `copy-on-select = false` para evitar conflito com tmux copy-mode.
+
+### Visual
+
+| Opcao | Valor | Efeito |
+|-------|-------|--------|
+| `background-opacity` | 0.85 | Translucido |
+| `background-blur` | true | Blur no fundo |
+| `font-thicken` | true | Texto mais nitido |
+| `adjust-cell-height` | 1 | Espacamento entre linhas |
+| `scrollback-limit` | 64MB | Historico por terminal |
+
+### Ghostty + Tmux
+
+- Ghostty = camada externa (janela, fonte, tema)
+- Tmux = camada interna (sessoes, persistencia, layouts)
+- Fechar janela Ghostty = sessao tmux continua rodando
+- `tmux attach` para reconectar
+
+---
+
+## Alacritty — Terminal
+
+| Atalho | Acao |
+|--------|------|
+| `Ctrl+Shift+N` | Nova instancia |
 | `Ctrl+Shift+C` | Copiar |
 | `Ctrl+Shift+V` | Colar |
 | `Ctrl + +` | Aumentar fonte |
 | `Ctrl + -` | Diminuir fonte |
 | `Ctrl + 0` | Resetar fonte |
 | `Ctrl+Shift+F` | Buscar no terminal |
-| `Ctrl+Shift+K` | Limpar histórico |
+| `Ctrl+Shift+K` | Limpar historico |
 | `Shift+PageUp` | Scroll acima |
 | `Shift+PageDown` | Scroll abaixo |
 
 ---
 
-## ⚡ Variáveis de Ambiente
+## Variaveis de Ambiente
 
-| Variável | Descrição |
+| Variavel | Descricao |
 |----------|-----------|
-| `EDITOR` | Editor padrão (`nvim` por padrão) |
+| `EDITOR` | Editor padrao (`nvim` por padrao) |
 | `TABSIZE` | Tamanho do tab (2) |
 | `PIPENV_VENV_IN_PROJECT` | Pipenv cria `.venv` no projeto (1) |
 | `GIT_PRIMARY_BRANCH` | Nome do branch principal (`main`) |
-| `NINEROUTER_MODEL` | Modelo padrão da IA (`combo-cheap`) |
+| `NINEROUTER_MODEL` | Modelo padrao da IA (`combo-cheap`) |
 | `OPENROUTER_API_KEY` | Chave da API OpenRouter (em `~/.zshenv.local`) |
 | `SSH_CONNECTION` / `SSH_CLIENT` | Detectadas pelo prompt para mostrar origem de acesso SSH |
 | `PATH` | Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin` |
 
 ---
 
-## 🔄 Recarga de Configurações (Guia Rápido)
+## Recarga de Configuracoes (Guia Rapido)
 
 > **Escolha o comando certo dependendo do que mudou:**
 
-| O que mudou | Comando | Explicação |
+| O que mudou | Comando | Explicacao |
 |-------------|---------|------------|
-| Aliases (`~/.zsh_aliases`) | `zshreload` | Recarrega aliases na sessão |
-| Funções (`~/.zsh_functions*`) | `zshreload` | Recarrega funções na sessão |
-| Opções Zsh (`~/.zsh_config.zsh`) | `zshreload` | Recarrega opções do shell |
-| Starship (`starship.toml`) | `zshreload` | Starship lê TOML a cada prompt |
+| Aliases (`~/.zsh_aliases`) | `zshreload` | Recarrega aliases na sessao |
+| Funcoes (`~/.zsh_functions*`) | `zshreload` | Recarrega funcoes na sessao |
+| Opcoes Zsh (`~/.zsh_config.zsh`) | `zshreload` | Recarrega opcoes do shell |
+| Starship (`starship.toml`) | `zshreload` | Starship le TOML a cada prompt |
 | Tmux (`.tmux.conf`) | `Prefix + r` | Recarrega config do tmux |
-| Variáveis (`~/.zshenv`) | `exec zsh` | Ambiente herdado precisa de shell novo |
-| PATH | `exec zsh` | PATH novo só funciona do zero |
-| Plugins Zinit (`~/.zshrc`) | `exec zsh` | Plugins já carregados não recarregam |
-| Segredos (`~/.zshenv.local`) | `exec zsh` | Variáveis só funcionam do início |
+| Variaveis (`~/.zshenv`) | `exec zsh` | Ambiente herdado precisa de shell novo |
+| PATH | `exec zsh` | PATH novo so funciona do zero |
+| Plugins Zinit (`~/.zshrc`) | `exec zsh` | Plugins ja carregados nao recarregam |
+| Segredos (`~/.zshenv.local`) | `exec zsh` | Variaveis so funcionam do inicio |
 
 ```bash
-# Aliases/funções/opções — rápido, sem fechar terminal
+# Aliases/funcoes/opcoes — rapido, sem fechar terminal
 zshreload
 
-# Variáveis/PATH/plugins — recarga completa
+# Variaveis/PATH/plugins — recarga completa
 exec zsh
 
 # Quando nada funciona — feche e abra o terminal
 ```
 
-> **Regra prática**: código → `zshreload`. variável/PATH → `exec zsh`.
+> **Regra pratica**: codigo -> `zshreload`. variavel/PATH -> `exec zsh`.
 
 ---
 
-## 🔄 Ciclo de Vida do Zsh
+## Ciclo de Vida do Zsh
 
-| Comando | Descrição |
+| Comando | Descricao |
 |---------|-----------|
 | `zshconfig` | Abre `~/.zshrc` no VS Code |
 | `zshreload` | Recompila + recarrega configs |
@@ -484,25 +758,25 @@ exec zsh
 
 ---
 
-## 📁 Estrutura de Arquivos
+## Estrutura de Arquivos
 
 ```
-~/.zshenv              → Variáveis de ambiente (auto-carregado)
-~/.zshenv.local        → Segredos/API keys (NÃO versionado)
-~/.zshrc               → Config principal (plugins, aliases, funções)
-~/.zsh_config.zsh      → Opções do zsh (histórico, completions)
-~/.zsh_aliases         → Atalhos rápidos
-~/.zsh_functions       → Funções gerais + logging + cleanup
-~/.zsh_functions_git   → Funções Git (gnewb, gct, gdone, etc)
-~/.zsh_functions_docker→ Funções Docker interativas
-~/.zsh_functions_ai    → Funções IA (ask, explain, review)
-~/.zsh_functions_extra → Funções extras (sysupdate)
-~/.fzf.zsh             → Setup FZF
-~/.fzf_options.zsh     → Opções visuais FZF
-~/.config/nvim         → Config do Neovim (symlink para nvim/)
+~/.zshenv              Variaveis de ambiente (auto-carregado)
+~/.zshenv.local        Segredos/API keys (NAO versionado)
+~/.zshrc               Config principal (plugins, aliases, funcoes)
+~/.zsh_config.zsh      Opcoes do zsh (historico, completions)
+~/.zsh_aliases         Atalhos rapidos
+~/.zsh_functions       Funcoes gerais + logging + cleanup
+~/.zsh_functions_git   Funcoes Git (gnewb, gct, gdone, etc)
+~/.zsh_functions_docker Funcoes Docker interativas
+~/.zsh_functions_ai    Funcoes IA (ask, explain, review)
+~/.zsh_functions_extra Funcoes extras (sysupdate)
+~/.fzf.zsh             Setup FZF
+~/.fzf_options.zsh     Opcoes visuais FZF
+~/.config/nvim         Config do Neovim (symlink para nvim/)
 ```
 
 ---
 
-_Se está no terminal, está no comando.
-Se está no comando, está no controle._ 🧠⚡
+_Se esta no terminal, esta no comando.
+Se esta no comando, esta no controle._

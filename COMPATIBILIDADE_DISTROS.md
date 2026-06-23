@@ -1,87 +1,183 @@
-# Compatibilidade por Distro (aliases, funcoes e arquivos)
+# Compatibilidade por Distro
 
-Este documento separa o que e **universal**, o que e **especifico por distro**, e o que depende de ferramentas opcionais.
+> Guia completo de aliases, funcoes e arquivos por plataforma.
 
-## 1) Arquitetura atual
+## Arquitetura
 
-- `zsh_functions_platform.zsh`: detecta distro/gerenciador, define helpers e carrega wrappers `pkg_*` por perfil.
-- `zsh_aliases.zsh`: loader (`common + distro + wsl`).
-- `zsh_functions.zsh`: loader (`common + distro`).
-- Wrappers de pacote separados por arquivo:
-  - `zsh_functions_pkg_arch.zsh`
-  - `zsh_functions_pkg_debian.zsh`
-  - `zsh_functions_pkg_fedora.zsh`
-  - `zsh_functions_pkg_suse.zsh`
-  - `zsh_functions_pkg_common.zsh` (fallback)
+```
+shell/zsh/
+  loaders/
+    platform.zsh       Detecta distro/gerenciador, define helpers
+    aliases.zsh        Carrega common + distro + wsl
+    functions.zsh      Carrega common + distro
+  aliases/
+    common.zsh         Aliases universais (git, docker, navegacao, etc)
+    platform/
+      arch.zsh         Aliases especificos Arch
+      debian.zsh       Aliases especificos Debian/Ubuntu
+      fedora.zsh       Aliases especificos Fedora
+      suse.zsh         Aliases especificos openSUSE
+      wsl.zsh          Aliases WSL (explorer, pbcopy)
+  functions/
+    common.zsh         Funcoes universais (mkcd, extract, cleanup, etc)
+    git.zsh            Funcoes Git (gnewb, gct, gdone, gcob, etc)
+    docker.zsh         Funcoes Docker (dstartch, dexin, dcleanall, etc)
+    ai.zsh             Funcoes IA (ask, explain, review)
+    ai-9router.zsh     Integracao 9Router API
+    extra.zsh          Funcoes extras (sysupdate)
+    packages/
+      arch.zsh         Wrappers pacman/yay
+      debian.zsh       Wrappers apt
+      fedora.zsh       Wrappers dnf
+      suse.zsh         Wrappers zypper
+      common.zsh       Fallback generico
+```
 
-## 2) Perfil por distro
+## Perfil por Distro
 
-### Arch / Manjaro / Endeavour
+### Arch / Manjaro / EndeavourOS / CachyOS
 
-- Perfil: `DOTFILES_DISTRO_PROFILE=arch`
-- Pacotes: `yay` (preferencial) ou `pacman`
-- Arquivos chave:
-  - `zsh_aliases_arch.zsh`
-  - `zsh_functions_pkg_arch.zsh`
+| Item | Valor |
+|------|-------|
+| Profile | `DOTFILES_DISTRO_PROFILE=arch` |
+| Gerenciador | `yay` (preferencial) ou `pacman` |
+| Status | **Validado** - plataforma principal |
+| Arquivos | `aliases/platform/arch.zsh`, `functions/packages/arch.zsh` |
 
-### Ubuntu / Debian
+**Aliases exclusivos:**
+| Alias | Comando |
+|-------|---------|
+| `limpa-yay` | `yay -Sc` (limpa cache) |
 
-- Perfil: `DOTFILES_DISTRO_PROFILE=debian`
-- Pacotes: `apt-get` / `apt-cache`
-- Arquivos chave:
-  - `zsh_aliases_debian.zsh`
-  - `zsh_functions_pkg_debian.zsh`
+### Ubuntu / Debian / Pop!_OS / Linux Mint
 
-### Fedora / RHEL-like
+| Item | Valor |
+|------|-------|
+| Profile | `DOTFILES_DISTRO_PROFILE=debian` |
+| Gerenciador | `apt-get` / `apt-cache` |
+| Status | Simulado (sandbox + dry-run) |
+| Arquivos | `aliases/platform/debian.zsh`, `functions/packages/debian.zsh` |
 
-- Perfil: `DOTFILES_DISTRO_PROFILE=fedora`
-- Pacotes: `dnf`
-- Arquivos chave:
-  - `zsh_aliases_fedora.zsh`
-  - `zsh_functions_pkg_fedora.zsh`
+**Notas:**
+- `bat` se chama `batcat` (symlink criado)
+- `fd` se chama `fdfind` (symlink criado)
+- eza, starship, zoxide, lazygit instalados via cargo/go fallback
+
+### Fedora / RHEL / CentOS / Rocky / Alma
+
+| Item | Valor |
+|------|-------|
+| Profile | `DOTFILES_DISTRO_PROFILE=fedora` |
+| Gerenciador | `dnf` |
+| Status | Simulado (sandbox + dry-run) |
+| Arquivos | `aliases/platform/fedora.zsh`, `functions/packages/fedora.zsh` |
+
+**Notas:**
+- Starship pode precisar de COPR: `dnf copr enable pgdev/starship`
+- Ghostty precisa de COPR: `dnf copr enable pgdev/ghostty`
 
 ### openSUSE / SLE
 
-- Perfil: `DOTFILES_DISTRO_PROFILE=suse`
-- Pacotes: `zypper`
-- Arquivos chave:
-  - `zsh_aliases_suse.zsh`
-  - `zsh_functions_pkg_suse.zsh`
+| Item | Valor |
+|------|-------|
+| Profile | `DOTFILES_DISTRO_PROFILE=suse` |
+| Gerenciador | `zypper` |
+| Status | Simulado (sandbox + dry-run) |
+| Arquivos | `aliases/platform/suse.zsh`, `functions/packages/suse.zsh` |
+
+**Notas:**
+- Ghostty desabilitado (sem repositorio equivalente)
+- Alguns pacotes podem precisar de repositorios OBS
 
 ### WSL (camada adicional)
 
-- Alias `explorer` e `pbcopy=clip.exe` sao carregados apenas no WSL.
-- Arquivo chave:
-  - `zsh_aliases_wsl.zsh`
+| Item | Valor |
+|------|-------|
+| Deteccao | `/proc/version` contem "microsoft" |
+| Status | Parcialmente validado |
+| Arquivo | `aliases/platform/wsl.zsh` |
 
-## 3) Arquivos universais
+**Aliases exclusivos:**
+| Alias | Comando |
+|-------|---------|
+| `explorer` | Abre Windows Explorer no diretorio atual |
+| `pbcopy` | Copia para clipboard do Windows via `clip.exe` |
+| `BROWSER` | Definido como `chrome.exe` |
 
-- `zsh_aliases_common.zsh`
-- `zsh_functions_common.zsh`
-- `zsh_config.zsh`
-- `zsh_functions_git.zsh`
-- `zsh_functions_docker.zsh`
-- `zsh_functions_extra.zsh`
-- `zsh_functions_ai.zsh`
-- `fzf_options.zsh`
-- `starship.toml`
-- `.tmux.conf`
+## Wrappers de Pacote
 
-## 4) Dependencias opcionais (nao quebram o shell)
+Todos os wrappers seguem a mesma interface:
 
-- `docker` / `docker compose`
-- `code`
-- `antigravity`, `lazygit`
-- `jq`, `fzf`, `zoxide`, `eza`/`exa`, `bat`/`batcat`, `fd`/`fdfind`
+| Wrapper | Acao |
+|---------|------|
+| `pkg_update` | Atualiza sistema |
+| `pkg_install <pkg>` | Instala pacote |
+| `pkg_remove <pkg>` | Remove pacote |
+| `pkg_search <term>` | Busca pacote |
+| `pkg_info <pkg>` | Info do pacote |
+| `pkg_cache_clean` | Limpa cache |
 
-## 5) Ajustes de portabilidade ja aplicados
+**Alias publica (todas as distros):**
 
-- `zshrc.zsh`: caminho `opencode` sem hardcode de usuario (`$HOME`).
-- `zsh_functions_common.zsh`: `ports()` usa `df_sudo`.
-- `zsh_functions_common.zsh`: `servehere()` tem fallback `python3 -> python`.
-- `README.md` e `CHEATSHEET.md`: linguagem multi-distro.
+| Alias | Comando |
+|-------|---------|
+| `atualiza` | `pkg_update` |
+| `instala` | `pkg_install` |
+| `remove` | `pkg_remove` |
+| `busca` | `pkg_search` |
+| `info` | `pkg_info` |
+| `limpa-cache` | `pkg_cache_clean` |
 
-## 6) Pendencias de baixo risco
+## Arquivos Universais
 
-- `gitconfig.sh` ainda tem comentario de install do `git-delta` via `pacman` (somente comentario).
-- `alacritty.toml` depende de Nerd Font instalada para visual ideal.
+Carregados em **todas** as distros:
+
+| Arquivo | Conteudo |
+|---------|----------|
+| `aliases/common.zsh` | 60+ aliases (git, docker, navegacao, SSH, Python, etc) |
+| `functions/common.zsh` | mkcd, extract, mkbak, fkill, cleanup, servehere, etc |
+| `functions/git.zsh` | gnewb, gct, gdone, gcob, greset, gclni, etc |
+| `functions/docker.zsh` | dstartch, dexin, dcleanall, dcbuild, etc |
+| `functions/ai.zsh` | ask, explain, review |
+| `functions/ai-9router.zsh` | Integracao 9Router + gct AI |
+| `functions/extra.zsh` | sysupdate |
+| `config/options.zsh` | Opcoes zsh (historico, completions) |
+
+## Dependencias Opcionais
+
+Nao quebram o shell se ausentes:
+
+| Ferramenta | Uso | Onde usada |
+|------------|-----|------------|
+| `docker` / `docker compose` | Containers | Funcoes Docker |
+| `code` | VS Code | Alias `co.` |
+| `antigravity` | Editor AI | Alias `agy.` |
+| `lazygit` | TUI git | Alias `lg`, tmux popup |
+| `fzf` | Fuzzy finder | Ctrl+T, Ctrl+R, Alt+C, funcoes interativas |
+| `eza` / `exa` | ls moderno | Aliases ls, ll, lla, tree |
+| `bat` / `batcat` | cat moderno | Alias cat, preview FZF |
+| `fd` / `fdfind` | find moderno | Busca FZF |
+| `zoxide` | cd inteligente | `z <pattern>` |
+| `jq` | JSON processor | meuip-all, dinspect |
+| `starship` | Prompt | Prompt customizado |
+| `mise` / `asdf` | Version manager | Gerenciamento de versoes |
+
+## Helpers de Portabilidade
+
+| Funcao/Alias | Descricao |
+|--------------|-----------|
+| `df_has <cmd>` | Verifica se comando existe |
+| `df_is_wsl` | Detecta ambiente WSL |
+| `df_sudo` | Executa com sudo se necessario |
+| `df_cmd_fd` | Resolve `fd` ou `fdfind` |
+| `df_cmd_bat` | Resolve `bat` ou `batcat` |
+
+## Status de Validacao
+
+| Plataforma | Testada | Metodo |
+|------------|---------|--------|
+| Arch (CachyOS) | Sim | Sistema real + WSL |
+| Fedora | Nao | Simulado (sandbox + dry-run) |
+| Debian/Ubuntu | Nao | Simulado (sandbox + dry-run) |
+| openSUSE | Nao | Simulado (sandbox + dry-run) |
+| WSL | Parcial | Testes sandbox |

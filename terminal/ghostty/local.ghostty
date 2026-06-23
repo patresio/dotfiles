@@ -15,13 +15,16 @@ window-padding-balance = true
 background-opacity = 0.85
 background-blur = true
 unfocused-split-opacity = 0.88
+font-thicken = true
+font-thicken-strength = 1
+adjust-cell-height = 1
 
 # Abas no Linux
 window-show-tab-bar = never
 gtk-titlebar-style = native
 
 # Mouse e clipboard
-copy-on-select = clipboard
+copy-on-select = false
 right-click-action = copy-or-paste
 mouse-hide-while-typing = true
 
@@ -73,6 +76,10 @@ keybind = ctrl+g>s=new_split:down
 keybind = ctrl+g>z=toggle_split_zoom
 keybind = ctrl+g>e=equalize_splits
 keybind = ctrl+g>r=reload_config
+
+# Tmux integration (prefix = Ctrl+a)
+keybind = ctrl+a>ctrl+s=text:\x01\x73
+keybind = ctrl+a>ctrl+z=text:\x01\x7a
 
 # Tema e fonte por último
 font-family = JetBrainsMono Nerd Font
