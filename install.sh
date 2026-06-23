@@ -633,6 +633,13 @@ apply_dotfiles() {
 }
 
 # ==============================
+# Geradores e Scripts locais
+# ==============================
+generate_ls_colors() {
+  log_info "Gerando LS_COLORS determinístico..."
+  run_cmd "'$SCRIPT_DIR/scripts/generate-ls-colors.sh'"
+}
+# ==============================
 # tmux TPM + optimization
 # ==============================
 install_tmux_helpers() {

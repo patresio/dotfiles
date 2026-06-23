@@ -52,6 +52,19 @@ fi
 # History plugin — precisa estar pronto desde o primeiro comando
 zinit lucid for OMZL::history.zsh
 
+# Configuração determinística de LS_COLORS e tab-completion menu
+typeset _dotfiles_lscolors_file="${XDG_DATA_HOME:-$HOME/.local/share}/lscolors.sh"
+
+if [[ -r "$_dotfiles_lscolors_file" ]]; then
+  source "$_dotfiles_lscolors_file"
+
+  if [[ -n "${LS_COLORS-}" ]]; then
+    zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+  fi
+fi
+
+unset _dotfiles_lscolors_file
+
 # Compleções (compinit) — carrega no startup para completar imediatamente
 zinit lucid atinit='zpcompinit; zpcdreplay' for zsh-users/zsh-completions
 
