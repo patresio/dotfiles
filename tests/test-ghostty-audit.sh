@@ -18,31 +18,43 @@ echo "=== 1. Arquivos e links ==="
 THEME_FILE="$REPO_DIR/terminal/ghostty/themes/cyberdream"
 
 if [[ -f "$THEME_FILE" ]]; then
-  ok "Tema cyberdream existe no repositório"
+  ok "Tema fallback cyberdream existe no repositório"
 else
-  fail "Tema cyberdream ausente"
+  fail "Tema fallback cyberdream ausente"
 fi
 
 if grep -q "terminal/ghostty/themes/cyberdream:\$HOME/.config/ghostty/themes/cyberdream" "$REPO_DIR/manifests/links.conf"; then
-  ok "Entrada do tema cyberdream no links.conf"
+  ok "Entrada do tema fallback cyberdream no links.conf"
 else
-  fail "Entrada do tema cyberdream ausente no links.conf"
+  fail "Entrada do tema fallback cyberdream ausente no links.conf"
+fi
+
+if [[ -f "/usr/share/ghostty/themes/Synthwave" ]]; then
+  ok "/usr/share/ghostty/themes/Synthwave existe"
+else
+  fail "/usr/share/ghostty/themes/Synthwave ausente"
 fi
 
 echo ""
 echo "=== 2. Configurações essenciais (local.ghostty) ==="
 LOCAL_FILE="$REPO_DIR/terminal/ghostty/local.ghostty"
 
-if grep -q "^theme = cyberdream" "$LOCAL_FILE"; then
-  ok "theme = cyberdream"
+if grep -q "^theme = Synthwave" "$LOCAL_FILE"; then
+  ok "theme = Synthwave"
 else
   fail "theme não configurado corretamente"
 fi
 
-if grep -q "^background-opacity = 0.94" "$LOCAL_FILE"; then
-  ok "background-opacity = 0.94"
+if grep -q "^background-opacity = 0.85" "$LOCAL_FILE"; then
+  ok "background-opacity = 0.85"
 else
-  fail "background-opacity não é 0.94"
+  fail "background-opacity não é 0.85"
+fi
+
+if grep -q "^font-family = JetBrainsMono Nerd Font" "$LOCAL_FILE"; then
+  ok "font-family = JetBrainsMono Nerd Font"
+else
+  fail "font-family não é JetBrainsMono Nerd Font"
 fi
 
 if grep -q "^background-blur = true" "$LOCAL_FILE"; then
@@ -70,7 +82,7 @@ else
 fi
 
 echo ""
-echo "=== 3. Validação da paleta do tema ==="
+echo "=== 3. Validação da paleta do tema fallback (cyberdream) ==="
 if grep -q "^palette = 0=" "$THEME_FILE" && grep -q "^palette = 15=" "$THEME_FILE"; then
   ok "Paleta ANSI completa detectada"
 else
