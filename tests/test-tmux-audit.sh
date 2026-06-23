@@ -549,6 +549,28 @@ else
 fi
 
 # ==============================================================================
+# 11. PALETA CYBERDREAM
+# ==============================================================================
+echo ""
+echo "=== 11. Paleta Cyberdream ==="
+
+for color in "#16181a" "#ffffff" "#7b8496" "#3c4048" "#5eff6c" "#5ef1ff" "#5ea1ff" "#bd5eff" "#f1ff5e"; do
+  if grep -qi "$color" "$TMUX_CONF"; then
+    ok "Cor Cyberdream $color presente"
+  else
+    fail "Cor Cyberdream $color ausente"
+  fi
+done
+
+for color in "#1e1e2e" "#cdd6f4" "#a6e3a1" "#89b4fa" "#585b70" "#45475a" "#cba6f7" "#f9e2af"; do
+  if grep -qi "$color" "$TMUX_CONF"; then
+    fail "Cor Catppuccin $color ainda presente"
+  else
+    ok "Cor Catppuccin $color ausente"
+  fi
+done
+
+# ==============================================================================
 # Resultado
 # ==============================================================================
 echo ""
