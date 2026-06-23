@@ -7,7 +7,7 @@
 [window]
 padding = { x = 8, y = 6 }
 decorations = "Full"
-opacity = 0.85  # Aumentei um pouco para melhor legibilidade
+opacity = 0.85             # Aumentei um pouco para melhor legibilidade
 startup_mode = "Maximized"
 dynamic_title = true
 dynamic_padding = false
@@ -17,9 +17,9 @@ history = 10000
 multiplier = 3
 
 [font]
-normal = { family = "CaskaydiaCove Nerd Font", style = "Regular" }
-bold = { family = "CaskaydiaCove Nerd Font", style = "Bold" }
-italic = { family = "CaskaydiaCove Nerd Font", style = "Italic" }
+normal = { family = "JetBrains Mono", style = "Regular" }
+bold = { family = "JetBrains Mono", style = "Bold" }
+italic = { family = "JetBrains Mono", style = "Italic" }
 size = 13.0
 # Melhora renderização de fontes
 builtin_box_drawing = true
@@ -35,28 +35,28 @@ unfocused_hollow = true
 # ===========================
 
 [colors.primary]
-background = "#0A0B0D"   # Preto profundo suave
-foreground = "#C0CAF5"   # Cinza-azulado legível
+background = "#0A0B0D" # Preto profundo suave
+foreground = "#C0CAF5" # Cinza-azulado legível
 
 [colors.normal]
-black   = "#1D202F"
-red     = "#F7768E"
-green   = "#9ECE6A"
-yellow  = "#E0AF68"
-blue    = "#7AA2F7"
+black = "#1D202F"
+red = "#F7768E"
+green = "#9ECE6A"
+yellow = "#E0AF68"
+blue = "#7AA2F7"
 magenta = "#BB9AF7"
-cyan    = "#7DCFFF"
-white   = "#A9B1D6"
+cyan = "#7DCFFF"
+white = "#A9B1D6"
 
 [colors.bright]
-black   = "#414868"
-red     = "#F7768E"
-green   = "#9ECE6A"
-yellow  = "#E0AF68"
-blue    = "#7AA2F7"
+black = "#414868"
+red = "#F7768E"
+green = "#9ECE6A"
+yellow = "#E0AF68"
+blue = "#7AA2F7"
 magenta = "#BB9AF7"
-cyan    = "#7DCFFF"
-white   = "#C0CAF5"
+cyan = "#7DCFFF"
+white = "#C0CAF5"
 
 # Cores de seleção
 [colors.selection]
