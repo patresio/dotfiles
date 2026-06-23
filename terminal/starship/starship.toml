@@ -4,86 +4,86 @@
 add_newline = true
 command_timeout = 2200
 scan_timeout = 80
-palette = "neon_storm"
+palette = "cyberdream"
 
 format = '''
-${custom.ssh_origin}[\[ ](bold bracket)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold bracket)
+${custom.ssh_origin}[\[ ](bold grey)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold grey)
 $os$shell$character'''
 
 [directory]
 truncation_symbol = "📁 "
 truncation_length = 2
 truncate_to_repo = true
-style = "bold frost"
+style = "bold cyan"
 format = "[$path]($style)"
 
 [git_branch]
 symbol = ""
-style = "bold spark"
-format = " | [[$symbol $branch](fg:spark)]($style)"
+style = "bold yellow"
+format = " | [[$symbol $branch](fg:yellow)]($style)"
 
 [git_status]
 format = "$all_status$ahead_behind"
-conflicted = " | [ $count](fg:nova)"
-ahead = " | [⇡ $count](fg:nova)"
-behind = " | [⇣ $count](fg:nova)"
-diverged = " | [⇕ $ahead_count/$behind_count](fg:nova)"
-untracked = " | [? $count](fg:nova)"
-stashed = " | [* $count](fg:nova)"
-modified = " | [✎ $count](fg:nova)"
-staged = " | [☑ $count](fg:nova)"
-renamed = " | [» $count](fg:nova)"
-deleted = " | [✘ $count](fg:nova)"
+conflicted = " | [ $count](fg:orange)"
+ahead = " | [⇡ $count](fg:orange)"
+behind = " | [⇣ $count](fg:orange)"
+diverged = " | [⇕ $ahead_count/$behind_count](fg:orange)"
+untracked = " | [? $count](fg:orange)"
+stashed = " | [* $count](fg:orange)"
+modified = " | [✎ $count](fg:orange)"
+staged = " | [☑ $count](fg:orange)"
+renamed = " | [» $count](fg:orange)"
+deleted = " | [✘ $count](fg:orange)"
 
 [python]
 symbol = ""
-style = "bold runtime_py"
-format = ' | [[$symbol $version(\($virtualenv\))](fg:runtime_py)]($style)'
+style = "bold yellow"
+format = ' | [[$symbol $version(\($virtualenv\))](fg:yellow)]($style)'
 detect_env_vars = ["VIRTUAL_ENV"]
 
 [bun]
 symbol = ""
-style = "bold runtime_bun"
-format = " | [[$symbol $version](fg:runtime_bun)]($style)"
+style = "bold orange"
+format = " | [[$symbol $version](fg:orange)]($style)"
 
 [nodejs]
 symbol = ""
-style = "bold runtime_node"
-format = " | [[$symbol $version](fg:runtime_node)]($style)"
+style = "bold green"
+format = " | [[$symbol $version](fg:green)]($style)"
 
 [golang]
 symbol = ""
-style = "bold runtime_go"
-format = " | [[$symbol $version](fg:runtime_go)]($style)"
+style = "bold cyan"
+format = " | [[$symbol $version](fg:cyan)]($style)"
 
 [rust]
 symbol = ""
-style = "bold runtime_rust"
-format = " | [[$symbol $version](fg:runtime_rust)]($style)"
+style = "bold orange"
+format = " | [[$symbol $version](fg:orange)]($style)"
 
 [custom.docker_project]
 when = "test -f Dockerfile || test -f docker-compose.yml || test -f docker-compose.yaml || test -f compose.yml || test -f compose.yaml"
 command = "echo "
-style = "bold docker"
-format = " | [[$output](fg:docker)]($style)"
+style = "bold blue"
+format = " | [[$output](fg:blue)]($style)"
 
 [custom.ssh_origin]
 when = 'test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"'
-command = 'origin="${SSH_CONNECTION%% *}"; origin="${origin:-${SSH_CLIENT%% *}}"; printf "󰣀 %s@%s ← %s" "${USER:-user}" "$(hostname -s 2>/dev/null || hostname)" "${origin:-ssh}"'
-style = "bold ssh"
-format = '[\[ $output \]](bold bracket) '
+command = 'origin="${SSH_CONNECTION%% *}"; origin="${origin:-${SSH_CLIENT%% *}}"; printf " %s@%s ← %s" "${USER:-user}" "$(hostname -s 2>/dev/null || hostname)" "${origin:-ssh}"'
+style = "bold magenta"
+format = '[\[ ](bold grey)[$output](bold magenta)[ \]](bold grey) '
 
 [kubernetes]
 disabled = false
 symbol = "☸"
-style = "bold kube"
-format = ' | [[$symbol $context(\($namespace\))](fg:kube)]($style)'
+style = "bold purple"
+format = ' | [[$symbol $context(\($namespace\))](fg:purple)]($style)'
 detect_files = ["k8s.yaml", "k8s.yml", "kubernetes.yaml", "kubernetes.yml", "helmfile.yaml", "Chart.yaml"]
 detect_folders = ["k8s", "kubernetes", "helm"]
 
 [os]
 disabled = false
-style = "bold muted"
+style = "bold grey"
 format = "[$symbol]($style) "
 
 [os.symbols]
@@ -96,7 +96,7 @@ Unknown = "󰘥"
 
 [shell]
 disabled = false
-style = "bold muted"
+style = "bold grey"
 format = "[$indicator]($style) "
 bash_indicator = ""
 zsh_indicator = ""
@@ -106,27 +106,19 @@ cmd_indicator = ""
 unknown_indicator = "shell"
 
 [character]
-success_symbol = '[❯](bold lime) '
-error_symbol = '[❯](bold ember) '
-vimcmd_symbol = '[❮](bold lime) '
-vimcmd_visual_symbol = '[❮](bold spark) '
-vimcmd_replace_symbol = '[❮](bold iris) '
+success_symbol = '[❯](bold green) '
+error_symbol = '[❯](bold red) '
+vimcmd_symbol = '[❮](bold green) '
+vimcmd_visual_symbol = '[❮](bold yellow) '
+vimcmd_replace_symbol = '[❮](bold purple) '
 
-[palettes.neon_storm]
-text = "#EAEAEA"
-bracket = "#66AAFF"
-muted = "#A0A0A0"
-spark = "#FFCC66"
-frost = "#77CCFF"
-nova = "#8899FF"
-runtime_py = "#FFDD88"
-runtime_bun = "#FFCC66"
-runtime_node = "#66FF88"
-runtime_go = "#66BBFF"
-runtime_rust = "#FFAA22"
-docker = "#4499FF"
-kube = "#6666FF"
-ssh = "#FF66CC"
-lime = "#22FF44"
-ember = "#FF4444"
-iris = "#AA88FF"
+[palettes.cyberdream]
+grey = "#7b8496"
+cyan = "#5ef1ff"
+yellow = "#f1ff5e"
+orange = "#ffbd5e"
+green = "#5eff6c"
+blue = "#5ea1ff"
+purple = "#bd5eff"
+magenta = "#ff5ef1"
+red = "#ff6e5e"

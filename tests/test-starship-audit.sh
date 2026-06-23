@@ -150,16 +150,16 @@ for custom in docker_project ssh_origin; do
 done
 
 # Palette
-if grep -q 'palette = "neon_storm"' "$STARSHIP_TOML"; then
-  ok "Palette neon_storm referenciada"
+if grep -q 'palette = "cyberdream"' "$STARSHIP_TOML"; then
+  ok "Palette cyberdream referenciada"
 else
   fail "Palette não referenciada"
 fi
 
-if grep -q '\[palettes.neon_storm\]' "$STARSHIP_TOML"; then
-  ok "Palette neon_storm definida"
+if grep -q '\[palettes.cyberdream\]' "$STARSHIP_TOML"; then
+  ok "Palette cyberdream definida"
 else
-  fail "Palette neon_storm ausente"
+  fail "Palette cyberdream ausente"
 fi
 
 # No undefined module refs in format
@@ -345,6 +345,68 @@ if [[ "$TRAILING" -eq 0 ]]; then
 else
   warn "$TRAILING linhas com espaços trailing"
 fi
+
+# ==============================================================================
+# 9. PALETA CYBERDREAM E SÍMBOLOS PROTEGIDOS
+# ==============================================================================
+echo ""
+echo "=== 9. Paleta Cyberdream e Símbolos ==="
+
+for expected in \
+  'grey = "#7b8496"' \
+  'cyan = "#5ef1ff"' \
+  'yellow = "#f1ff5e"' \
+  'orange = "#ffbd5e"' \
+  'green = "#5eff6c"' \
+  'blue = "#5ea1ff"' \
+  'purple = "#bd5eff"' \
+  'magenta = "#ff5ef1"' \
+  'red = "#ff6e5e"'
+do
+  if grep -Fqx "$expected" "$STARSHIP_TOML"; then
+    ok "Declaração Cyberdream presente: $expected"
+  else
+    fail "Declaração Cyberdream ausente: $expected"
+  fi
+done
+
+for alias in \
+  bracket muted spark frost nova \
+  runtime_py runtime_bun runtime_node runtime_go runtime_rust \
+  docker kube ssh lime ember iris text
+do
+  if grep -Eq "^[[:space:]]*${alias}[[:space:]]*=" "$STARSHIP_TOML"; then
+    fail "Definição antiga encontrada: $alias"
+  else
+    ok "Definição antiga ausente: $alias"
+  fi
+done
+
+for alias in \
+  bracket spark frost nova \
+  runtime_py runtime_bun runtime_node runtime_go runtime_rust \
+  lime ember iris
+do
+  if grep -Eq "(fg:|bold[[:space:]]+)${alias}([^[:alnum:]_]|$)" "$STARSHIP_TOML"; then
+    fail "Referência antiga encontrada: $alias"
+  else
+    ok "Referência antiga ausente: $alias"
+  fi
+done
+
+for expected in \
+  "success_symbol = '[❯](bold green) '" \
+  "error_symbol = '[❯](bold red) '" \
+  "vimcmd_symbol = '[❮](bold green) '" \
+  "vimcmd_visual_symbol = '[❮](bold yellow) '" \
+  "vimcmd_replace_symbol = '[❮](bold purple) '"
+do
+  if grep -Fqx "$expected" "$STARSHIP_TOML"; then
+    ok "Linha do character preservada: $expected"
+  else
+    fail "Linha do character ausente ou alterada: $expected"
+  fi
+done
 
 # ==============================================================================
 # Resultado
