@@ -78,7 +78,14 @@ disabled = false
 symbol = "☸"
 style = "bold purple"
 format = ' | [[$symbol $context(\($namespace\))](fg:purple)]($style)'
-detect_files = ["k8s.yaml", "k8s.yml", "kubernetes.yaml", "kubernetes.yml", "helmfile.yaml", "Chart.yaml"]
+detect_files = [
+  "k8s.yaml",
+  "k8s.yml",
+  "kubernetes.yaml",
+  "kubernetes.yml",
+  "helmfile.yaml",
+  "Chart.yaml",
+]
 detect_folders = ["k8s", "kubernetes", "helm"]
 
 [os]
@@ -87,12 +94,63 @@ style = "bold muted"
 format = "[$symbol]($style) "
 
 [os.symbols]
-Arch = ""
-Ubuntu = ""
-Debian = ""
-Windows = ""
-Macos = ""
-Unknown = "󰘥"
+AlmaLinux = " "
+Alpaquita = " "
+Alpine = " "
+ALTLinux = " "
+Amazon = " "
+Android = " "
+AOSC = " "
+Arch = " "
+Artix = " "
+Bluefin = " "
+CachyOS = " "
+CentOS = " "
+Debian = " "
+DragonFly = " "
+Elementary = " "
+Emscripten = " "
+EndeavourOS = " "
+Fedora = " "
+FreeBSD = " "
+Garuda = " "
+Gentoo = " "
+HardenedBSD = "󰞌 "
+Illumos = " "
+InstantOS = " "
+Ios = "󰀷 "
+Kali = " "
+Linux = " "
+Mabox = " "
+Macos = " "
+Manjaro = " "
+Mariner = " "
+MidnightBSD = " "
+Mint = " "
+NetBSD = " "
+NixOS = " "
+Nobara = " "
+OpenBSD = " "
+OpenCloudOS = " "
+openEuler = " "
+openSUSE = " "
+OracleLinux = "󰺡 "
+PikaOS = " "
+Pop = " "
+Raspbian = " "
+Redhat = "󱄛 "
+RedHatEnterprise = "󱄛 "
+Redox = "󰀘 "
+RockyLinux = " "
+Solus = " "
+SUSE = " "
+Ubuntu = " "
+Ultramarine = " "
+Unknown = " "
+Uos = " "
+Void = " "
+Windows = "󰍲 "
+Zorin = " "
 
 [shell]
 disabled = false
