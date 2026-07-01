@@ -17,3 +17,6 @@ vim.g.clipboard = {
         ['*'] = require('vim.ui.clipboard.osc52').paste('*'),
     },
 }
+
+-- CursorHold: resposta mais rápida (diagnóstico line-level, aerial highlight)
+vim.opt.updatetime = 200
