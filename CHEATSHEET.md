@@ -441,14 +441,14 @@ Mapeamento dos wrappers:
 | `Ctrl+k` | Ir para janela superior |
 | `Ctrl+l` | Ir para janela direita |
 
-### Smart Splits (Alt keys)
+### Smart Splits
 
 | Sequencia | Acao |
 |-----------|------|
-| `Alt+h` | Mover cursor para split esquerdo |
-| `Alt+j` | Mover cursor para split inferior |
-| `Alt+k` | Mover cursor para split superior |
-| `Alt+l` | Mover cursor para split direito |
+| `Alt+h` / `Ctrl+h` | Mover cursor para split esquerdo |
+| `Alt+j` / `Ctrl+j` | Mover cursor para split inferior |
+| `Alt+k` / `Ctrl+k` | Mover cursor para split superior |
+| `Alt+l` / `Ctrl+l` | Mover cursor para split direito |
 | `Alt+Shift+h` | Redimensionar split esquerdo (5 celulas) |
 | `Alt+Shift+j` | Redimensionar split inferior (5 celulas) |
 | `Alt+Shift+k` | Redimensionar split superior (5 celulas) |
@@ -574,9 +574,9 @@ Mapeamento dos wrappers:
 
 | Sequencia | Acao |
 |-----------|------|
-| `Ctrl+l` (insert) | Aceitar sugestao IA (supermaven) |
-| `Ctrl+]` (insert) | Limpar sugestao IA |
-| `Ctrl+j` (insert) | Aceitar proxima palavra IA |
+| `<M-l>` (insert) | Aceitar sugestao IA (supermaven) |
+| `<C-]>` (insert) | Limpar sugestao IA |
+| `<M-j>` (insert) | Aceitar proxima palavra IA |
 | `Leader + cI` | Copiar diagnostico e enviar para IA corrigir |
 
 ### Terminal
@@ -600,6 +600,14 @@ Mapeamento dos wrappers:
 | `[e` | Erro anterior |
 | `]w` | Proximo warning |
 | `[w` | Warning anterior |
+
+### Aerial / Symbols
+
+| Sequencia | Acao |
+|-----------|------|
+| `Leader + a` | Toggle Aerial outline (janela de simbolos) |
+| `Leader + fs` | Buscar simbolos via Snacks picker (Aerial backend) |
+| `{` / `}` | Simbolo anterior / proximo quando Aerial anexado |
 
 ### Trouble
 

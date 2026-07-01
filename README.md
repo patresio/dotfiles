@@ -218,8 +218,10 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 
 | Keybinding | Action |
 |------------|--------|
-| `<C-h/j/k/l>` | Navigate windows |
+| `<C-h/j/k/l>` | Navigate windows / smart-splits fallback |
 | `<A-h/j/k/l>` | Navigate splits (smart-splits) |
+| `<Leader>a` | Toggle Aerial outline |
+| `<Leader>fs` | Symbol picker (Aerial + Snacks) |
 | `<Leader>e` | File explorer (Snacks) |
 | `<Leader>gg` | LazyGit |
 | `<Leader>ft` | Toggle terminal |
