@@ -12,7 +12,8 @@ Multiplatform dotfiles for terminal development. Declarative profiles, automated
 - **Git productivity** — Semantic commits, branch management, stash tools, all via FZF
 - **Docker helpers** — Interactive container/image management, compose shortcuts, nuclear cleanup
 - **Neovim + LazyVim** — 68 keybindings for navigation, splits, git, AI completion, diagnostics
-- **Tmux multiplexing** — Custom prefix, FZF popups, dev layouts, plugin ecosystem
+- **Tmux multiplexing** — Custom prefix, FZF popups, persistent popup session, project session helpers
+- **SSH workflow helpers** — tmux-aware `sshc`, encrypted `backup_ssh`, FZF host picker
 - **46 test suites** — Automated validation across all components
 - **Idempotent installer** — Safe to re-run, dry-run preview, profile selection
 
@@ -65,6 +66,15 @@ explain "docker ps -a"              # explain a command in Portuguese
 review                              # review unstaged git diff
 review --cached                     # review staged git diff
 ai-health                           # validate API configuration
+```
+
+### SSH
+
+```zsh
+sshc user@host                      # ssh with tmux-aware status feedback
+ssh-hosts-fzf                       # pick host from ~/.ssh/config via FZF
+backup_ssh                          # encrypted ~/.ssh backup with 7z validation
+agentssh                            # start ssh-agent
 ```
 
 ### Git
@@ -197,6 +207,8 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | `Prefix + h/j/k/l` | Navigate panes (vim) |
 | `Prefix + H/J/K/L` | Resize panes |
 | `Prefix + p` / `P` | Session / Project popup (FZF) |
+| `Prefix + C-p` | Persistent popup session |
+| `Prefix + S` | Create sessions for known project roots |
 | `Prefix + g` | LazyGit popup (95%) |
 | `Prefix + D` | Dev layout (nvim + git + codex) |
 | `Prefix + r` | Reload config |
@@ -250,8 +262,10 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 ```bash
 bash tests/run-tests.sh                              # all 46 test suites
 bash tests/test-zsh-syntax.sh                        # syntax check
+bash tests/test-tmux-audit.sh                        # tmux audit
+bash tests/test-ghostty-audit.sh                     # ghostty audit
 zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh    # validate zsh files
-./install.sh --profile desktop --dry-run             # installer dry run
+./install.sh --profile desktop --dry-run --yes       # installer dry run
 ```
 
 ## Secrets

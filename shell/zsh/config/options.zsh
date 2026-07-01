@@ -43,6 +43,24 @@ bindkey '^[[F' end-of-line
 bindkey '^[[OH' beginning-of-line
 bindkey '^[[OF' end-of-line
 
+# --- Vi mode ---
+bindkey -v
+
+zle-keymap-select() {
+  case "$KEYMAP" in
+    vicmd) print -n -- $'\e[1 q' ;;
+    viins|main) print -n -- $'\e[5 q' ;;
+  esac
+  zle reset-prompt
+}
+
+zle-line-init() {
+  print -n -- $'\e[5 q'
+}
+
+zle -N zle-keymap-select
+zle -N zle-line-init
+
 # --- History Search por prefixo (seta cima/baixo) ---
 # Exemplo: digite "git" e aperte ↑ para navegar apenas comandos iniciados por "git"
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search

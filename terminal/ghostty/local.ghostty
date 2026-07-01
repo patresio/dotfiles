@@ -18,6 +18,10 @@ unfocused-split-opacity = 0.88
 font-thicken = true
 font-thicken-strength = 1
 adjust-cell-height = 1
+font-feature = -calt
+font-feature = -dlig
+font-feature = -liga
+cursor-style-blink = true
 
 # Abas no Linux
 window-show-tab-bar = never

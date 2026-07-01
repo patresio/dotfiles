@@ -326,8 +326,11 @@ Mapeamento dos wrappers:
 
 ## SSH
 
-| Alias | Descricao |
-|-------|-----------|
+| Comando | Descricao |
+|---------|-----------|
+| `sshc <host>` | SSH com feedback visual no tmux e `TERM` temporario seguro |
+| `ssh-hosts-fzf` | Escolhe host do `~/.ssh/config` via FZF |
+| `backup_ssh` | Cria backup criptografado do `~/.ssh` com validacao 7z |
 | `agentssh` | Inicia ssh-agent |
 | `patresio` | Adiciona chave GitHub (patresio) |
 | `patrese` | Adiciona chave pessoal (patrese) |
@@ -355,6 +358,7 @@ Mapeamento dos wrappers:
 | `mv` | `mv -i` | Confirma sobrescrita |
 | `grep` | `grep --color=auto` | Destaca matches |
 | `mkdir` | `mkdir -p` | Cria diretorios pai automaticamente |
+| `backup_ssh` | `7z` + validacao | Backup criptografado das chaves SSH |
 
 ---
 
@@ -380,7 +384,9 @@ Mapeamento dos wrappers:
 | `Prefix + O` | Abre OpenCode em split horizontal |
 | `Prefix + A` | Abre Claude em split horizontal |
 | `Prefix + p` | Popup de sessoes (FZF) |
+| `Prefix + C-p` | Popup persistente com sessao dedicada |
 | `Prefix + P` | Popup de projetos (FZF) |
+| `Prefix + S` | Cria sessoes para roots de projeto conhecidas |
 | `Prefix + g` | LazyGit em popup grande (95%) no diretorio atual |
 | `Prefix + u` | Extrai URLs do pane via FZF |
 | `Prefix + ?` | Historico do pane em popup com FZF |
@@ -673,6 +679,8 @@ Mapeamento dos wrappers:
 | `background-opacity` | 0.85 | Translucido |
 | `background-blur` | true | Blur no fundo |
 | `font-thicken` | true | Texto mais nitido |
+| `font-feature = -calt/-dlig/-liga` | desativado | Sem ligatures no codigo |
+| `cursor-style-blink` | true | Cursor mais visivel |
 | `adjust-cell-height` | 1 | Espacamento entre linhas |
 | `scrollback-limit` | 64MB | Historico por terminal |
 
@@ -680,6 +688,8 @@ Mapeamento dos wrappers:
 
 - Ghostty = camada externa (janela, fonte, tema)
 - Tmux = camada interna (sessoes, persistencia, layouts)
+- `sshc` marca sessoes SSH no status do tmux
+- `Prefix + C-p` abre popup persistente com sessao dedicada
 - Fechar janela Ghostty = sessao tmux continua rodando
 - `tmux attach` para reconectar
 

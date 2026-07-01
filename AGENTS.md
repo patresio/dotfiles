@@ -22,11 +22,11 @@ tests/                  46 test suites (bash-based, no framework)
 ## Build, Test, and Development Commands
 
 ```bash
-./install.sh --dry --yes            # Preview install (safe, no changes)
-./install.sh --yes                  # Full install
-./install.sh --yes --skip-packages  # Skip package installation
-./install.sh --yes --skip-cargo     # Skip cargo bootstrap
-./install.sh --profile desktop --dry-run  # Profile-specific dry run
+./install.sh --profile desktop --dry-run --yes  # Preview install (safe, no changes)
+./install.sh --profile desktop --yes            # Full install
+./install.sh --yes --skip-packages              # Skip package installation
+./install.sh --yes --skip-cargo                 # Skip cargo bootstrap
+./install.sh --profile desktop --dry-run        # Profile-specific dry run
 ```
 
 **Reload after changes:**
@@ -37,8 +37,8 @@ tests/                  46 test suites (bash-based, no framework)
 **Validation (run in this order):**
 ```bash
 bash tests/run-tests.sh                                                    # All 46 test suites
-zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh shell/zsh/aliases/common.zsh shell/zsh/functions/common.zsh  # Syntax check changed files
-./install.sh --dry --yes                                                    # Installer dry run
+zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh shell/zsh/aliases/common.zsh shell/zsh/functions/common.zsh shell/zsh/functions/ssh.zsh  # Syntax check changed files
+./install.sh --profile desktop --dry-run --yes                              # Installer dry run
 ```
 
 **Neovim validation:**
@@ -67,7 +67,7 @@ The loading order matters — plugins must load before functions that depend on 
 3. Zoxide
 4. Platform detection (`~/.zsh_functions_platform`)
 5. Aliases (`~/.zsh_aliases`)
-6. Functions (`~/.zsh_functions`, `_git`, `_docker`, `_extra`, `_ai`, `_ai_9router`)
+6. Functions (`~/.zsh_functions`, `_git`, `_docker`, `_ssh`, `_extra`, `_ai`, `_ai_9router`)
 7. Starship prompt
 8. Fast-syntax-highlighting (must be last — hooks edit widgets)
 
@@ -120,7 +120,7 @@ The loading order matters — plugins must load before functions that depend on 
 | Syntax check all Zsh | `zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh` |
 | Syntax check one file | `zsh -n <file>` |
 | Full test suite | `bash tests/run-tests.sh` |
-| Dry run | `./install.sh --dry --yes` |
+| Dry run | `./install.sh --profile desktop --dry-run --yes` |
 | Reload aliases | `zshreload` |
 | Reload env | `exec zsh` |
 | Recompile .zwc | `zcompile_configs` |

@@ -37,13 +37,13 @@ fi'
 # Se COLORTERM=truecolor ou 24bit está disponível, usar tema adaptativo.
 # Caso contrário, usar cores seguras de 256 cores.
 if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
-  _fzf_color_opts="--color=fg:-1,bg:-1,hl:#61afef,fg+:-1,bg+:-1,hl+:#98c379
---color=info:#c678dd,prompt:#61afef,pointer:#e06c75
---color=marker:#98c379,spinner:#61afef,header:#e5c07b,border:-1"
+  _fzf_color_opts="--color=fg:-1,bg:-1,hl:#4fd2fd,fg+:-1,bg+:-1,hl+:#57e389
+--color=info:#c061cb,prompt:#51a1ff,pointer:#ff5555
+--color=marker:#57e389,spinner:#51a1ff,header:#f8e45c,border:#4fd2fd"
 else
-  _fzf_color_opts="--color=fg:252,bg:235,hl:75,fg+:252,bg+:236,hl+:114
---color=info:170,prompt:75,pointer:204
---color=marker:114,spinner:75,header:229,border:238"
+  _fzf_color_opts="--color=fg:252,bg:235,hl:81,fg+:252,bg+:236,hl+:114
+--color=info:176,prompt:75,pointer:203
+--color=marker:114,spinner:75,header:228,border:81"
 fi
 
 # --- FZF_DEFAULT_OPTS (respeitado por todos os bindings) ---------------------

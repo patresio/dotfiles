@@ -673,6 +673,20 @@ install_tmux_helpers() {
     log_warn "tmux-fzf.sh não encontrado no repositório."
   fi
 
+  # tmux popup/project helpers requerem tmux
+  for helper in tmux-popup-toggle.sh tmux-project-sessions.sh; do
+    if [[ -f "$SCRIPT_DIR/terminal/tmux/$helper" ]]; then
+      if command -v tmux >/dev/null 2>&1; then
+        run_cmd "cp '$SCRIPT_DIR/terminal/tmux/$helper' '$HOME_DIR/.local/bin/$helper'"
+        run_cmd "chmod +x '$HOME_DIR/.local/bin/$helper'"
+      else
+        log_warn "tmux não encontrado; $helper não instalado."
+      fi
+    else
+      log_warn "$helper não encontrado no repositório."
+    fi
+  done
+
   log_info "Verificando TPM (Tmux Plugin Manager)..."
   if [[ ! -d "$HOME_DIR/.tmux/plugins/tpm" ]]; then
     run_cmd "git clone https://github.com/tmux-plugins/tpm '$HOME_DIR/.tmux/plugins/tpm'"

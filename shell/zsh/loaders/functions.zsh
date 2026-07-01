@@ -29,3 +29,4 @@ _df_source_functions_file() {
 }
 
 _df_source_functions_file "zsh_functions_common" || true
+_df_source_functions_file "zsh_functions_ssh" || true
