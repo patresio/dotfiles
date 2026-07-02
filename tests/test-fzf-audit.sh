@@ -202,13 +202,13 @@ echo "=== 4. Bindings ==="
 # Key-bindings file exists in fzf package
 FZF_KEY_BINDINGS=""
 FZF_COMPLETION=""
-for dir in "$HOME/.fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf"; do
+for dir in "$HOME/.fzf/shell" "/usr/share/fzf" "/usr/share/doc/fzf/examples" "/usr/local/share/fzf"; do
   if [[ -f "$dir/key-bindings.zsh" ]]; then
     FZF_KEY_BINDINGS="$dir/key-bindings.zsh"
     break
   fi
 done
-for dir in "$HOME/.fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf"; do
+for dir in "$HOME/.fzf/shell" "/usr/share/fzf" "/usr/share/doc/fzf/examples" "/usr/local/share/fzf"; do
   if [[ -f "$dir/completion.zsh" ]]; then
     FZF_COMPLETION="$dir/completion.zsh"
     break
@@ -218,13 +218,13 @@ done
 if [[ -n "$FZF_KEY_BINDINGS" ]]; then
   ok "fzf key-bindings.zsh encontrado em $FZF_KEY_BINDINGS"
 else
-  fail "fzf key-bindings.zsh não encontrado"
+  warn "fzf key-bindings.zsh não encontrado no sistema; setup.zsh ignora com segurança"
 fi
 
 if [[ -n "$FZF_COMPLETION" ]]; then
   ok "fzf completion.zsh encontrado em $FZF_COMPLETION"
 else
-  fail "fzf completion.zsh não encontrado"
+  warn "fzf completion.zsh não encontrado no sistema; setup.zsh ignora com segurança"
 fi
 
 # Check setup.zsh does NOT use fzf --zsh (which overwrites custom bindings)

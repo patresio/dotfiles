@@ -160,21 +160,16 @@ ALL_KEYS=$(tmux -L "$SOCKET" list-keys 2>/dev/null)
 
 # Prefix bindings
 for binding in "C-l" "f" "r" "a" "p" "P" "g" "u" "?" "I" "U" "D" "C" "O" "A" "|" "-"; do
-  if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*${binding} "; then
+  if tmux -L "$SOCKET" list-keys -T prefix "$binding" >/dev/null 2>&1; then
     ok "Prefix + $binding existe"
   else
-    # Try without space
-    if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*${binding}$"; then
-      ok "Prefix + $binding existe"
-    else
-      fail "Prefix + $binding não encontrado"
-    fi
+    fail "Prefix + $binding não encontrado"
   fi
 done
 
 # Pane navigation (with prefix)
 for key in h j k l; do
-  if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*${key}.*select-pane"; then
+  if tmux -L "$SOCKET" list-keys -T prefix "$key" 2>/dev/null | grep -q "select-pane"; then
     ok "Prefix + $key → select-pane"
   else
     fail "Prefix + $key → select-pane não encontrado"

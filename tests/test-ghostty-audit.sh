@@ -29,18 +29,18 @@ else
   fail "Entrada do tema fallback cyberdream ausente no links.conf"
 fi
 
-if [[ -f "/usr/share/ghostty/themes/Synthwave" ]]; then
-  ok "/usr/share/ghostty/themes/Synthwave existe"
+if [[ -f "$THEME_FILE" ]]; then
+  ok "Tema configurado usa fallback versionado no repositório"
 else
-  fail "/usr/share/ghostty/themes/Synthwave ausente"
+  fail "Tema fallback versionado ausente"
 fi
 
 echo ""
 echo "=== 2. Configurações essenciais (local.ghostty) ==="
 LOCAL_FILE="$REPO_DIR/terminal/ghostty/local.ghostty"
 
-if grep -q "^theme = Synthwave" "$LOCAL_FILE"; then
-  ok "theme = Synthwave"
+if grep -q "^theme = cyberdream" "$LOCAL_FILE"; then
+  ok "theme = cyberdream"
 else
   fail "theme não configurado corretamente"
 fi

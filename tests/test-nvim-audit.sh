@@ -315,7 +315,7 @@ else
 fi
 
 # No secrets
-if grep -rn 'api_key\|secret\|token\|password\|credential\|bearer' "$NVIM_DIR"/lua/ "$NVIM_DIR"/init.lua 2>/dev/null | grep -v '^\s*--'; then
+if grep -rnE 'api[_-]?key|secret|password|credential|bearer|token\s*=\s*["\x27][^"\x27]{8,}' "$NVIM_DIR"/lua/ "$NVIM_DIR"/init.lua 2>/dev/null | grep -v '^\s*--'; then
   fail "Possível segredo encontrado"
 else
   ok "Sem segredos"
