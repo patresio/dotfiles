@@ -2,1626 +2,1897 @@
   {
     "section": "IA (9Router) — Assistente de Terminal",
     "command": "ask \"pergunta\"",
-    "description": "Gera comando shell a partir de linguagem natural"
+    "description": "Gera comando shell a partir de linguagem natural",
+    "details": "O comando `ask \"pergunta\"`: Gera comando shell a partir de linguagem natural. Use quando quiser apoio da IA para comandos, explicações ou revisão sem sair do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ask \"pergunta\""
   },
   {
     "section": "IA (9Router) — Assistente de Terminal",
     "command": "explain \"cmd\"",
-    "description": "Explica o que um comando faz"
+    "description": "Explica o que um comando faz",
+    "details": "O comando `explain \"cmd\"`: Explica o que um comando faz. Use quando quiser apoio da IA para comandos, explicações ou revisão sem sair do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  explain \"cmd\""
   },
   {
     "section": "IA (9Router) — Assistente de Terminal",
     "command": "review",
-    "description": "Revisa diff unstaged do repositorio Git"
+    "description": "Revisa diff unstaged do repositorio Git",
+    "details": "O comando `review`: Revisa diff unstaged do repositorio Git. Use quando quiser apoio da IA para comandos, explicações ou revisão sem sair do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  review"
   },
   {
     "section": "IA (9Router) — Assistente de Terminal",
     "command": "review --cached",
-    "description": "Revisa diff staged (preparado para commit)"
+    "description": "Revisa diff staged (preparado para commit)",
+    "details": "O comando `review --cached`: Revisa diff staged (preparado para commit). Use quando quiser apoio da IA para comandos, explicações ou revisão sem sair do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  review --cached"
   },
   {
     "section": "IA (9Router) — Assistente de Terminal",
     "command": "ai-health",
-    "description": "Valida configuracao da API 9Router"
+    "description": "Valida configuracao da API 9Router",
+    "details": "O comando `ai-health`: Valida configuracao da API 9Router. Use quando quiser apoio da IA para comandos, explicações ou revisão sem sair do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ai-health"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gnewb",
-    "description": "Git New Branch"
+    "description": "Git New Branch",
+    "details": "O comando `gnewb`: Git New Branch. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gnewb"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gct",
-    "description": "Git Commit Typed"
+    "description": "Git Commit Typed",
+    "details": "O comando `gct`: Git Commit Typed. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gct"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gdone",
-    "description": "Git Done"
+    "description": "Git Done",
+    "details": "O comando `gdone`: Git Done. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gdone"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gcob",
-    "description": "Checkout de branch via **FZF** com preview do log (local + remoto)"
+    "description": "Checkout de branch via **FZF** com preview do log (local + remoto)",
+    "details": "O comando `gcob`: Checkout de branch via **FZF** com preview do log (local + remoto). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gcob"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gcbc <nome>",
-    "description": "Cria branch a partir do branch principal (atualizado com rebase)"
+    "description": "Cria branch a partir do branch principal (atualizado com rebase)",
+    "details": "O comando `gcbc <nome>`: Cria branch a partir do branch principal (atualizado com rebase). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gcbc <nome>"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gmain",
-    "description": "Vai para o branch principal (`main`/`master`) e faz pull --rebase"
+    "description": "Vai para o branch principal (`main`/`master`) e faz pull --rebase",
+    "details": "O comando `gmain`: Vai para o branch principal (`main`/`master`) e faz pull --rebase. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gmain"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gdelb",
-    "description": "Deleta branches locais via **FZF** (multi-selecao)"
+    "description": "Deleta branches locais via **FZF** (multi-selecao)",
+    "details": "O comando `gdelb`: Deleta branches locais via **FZF** (multi-selecao). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gdelb"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "glgc",
-    "description": "Log grafico cinematografico (grafo + cores + autor + tempo relativo)"
+    "description": "Log grafico cinematografico (grafo + cores + autor + tempo relativo)",
+    "details": "O comando `glgc`: Log grafico cinematografico (grafo + cores + autor + tempo relativo). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  glgc"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "glogg",
-    "description": "Log compacto: `git log --all --graph --decorate --oneline`"
+    "description": "Log compacto: `git log --all --graph --decorate --oneline`",
+    "details": "O comando `glogg`: Log compacto: `git log --all --graph --decorate --oneline`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  glogg"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gchc",
-    "description": "Checkout por commit (detached HEAD) via **FZF** com preview"
+    "description": "Checkout por commit (detached HEAD) via **FZF** com preview",
+    "details": "O comando `gchc`: Checkout por commit (detached HEAD) via **FZF** com preview. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gchc"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gcheckm",
-    "description": "Pre-merge: mostra commits e diff do que seria mergeado"
+    "description": "Pre-merge: mostra commits e diff do que seria mergeado",
+    "details": "O comando `gcheckm`: Pre-merge: mostra commits e diff do que seria mergeado. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gcheckm"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gstf",
-    "description": "Gerencia stashes via **FZF** (pop, apply, drop, diff)"
+    "description": "Gerencia stashes via **FZF** (pop, apply, drop, diff)",
+    "details": "O comando `gstf`: Gerencia stashes via **FZF** (pop, apply, drop, diff). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gstf"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gst",
-    "description": "`git stash`"
+    "description": "`git stash`",
+    "details": "O comando `gst`: `git stash`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gst"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gsu",
-    "description": "`git stash push -u` (inclui untracked)"
+    "description": "`git stash push -u` (inclui untracked)",
+    "details": "O comando `gsu`: `git stash push -u` (inclui untracked). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gsu"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gsl",
-    "description": "`git stash list`"
+    "description": "`git stash list`",
+    "details": "O comando `gsl`: `git stash list`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gsl"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gsp",
-    "description": "`git stash pop`"
+    "description": "`git stash pop`",
+    "details": "O comando `gsp`: `git stash pop`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gsp"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gsa",
-    "description": "`git stash apply`"
+    "description": "`git stash apply`",
+    "details": "O comando `gsa`: `git stash apply`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gsa"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gs",
-    "description": "`git status -sb`"
+    "description": "`git status -sb`",
+    "details": "O comando `gs`: `git status -sb`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gs"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gadd",
-    "description": "`git add`"
+    "description": "`git add`",
+    "details": "O comando `gadd`: `git add`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gadd"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gadda",
-    "description": "`git add .`"
+    "description": "`git add .`",
+    "details": "O comando `gadda`: `git add .`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gadda"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gaddp",
-    "description": "`git add -p`"
+    "description": "`git add -p`",
+    "details": "O comando `gaddp`: `git add -p`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gaddp"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gpull",
-    "description": "`git pull`"
+    "description": "`git pull`",
+    "details": "O comando `gpull`: `git pull`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gpull"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gpullr",
-    "description": "`git pull --rebase`"
+    "description": "`git pull --rebase`",
+    "details": "O comando `gpullr`: `git pull --rebase`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gpullr"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gamend",
-    "description": "`git commit --amend --no-edit`"
+    "description": "`git commit --amend --no-edit`",
+    "details": "O comando `gamend`: `git commit --amend --no-edit`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gamend"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gamendm",
-    "description": "`git commit --amend`"
+    "description": "`git commit --amend`",
+    "details": "O comando `gamendm`: `git commit --amend`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gamendm"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gget",
-    "description": "`git clone git@github.com:patresio/...`"
+    "description": "`git clone git@github.com:patresio/...`",
+    "details": "O comando `gget`: `git clone git@github.com:patresio/...`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gget"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gclni",
-    "description": "Dry-run: mostra o que seria removido"
+    "description": "Dry-run: mostra o que seria removido",
+    "details": "O comando `gclni`: Dry-run: mostra o que seria removido. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gclni"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gclni -f",
-    "description": "Remove arquivos nao rastreados (com confirmacao)"
+    "description": "Remove arquivos nao rastreados (com confirmacao)",
+    "details": "O comando `gclni -f`: Remove arquivos nao rastreados (com confirmacao). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gclni -f"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gclni -fx",
-    "description": "Remove nao rastreados + ignorados (confirmacao extra)"
+    "description": "Remove nao rastreados + ignorados (confirmacao extra)",
+    "details": "O comando `gclni -fx`: Remove nao rastreados + ignorados (confirmacao extra). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gclni -fx"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gpsf",
-    "description": "Push com protecao do branch principal (pergunta antes)"
+    "description": "Push com protecao do branch principal (pergunta antes)",
+    "details": "O comando `gpsf`: Push com protecao do branch principal (pergunta antes). Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gpsf"
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "greset",
-    "description": "`git reset --hard`"
-  },
-  {
-    "section": "Git — Fluxo de Trabalho Produtivo",
-    "command": "gclni -f",
-    "description": "`git clean -f`"
-  },
-  {
-    "section": "Git — Fluxo de Trabalho Produtivo",
-    "command": "gclni -fx",
-    "description": "`git clean -fx`"
-  },
-  {
-    "section": "Git — Fluxo de Trabalho Produtivo",
-    "command": "gdelb",
-    "description": "Deletar branches"
+    "description": "`git reset --hard`",
+    "details": "O comando `greset`: `git reset --hard`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  greset"
   },
   {
     "section": "Docker / Compose",
     "command": "dstartch",
-    "description": "Inicia containers parados via FZF (multi)"
+    "description": "Inicia containers parados via FZF (multi)",
+    "details": "O comando `dstartch`: Inicia containers parados via FZF (multi). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dstartch"
   },
   {
     "section": "Docker / Compose",
     "command": "drmimg",
-    "description": "Remove imagens via FZF (multi)"
+    "description": "Remove imagens via FZF (multi)",
+    "details": "O comando `drmimg`: Remove imagens via FZF (multi). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  drmimg"
   },
   {
     "section": "Docker / Compose",
     "command": "dtopc",
-    "description": "Stats de containers selecionados via FZF"
+    "description": "Stats de containers selecionados via FZF",
+    "details": "O comando `dtopc`: Stats de containers selecionados via FZF. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dtopc"
   },
   {
     "section": "Docker / Compose",
     "command": "dexin <container>",
-    "description": "Entra no container (detecta bash ou sh automaticamente)"
+    "description": "Entra no container (detecta bash ou sh automaticamente)",
+    "details": "O comando `dexin <container>`: Entra no container (detecta bash ou sh automaticamente). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dexin <container>"
   },
   {
     "section": "Docker / Compose",
     "command": "dexin <container> <cmd>",
-    "description": "Executa comando no container"
+    "description": "Executa comando no container",
+    "details": "O comando `dexin <container> <cmd>`: Executa comando no container. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dexin <container> <cmd>"
   },
   {
     "section": "Docker / Compose",
     "command": "dlf <container>",
-    "description": "Logs ao vivo (`docker logs -f`)"
+    "description": "Logs ao vivo (`docker logs -f`)",
+    "details": "O comando `dlf <container>`: Logs ao vivo (`docker logs -f`). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dlf <container>"
   },
   {
     "section": "Docker / Compose",
     "command": "dport <container>",
-    "description": "Mostra portas mapeadas"
+    "description": "Mostra portas mapeadas",
+    "details": "O comando `dport <container>`: Mostra portas mapeadas. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dport <container>"
   },
   {
     "section": "Docker / Compose",
     "command": "dip <container>",
-    "description": "Mostra IP do container"
+    "description": "Mostra IP do container",
+    "details": "O comando `dip <container>`: Mostra IP do container. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dip <container>"
   },
   {
     "section": "Docker / Compose",
     "command": "dinspect <container>",
-    "description": "Inspeciona container (formatado com jq se disponivel)"
+    "description": "Inspeciona container (formatado com jq se disponivel)",
+    "details": "O comando `dinspect <container>`: Inspeciona container (formatado com jq se disponivel). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dinspect <container>"
   },
   {
     "section": "Docker / Compose",
     "command": "dcup",
-    "description": "`docker compose up -d`"
+    "description": "`docker compose up -d`",
+    "details": "O comando `dcup`: `docker compose up -d`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcup"
   },
   {
     "section": "Docker / Compose",
     "command": "dcdown",
-    "description": "`docker compose down`"
+    "description": "`docker compose down`",
+    "details": "O comando `dcdown`: `docker compose down`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcdown"
   },
   {
     "section": "Docker / Compose",
     "command": "dclogs",
-    "description": "`docker compose logs -f`"
+    "description": "`docker compose logs -f`",
+    "details": "O comando `dclogs`: `docker compose logs -f`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dclogs"
   },
   {
     "section": "Docker / Compose",
     "command": "dcps",
-    "description": "`docker compose ps`"
+    "description": "`docker compose ps`",
+    "details": "O comando `dcps`: `docker compose ps`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcps"
   },
   {
     "section": "Docker / Compose",
     "command": "dcbuild",
-    "description": "`docker compose build`"
+    "description": "`docker compose build`",
+    "details": "O comando `dcbuild`: `docker compose build`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcbuild"
   },
   {
     "section": "Docker / Compose",
     "command": "dcrestart",
-    "description": "`docker compose restart`"
+    "description": "`docker compose restart`",
+    "details": "O comando `dcrestart`: `docker compose restart`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcrestart"
   },
   {
     "section": "Docker / Compose",
     "command": "dprune",
-    "description": "`docker system prune -f`"
+    "description": "`docker system prune -f`",
+    "details": "O comando `dprune`: `docker system prune -f`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dprune"
   },
   {
     "section": "Docker / Compose",
     "command": "dprune-all",
-    "description": "`docker system prune -af`"
+    "description": "`docker system prune -af`",
+    "details": "O comando `dprune-all`: `docker system prune -af`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dprune-all"
   },
   {
     "section": "Docker / Compose",
     "command": "dcleanall",
-    "description": "Remove **TUDO** (containers, redes, imagens, volumes)"
+    "description": "Remove **TUDO** (containers, redes, imagens, volumes)",
+    "details": "O comando `dcleanall`: Remove **TUDO** (containers, redes, imagens, volumes). Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dcleanall"
   },
   {
     "section": "Docker / Compose",
     "command": "drmalli",
-    "description": "Forca remocao de TODOS os containers"
+    "description": "Forca remocao de TODOS os containers",
+    "details": "O comando `drmalli`: Forca remocao de TODOS os containers. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  drmalli"
   },
   {
     "section": "Docker / Compose",
     "command": "dps",
-    "description": "`docker ps`"
+    "description": "`docker ps`",
+    "details": "O comando `dps`: `docker ps`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dps"
   },
   {
     "section": "Docker / Compose",
     "command": "dpsa",
-    "description": "`docker ps -a`"
+    "description": "`docker ps -a`",
+    "details": "O comando `dpsa`: `docker ps -a`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dpsa"
   },
   {
     "section": "Docker / Compose",
     "command": "di",
-    "description": "`docker images`"
+    "description": "`docker images`",
+    "details": "O comando `di`: `docker images`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  di"
   },
   {
     "section": "Docker / Compose",
     "command": "dstop",
-    "description": "`docker stop`"
+    "description": "`docker stop`",
+    "details": "O comando `dstop`: `docker stop`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dstop"
   },
   {
     "section": "Docker / Compose",
     "command": "dstopall",
-    "description": "`docker stop $(docker ps -q)`"
+    "description": "`docker stop $(docker ps -q)`",
+    "details": "O comando `dstopall`: `docker stop $(docker ps -q)`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dstopall"
   },
   {
     "section": "Docker / Compose",
     "command": "drm",
-    "description": "`docker rm -i`"
+    "description": "`docker rm -i`",
+    "details": "O comando `drm`: `docker rm -i`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  drm"
   },
   {
     "section": "Docker / Compose",
     "command": "dusage",
-    "description": "`docker system df`"
-  },
-  {
-    "section": "Docker / Compose",
-    "command": "dcleanall",
-    "description": "Remove tudo Docker"
-  },
-  {
-    "section": "Docker / Compose",
-    "command": "drmalli",
-    "description": "Forca remocao de todos containers"
-  },
-  {
-    "section": "Docker / Compose",
-    "command": "drmimg",
-    "description": "Remove imagens Docker"
+    "description": "`docker system df`",
+    "details": "O comando `dusage`: `docker system df`. Use ao operar containers, imagens, logs ou ambientes Docker Compose no dia a dia.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dusage"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "..",
-    "description": "Sobe 1 nivel"
+    "description": "Sobe 1 nivel",
+    "details": "O comando `..`: Sobe 1 nivel. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  .."
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "...",
-    "description": "Sobe 2 niveis"
+    "description": "Sobe 2 niveis",
+    "details": "O comando `...`: Sobe 2 niveis. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ..."
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "....",
-    "description": "Sobe 3 niveis"
+    "description": "Sobe 3 niveis",
+    "details": "O comando `....`: Sobe 3 niveis. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ...."
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": ".....",
-    "description": "Sobe 4 niveis"
+    "description": "Sobe 4 niveis",
+    "details": "O comando `.....`: Sobe 4 niveis. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ....."
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "--",
-    "description": "Volta ao diretorio anterior (`cd -`)"
+    "description": "Volta ao diretorio anterior (`cd -`)",
+    "details": "O comando `--`: Volta ao diretorio anterior (`cd -`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  --"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "auto_cd",
-    "description": "Digite o nome do diretorio para entrar (sem `cd`)"
+    "description": "Digite o nome do diretorio para entrar (sem `cd`)",
+    "details": "O comando `auto_cd`: Digite o nome do diretorio para entrar (sem `cd`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  auto_cd"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "ls",
-    "description": "`eza --icons`"
+    "description": "`eza --icons`",
+    "details": "O comando `ls`: `eza --icons`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ls"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "lsa",
-    "description": "`eza -a --icons` (inclui ocultos)"
+    "description": "`eza -a --icons` (inclui ocultos)",
+    "details": "O comando `lsa`: `eza -a --icons` (inclui ocultos). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  lsa"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "ll",
-    "description": "`eza -l --icons` (lista detalhada)"
+    "description": "`eza -l --icons` (lista detalhada)",
+    "details": "O comando `ll`: `eza -l --icons` (lista detalhada). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ll"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "lla",
-    "description": "`eza -la --icons` (detalhada + ocultos)"
+    "description": "`eza -la --icons` (detalhada + ocultos)",
+    "details": "O comando `lla`: `eza -la --icons` (detalhada + ocultos). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  lla"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "tree",
-    "description": "`eza --icons --tree`"
+    "description": "`eza --icons --tree`",
+    "details": "O comando `tree`: `eza --icons --tree`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tree"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "lt",
-    "description": "`eza --icons --tree -L 2`"
+    "description": "`eza --icons --tree -L 2`",
+    "details": "O comando `lt`: `eza --icons --tree -L 2`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  lt"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "tr",
-    "description": "Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`"
+    "description": "Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`",
+    "details": "O comando `tr`: Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tr"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "cat",
-    "description": "Usa `bat` (syntax highlight, numerado, bonito)"
+    "description": "Usa `bat` (syntax highlight, numerado, bonito)",
+    "details": "O comando `cat`: Usa `bat` (syntax highlight, numerado, bonito). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cat"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "mkcd <dir>",
-    "description": "Cria diretorio e entra nele"
+    "description": "Cria diretorio e entra nele",
+    "details": "O comando `mkcd <dir>`: Cria diretorio e entra nele. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkcd <dir>"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "mkbak <arquivo>",
-    "description": "Cria backup com timestamp (`arquivo.20260414.bak`)"
+    "description": "Cria backup com timestamp (`arquivo.20260414.bak`)",
+    "details": "O comando `mkbak <arquivo>`: Cria backup com timestamp (`arquivo.20260414.bak`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkbak <arquivo>"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "mkbak <dir>",
-    "description": "Cria tar.gz do diretorio"
+    "description": "Cria tar.gz do diretorio",
+    "details": "O comando `mkbak <dir>`: Cria tar.gz do diretorio. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkbak <dir>"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "dtouch <caminho/arq>",
-    "description": "Cria arquivo criando diretorios pai se necessario"
+    "description": "Cria arquivo criando diretorios pai se necessario",
+    "details": "O comando `dtouch <caminho/arq>`: Cria arquivo criando diretorios pai se necessario. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dtouch <caminho/arq>"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "extract <arq(s)>",
-    "description": "Extrai qualquer formato compactado (tar, gz, zip, rar, 7z, zst, etc)"
+    "description": "Extrai qualquer formato compactado (tar, gz, zip, rar, 7z, zst, etc)",
+    "details": "O comando `extract <arq(s)>`: Extrai qualquer formato compactado (tar, gz, zip, rar, 7z, zst, etc). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  extract <arq(s)>"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "meuip",
-    "description": "Mostra IP publico (via ifconfig.me)"
+    "description": "Mostra IP publico (via ifconfig.me)",
+    "details": "O comando `meuip`: Mostra IP publico (via ifconfig.me). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  meuip"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "meuip-all",
-    "description": "Mostra JSON completo de info de IP"
+    "description": "Mostra JSON completo de info de IP",
+    "details": "O comando `meuip-all`: Mostra JSON completo de info de IP. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  meuip-all"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "servehere [porta]",
-    "description": "Servidor HTTP local (padrao: 8000), mostra URL local + rede"
+    "description": "Servidor HTTP local (padrao: 8000), mostra URL local + rede",
+    "details": "O comando `servehere [porta]`: Servidor HTTP local (padrao: 8000), mostra URL local + rede. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  servehere [porta]"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "ports [tcp/udp]",
-    "description": "Mostra portas em uso (usa `ss` ou `netstat`)"
+    "description": "Mostra portas em uso (usa `ss` ou `netstat`)",
+    "details": "O comando `ports [tcp/udp]`: Mostra portas em uso (usa `ss` ou `netstat`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ports [tcp/udp]"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "fkill",
-    "description": "Mata processo via **FZF** (ordenado por CPU, multi-selecao)"
+    "description": "Mata processo via **FZF** (ordenado por CPU, multi-selecao)",
+    "details": "O comando `fkill`: Mata processo via **FZF** (ordenado por CPU, multi-selecao). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  fkill"
   },
   {
     "section": "Navegacao e Qualidade de Vida",
     "command": "memoryUsage <regex>",
-    "description": "Mostra uso de memoria de um processo (em MB)"
+    "description": "Mostra uso de memoria de um processo (em MB)",
+    "details": "O comando `memoryUsage <regex>`: Mostra uso de memoria de um processo (em MB). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  memoryUsage <regex>"
   },
   {
     "section": "Python & Django",
     "command": "uvsh [venv]",
-    "description": "Ativa virtualenv (auto-detecta Linux/Windows)"
+    "description": "Ativa virtualenv (auto-detecta Linux/Windows)",
+    "details": "O comando `uvsh [venv]`: Ativa virtualenv (auto-detecta Linux/Windows). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  uvsh [venv]"
   },
   {
     "section": "Python & Django",
     "command": "cvenv",
-    "description": "Cria `.venv` no projeto"
+    "description": "Cria `.venv` no projeto",
+    "details": "O comando `cvenv`: Cria `.venv` no projeto. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cvenv"
   },
   {
     "section": "Python & Django",
     "command": "venv <path>",
-    "description": "Ativa venv especifico"
+    "description": "Ativa venv especifico",
+    "details": "O comando `venv <path>`: Ativa venv especifico. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  venv <path>"
   },
   {
     "section": "Python & Django",
     "command": "manage",
-    "description": "`python $VIRTUAL_ENV/../manage.py` (atalho Django)"
+    "description": "`python $VIRTUAL_ENV/../manage.py` (atalho Django)",
+    "details": "O comando `manage`: `python $VIRTUAL_ENV/../manage.py` (atalho Django). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  manage"
   },
   {
     "section": "Python & Django",
     "command": "deletePythonCache",
-    "description": "Remove `__pycache__`, `.pytest_cache`, `.tox`, `.egg-info`, `build`, `dist`"
+    "description": "Remove `__pycache__`, `.pytest_cache`, `.tox`, `.egg-info`, `build`, `dist`",
+    "details": "O comando `deletePythonCache`: Remove `__pycache__`, `.pytest_cache`, `.tox`, `.egg-info`, `build`, `dist`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  deletePythonCache"
   },
   {
     "section": "Sistema e Performance",
     "command": "cleanup",
-    "description": "Limpeza completa: cache pkg, orfaos/autoremove, tmp, logs, npm, pip, thumbnails"
+    "description": "Limpeza completa: cache pkg, orfaos/autoremove, tmp, logs, npm, pip, thumbnails",
+    "details": "O comando `cleanup`: Limpeza completa: cache pkg, orfaos/autoremove, tmp, logs, npm, pip, thumbnails. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cleanup"
   },
   {
     "section": "Sistema e Performance",
     "command": "sysupdate",
-    "description": "Atualiza TUDO: sistema (distro atual), Zinit plugins, Tmux plugins (TPM)"
+    "description": "Atualiza TUDO: sistema (distro atual), Zinit plugins, Tmux plugins (TPM)",
+    "details": "O comando `sysupdate`: Atualiza TUDO: sistema (distro atual), Zinit plugins, Tmux plugins (TPM). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  sysupdate"
   },
   {
     "section": "Sistema e Performance",
     "command": "zshreload",
-    "description": "Recompila configs (.zwc) + recarrega zshenv + zshrc"
+    "description": "Recompila configs (.zwc) + recarrega zshenv + zshrc",
+    "details": "O comando `zshreload`: Recompila configs (.zwc) + recarrega zshenv + zshrc. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshreload"
   },
   {
     "section": "Sistema e Performance",
     "command": "zshbench",
-    "description": "Benchmark: mede tempo de startup do zsh (10 execucoes)"
+    "description": "Benchmark: mede tempo de startup do zsh (10 execucoes)",
+    "details": "O comando `zshbench`: Benchmark: mede tempo de startup do zsh (10 execucoes). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshbench"
   },
   {
     "section": "Sistema e Performance",
     "command": "zcompile_configs",
-    "description": "Compila manualmente todos `.zsh` para `.zwc`"
+    "description": "Compila manualmente todos `.zsh` para `.zwc`",
+    "details": "O comando `zcompile_configs`: Compila manualmente todos `.zsh` para `.zwc`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zcompile_configs"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "atualiza",
-    "description": "`pkg_update`"
+    "description": "`pkg_update`",
+    "details": "O comando `atualiza`: `pkg_update`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  atualiza"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "instala",
-    "description": "`pkg_install`"
+    "description": "`pkg_install`",
+    "details": "O comando `instala`: `pkg_install`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  instala"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "remove",
-    "description": "`pkg_remove`"
+    "description": "`pkg_remove`",
+    "details": "O comando `remove`: `pkg_remove`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  remove"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "busca",
-    "description": "`pkg_search`"
+    "description": "`pkg_search`",
+    "details": "O comando `busca`: `pkg_search`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  busca"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "info-pkg",
-    "description": "`pkg_info`"
+    "description": "`pkg_info`",
+    "details": "O comando `info-pkg`: `pkg_info`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  info-pkg"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "limpa-cache",
-    "description": "`pkg_cache_clean`"
+    "description": "`pkg_cache_clean`",
+    "details": "O comando `limpa-cache`: `pkg_cache_clean`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  limpa-cache"
   },
   {
     "section": "Pacotes (Multi-distro)",
     "command": "limpa-yay",
-    "description": "`yay -Sc`"
+    "description": "`yay -Sc`",
+    "details": "O comando `limpa-yay`: `yay -Sc`. Use para chamar wrappers multi-distro sem lembrar o gerenciador específico.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  limpa-yay"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+T",
-    "description": "Buscar arquivos no diretorio atual (preview com bat/eza)"
+    "description": "Buscar arquivos no diretorio atual (preview com bat/eza)",
+    "details": "O comando `Ctrl+T`: Buscar arquivos no diretorio atual (preview com bat/eza). Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+T"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+R",
-    "description": "Buscar no historico de comandos"
+    "description": "Buscar no historico de comandos",
+    "details": "O comando `Ctrl+R`: Buscar no historico de comandos. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+R"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Alt+C",
-    "description": "Navegar para diretorios via FZF"
+    "description": "Navegar para diretorios via FZF",
+    "details": "O comando `Alt+C`: Navegar para diretorios via FZF. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+C"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Tab",
-    "description": "Selecionar multiplos itens"
+    "description": "Selecionar multiplos itens",
+    "details": "O comando `Tab`: Selecionar multiplos itens. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Tab"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+Space",
-    "description": "Toggle preview"
+    "description": "Toggle preview",
+    "details": "O comando `Ctrl+Space`: Toggle preview. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Space"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+U",
-    "description": "Preview meia pagina acima"
+    "description": "Preview meia pagina acima",
+    "details": "O comando `Ctrl+U`: Preview meia pagina acima. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+U"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+D",
-    "description": "Preview meia pagina abaixo"
+    "description": "Preview meia pagina abaixo",
+    "details": "O comando `Ctrl+D`: Preview meia pagina abaixo. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+D"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Alt+S",
-    "description": "Abrir no VS Code (aborta fzf)"
+    "description": "Abrir no VS Code (aborta fzf)",
+    "details": "O comando `Alt+S`: Abrir no VS Code (aborta fzf). Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+S"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Alt+E",
-    "description": "Abrir no $EDITOR (aborta fzf)"
+    "description": "Abrir no $EDITOR (aborta fzf)",
+    "details": "O comando `Alt+E`: Abrir no $EDITOR (aborta fzf). Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+E"
   },
   {
     "section": "FZF — Navegacao Turbo",
     "command": "Ctrl+Y",
-    "description": "Copiar para clipboard"
+    "description": "Copiar para clipboard",
+    "details": "O comando `Ctrl+Y`: Copiar para clipboard. Use quando quiser buscar histórico, arquivos, diretórios ou seleções de forma interativa.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Y"
   },
   {
     "section": "Windows / WSL",
     "command": "explorer",
-    "description": "Abre Explorer na pasta atual"
+    "description": "Abre Explorer na pasta atual",
+    "details": "O comando `explorer`: Abre Explorer na pasta atual. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  explorer"
   },
   {
     "section": "Windows / WSL",
     "command": "pbcopy",
-    "description": "Copia para clipboard do Windows"
+    "description": "Copia para clipboard do Windows",
+    "details": "O comando `pbcopy`: Copia para clipboard do Windows. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  pbcopy"
   },
   {
     "section": "Windows / WSL",
     "command": "meuip",
-    "description": "Mostra IP publico"
+    "description": "Mostra IP publico",
+    "details": "O comando `meuip`: Mostra IP publico. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  meuip"
   },
   {
     "section": "Windows / WSL",
     "command": "meuip-all",
-    "description": "Mostra todas as infos de IP (JSON)"
+    "description": "Mostra todas as infos de IP (JSON)",
+    "details": "O comando `meuip-all`: Mostra todas as infos de IP (JSON). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  meuip-all"
   },
   {
     "section": "SSH",
     "command": "sshc <host>",
-    "description": "SSH com feedback visual no tmux e `TERM` temporario seguro"
+    "description": "SSH com feedback visual no tmux e `TERM` temporario seguro",
+    "details": "O comando `sshc <host>`: SSH com feedback visual no tmux e `TERM` temporario seguro. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  sshc <host>"
   },
   {
     "section": "SSH",
     "command": "ssh-hosts-fzf",
-    "description": "Escolhe host do `~/.ssh/config` via FZF"
+    "description": "Escolhe host do `~/.ssh/config` via FZF",
+    "details": "O comando `ssh-hosts-fzf`: Escolhe host do `~/.ssh/config` via FZF. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ssh-hosts-fzf"
   },
   {
     "section": "SSH",
     "command": "backup_ssh",
-    "description": "Cria backup criptografado do `~/.ssh` com validacao 7z"
+    "description": "Cria backup criptografado do `~/.ssh` com validacao 7z",
+    "details": "O comando `backup_ssh`: Cria backup criptografado do `~/.ssh` com validacao 7z. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  backup_ssh"
   },
   {
     "section": "SSH",
     "command": "agentssh",
-    "description": "Inicia ssh-agent"
+    "description": "Inicia ssh-agent",
+    "details": "O comando `agentssh`: Inicia ssh-agent. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  agentssh"
   },
   {
     "section": "SSH",
     "command": "patresio",
-    "description": "Adiciona chave GitHub (patresio)"
+    "description": "Adiciona chave GitHub (patresio)",
+    "details": "O comando `patresio`: Adiciona chave GitHub (patresio). Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  patresio"
   },
   {
     "section": "SSH",
     "command": "patrese",
-    "description": "Adiciona chave pessoal (patrese)"
+    "description": "Adiciona chave pessoal (patrese)",
+    "details": "O comando `patrese`: Adiciona chave pessoal (patrese). Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  patrese"
   },
   {
     "section": "SSH",
     "command": "ssh-aws-connect",
-    "description": "Adiciona chave AWS"
+    "description": "Adiciona chave AWS",
+    "details": "O comando `ssh-aws-connect`: Adiciona chave AWS. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ssh-aws-connect"
   },
   {
     "section": "Editor & Workspace",
     "command": "co.",
-    "description": "`code .`"
+    "description": "`code .`",
+    "details": "O comando `co.`: `code .`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  co."
   },
   {
     "section": "Editor & Workspace",
     "command": "agy.",
-    "description": "`antigravity .`"
+    "description": "`antigravity .`",
+    "details": "O comando `agy.`: `antigravity .`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  agy."
   },
   {
     "section": "Editor & Workspace",
     "command": "agy",
-    "description": "`antigravity`"
+    "description": "`antigravity`",
+    "details": "O comando `agy`: `antigravity`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  agy"
   },
   {
     "section": "Editor & Workspace",
     "command": "lg",
-    "description": "`lazygit`"
+    "description": "`lazygit`",
+    "details": "O comando `lg`: `lazygit`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  lg"
   },
   {
     "section": "Seguranca",
     "command": "rm",
-    "description": "`rm -I`"
+    "description": "`rm -I`",
+    "details": "O comando `rm`: `rm -I`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  rm"
   },
   {
     "section": "Seguranca",
     "command": "cp",
-    "description": "`cp -i`"
+    "description": "`cp -i`",
+    "details": "O comando `cp`: `cp -i`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cp"
   },
   {
     "section": "Seguranca",
     "command": "mv",
-    "description": "`mv -i`"
+    "description": "`mv -i`",
+    "details": "O comando `mv`: `mv -i`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mv"
   },
   {
     "section": "Seguranca",
     "command": "grep",
-    "description": "`grep --color=auto`"
+    "description": "`grep --color=auto`",
+    "details": "O comando `grep`: `grep --color=auto`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  grep"
   },
   {
     "section": "Seguranca",
     "command": "mkdir",
-    "description": "`mkdir -p`"
+    "description": "`mkdir -p`",
+    "details": "O comando `mkdir`: `mkdir -p`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkdir"
   },
   {
     "section": "Seguranca",
     "command": "backup_ssh",
-    "description": "`7z` + validacao"
+    "description": "`7z` + validacao",
+    "details": "O comando `backup_ssh`: `7z` + validacao. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  backup_ssh"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + c",
-    "description": "Nova janela"
+    "description": "Nova janela",
+    "details": "O comando `Prefix + c`: Nova janela. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + c"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + ,",
-    "description": "Renomear janela atual"
+    "description": "Renomear janela atual",
+    "details": "O comando `Prefix + ,`: Renomear janela atual. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + ,"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + w",
-    "description": "Lista de janelas"
+    "description": "Lista de janelas",
+    "details": "O comando `Prefix + w`: Lista de janelas. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + w"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + s",
-    "description": "Lista de sessoes"
+    "description": "Lista de sessoes",
+    "details": "O comando `Prefix + s`: Lista de sessoes. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + s"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + &",
-    "description": "Fechar janela atual"
+    "description": "Fechar janela atual",
+    "details": "O comando `Prefix + &`: Fechar janela atual. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + &"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + z",
-    "description": "Zoom no painel atual"
+    "description": "Zoom no painel atual",
+    "details": "O comando `Prefix + z`: Zoom no painel atual. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + z"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + q",
-    "description": "Mostrar numeros dos paineis"
+    "description": "Mostrar numeros dos paineis",
+    "details": "O comando `Prefix + q`: Mostrar numeros dos paineis. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + q"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + \\|",
-    "description": "Split vertical (atalho)"
+    "description": "Split vertical (atalho)",
+    "details": "O comando `Prefix + \\|`: Split vertical (atalho). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + \\|"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + -",
-    "description": "Split horizontal (atalho)"
+    "description": "Split horizontal (atalho)",
+    "details": "O comando `Prefix + -`: Split horizontal (atalho). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + -"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + \"",
-    "description": "Split horizontal (herda diretorio)"
+    "description": "Split horizontal (herda diretorio)",
+    "details": "O comando `Prefix + \"`: Split horizontal (herda diretorio). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + \""
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + %",
-    "description": "Split vertical (herda diretorio)"
+    "description": "Split vertical (herda diretorio)",
+    "details": "O comando `Prefix + %`: Split vertical (herda diretorio). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + %"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + h/j/k/l",
-    "description": "Navegar paineis (vim-style)"
+    "description": "Navegar paineis (vim-style)",
+    "details": "O comando `Prefix + h/j/k/l`: Navegar paineis (vim-style). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + h/j/k/l"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + H/J/K/L",
-    "description": "Redimensionar paineis (5 celulas)"
+    "description": "Redimensionar paineis (5 celulas)",
+    "details": "O comando `Prefix + H/J/K/L`: Redimensionar paineis (5 celulas). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + H/J/K/L"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + a",
-    "description": "Sincronizar paineis (digita em todos)"
+    "description": "Sincronizar paineis (digita em todos)",
+    "details": "O comando `Prefix + a`: Sincronizar paineis (digita em todos). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + a"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + r",
-    "description": "Recarrega config"
+    "description": "Recarrega config",
+    "details": "O comando `Prefix + r`: Recarrega config. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + r"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + D",
-    "description": "Cria layout Dev: nvim + git + codex (3 paineis)"
+    "description": "Cria layout Dev: nvim + git + codex (3 paineis)",
+    "details": "O comando `Prefix + D`: Cria layout Dev: nvim + git + codex (3 paineis). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + D"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + C",
-    "description": "Abre Codex em split horizontal"
+    "description": "Abre Codex em split horizontal",
+    "details": "O comando `Prefix + C`: Abre Codex em split horizontal. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + C"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + O",
-    "description": "Abre OpenCode em split horizontal"
+    "description": "Abre OpenCode em split horizontal",
+    "details": "O comando `Prefix + O`: Abre OpenCode em split horizontal. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + O"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + A",
-    "description": "Abre Claude em split horizontal"
+    "description": "Abre Claude em split horizontal",
+    "details": "O comando `Prefix + A`: Abre Claude em split horizontal. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + A"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + p",
-    "description": "Popup de sessoes (FZF)"
+    "description": "Popup de sessoes (FZF)",
+    "details": "O comando `Prefix + p`: Popup de sessoes (FZF). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + p"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + C-p",
-    "description": "Popup persistente com sessao dedicada"
+    "description": "Popup persistente com sessao dedicada",
+    "details": "O comando `Prefix + C-p`: Popup persistente com sessao dedicada. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + C-p"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + P",
-    "description": "Popup de projetos (FZF)"
+    "description": "Popup de projetos (FZF)",
+    "details": "O comando `Prefix + P`: Popup de projetos (FZF). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + P"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + S",
-    "description": "Cria sessoes para roots de projeto conhecidas"
+    "description": "Cria sessoes para roots de projeto conhecidas",
+    "details": "O comando `Prefix + S`: Cria sessoes para roots de projeto conhecidas. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + S"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + g",
-    "description": "LazyGit em popup grande (95%) no diretorio atual"
+    "description": "LazyGit em popup grande (95%) no diretorio atual",
+    "details": "O comando `Prefix + g`: LazyGit em popup grande (95%) no diretorio atual. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + g"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + u",
-    "description": "Extrai URLs do pane via FZF"
+    "description": "Extrai URLs do pane via FZF",
+    "details": "O comando `Prefix + u`: Extrai URLs do pane via FZF. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + u"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + ?",
-    "description": "Historico do pane em popup com FZF"
+    "description": "Historico do pane em popup com FZF",
+    "details": "O comando `Prefix + ?`: Historico do pane em popup com FZF. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + ?"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + /",
-    "description": "Busca classica no historico do pane"
+    "description": "Busca classica no historico do pane",
+    "details": "O comando `Prefix + /`: Busca classica no historico do pane. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + /"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + C-l",
-    "description": "Troca window/session via FZF"
+    "description": "Troca window/session via FZF",
+    "details": "O comando `Prefix + C-l`: Troca window/session via FZF. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + C-l"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + f",
-    "description": "FZF file picker em nova janela"
+    "description": "FZF file picker em nova janela",
+    "details": "O comando `Prefix + f`: FZF file picker em nova janela. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + f"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + C-f",
-    "description": "FZF file picker em popup (60%)"
+    "description": "FZF file picker em popup (60%)",
+    "details": "O comando `Prefix + C-f`: FZF file picker em popup (60%). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + C-f"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + I",
-    "description": "Instala plugins TPM"
+    "description": "Instala plugins TPM",
+    "details": "O comando `Prefix + I`: Instala plugins TPM. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + I"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + U",
-    "description": "Atualiza plugins TPM"
+    "description": "Atualiza plugins TPM",
+    "details": "O comando `Prefix + U`: Atualiza plugins TPM. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + U"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + [",
-    "description": "Modo copia (navegue com vim keys)"
+    "description": "Modo copia (navegue com vim keys)",
+    "details": "O comando `Prefix + [`: Modo copia (navegue com vim keys). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + ["
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + d",
-    "description": "Detach da sessao"
+    "description": "Detach da sessao",
+    "details": "O comando `Prefix + d`: Detach da sessao. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + d"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + x",
-    "description": "Fecha painel atual"
-  },
-  {
-    "section": "Tmux — Multiplexador de Terminal",
-    "command": "Prefix + [",
-    "description": "Entrar no modo copia"
+    "description": "Fecha painel atual",
+    "details": "O comando `Prefix + x`: Fecha painel atual. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + x"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "v",
-    "description": "Inicia selecao"
+    "description": "Inicia selecao",
+    "details": "O comando `v`: Inicia selecao. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  v"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "y",
-    "description": "Copia e sai"
+    "description": "Copia e sai",
+    "details": "O comando `y`: Copia e sai. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  y"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "q",
-    "description": "Sai sem copiar"
+    "description": "Sai sem copiar",
+    "details": "O comando `q`: Sai sem copiar. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  q"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "tmux-yank",
-    "description": "Integra copia do tmux com clipboard do sistema"
+    "description": "Integra copia do tmux com clipboard do sistema",
+    "details": "O comando `tmux-yank`: Integra copia do tmux com clipboard do sistema. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tmux-yank"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "vim-tmux-navigator",
-    "description": "Navegacao integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix)"
+    "description": "Navegacao integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix)",
+    "details": "O comando `vim-tmux-navigator`: Navegacao integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  vim-tmux-navigator"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "tmux-resurrect",
-    "description": "Salva/restaura sessoes tmux"
+    "description": "Salva/restaura sessoes tmux",
+    "details": "O comando `tmux-resurrect`: Salva/restaura sessoes tmux. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tmux-resurrect"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "tmux-continuum",
-    "description": "Salva sessoes automaticamente (intervalo: 15 min)"
+    "description": "Salva sessoes automaticamente (intervalo: 15 min)",
+    "details": "O comando `tmux-continuum`: Salva sessoes automaticamente (intervalo: 15 min). Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tmux-continuum"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
     "command": "tdev [nome]",
-    "description": "Cria layout de desenvolvimento: **terminal 30% (esquerda) \\| nvim 70% (direita)**, com auto-venv em projetos Python"
+    "description": "Cria layout de desenvolvimento: **terminal 30% (esquerda) \\| nvim 70% (direita)**, com auto-venv em projetos Python",
+    "details": "O comando `tdev [nome]`: Cria layout de desenvolvimento: **terminal 30% (esquerda) \\| nvim 70% (direita)**, com auto-venv em projetos Python. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tdev [nome]"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+h",
-    "description": "Ir para janela esquerda"
+    "description": "Ir para janela esquerda",
+    "details": "O comando `Ctrl+h`: Ir para janela esquerda. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+h"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+j",
-    "description": "Ir para janela inferior"
+    "description": "Ir para janela inferior",
+    "details": "O comando `Ctrl+j`: Ir para janela inferior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+j"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+k",
-    "description": "Ir para janela superior"
+    "description": "Ir para janela superior",
+    "details": "O comando `Ctrl+k`: Ir para janela superior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+k"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+l",
-    "description": "Ir para janela direita"
+    "description": "Ir para janela direita",
+    "details": "O comando `Ctrl+l`: Ir para janela direita. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+l"
   },
   {
     "section": "Neovim",
     "command": "Alt+Shift+h",
-    "description": "Redimensionar split esquerdo (5 celulas)"
+    "description": "Redimensionar split esquerdo (5 celulas)",
+    "details": "O comando `Alt+Shift+h`: Redimensionar split esquerdo (5 celulas). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+Shift+h"
   },
   {
     "section": "Neovim",
     "command": "Alt+Shift+j",
-    "description": "Redimensionar split inferior (5 celulas)"
+    "description": "Redimensionar split inferior (5 celulas)",
+    "details": "O comando `Alt+Shift+j`: Redimensionar split inferior (5 celulas). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+Shift+j"
   },
   {
     "section": "Neovim",
     "command": "Alt+Shift+k",
-    "description": "Redimensionar split superior (5 celulas)"
+    "description": "Redimensionar split superior (5 celulas)",
+    "details": "O comando `Alt+Shift+k`: Redimensionar split superior (5 celulas). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+Shift+k"
   },
   {
     "section": "Neovim",
     "command": "Alt+Shift+l",
-    "description": "Redimensionar split direito (5 celulas)"
+    "description": "Redimensionar split direito (5 celulas)",
+    "details": "O comando `Alt+Shift+l`: Redimensionar split direito (5 celulas). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+Shift+l"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+Up",
-    "description": "Aumentar altura da janela"
+    "description": "Aumentar altura da janela",
+    "details": "O comando `Ctrl+Up`: Aumentar altura da janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Up"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+Down",
-    "description": "Diminuir altura da janela"
+    "description": "Diminuir altura da janela",
+    "details": "O comando `Ctrl+Down`: Diminuir altura da janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Down"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+Left",
-    "description": "Diminuir largura da janela"
+    "description": "Diminuir largura da janela",
+    "details": "O comando `Ctrl+Left`: Diminuir largura da janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Left"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+Right",
-    "description": "Aumentar largura da janela"
+    "description": "Aumentar largura da janela",
+    "details": "O comando `Ctrl+Right`: Aumentar largura da janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Right"
   },
   {
     "section": "Neovim",
     "command": "Leader + -",
-    "description": "Split horizontal"
+    "description": "Split horizontal",
+    "details": "O comando `Leader + -`: Split horizontal. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + -"
   },
   {
     "section": "Neovim",
     "command": "Leader + \\|",
-    "description": "Split vertical"
+    "description": "Split vertical",
+    "details": "O comando `Leader + \\|`: Split vertical. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + \\|"
   },
   {
     "section": "Neovim",
     "command": "Leader + wd",
-    "description": "Fechar janela"
+    "description": "Fechar janela",
+    "details": "O comando `Leader + wd`: Fechar janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + wd"
   },
   {
     "section": "Neovim",
     "command": "Leader + wm",
-    "description": "Toggle zoom"
+    "description": "Toggle zoom",
+    "details": "O comando `Leader + wm`: Toggle zoom. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + wm"
   },
   {
     "section": "Neovim",
     "command": "Leader + uz",
-    "description": "Toggle modo Zen (escrita sem distracao)"
+    "description": "Toggle modo Zen (escrita sem distracao)",
+    "details": "O comando `Leader + uz`: Toggle modo Zen (escrita sem distracao). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uz"
   },
   {
     "section": "Neovim",
     "command": "Shift+h",
-    "description": "Buffer anterior"
+    "description": "Buffer anterior",
+    "details": "O comando `Shift+h`: Buffer anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Shift+h"
   },
   {
     "section": "Neovim",
     "command": "Shift+l",
-    "description": "Proximo buffer"
+    "description": "Proximo buffer",
+    "details": "O comando `Shift+l`: Proximo buffer. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Shift+l"
   },
   {
     "section": "Neovim",
     "command": "[b",
-    "description": "Buffer anterior (alternativo)"
+    "description": "Buffer anterior (alternativo)",
+    "details": "O comando `[b`: Buffer anterior (alternativo). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  [b"
   },
   {
     "section": "Neovim",
     "command": "]b",
-    "description": "Proximo buffer (alternativo)"
+    "description": "Proximo buffer (alternativo)",
+    "details": "O comando `]b`: Proximo buffer (alternativo). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ]b"
   },
   {
     "section": "Neovim",
     "command": "Leader + bb",
-    "description": "Trocar para outro buffer"
+    "description": "Trocar para outro buffer",
+    "details": "O comando `Leader + bb`: Trocar para outro buffer. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + bb"
   },
   {
     "section": "Neovim",
     "command": "Leader + bd",
-    "description": "Deletar buffer"
+    "description": "Deletar buffer",
+    "details": "O comando `Leader + bd`: Deletar buffer. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + bd"
   },
   {
     "section": "Neovim",
     "command": "Leader + bo",
-    "description": "Deletar outros buffers"
+    "description": "Deletar outros buffers",
+    "details": "O comando `Leader + bo`: Deletar outros buffers. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + bo"
   },
   {
     "section": "Neovim",
     "command": "Leader + bi",
-    "description": "Deletar buffers invisiveis"
+    "description": "Deletar buffers invisiveis",
+    "details": "O comando `Leader + bi`: Deletar buffers invisiveis. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + bi"
   },
   {
     "section": "Neovim",
     "command": "Leader + bD",
-    "description": "Deletar buffer e janela"
+    "description": "Deletar buffer e janela",
+    "details": "O comando `Leader + bD`: Deletar buffer e janela. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + bD"
   },
   {
     "section": "Neovim",
     "command": "Alt+j",
-    "description": "Mover linha para baixo (insert/visual/normal)"
+    "description": "Mover linha para baixo (insert/visual/normal)",
+    "details": "O comando `Alt+j`: Mover linha para baixo (insert/visual/normal). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+j"
   },
   {
     "section": "Neovim",
     "command": "Alt+k",
-    "description": "Mover linha para cima (insert/visual/normal)"
+    "description": "Mover linha para cima (insert/visual/normal)",
+    "details": "O comando `Alt+k`: Mover linha para cima (insert/visual/normal). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Alt+k"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+s",
-    "description": "Salvar arquivo"
+    "description": "Salvar arquivo",
+    "details": "O comando `Ctrl+s`: Salvar arquivo. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+s"
   },
   {
     "section": "Neovim",
     "command": "Escape",
-    "description": "Sair e limpar highlight de busca"
+    "description": "Sair e limpar highlight de busca",
+    "details": "O comando `Escape`: Sair e limpar highlight de busca. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Escape"
   },
   {
     "section": "Neovim",
     "command": "ga",
-    "description": "Alinhar texto (mini.align)"
+    "description": "Alinhar texto (mini.align)",
+    "details": "O comando `ga`: Alinhar texto (mini.align). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ga"
   },
   {
     "section": "Neovim",
     "command": "gA",
-    "description": "Alinhar com preview (mini.align)"
+    "description": "Alinhar com preview (mini.align)",
+    "details": "O comando `gA`: Alinhar com preview (mini.align). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gA"
   },
   {
     "section": "Neovim",
     "command": "gco",
-    "description": "Adicionar comentario abaixo"
+    "description": "Adicionar comentario abaixo",
+    "details": "O comando `gco`: Adicionar comentario abaixo. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gco"
   },
   {
     "section": "Neovim",
     "command": "gcO",
-    "description": "Adicionar comentario acima"
+    "description": "Adicionar comentario acima",
+    "details": "O comando `gcO`: Adicionar comentario acima. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gcO"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+n",
-    "description": "Selecionar proxima correspondencia (vim-visual-multi)"
-  },
-  {
-    "section": "Neovim",
-    "command": "Ctrl+Down",
-    "description": "Adicionar cursor abaixo"
-  },
-  {
-    "section": "Neovim",
-    "command": "Ctrl+Up",
-    "description": "Adicionar cursor acima"
+    "description": "Selecionar proxima correspondencia (vim-visual-multi)",
+    "details": "O comando `Ctrl+n`: Selecionar proxima correspondencia (vim-visual-multi). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+n"
   },
   {
     "section": "Neovim",
     "command": "Leader + cf",
-    "description": "Formatar codigo"
+    "description": "Formatar codigo",
+    "details": "O comando `Leader + cf`: Formatar codigo. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + cf"
   },
   {
     "section": "Neovim",
     "command": "Leader + fn",
-    "description": "Novo arquivo"
+    "description": "Novo arquivo",
+    "details": "O comando `Leader + fn`: Novo arquivo. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + fn"
   },
   {
     "section": "Neovim",
     "command": "Leader + ur",
-    "description": "Abrir terminal Runner (30% inferior)"
+    "description": "Abrir terminal Runner (30% inferior)",
+    "details": "O comando `Leader + ur`: Abrir terminal Runner (30% inferior). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ur"
   },
   {
     "section": "Neovim",
     "command": "Leader + ui",
-    "description": "Inspecionar posicao (highlights sob cursor)"
+    "description": "Inspecionar posicao (highlights sob cursor)",
+    "details": "O comando `Leader + ui`: Inspecionar posicao (highlights sob cursor). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ui"
   },
   {
     "section": "Neovim",
     "command": "Leader + uI",
-    "description": "Inspecionar arvore treesitter"
+    "description": "Inspecionar arvore treesitter",
+    "details": "O comando `Leader + uI`: Inspecionar arvore treesitter. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uI"
   },
   {
     "section": "Neovim",
     "command": "[q",
-    "description": "Quickfix anterior"
+    "description": "Quickfix anterior",
+    "details": "O comando `[q`: Quickfix anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  [q"
   },
   {
     "section": "Neovim",
     "command": "]q",
-    "description": "Proximo quickfix"
+    "description": "Proximo quickfix",
+    "details": "O comando `]q`: Proximo quickfix. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ]q"
   },
   {
     "section": "Neovim",
     "command": "Leader + xq",
-    "description": "Toggle lista quickfix"
+    "description": "Toggle lista quickfix",
+    "details": "O comando `Leader + xq`: Toggle lista quickfix. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + xq"
   },
   {
     "section": "Neovim",
     "command": "Leader + xl",
-    "description": "Toggle location list"
+    "description": "Toggle location list",
+    "details": "O comando `Leader + xl`: Toggle location list. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + xl"
   },
   {
     "section": "Neovim",
     "command": "Leader + us",
-    "description": "Toggle spell checking"
+    "description": "Toggle spell checking",
+    "details": "O comando `Leader + us`: Toggle spell checking. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + us"
   },
   {
     "section": "Neovim",
     "command": "Leader + uw",
-    "description": "Toggle wrap"
+    "description": "Toggle wrap",
+    "details": "O comando `Leader + uw`: Toggle wrap. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uw"
   },
   {
     "section": "Neovim",
     "command": "Leader + uL",
-    "description": "Toggle numeros de linha relativos"
+    "description": "Toggle numeros de linha relativos",
+    "details": "O comando `Leader + uL`: Toggle numeros de linha relativos. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uL"
   },
   {
     "section": "Neovim",
     "command": "Leader + ul",
-    "description": "Toggle numeros de linha absolutos"
+    "description": "Toggle numeros de linha absolutos",
+    "details": "O comando `Leader + ul`: Toggle numeros de linha absolutos. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ul"
   },
   {
     "section": "Neovim",
     "command": "Leader + ud",
-    "description": "Toggle diagnosticos"
+    "description": "Toggle diagnosticos",
+    "details": "O comando `Leader + ud`: Toggle diagnosticos. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ud"
   },
   {
     "section": "Neovim",
     "command": "Leader + ug",
-    "description": "Toggle guias de indentacao"
+    "description": "Toggle guias de indentacao",
+    "details": "O comando `Leader + ug`: Toggle guias de indentacao. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ug"
   },
   {
     "section": "Neovim",
     "command": "Leader + uh",
-    "description": "Toggle inlay hints"
+    "description": "Toggle inlay hints",
+    "details": "O comando `Leader + uh`: Toggle inlay hints. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uh"
   },
   {
     "section": "Neovim",
     "command": "Leader + uf",
-    "description": "Toggle format on save"
+    "description": "Toggle format on save",
+    "details": "O comando `Leader + uf`: Toggle format on save. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uf"
   },
   {
     "section": "Neovim",
     "command": "Leader + ub",
-    "description": "Toggle fundo dark/light"
+    "description": "Toggle fundo dark/light",
+    "details": "O comando `Leader + ub`: Toggle fundo dark/light. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ub"
   },
   {
     "section": "Neovim",
     "command": "Leader + ua",
-    "description": "Toggle animacoes"
+    "description": "Toggle animacoes",
+    "details": "O comando `Leader + ua`: Toggle animacoes. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ua"
   },
   {
     "section": "Neovim",
     "command": "Leader + uS",
-    "description": "Toggle scroll animations"
+    "description": "Toggle scroll animations",
+    "details": "O comando `Leader + uS`: Toggle scroll animations. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + uS"
   },
   {
     "section": "Neovim",
     "command": "Leader + e",
-    "description": "Abrir file explorer (Snacks sidebar direita)"
+    "description": "Abrir file explorer (Snacks sidebar direita)",
+    "details": "O comando `Leader + e`: Abrir file explorer (Snacks sidebar direita). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + e"
   },
   {
     "section": "Neovim",
     "command": "Leader + gg",
-    "description": "Abrir LazyGit dentro do Neovim"
+    "description": "Abrir LazyGit dentro do Neovim",
+    "details": "O comando `Leader + gg`: Abrir LazyGit dentro do Neovim. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gg"
   },
   {
     "section": "Neovim",
     "command": "Leader + gG",
-    "description": "Abrir LazyGit (cwd)"
+    "description": "Abrir LazyGit (cwd)",
+    "details": "O comando `Leader + gG`: Abrir LazyGit (cwd). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gG"
   },
   {
     "section": "Neovim",
     "command": "Leader + gD",
-    "description": "Diffview open"
+    "description": "Diffview open",
+    "details": "O comando `Leader + gD`: Diffview open. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gD"
   },
   {
     "section": "Neovim",
     "command": "Leader + gH",
-    "description": "Historico do arquivo (diffview)"
+    "description": "Historico do arquivo (diffview)",
+    "details": "O comando `Leader + gH`: Historico do arquivo (diffview). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gH"
   },
   {
     "section": "Neovim",
     "command": "Leader + gC",
-    "description": "Diffview close"
+    "description": "Diffview close",
+    "details": "O comando `Leader + gC`: Diffview close. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gC"
   },
   {
     "section": "Neovim",
     "command": "Leader + gL",
-    "description": "Git log (cwd)"
+    "description": "Git log (cwd)",
+    "details": "O comando `Leader + gL`: Git log (cwd). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gL"
   },
   {
     "section": "Neovim",
     "command": "Leader + gl",
-    "description": "Git log (root dir)"
+    "description": "Git log (root dir)",
+    "details": "O comando `Leader + gl`: Git log (root dir). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gl"
   },
   {
     "section": "Neovim",
     "command": "Leader + gb",
-    "description": "Git blame da linha"
+    "description": "Git blame da linha",
+    "details": "O comando `Leader + gb`: Git blame da linha. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gb"
   },
   {
     "section": "Neovim",
     "command": "Leader + gf",
-    "description": "Historico do arquivo atual"
+    "description": "Historico do arquivo atual",
+    "details": "O comando `Leader + gf`: Historico do arquivo atual. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gf"
   },
   {
     "section": "Neovim",
     "command": "Leader + gB",
-    "description": "Git browse (abrir no browser)"
+    "description": "Git browse (abrir no browser)",
+    "details": "O comando `Leader + gB`: Git browse (abrir no browser). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gB"
   },
   {
     "section": "Neovim",
     "command": "Leader + gY",
-    "description": "Git browse (copiar URL)"
+    "description": "Git browse (copiar URL)",
+    "details": "O comando `Leader + gY`: Git browse (copiar URL). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + gY"
   },
   {
     "section": "Neovim",
     "command": "Leader + cI",
-    "description": "Copiar diagnostico e enviar para IA corrigir"
+    "description": "Copiar diagnostico e enviar para IA corrigir",
+    "details": "O comando `Leader + cI`: Copiar diagnostico e enviar para IA corrigir. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + cI"
   },
   {
     "section": "Neovim",
     "command": "Leader + ft",
-    "description": "Toggle terminal"
+    "description": "Toggle terminal",
+    "details": "O comando `Leader + ft`: Toggle terminal. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ft"
   },
   {
     "section": "Neovim",
     "command": "Leader + fT",
-    "description": "Abrir terminal (cwd)"
+    "description": "Abrir terminal (cwd)",
+    "details": "O comando `Leader + fT`: Abrir terminal (cwd). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + fT"
   },
   {
     "section": "Neovim",
     "command": "Ctrl+/",
-    "description": "Focar terminal"
+    "description": "Focar terminal",
+    "details": "O comando `Ctrl+/`: Focar terminal. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+/"
   },
   {
     "section": "Neovim",
     "command": "K",
-    "description": "Hover do LSP ou popup do diagnostico da linha"
+    "description": "Hover do LSP ou popup do diagnostico da linha",
+    "details": "O comando `K`: Hover do LSP ou popup do diagnostico da linha. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  K"
   },
   {
     "section": "Neovim",
     "command": "Leader + ca",
-    "description": "Code action / correcao sugerida pelo LSP"
+    "description": "Code action / correcao sugerida pelo LSP",
+    "details": "O comando `Leader + ca`: Code action / correcao sugerida pelo LSP. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + ca"
   },
   {
     "section": "Neovim",
     "command": "Leader + cd",
-    "description": "Popup explicando erro/warning da linha"
+    "description": "Popup explicando erro/warning da linha",
+    "details": "O comando `Leader + cd`: Popup explicando erro/warning da linha. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + cd"
   },
   {
     "section": "Neovim",
     "command": "]d",
-    "description": "Proximo diagnostico"
+    "description": "Proximo diagnostico",
+    "details": "O comando `]d`: Proximo diagnostico. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ]d"
   },
   {
     "section": "Neovim",
     "command": "[d",
-    "description": "Diagnostico anterior"
+    "description": "Diagnostico anterior",
+    "details": "O comando `[d`: Diagnostico anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  [d"
   },
   {
     "section": "Neovim",
     "command": "]e",
-    "description": "Proximo erro"
+    "description": "Proximo erro",
+    "details": "O comando `]e`: Proximo erro. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ]e"
   },
   {
     "section": "Neovim",
     "command": "[e",
-    "description": "Erro anterior"
+    "description": "Erro anterior",
+    "details": "O comando `[e`: Erro anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  [e"
   },
   {
     "section": "Neovim",
     "command": "]w",
-    "description": "Proximo warning"
+    "description": "Proximo warning",
+    "details": "O comando `]w`: Proximo warning. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ]w"
   },
   {
     "section": "Neovim",
     "command": "[w",
-    "description": "Warning anterior"
+    "description": "Warning anterior",
+    "details": "O comando `[w`: Warning anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  [w"
   },
   {
     "section": "Neovim",
     "command": "Leader + a",
-    "description": "Toggle Aerial outline (janela de simbolos)"
+    "description": "Toggle Aerial outline (janela de simbolos)",
+    "details": "O comando `Leader + a`: Toggle Aerial outline (janela de simbolos). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + a"
   },
   {
     "section": "Neovim",
     "command": "Leader + fs",
-    "description": "Buscar simbolos via Snacks picker (Aerial backend)"
+    "description": "Buscar simbolos via Snacks picker (Aerial backend)",
+    "details": "O comando `Leader + fs`: Buscar simbolos via Snacks picker (Aerial backend). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + fs"
   },
   {
     "section": "Neovim",
     "command": "Leader + xx",
-    "description": "Trouble: diagnosticos"
+    "description": "Trouble: diagnosticos",
+    "details": "O comando `Leader + xx`: Trouble: diagnosticos. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + xx"
   },
   {
     "section": "Neovim",
     "command": "Leader + xX",
-    "description": "Trouble: diagnosticos do buffer"
+    "description": "Trouble: diagnosticos do buffer",
+    "details": "O comando `Leader + xX`: Trouble: diagnosticos do buffer. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + xX"
   },
   {
     "section": "Neovim",
     "command": "Leader + cs",
-    "description": "Trouble: simbolos"
+    "description": "Trouble: simbolos",
+    "details": "O comando `Leader + cs`: Trouble: simbolos. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + cs"
   },
   {
     "section": "Neovim",
     "command": "Leader + cS",
-    "description": "Trouble: referencias LSP"
+    "description": "Trouble: referencias LSP",
+    "details": "O comando `Leader + cS`: Trouble: referencias LSP. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + cS"
   },
   {
     "section": "Neovim",
     "command": "Leader + l",
-    "description": "Abrir Lazy (plugin manager)"
+    "description": "Abrir Lazy (plugin manager)",
+    "details": "O comando `Leader + l`: Abrir Lazy (plugin manager). Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + l"
   },
   {
     "section": "Neovim",
     "command": "Leader + L",
-    "description": "LazyVim changelog"
+    "description": "LazyVim changelog",
+    "details": "O comando `Leader + L`: LazyVim changelog. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + L"
   },
   {
     "section": "Neovim",
     "command": "Leader + qq",
-    "description": "Sair de tudo"
+    "description": "Sair de tudo",
+    "details": "O comando `Leader + qq`: Sair de tudo. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + qq"
   },
   {
     "section": "Neovim",
     "command": "Leader + <tab><tab>",
-    "description": "Nova tab"
+    "description": "Nova tab",
+    "details": "O comando `Leader + <tab><tab>`: Nova tab. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + <tab><tab>"
   },
   {
     "section": "Neovim",
     "command": "Leader + <tab>]",
-    "description": "Proxima tab"
+    "description": "Proxima tab",
+    "details": "O comando `Leader + <tab>]`: Proxima tab. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + <tab>]"
   },
   {
     "section": "Neovim",
     "command": "Leader + <tab>[",
-    "description": "Tab anterior"
+    "description": "Tab anterior",
+    "details": "O comando `Leader + <tab>[`: Tab anterior. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + <tab>["
   },
   {
     "section": "Neovim",
     "command": "Leader + <tab>d",
-    "description": "Fechar tab"
+    "description": "Fechar tab",
+    "details": "O comando `Leader + <tab>d`: Fechar tab. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + <tab>d"
   },
   {
     "section": "Neovim",
     "command": "Leader + <tab>o",
-    "description": "Fechar outras tabs"
+    "description": "Fechar outras tabs",
+    "details": "O comando `Leader + <tab>o`: Fechar outras tabs. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + <tab>o"
   },
   {
     "section": "Neovim",
     "command": "Leader + dpp",
-    "description": "Toggle profiler"
+    "description": "Toggle profiler",
+    "details": "O comando `Leader + dpp`: Toggle profiler. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + dpp"
   },
   {
     "section": "Neovim",
     "command": "Leader + dph",
-    "description": "Toggle profiler highlights"
+    "description": "Toggle profiler highlights",
+    "details": "O comando `Leader + dph`: Toggle profiler highlights. Use dentro do Neovim para navegar, editar, diagnosticar ou ajustar layout sem sair do teclado.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Leader + dph"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+Enter",
-    "description": "Novo split (auto)"
+    "description": "Novo split (auto)",
+    "details": "O comando `Ctrl+Shift+Enter`: Novo split (auto). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+Enter"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+H/J/K/L",
-    "description": "Navegar entre splits"
+    "description": "Navegar entre splits",
+    "details": "O comando `Ctrl+Shift+H/J/K/L`: Navegar entre splits. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+H/J/K/L"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+Z",
-    "description": "Toggle zoom split"
+    "description": "Toggle zoom split",
+    "details": "O comando `Ctrl+Shift+Z`: Toggle zoom split. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+Z"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+P",
-    "description": "Paleta de comandos"
+    "description": "Paleta de comandos",
+    "details": "O comando `Ctrl+Shift+P`: Paleta de comandos. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+P"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+F",
-    "description": "Buscar no terminal"
+    "description": "Buscar no terminal",
+    "details": "O comando `Ctrl+Shift+F`: Buscar no terminal. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+F"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+X",
-    "description": "Modo somente leitura"
+    "description": "Modo somente leitura",
+    "details": "O comando `Ctrl+Shift+X`: Modo somente leitura. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+X"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Backquote",
-    "description": "Quick terminal (quake-style, 40%)"
+    "description": "Quick terminal (quake-style, 40%)",
+    "details": "O comando `Ctrl+Backquote`: Quick terminal (quake-style, 40%). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Backquote"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+G > V",
-    "description": "Split a direita"
+    "description": "Split a direita",
+    "details": "O comando `Ctrl+G > V`: Split a direita. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+G > V"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+G > S",
-    "description": "Split abaixo"
+    "description": "Split abaixo",
+    "details": "O comando `Ctrl+G > S`: Split abaixo. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+G > S"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+G > Z",
-    "description": "Toggle zoom"
+    "description": "Toggle zoom",
+    "details": "O comando `Ctrl+G > Z`: Toggle zoom. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+G > Z"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+G > E",
-    "description": "Equalizar splits"
+    "description": "Equalizar splits",
+    "details": "O comando `Ctrl+G > E`: Equalizar splits. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+G > E"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+G > R",
-    "description": "Recarregar config"
+    "description": "Recarregar config",
+    "details": "O comando `Ctrl+G > R`: Recarregar config. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+G > R"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+A > Ctrl+S",
-    "description": "Salva buffer tmux"
+    "description": "Salva buffer tmux",
+    "details": "O comando `Ctrl+A > Ctrl+S`: Salva buffer tmux. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+A > Ctrl+S"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+A > Ctrl+Z",
-    "description": "Toggle zoom pane tmux"
+    "description": "Toggle zoom pane tmux",
+    "details": "O comando `Ctrl+A > Ctrl+Z`: Toggle zoom pane tmux. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+A > Ctrl+Z"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "background-opacity",
-    "description": "0.85"
+    "description": "0.85",
+    "details": "O comando `background-opacity`: 0.85. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  background-opacity"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "background-blur",
-    "description": "true"
+    "description": "true",
+    "details": "O comando `background-blur`: true. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  background-blur"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "font-thicken",
-    "description": "true"
+    "description": "true",
+    "details": "O comando `font-thicken`: true. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  font-thicken"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "font-feature = -calt/-dlig/-liga",
-    "description": "desativado"
+    "description": "desativado",
+    "details": "O comando `font-feature = -calt/-dlig/-liga`: desativado. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  font-feature = -calt/-dlig/-liga"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "cursor-style-blink",
-    "description": "true"
+    "description": "true",
+    "details": "O comando `cursor-style-blink`: true. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cursor-style-blink"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "adjust-cell-height",
-    "description": "1"
+    "description": "1",
+    "details": "O comando `adjust-cell-height`: 1. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  adjust-cell-height"
   },
   {
     "section": "Ghostty — Terminal Emulator",
     "command": "scrollback-limit",
-    "description": "64MB"
+    "description": "64MB",
+    "details": "O comando `scrollback-limit`: 64MB. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  scrollback-limit"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl+Shift+N",
-    "description": "Nova instancia"
+    "description": "Nova instancia",
+    "details": "O comando `Ctrl+Shift+N`: Nova instancia. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+N"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl+Shift+C",
-    "description": "Copiar"
+    "description": "Copiar",
+    "details": "O comando `Ctrl+Shift+C`: Copiar. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+C"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl+Shift+V",
-    "description": "Colar"
+    "description": "Colar",
+    "details": "O comando `Ctrl+Shift+V`: Colar. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+V"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl + +",
-    "description": "Aumentar fonte"
+    "description": "Aumentar fonte",
+    "details": "O comando `Ctrl + +`: Aumentar fonte. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl + +"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl + -",
-    "description": "Diminuir fonte"
+    "description": "Diminuir fonte",
+    "details": "O comando `Ctrl + -`: Diminuir fonte. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl + -"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl + 0",
-    "description": "Resetar fonte"
+    "description": "Resetar fonte",
+    "details": "O comando `Ctrl + 0`: Resetar fonte. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl + 0"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl+Shift+F",
-    "description": "Buscar no terminal"
+    "description": "Buscar no terminal",
+    "details": "O comando `Ctrl+Shift+F`: Buscar no terminal. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+F"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Ctrl+Shift+K",
-    "description": "Limpar historico"
+    "description": "Limpar historico",
+    "details": "O comando `Ctrl+Shift+K`: Limpar historico. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+K"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Shift+PageUp",
-    "description": "Scroll acima"
+    "description": "Scroll acima",
+    "details": "O comando `Shift+PageUp`: Scroll acima. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Shift+PageUp"
   },
   {
     "section": "Alacritty — Terminal",
     "command": "Shift+PageDown",
-    "description": "Scroll abaixo"
+    "description": "Scroll abaixo",
+    "details": "O comando `Shift+PageDown`: Scroll abaixo. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Shift+PageDown"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "EDITOR",
-    "description": "Editor padrao (`nvim` por padrao)"
+    "description": "Editor padrao (`nvim` por padrao)",
+    "details": "O comando `EDITOR`: Editor padrao (`nvim` por padrao). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  EDITOR"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "TABSIZE",
-    "description": "Tamanho do tab (2)"
+    "description": "Tamanho do tab (2)",
+    "details": "O comando `TABSIZE`: Tamanho do tab (2). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  TABSIZE"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "PIPENV_VENV_IN_PROJECT",
-    "description": "Pipenv cria `.venv` no projeto (1)"
+    "description": "Pipenv cria `.venv` no projeto (1)",
+    "details": "O comando `PIPENV_VENV_IN_PROJECT`: Pipenv cria `.venv` no projeto (1). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  PIPENV_VENV_IN_PROJECT"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "GIT_PRIMARY_BRANCH",
-    "description": "Nome do branch principal (`main`)"
+    "description": "Nome do branch principal (`main`)",
+    "details": "O comando `GIT_PRIMARY_BRANCH`: Nome do branch principal (`main`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  GIT_PRIMARY_BRANCH"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "NINEROUTER_MODEL",
-    "description": "Modelo padrao da IA (`combo-cheap`)"
+    "description": "Modelo padrao da IA (`combo-cheap`)",
+    "details": "O comando `NINEROUTER_MODEL`: Modelo padrao da IA (`combo-cheap`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  NINEROUTER_MODEL"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "OPENROUTER_API_KEY",
-    "description": "Chave da API OpenRouter (em `~/.zshenv.local`)"
+    "description": "Chave da API OpenRouter (em `~/.zshenv.local`)",
+    "details": "O comando `OPENROUTER_API_KEY`: Chave da API OpenRouter (em `~/.zshenv.local`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  OPENROUTER_API_KEY"
   },
   {
     "section": "Variaveis de Ambiente",
     "command": "PATH",
-    "description": "Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`"
+    "description": "Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`",
+    "details": "O comando `PATH`: Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  PATH"
   },
   {
     "section": "Ciclo de Vida do Zsh",
     "command": "zshconfig",
-    "description": "Abre `~/.zshrc` no VS Code"
+    "description": "Abre `~/.zshrc` no VS Code",
+    "details": "O comando `zshconfig`: Abre `~/.zshrc` no VS Code. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshconfig"
   },
   {
     "section": "Ciclo de Vida do Zsh",
     "command": "zshreload",
-    "description": "Recompila + recarrega configs"
+    "description": "Recompila + recarrega configs",
+    "details": "O comando `zshreload`: Recompila + recarrega configs. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshreload"
   },
   {
     "section": "Ciclo de Vida do Zsh",
     "command": "zshbench",
-    "description": "Mede tempo de startup (10x)"
+    "description": "Mede tempo de startup (10x)",
+    "details": "O comando `zshbench`: Mede tempo de startup (10x). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshbench"
   },
   {
     "section": "Ciclo de Vida do Zsh",
     "command": "exec zsh",
-    "description": "Reinicia o shell completamente (melhor para env vars novas)"
+    "description": "Reinicia o shell completamente (melhor para env vars novas)",
+    "details": "O comando `exec zsh`: Reinicia o shell completamente (melhor para env vars novas). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  exec zsh"
   }
 ]

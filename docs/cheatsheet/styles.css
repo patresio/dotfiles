@@ -287,8 +287,27 @@ header h1{
 /* Grid */
 .grid{
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(360px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:12px;
+}
+
+.shortcut-subgroup{
+  margin:0 0 12px;
+}
+
+.shortcut-subheader{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
   gap:8px;
+  padding:8px 12px;
+  margin-bottom:8px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--surface-2);
+  color:var(--text-dim);
+  font-size:12px;
+  font-weight:700;
 }
 
 .card{
@@ -826,9 +845,45 @@ footer a:hover{
   border-left:3px solid #60a5fa;
 }
 
-.library-card.essay{
+ .library-card.essay{
   border-left:3px solid #a78bfa;
+ }
+
+.op-contexts{border-left:3px solid #60a5fa}
+.op-skills{border-left:3px solid #4ade80}
+.op-agents{border-left:3px solid #a78bfa}
+.op-bundles{border-left:3px solid #fbbf24}
+.op-projects{border-left:3px solid #22d3ee}
+.op-workflows{border-left:3px solid #fb923c}
+
+.op-label{font-weight:700}
+
+.install-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:12px;
 }
+
+.install-block{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:14px;
+}
+
+.install-block h3{
+  font-size:13px;
+  margin-bottom:8px;
+}
+
+.install-block ol{
+  padding-left:18px;
+  color:var(--text-dim);
+  font-size:12px;
+}
+
+.install-block li+li{margin-top:6px}
+
 
 .library-meta{
   display:flex;

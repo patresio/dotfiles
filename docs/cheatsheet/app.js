@@ -1,6 +1,6 @@
 (function(){
   let DATA=[];
-  let LIBRARY={sources:[],contexts:[],skills:[],agents:[],bundles:[],projects:[]};
+  let LIBRARY={sources:[],contexts:[],skills:[],agents:[],bundles:[],projects:[],workflows:[]};
   let activeFilter=null;
   let filterSub=null;
   let filterDetail=null;
@@ -89,17 +89,7 @@
     if(activeTab==='library'){
       renderLibraryFilters(container);
     }else if(activeTab==='operational'){
-      const groups=[['contexts','Contexts'],['skills','Skills'],['agents','Agents'],['bundles','Bundles'],['projects','Projects']];
-      container.innerHTML=groups.map(([key,label])=>'<button class="filter-btn'+(activeFilter===key?' active':'')+'" data-cat="'+key+'">'+label+' <span style="opacity:0.5;margin-left:2px">'+(LIBRARY[key]||[]).length+'</span></button>').join('');
-      container.querySelectorAll('.filter-btn').forEach(btn=>{
-        btn.addEventListener('click',function(){
-          const cat=this.getAttribute('data-cat');
-          activeFilter=activeFilter===cat?null:cat;
-          filterSub=null;filterDetail=null;
-          renderFilters();
-          render();
-        });
-      });
+      renderOperationalFilters(container);
     }else if(activeTab==='manual'){
       renderManualFilters(container);
     }else{
@@ -139,6 +129,23 @@
         render();
       });
     },0);
+  }
+
+  function renderOperationalFilters(container){
+    const groups=[['contexts','Contexts'],['skills','Skills'],['agents','Agents'],['bundles','Bundles'],['projects','Projects'],['workflows','Workflows'],['installation_guide','Guia de Instalação']];
+    const typeOpts=groups.map(([key,label])=>{
+      const count=key==='installation_guide'?(LIBRARY.installation_guide?1:0):(LIBRARY[key]||[]).length;
+      return '<option value="'+key+'"'+(activeFilter===key?' selected':'')+'>'+label+' ('+count+')</option>';
+    }).join('');
+    container.innerHTML='<div class="filter-row">'+
+      '<select id="flt-op-type" class="filter-select"><option value="">Todos os tipos</option>'+typeOpts+'</select>'+
+      '<select id="flt-op-link" class="filter-select"><option value="">Todos os vínculos</option></select>'+
+      '</div>';
+    const link=$('#flt-op-link');
+    const ids=[...new Set(['contexts','skills','agents','bundles','projects','workflows'].flatMap(k=>(LIBRARY[k]||[]).flatMap(item=>Object.values(item).filter(v=>/^((CTX|SK|AG|B|PR)\d+)/.test(String(v))))))].sort();
+    link.innerHTML='<option value="">Todos os vínculos</option>'+ids.map(id=>'<option value="'+esc(id)+'"'+(filterSub===id?' selected':'')+'>'+esc(id)+'</option>').join('');
+    $('#flt-op-type').addEventListener('change',function(){activeFilter=this.value||null;filterSub=null;renderFilters();render()});
+    link.addEventListener('change',function(){filterSub=this.value||null;render()});
   }
 
   function renderManualFilters(container){
@@ -262,7 +269,7 @@
         const riskClass='r-'+r;
         html+='<div class="risk-subgroup">';
         html+='<div class="risk-header"><span class="risk-indicator '+riskClass+'"></span><span class="risk-label">'+riskLabel+'</span><span class="category-count">'+grouped[c][r].length+'</span></div>';
-        html+='<div class="grid">'+renderCards(grouped[c][r])+'</div>';
+        html+=renderSubcategoryGroups(grouped[c][r]);
         html+='</div>';
       });
       html+='</div></div>';
@@ -349,13 +356,26 @@
       {key:'skills',title:'Skills',items:LIBRARY.skills||[],search:['skill_id','skill_name','objective','source_contexts']},
       {key:'agents',title:'Agents',items:LIBRARY.agents||[],search:['agent_id','agent_name','role','skills','contexts']},
       {key:'bundles',title:'Bundles',items:LIBRARY.bundles||[],search:['bundle_id','bundle_name','problem_target','skills','agents']},
-      {key:'projects',title:'Projects',items:LIBRARY.projects||[],search:['project_id','project_name','objective','contexts','skills','agents']}
+      {key:'projects',title:'Projects',items:LIBRARY.projects||[],search:['project_id','project_name','objective','contexts','skills','agents']},
+      {key:'workflows',title:'Workflows',items:LIBRARY.workflows||[],search:['workflow_id','workflow_name','objective','file_path','status']}
     ];
-    const visible=activeFilter?groups.filter(g=>g.key===activeFilter):groups;
+    let visible=activeFilter?groups.filter(g=>g.key===activeFilter):groups;
     let total=0;
     let html='';
+    if((!activeFilter||activeFilter==='installation_guide')&&LIBRARY.installation_guide){
+      const guide=LIBRARY.installation_guide;
+      const hay=JSON.stringify(guide).toLowerCase();
+      if(!q||hay.includes(q)){
+        total+=1;
+        html+='<div class="library-section operational-install"><div class="library-header"><span class="library-title">'+esc(guide.title)+'</span><span class="library-count">guia</span></div>'+renderInstallGuide(guide)+'</div>';
+      }
+    }
+    visible=visible.filter(g=>g.key!=='installation_guide');
     visible.forEach(group=>{
-      const items=group.items.filter(item=>!q||group.search.some(k=>String(item[k]||'').toLowerCase().includes(q)));
+      const items=group.items.filter(item=>{
+        if(filterSub&&!JSON.stringify(item).includes(filterSub))return false;
+        return !q||group.search.some(k=>String(item[k]||'').toLowerCase().includes(q));
+      });
       total+=items.length;
       if(!items.length)return;
       html+='<div class="library-section">';
@@ -369,19 +389,30 @@
     bindOperationalClicks();
   }
 
+  function renderInstallGuide(guide){
+    const block=(title,items)=>'<div class="install-block"><h3>'+esc(title)+'</h3><ol>'+((items||[]).map(i=>'<li>'+esc(i)+'</li>').join(''))+'</ol></div>';
+    return '<div class="install-grid">'+
+      block('Pré-requisitos',guide.prerequisites)+
+      block('Passo a passo',guide.steps)+
+      block('Configuração inicial',guide.initial_config)+
+      block('Exemplos de uso',guide.examples)+
+      '</div>';
+  }
+
   function renderOperationalCard(kind,item){
-    const title=item.context_name||item.skill_name||item.agent_name||item.bundle_name||item.project_name||item.title||item.id||kind;
-    const id=item.context_id||item.skill_id||item.agent_id||item.bundle_id||item.project_id||'';
+    const title=item.context_name||item.skill_name||item.agent_name||item.bundle_name||item.project_name||item.workflow_name||item.title||item.id||kind;
+    const id=item.context_id||item.skill_id||item.agent_id||item.bundle_id||item.project_id||item.workflow_id||'';
     const desc=item.problem_target||item.objective||item.role||'';
     const tags={
       contexts:[item.primary_skill,item.primary_agent],
       skills:[item.skill_id,item.source_contexts],
       agents:[item.agent_id,item.skills],
       bundles:[item.bundle_id,item.skills],
-      projects:[item.project_id,item.contexts]
+      projects:[item.project_id,item.contexts],
+      workflows:[item.workflow_id,item.status]
     }[kind]||[];
-    return '<div class="library-card paper" data-kind="'+kind+'" data-entity="'+esc(id)+'">'+
-      '<div class="library-domain">'+esc(kind.slice(0,1).toUpperCase()+kind.slice(1))+'</div>'+
+    return '<div class="library-card paper op-card op-'+kind+'" data-kind="'+kind+'" data-entity="'+esc(id)+'">'+
+      '<div class="library-domain op-label">'+esc(kind.slice(0,1).toUpperCase()+kind.slice(1))+'</div>'+
       '<div class="card-header"><span class="card-name">'+esc(id+' '+title).trim()+'</span></div>'+
       '<div class="card-desc">'+esc(desc)+'</div>'+
       '<div class="library-meta">'+tags.filter(Boolean).map(t=>'<span class="library-tag">'+esc(String(t).slice(0,48))+'</span>').join('')+'</div>'+
@@ -393,7 +424,7 @@
       card.addEventListener('click',function(){
         const kind=this.getAttribute('data-kind');
         const id=this.getAttribute('data-entity');
-        const keyMap={contexts:'context_id',skills:'skill_id',agents:'agent_id',bundles:'bundle_id',projects:'project_id'};
+        const keyMap={contexts:'context_id',skills:'skill_id',agents:'agent_id',bundles:'bundle_id',projects:'project_id',workflows:'workflow_id'};
         const item=(LIBRARY[kind]||[]).find(x=>String(x[keyMap[kind]])===id);
         if(item)openOperationalModal(kind,item);
       });
@@ -401,8 +432,8 @@
   }
 
   function openOperationalModal(kind,item){
-    const title=item.context_name||item.skill_name||item.agent_name||item.bundle_name||item.project_name||kind;
-    const id=item.context_id||item.skill_id||item.agent_id||item.bundle_id||item.project_id||kind;
+    const title=item.context_name||item.skill_name||item.agent_name||item.bundle_name||item.project_name||item.workflow_name||kind;
+    const id=item.context_id||item.skill_id||item.agent_id||item.bundle_id||item.project_id||item.workflow_id||kind;
     $('#modal-name').textContent=title;
     const catEl=$('#modal-cat');
     catEl.textContent=kind;
@@ -461,27 +492,40 @@
   function renderManualCard(item){
     const cat=MANUAL_CAT_MAP[item.section]||'';
     const catBadge=cat?'<span class="manual-cat-badge cat-'+cat.toLowerCase()+'">'+esc(cat)+'</span>':'';
-    return '<div class="library-card paper" data-manual="'+esc(item.command)+'" data-manual-desc="'+esc(item.description)+'"><div class="library-domain">'+esc(item.section)+catBadge+'</div><div class="card-header"><span class="card-name">'+esc(item.command)+'</span></div><div class="card-desc">'+esc(item.description)+'</div></div>';
+    return '<div class="library-card paper" data-manual="'+esc(item.command)+'" data-manual-desc="'+esc(item.description)+'" data-manual-details="'+esc(item.details||'')+'"><div class="library-domain">'+esc(item.section)+catBadge+'</div><div class="card-header"><span class="card-name">'+esc(item.command)+'</span></div><div class="card-desc">'+esc(item.description)+'</div></div>';
   }
 
   function bindManualClicks(){
-    $$('.library-card[data-manual]').forEach(card=>{card.addEventListener('click',function(){openManualModal(this.getAttribute('data-manual'),this.getAttribute('data-manual-desc'))})});
+    $$('.library-card[data-manual]').forEach(card=>{card.addEventListener('click',function(){openManualModal(this.getAttribute('data-manual'),this.getAttribute('data-manual-desc'),this.getAttribute('data-manual-details'))})});
   }
 
-  function openManualModal(cmd,desc){
+  function openManualModal(cmd,desc,details){
     $('#modal-name').textContent=cmd;
     $('#modal-cat').textContent='Manual';
     $('#modal-cat').className='modal-cat cat-zsh';
     $('#modal-command').innerHTML='<code>'+esc(cmd)+'</code>';
     $('#modal-description').textContent=desc||'Comando padrão do ambiente';
-    $('#modal-details').innerHTML='<strong>Fonte:</strong><br>CHEATSHEET.md';
+    $('#modal-details').innerHTML=formatDetails(details||desc||'Comando padrão do ambiente');
     $('#modal-risk').textContent='standard';
     $('#modal-risk').className='modal-risk risk-badge r-safe';
-    $('#modal-profiles').innerHTML='Source: CHEATSHEET.md';
+    $('#modal-profiles').innerHTML='Source: manual.json';
     $('#modal-requires').innerHTML='';
     currentModalCmd=cmd;
     $('#modal-overlay').classList.add('active');
     document.body.style.overflow='hidden';
+  }
+
+  function renderSubcategoryGroups(items){
+    const grouped={};
+    items.forEach(item=>{
+      const key=item.subcategory||'Geral';
+      if(!grouped[key])grouped[key]=[];
+      grouped[key].push(item);
+    });
+    return Object.keys(grouped).sort((a,b)=>(a==='Geral')-(b==='Geral')||a.localeCompare(b)).map(key=>{
+      const label=key==='Geral'?'Atalhos gerais':key;
+      return '<div class="shortcut-subgroup"><div class="shortcut-subheader"><span>'+esc(label)+'</span><span class="category-count">'+grouped[key].length+'</span></div>'+renderCards(grouped[key])+'</div>';
+    }).join('');
   }
 
   function renderCards(items){
@@ -495,7 +539,7 @@
           '<span class="card-name">'+esc(d.name)+'</span>'+
           '<span class="card-cat '+catClass+'">'+esc(d.category)+'</span>'+
         '</div>'+
-        '<div class="card-desc">'+esc(d.description)+'</div>'+
+        '<div class="card-desc">'+esc(d.details_pt||d.description)+'</div>'+
         '<div class="card-command"><code>'+esc(d.command)+'</code>'+
           '<button class="copy-btn" title="Copy to clipboard" onclick="event.stopPropagation();copyCmd(this,\''+esc(d.command).replace(/'/g,"\\'")+'\')">'+
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>'+
@@ -524,6 +568,15 @@
     const body=header.nextElementSibling;
     body.classList.toggle('open');
   };
+
+  function formatDetails(details){
+    return String(details||'').split('\n').map(line=>{
+      if(!line.trim())return '<br>';
+      if(/^(Exemplo|Quando usar|Requisitos|Options|Example|Usage|Flow|Mode|Note|Pré-requisitos|Passo a passo|Configuração inicial):/.test(line))return '<strong>'+esc(line)+'</strong>';
+      if(/^  /.test(line)||/^\d+\./.test(line))return '<code class="detail-code">'+esc(line.trim())+'</code>';
+      return esc(line);
+    }).join('<br>');
+  }
 
   function openLibraryModal(s){
     $('#modal-name').textContent=s.title;
@@ -564,15 +617,8 @@
     $('#modal-command').innerHTML='<code>'+esc(d.command)+'</code>';
     $('#modal-description').textContent=d.description;
 
-    const details=d.details||d.description;
-    const detailsHtml=details.split('\n').map(line=>{
-      if(!line.trim())return '<br>';
-      if(/^(Example|Usage|Options|Layout|Flow|Keyboard shortcut|Equivalent to|Benefits|Features|Includes|Supported formats|Removes|Cleans|Shows|Auto-detects|Default|Powered by|Prompts for|Equivalent|Opens|Fetches|Mode|Note):/.test(line))return '<strong>'+esc(line)+'</strong>';
-      if(/^  /.test(line))return '<code class="detail-code">'+esc(line.trim())+'</code>';
-      if(/^\d+\./.test(line))return '<code class="detail-code">'+esc(line)+'</code>';
-      return esc(line);
-    }).join('<br>');
-    $('#modal-details').innerHTML=detailsHtml;
+    const details=d.details_pt||d.details||d.description;
+    $('#modal-details').innerHTML=formatDetails(details);
 
     const riskEl=$('#modal-risk');
     riskEl.textContent=riskLabel;
