@@ -133,6 +133,8 @@ busca editor                        # search packages
 
 ## Architecture
 
+## Structure
+
 ```
 shell/zsh/                 Zsh source (aliases, functions, loaders, config)
 shell/zsh/loaders/         Dynamic loader scripts (aliases.zsh, functions.zsh, platform.zsh)
@@ -245,10 +247,17 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | [Profiles](docs/profiles.md) | Profile definitions |
 | [Platforms](docs/platforms.md) | Per-platform compatibility |
 | [Commands](docs/commands.md) | Complete command reference (245 entries) |
+| [Operational Library](docs/library/README.md) | MCP/Barsa contexts, skills, agents, bundles, projects |
+| [Library Contexts](docs/library/contexts.md) | 32 semantic routing contexts |
+| [Library Skills](docs/library/skills.md) | 18 reusable operational skills |
+| [Library Agents](docs/library/agents.md) | 12 specialist agents |
+| [Library Bundles](docs/library/bundles.md) | Source bundles and retrieval rules |
+| [Library Projects](docs/library/projects.md) | Project-to-context mapping |
+| [Library Roadmap](docs/library/gaps-and-roadmap.md) | Gaps and implementation roadmap |
 | [Secrets](docs/secrets.md) | Secrets management |
 | [Troubleshooting](docs/troubleshooting.md) | Common issues |
 | [COMPATIBILIDADE_DISTROS.md](COMPATIBILIDADE_DISTROS.md) | Per-distro compatibility (PT) |
-| [Interactive Cheatsheet](docs/cheatsheet/index.html) | Searchable cheatsheet UI |
+| [Interactive Cheatsheet](docs/cheatsheet/index.html) | Searchable cheatsheet + operational map UI |
 
 ## Reload Guide
 

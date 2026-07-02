@@ -733,3 +733,121 @@ footer a:hover{
 .card{
   animation:fadeIn 0.15s ease-out both;
 }
+
+/* Tabs */
+.tabs{
+  display:flex;
+  gap:4px;
+  margin-bottom:12px;
+  flex-wrap:wrap;
+}
+
+.tab-btn{
+  padding:6px 16px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--surface);
+  color:var(--text-dim);
+  font-size:12px;
+  font-weight:600;
+  font-family:var(--font);
+  cursor:pointer;
+  transition:all var(--transition);
+}
+
+.tab-btn:hover{
+  border-color:var(--border-hover);
+  color:var(--text);
+  background:var(--surface-2);
+}
+
+.tab-btn.active{
+  border-color:var(--accent);
+  color:var(--accent);
+  background:var(--accent-glow);
+}
+
+/* Library view */
+.library-section{
+  margin-bottom:12px;
+}
+
+.library-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 16px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  margin-bottom:8px;
+}
+
+.library-title{
+  font-size:13px;
+  font-weight:700;
+  color:var(--text);
+}
+
+.library-count{
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:99px;
+  background:var(--surface-3);
+  color:var(--text-dim);
+  font-family:var(--mono);
+}
+
+.library-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:8px;
+}
+
+.library-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:12px;
+  transition:all var(--transition);
+  cursor:pointer;
+}
+
+.library-card:hover{
+  border-color:var(--border-hover);
+  box-shadow:var(--shadow-md);
+}
+
+.library-card.book{
+  border-left:3px solid #fbbf24;
+}
+
+.library-card.paper{
+  border-left:3px solid #60a5fa;
+}
+
+.library-card.essay{
+  border-left:3px solid #a78bfa;
+}
+
+.library-meta{
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+  margin-top:6px;
+}
+
+.library-tag{
+  font-size:9px;
+  padding:2px 6px;
+  border-radius:4px;
+  background:var(--surface-3);
+  color:var(--text-muted);
+}
+
+.library-domain{
+  font-size:10px;
+  color:var(--text-muted);
+  margin-bottom:4px;
+  font-weight:500;
+}

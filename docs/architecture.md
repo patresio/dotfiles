@@ -71,6 +71,8 @@ repo/
     cli.sh                  Argument parsing
   install.sh                Main installer
   tests/                    Test suites
+  docs/library/             MCP/Barsa operational map (contexts, skills, agents, bundles, projects)
+  docs/cheatsheet/          Interactive cheatsheet + operational map database and JSON export
 ```
 
 ## DOTFILES_ROOT Resolution
