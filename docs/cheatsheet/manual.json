@@ -1,0 +1,1627 @@
+[
+  {
+    "section": "IA (9Router) — Assistente de Terminal",
+    "command": "ask \"pergunta\"",
+    "description": "Gera comando shell a partir de linguagem natural"
+  },
+  {
+    "section": "IA (9Router) — Assistente de Terminal",
+    "command": "explain \"cmd\"",
+    "description": "Explica o que um comando faz"
+  },
+  {
+    "section": "IA (9Router) — Assistente de Terminal",
+    "command": "review",
+    "description": "Revisa diff unstaged do repositorio Git"
+  },
+  {
+    "section": "IA (9Router) — Assistente de Terminal",
+    "command": "review --cached",
+    "description": "Revisa diff staged (preparado para commit)"
+  },
+  {
+    "section": "IA (9Router) — Assistente de Terminal",
+    "command": "ai-health",
+    "description": "Valida configuracao da API 9Router"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gnewb",
+    "description": "Git New Branch"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gct",
+    "description": "Git Commit Typed"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gdone",
+    "description": "Git Done"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gcob",
+    "description": "Checkout de branch via **FZF** com preview do log (local + remoto)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gcbc <nome>",
+    "description": "Cria branch a partir do branch principal (atualizado com rebase)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gmain",
+    "description": "Vai para o branch principal (`main`/`master`) e faz pull --rebase"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gdelb",
+    "description": "Deleta branches locais via **FZF** (multi-selecao)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "glgc",
+    "description": "Log grafico cinematografico (grafo + cores + autor + tempo relativo)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "glogg",
+    "description": "Log compacto: `git log --all --graph --decorate --oneline`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gchc",
+    "description": "Checkout por commit (detached HEAD) via **FZF** com preview"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gcheckm",
+    "description": "Pre-merge: mostra commits e diff do que seria mergeado"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gstf",
+    "description": "Gerencia stashes via **FZF** (pop, apply, drop, diff)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gst",
+    "description": "`git stash`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gsu",
+    "description": "`git stash push -u` (inclui untracked)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gsl",
+    "description": "`git stash list`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gsp",
+    "description": "`git stash pop`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gsa",
+    "description": "`git stash apply`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gs",
+    "description": "`git status -sb`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gadd",
+    "description": "`git add`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gadda",
+    "description": "`git add .`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gaddp",
+    "description": "`git add -p`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gpull",
+    "description": "`git pull`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gpullr",
+    "description": "`git pull --rebase`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gamend",
+    "description": "`git commit --amend --no-edit`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gamendm",
+    "description": "`git commit --amend`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gget",
+    "description": "`git clone git@github.com:patresio/...`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gclni",
+    "description": "Dry-run: mostra o que seria removido"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gclni -f",
+    "description": "Remove arquivos nao rastreados (com confirmacao)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gclni -fx",
+    "description": "Remove nao rastreados + ignorados (confirmacao extra)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gpsf",
+    "description": "Push com protecao do branch principal (pergunta antes)"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "greset",
+    "description": "`git reset --hard`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gclni -f",
+    "description": "`git clean -f`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gclni -fx",
+    "description": "`git clean -fx`"
+  },
+  {
+    "section": "Git — Fluxo de Trabalho Produtivo",
+    "command": "gdelb",
+    "description": "Deletar branches"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dstartch",
+    "description": "Inicia containers parados via FZF (multi)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "drmimg",
+    "description": "Remove imagens via FZF (multi)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dtopc",
+    "description": "Stats de containers selecionados via FZF"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dexin <container>",
+    "description": "Entra no container (detecta bash ou sh automaticamente)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dexin <container> <cmd>",
+    "description": "Executa comando no container"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dlf <container>",
+    "description": "Logs ao vivo (`docker logs -f`)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dport <container>",
+    "description": "Mostra portas mapeadas"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dip <container>",
+    "description": "Mostra IP do container"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dinspect <container>",
+    "description": "Inspeciona container (formatado com jq se disponivel)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcup",
+    "description": "`docker compose up -d`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcdown",
+    "description": "`docker compose down`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dclogs",
+    "description": "`docker compose logs -f`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcps",
+    "description": "`docker compose ps`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcbuild",
+    "description": "`docker compose build`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcrestart",
+    "description": "`docker compose restart`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dprune",
+    "description": "`docker system prune -f`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dprune-all",
+    "description": "`docker system prune -af`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcleanall",
+    "description": "Remove **TUDO** (containers, redes, imagens, volumes)"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "drmalli",
+    "description": "Forca remocao de TODOS os containers"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dps",
+    "description": "`docker ps`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dpsa",
+    "description": "`docker ps -a`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "di",
+    "description": "`docker images`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dstop",
+    "description": "`docker stop`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dstopall",
+    "description": "`docker stop $(docker ps -q)`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "drm",
+    "description": "`docker rm -i`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dusage",
+    "description": "`docker system df`"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "dcleanall",
+    "description": "Remove tudo Docker"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "drmalli",
+    "description": "Forca remocao de todos containers"
+  },
+  {
+    "section": "Docker / Compose",
+    "command": "drmimg",
+    "description": "Remove imagens Docker"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "..",
+    "description": "Sobe 1 nivel"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "...",
+    "description": "Sobe 2 niveis"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "....",
+    "description": "Sobe 3 niveis"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": ".....",
+    "description": "Sobe 4 niveis"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "--",
+    "description": "Volta ao diretorio anterior (`cd -`)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "auto_cd",
+    "description": "Digite o nome do diretorio para entrar (sem `cd`)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "ls",
+    "description": "`eza --icons`"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "lsa",
+    "description": "`eza -a --icons` (inclui ocultos)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "ll",
+    "description": "`eza -l --icons` (lista detalhada)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "lla",
+    "description": "`eza -la --icons` (detalhada + ocultos)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "tree",
+    "description": "`eza --icons --tree`"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "lt",
+    "description": "`eza --icons --tree -L 2`"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "tr",
+    "description": "Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "cat",
+    "description": "Usa `bat` (syntax highlight, numerado, bonito)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "mkcd <dir>",
+    "description": "Cria diretorio e entra nele"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "mkbak <arquivo>",
+    "description": "Cria backup com timestamp (`arquivo.20260414.bak`)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "mkbak <dir>",
+    "description": "Cria tar.gz do diretorio"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "dtouch <caminho/arq>",
+    "description": "Cria arquivo criando diretorios pai se necessario"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "extract <arq(s)>",
+    "description": "Extrai qualquer formato compactado (tar, gz, zip, rar, 7z, zst, etc)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "meuip",
+    "description": "Mostra IP publico (via ifconfig.me)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "meuip-all",
+    "description": "Mostra JSON completo de info de IP"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "servehere [porta]",
+    "description": "Servidor HTTP local (padrao: 8000), mostra URL local + rede"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "ports [tcp/udp]",
+    "description": "Mostra portas em uso (usa `ss` ou `netstat`)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "fkill",
+    "description": "Mata processo via **FZF** (ordenado por CPU, multi-selecao)"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "memoryUsage <regex>",
+    "description": "Mostra uso de memoria de um processo (em MB)"
+  },
+  {
+    "section": "Python & Django",
+    "command": "uvsh [venv]",
+    "description": "Ativa virtualenv (auto-detecta Linux/Windows)"
+  },
+  {
+    "section": "Python & Django",
+    "command": "cvenv",
+    "description": "Cria `.venv` no projeto"
+  },
+  {
+    "section": "Python & Django",
+    "command": "venv <path>",
+    "description": "Ativa venv especifico"
+  },
+  {
+    "section": "Python & Django",
+    "command": "manage",
+    "description": "`python $VIRTUAL_ENV/../manage.py` (atalho Django)"
+  },
+  {
+    "section": "Python & Django",
+    "command": "deletePythonCache",
+    "description": "Remove `__pycache__`, `.pytest_cache`, `.tox`, `.egg-info`, `build`, `dist`"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "cleanup",
+    "description": "Limpeza completa: cache pkg, orfaos/autoremove, tmp, logs, npm, pip, thumbnails"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "sysupdate",
+    "description": "Atualiza TUDO: sistema (distro atual), Zinit plugins, Tmux plugins (TPM)"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "zshreload",
+    "description": "Recompila configs (.zwc) + recarrega zshenv + zshrc"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "zshbench",
+    "description": "Benchmark: mede tempo de startup do zsh (10 execucoes)"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "zcompile_configs",
+    "description": "Compila manualmente todos `.zsh` para `.zwc`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "atualiza",
+    "description": "`pkg_update`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "instala",
+    "description": "`pkg_install`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "remove",
+    "description": "`pkg_remove`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "busca",
+    "description": "`pkg_search`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "info-pkg",
+    "description": "`pkg_info`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "limpa-cache",
+    "description": "`pkg_cache_clean`"
+  },
+  {
+    "section": "Pacotes (Multi-distro)",
+    "command": "limpa-yay",
+    "description": "`yay -Sc`"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+T",
+    "description": "Buscar arquivos no diretorio atual (preview com bat/eza)"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+R",
+    "description": "Buscar no historico de comandos"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Alt+C",
+    "description": "Navegar para diretorios via FZF"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Tab",
+    "description": "Selecionar multiplos itens"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+Space",
+    "description": "Toggle preview"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+U",
+    "description": "Preview meia pagina acima"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+D",
+    "description": "Preview meia pagina abaixo"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Alt+S",
+    "description": "Abrir no VS Code (aborta fzf)"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Alt+E",
+    "description": "Abrir no $EDITOR (aborta fzf)"
+  },
+  {
+    "section": "FZF — Navegacao Turbo",
+    "command": "Ctrl+Y",
+    "description": "Copiar para clipboard"
+  },
+  {
+    "section": "Windows / WSL",
+    "command": "explorer",
+    "description": "Abre Explorer na pasta atual"
+  },
+  {
+    "section": "Windows / WSL",
+    "command": "pbcopy",
+    "description": "Copia para clipboard do Windows"
+  },
+  {
+    "section": "Windows / WSL",
+    "command": "meuip",
+    "description": "Mostra IP publico"
+  },
+  {
+    "section": "Windows / WSL",
+    "command": "meuip-all",
+    "description": "Mostra todas as infos de IP (JSON)"
+  },
+  {
+    "section": "SSH",
+    "command": "sshc <host>",
+    "description": "SSH com feedback visual no tmux e `TERM` temporario seguro"
+  },
+  {
+    "section": "SSH",
+    "command": "ssh-hosts-fzf",
+    "description": "Escolhe host do `~/.ssh/config` via FZF"
+  },
+  {
+    "section": "SSH",
+    "command": "backup_ssh",
+    "description": "Cria backup criptografado do `~/.ssh` com validacao 7z"
+  },
+  {
+    "section": "SSH",
+    "command": "agentssh",
+    "description": "Inicia ssh-agent"
+  },
+  {
+    "section": "SSH",
+    "command": "patresio",
+    "description": "Adiciona chave GitHub (patresio)"
+  },
+  {
+    "section": "SSH",
+    "command": "patrese",
+    "description": "Adiciona chave pessoal (patrese)"
+  },
+  {
+    "section": "SSH",
+    "command": "ssh-aws-connect",
+    "description": "Adiciona chave AWS"
+  },
+  {
+    "section": "Editor & Workspace",
+    "command": "co.",
+    "description": "`code .`"
+  },
+  {
+    "section": "Editor & Workspace",
+    "command": "agy.",
+    "description": "`antigravity .`"
+  },
+  {
+    "section": "Editor & Workspace",
+    "command": "agy",
+    "description": "`antigravity`"
+  },
+  {
+    "section": "Editor & Workspace",
+    "command": "lg",
+    "description": "`lazygit`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "rm",
+    "description": "`rm -I`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "cp",
+    "description": "`cp -i`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "mv",
+    "description": "`mv -i`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "grep",
+    "description": "`grep --color=auto`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "mkdir",
+    "description": "`mkdir -p`"
+  },
+  {
+    "section": "Seguranca",
+    "command": "backup_ssh",
+    "description": "`7z` + validacao"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + c",
+    "description": "Nova janela"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + ,",
+    "description": "Renomear janela atual"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + w",
+    "description": "Lista de janelas"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + s",
+    "description": "Lista de sessoes"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + &",
+    "description": "Fechar janela atual"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + z",
+    "description": "Zoom no painel atual"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + q",
+    "description": "Mostrar numeros dos paineis"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + \\|",
+    "description": "Split vertical (atalho)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + -",
+    "description": "Split horizontal (atalho)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + \"",
+    "description": "Split horizontal (herda diretorio)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + %",
+    "description": "Split vertical (herda diretorio)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + h/j/k/l",
+    "description": "Navegar paineis (vim-style)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + H/J/K/L",
+    "description": "Redimensionar paineis (5 celulas)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + a",
+    "description": "Sincronizar paineis (digita em todos)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + r",
+    "description": "Recarrega config"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + D",
+    "description": "Cria layout Dev: nvim + git + codex (3 paineis)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + C",
+    "description": "Abre Codex em split horizontal"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + O",
+    "description": "Abre OpenCode em split horizontal"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + A",
+    "description": "Abre Claude em split horizontal"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + p",
+    "description": "Popup de sessoes (FZF)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + C-p",
+    "description": "Popup persistente com sessao dedicada"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + P",
+    "description": "Popup de projetos (FZF)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + S",
+    "description": "Cria sessoes para roots de projeto conhecidas"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + g",
+    "description": "LazyGit em popup grande (95%) no diretorio atual"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + u",
+    "description": "Extrai URLs do pane via FZF"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + ?",
+    "description": "Historico do pane em popup com FZF"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + /",
+    "description": "Busca classica no historico do pane"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + C-l",
+    "description": "Troca window/session via FZF"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + f",
+    "description": "FZF file picker em nova janela"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + C-f",
+    "description": "FZF file picker em popup (60%)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + I",
+    "description": "Instala plugins TPM"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + U",
+    "description": "Atualiza plugins TPM"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + [",
+    "description": "Modo copia (navegue com vim keys)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + d",
+    "description": "Detach da sessao"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + x",
+    "description": "Fecha painel atual"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "Prefix + [",
+    "description": "Entrar no modo copia"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "v",
+    "description": "Inicia selecao"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "y",
+    "description": "Copia e sai"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "q",
+    "description": "Sai sem copiar"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "tmux-yank",
+    "description": "Integra copia do tmux com clipboard do sistema"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "vim-tmux-navigator",
+    "description": "Navegacao integrada entre splits do Neovim e panes do tmux (`C-h/j/k/l` sem prefix)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "tmux-resurrect",
+    "description": "Salva/restaura sessoes tmux"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "tmux-continuum",
+    "description": "Salva sessoes automaticamente (intervalo: 15 min)"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "tdev [nome]",
+    "description": "Cria layout de desenvolvimento: **terminal 30% (esquerda) \\| nvim 70% (direita)**, com auto-venv em projetos Python"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+h",
+    "description": "Ir para janela esquerda"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+j",
+    "description": "Ir para janela inferior"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+k",
+    "description": "Ir para janela superior"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+l",
+    "description": "Ir para janela direita"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+Shift+h",
+    "description": "Redimensionar split esquerdo (5 celulas)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+Shift+j",
+    "description": "Redimensionar split inferior (5 celulas)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+Shift+k",
+    "description": "Redimensionar split superior (5 celulas)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+Shift+l",
+    "description": "Redimensionar split direito (5 celulas)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Up",
+    "description": "Aumentar altura da janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Down",
+    "description": "Diminuir altura da janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Left",
+    "description": "Diminuir largura da janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Right",
+    "description": "Aumentar largura da janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + -",
+    "description": "Split horizontal"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + \\|",
+    "description": "Split vertical"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + wd",
+    "description": "Fechar janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + wm",
+    "description": "Toggle zoom"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uz",
+    "description": "Toggle modo Zen (escrita sem distracao)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Shift+h",
+    "description": "Buffer anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "Shift+l",
+    "description": "Proximo buffer"
+  },
+  {
+    "section": "Neovim",
+    "command": "[b",
+    "description": "Buffer anterior (alternativo)"
+  },
+  {
+    "section": "Neovim",
+    "command": "]b",
+    "description": "Proximo buffer (alternativo)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + bb",
+    "description": "Trocar para outro buffer"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + bd",
+    "description": "Deletar buffer"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + bo",
+    "description": "Deletar outros buffers"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + bi",
+    "description": "Deletar buffers invisiveis"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + bD",
+    "description": "Deletar buffer e janela"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+j",
+    "description": "Mover linha para baixo (insert/visual/normal)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Alt+k",
+    "description": "Mover linha para cima (insert/visual/normal)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+s",
+    "description": "Salvar arquivo"
+  },
+  {
+    "section": "Neovim",
+    "command": "Escape",
+    "description": "Sair e limpar highlight de busca"
+  },
+  {
+    "section": "Neovim",
+    "command": "ga",
+    "description": "Alinhar texto (mini.align)"
+  },
+  {
+    "section": "Neovim",
+    "command": "gA",
+    "description": "Alinhar com preview (mini.align)"
+  },
+  {
+    "section": "Neovim",
+    "command": "gco",
+    "description": "Adicionar comentario abaixo"
+  },
+  {
+    "section": "Neovim",
+    "command": "gcO",
+    "description": "Adicionar comentario acima"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+n",
+    "description": "Selecionar proxima correspondencia (vim-visual-multi)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Down",
+    "description": "Adicionar cursor abaixo"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+Up",
+    "description": "Adicionar cursor acima"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + cf",
+    "description": "Formatar codigo"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + fn",
+    "description": "Novo arquivo"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ur",
+    "description": "Abrir terminal Runner (30% inferior)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ui",
+    "description": "Inspecionar posicao (highlights sob cursor)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uI",
+    "description": "Inspecionar arvore treesitter"
+  },
+  {
+    "section": "Neovim",
+    "command": "[q",
+    "description": "Quickfix anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "]q",
+    "description": "Proximo quickfix"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + xq",
+    "description": "Toggle lista quickfix"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + xl",
+    "description": "Toggle location list"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + us",
+    "description": "Toggle spell checking"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uw",
+    "description": "Toggle wrap"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uL",
+    "description": "Toggle numeros de linha relativos"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ul",
+    "description": "Toggle numeros de linha absolutos"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ud",
+    "description": "Toggle diagnosticos"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ug",
+    "description": "Toggle guias de indentacao"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uh",
+    "description": "Toggle inlay hints"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uf",
+    "description": "Toggle format on save"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ub",
+    "description": "Toggle fundo dark/light"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ua",
+    "description": "Toggle animacoes"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + uS",
+    "description": "Toggle scroll animations"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + e",
+    "description": "Abrir file explorer (Snacks sidebar direita)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gg",
+    "description": "Abrir LazyGit dentro do Neovim"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gG",
+    "description": "Abrir LazyGit (cwd)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gD",
+    "description": "Diffview open"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gH",
+    "description": "Historico do arquivo (diffview)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gC",
+    "description": "Diffview close"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gL",
+    "description": "Git log (cwd)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gl",
+    "description": "Git log (root dir)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gb",
+    "description": "Git blame da linha"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gf",
+    "description": "Historico do arquivo atual"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gB",
+    "description": "Git browse (abrir no browser)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + gY",
+    "description": "Git browse (copiar URL)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + cI",
+    "description": "Copiar diagnostico e enviar para IA corrigir"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ft",
+    "description": "Toggle terminal"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + fT",
+    "description": "Abrir terminal (cwd)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Ctrl+/",
+    "description": "Focar terminal"
+  },
+  {
+    "section": "Neovim",
+    "command": "K",
+    "description": "Hover do LSP ou popup do diagnostico da linha"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + ca",
+    "description": "Code action / correcao sugerida pelo LSP"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + cd",
+    "description": "Popup explicando erro/warning da linha"
+  },
+  {
+    "section": "Neovim",
+    "command": "]d",
+    "description": "Proximo diagnostico"
+  },
+  {
+    "section": "Neovim",
+    "command": "[d",
+    "description": "Diagnostico anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "]e",
+    "description": "Proximo erro"
+  },
+  {
+    "section": "Neovim",
+    "command": "[e",
+    "description": "Erro anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "]w",
+    "description": "Proximo warning"
+  },
+  {
+    "section": "Neovim",
+    "command": "[w",
+    "description": "Warning anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + a",
+    "description": "Toggle Aerial outline (janela de simbolos)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + fs",
+    "description": "Buscar simbolos via Snacks picker (Aerial backend)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + xx",
+    "description": "Trouble: diagnosticos"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + xX",
+    "description": "Trouble: diagnosticos do buffer"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + cs",
+    "description": "Trouble: simbolos"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + cS",
+    "description": "Trouble: referencias LSP"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + l",
+    "description": "Abrir Lazy (plugin manager)"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + L",
+    "description": "LazyVim changelog"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + qq",
+    "description": "Sair de tudo"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + <tab><tab>",
+    "description": "Nova tab"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + <tab>]",
+    "description": "Proxima tab"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + <tab>[",
+    "description": "Tab anterior"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + <tab>d",
+    "description": "Fechar tab"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + <tab>o",
+    "description": "Fechar outras tabs"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + dpp",
+    "description": "Toggle profiler"
+  },
+  {
+    "section": "Neovim",
+    "command": "Leader + dph",
+    "description": "Toggle profiler highlights"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+Enter",
+    "description": "Novo split (auto)"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+H/J/K/L",
+    "description": "Navegar entre splits"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+Z",
+    "description": "Toggle zoom split"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+P",
+    "description": "Paleta de comandos"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+F",
+    "description": "Buscar no terminal"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Shift+X",
+    "description": "Modo somente leitura"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Backquote",
+    "description": "Quick terminal (quake-style, 40%)"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+G > V",
+    "description": "Split a direita"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+G > S",
+    "description": "Split abaixo"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+G > Z",
+    "description": "Toggle zoom"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+G > E",
+    "description": "Equalizar splits"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+G > R",
+    "description": "Recarregar config"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+A > Ctrl+S",
+    "description": "Salva buffer tmux"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+A > Ctrl+Z",
+    "description": "Toggle zoom pane tmux"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "background-opacity",
+    "description": "0.85"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "background-blur",
+    "description": "true"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "font-thicken",
+    "description": "true"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "font-feature = -calt/-dlig/-liga",
+    "description": "desativado"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "cursor-style-blink",
+    "description": "true"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "adjust-cell-height",
+    "description": "1"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
+    "command": "scrollback-limit",
+    "description": "64MB"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl+Shift+N",
+    "description": "Nova instancia"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl+Shift+C",
+    "description": "Copiar"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl+Shift+V",
+    "description": "Colar"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl + +",
+    "description": "Aumentar fonte"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl + -",
+    "description": "Diminuir fonte"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl + 0",
+    "description": "Resetar fonte"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl+Shift+F",
+    "description": "Buscar no terminal"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Ctrl+Shift+K",
+    "description": "Limpar historico"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Shift+PageUp",
+    "description": "Scroll acima"
+  },
+  {
+    "section": "Alacritty — Terminal",
+    "command": "Shift+PageDown",
+    "description": "Scroll abaixo"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "EDITOR",
+    "description": "Editor padrao (`nvim` por padrao)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "TABSIZE",
+    "description": "Tamanho do tab (2)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "PIPENV_VENV_IN_PROJECT",
+    "description": "Pipenv cria `.venv` no projeto (1)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "GIT_PRIMARY_BRANCH",
+    "description": "Nome do branch principal (`main`)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "NINEROUTER_MODEL",
+    "description": "Modelo padrao da IA (`combo-cheap`)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "OPENROUTER_API_KEY",
+    "description": "Chave da API OpenRouter (em `~/.zshenv.local`)"
+  },
+  {
+    "section": "Variaveis de Ambiente",
+    "command": "PATH",
+    "description": "Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`"
+  },
+  {
+    "section": "Ciclo de Vida do Zsh",
+    "command": "zshconfig",
+    "description": "Abre `~/.zshrc` no VS Code"
+  },
+  {
+    "section": "Ciclo de Vida do Zsh",
+    "command": "zshreload",
+    "description": "Recompila + recarrega configs"
+  },
+  {
+    "section": "Ciclo de Vida do Zsh",
+    "command": "zshbench",
+    "description": "Mede tempo de startup (10x)"
+  },
+  {
+    "section": "Ciclo de Vida do Zsh",
+    "command": "exec zsh",
+    "description": "Reinicia o shell completamente (melhor para env vars novas)"
+  }
+]

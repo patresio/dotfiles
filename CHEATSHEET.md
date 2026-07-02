@@ -371,6 +371,13 @@ Mapeamento dos wrappers:
 | Sequencia | Acao |
 |-----------|------|
 | `Prefix + c` | Nova janela |
+| `Prefix + ,` | Renomear janela atual |
+| `Prefix + w` | Lista de janelas |
+| `Prefix + s` | Lista de sessoes |
+| `Prefix + n` / `p` | Proxima / janela anterior |
+| `Prefix + &` | Fechar janela atual |
+| `Prefix + z` | Zoom no painel atual |
+| `Prefix + q` | Mostrar numeros dos paineis |
 | `Prefix + \|` | Split vertical (atalho) |
 | `Prefix + -` | Split horizontal (atalho) |
 | `Prefix + "` | Split horizontal (herda diretorio) |

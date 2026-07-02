@@ -2,6 +2,8 @@
   let DATA=[];
   let LIBRARY={sources:[],contexts:[],skills:[],agents:[],bundles:[],projects:[]};
   let activeFilter=null;
+  let filterSub=null;
+  let filterDetail=null;
   let activeTab='cheatsheet';
   const $=s=>document.querySelector(s);
   const $$=s=>document.querySelectorAll(s);
@@ -24,6 +26,27 @@
     'FZF':{icon:'⊕',order:14}
   };
 
+  const MANUAL_CAT_MAP={
+    'Alacritty — Terminal':'System',
+    'Ciclo de Vida do Zsh':'Zsh',
+    'Docker / Compose':'Docker',
+    'Editor & Workspace':'Editor',
+    'FZF — Navegacao Turbo':'FZF',
+    'Ghostty — Terminal Emulator':'System',
+    'Git — Fluxo de Trabalho Produtivo':'Git',
+    'IA (9Router) — Assistente de Terminal':'AI',
+    'Navegacao e Qualidade de Vida':'Navigation',
+    'Neovim':'Neovim',
+    'Pacotes (Multi-distro)':'Packages',
+    'Python & Django':'Python',
+    'SSH':'SSH',
+    'Seguranca':'System',
+    'Sistema e Performance':'System',
+    'Tmux — Multiplexador de Terminal':'Tmux',
+    'Variaveis de Ambiente':'System',
+    'Windows / WSL':'System'
+  };
+
   function init(){
     Promise.all([
       fetch('data.json').then(r=>r.json()),
@@ -36,7 +59,7 @@
     $('#theme-toggle').addEventListener('click',toggleTheme);
     $$('#tabs .tab-btn').forEach(btn=>btn.addEventListener('click',()=>{
       activeTab=btn.getAttribute('data-tab');
-      activeFilter=null;
+      activeFilter=null;filterSub=null;filterDetail=null;
       $$('#tabs .tab-btn').forEach(b=>b.classList.toggle('active',b===btn));
       render();
       renderFilters();
@@ -48,7 +71,7 @@
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape'){
         if($('#modal-overlay').classList.contains('active')){closeModal();return}
-        if(activeFilter){activeFilter=null;renderFilters();render();return}
+        if(activeFilter||filterSub||filterDetail){activeFilter=null;filterSub=null;filterDetail=null;renderFilters();render();return}
         $('#search').value='';$('#search').blur();render()
       }
       if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#search').focus()}
@@ -58,62 +81,164 @@
   let currentModalCmd='';
 
   const CATEGORY_ORDER=['Tmux','Neovim','Git','Docker','AI','Zsh','System','Packages','Filesystem','Navigation','Editor','Python','Network','SSH','FZF'];
+  const RISK_ORDER=['safe','review','destructive'];
+  const PROFILE_LIST=['desktop','server','wsl','minimal'];
 
   function renderFilters(){
     const container=$('#quick-filters');
     if(activeTab==='library'){
-      const domains=[...new Set(LIBRARY.sources.map(d=>d.domain).filter(Boolean))].sort();
-      container.innerHTML=domains.map(d=>{
-        const count=LIBRARY.sources.filter(s=>s.domain===d).length;
-        return '<button class="filter-btn'+(activeFilter===d?' active':'')+'" data-cat="'+d+'">📚 '+shortDomain(d)+' <span style="opacity:0.5;margin-left:2px">'+count+'</span></button>';
-      }).join('');
+      renderLibraryFilters(container);
     }else if(activeTab==='operational'){
       const groups=[['contexts','Contexts'],['skills','Skills'],['agents','Agents'],['bundles','Bundles'],['projects','Projects']];
       container.innerHTML=groups.map(([key,label])=>'<button class="filter-btn'+(activeFilter===key?' active':'')+'" data-cat="'+key+'">'+label+' <span style="opacity:0.5;margin-left:2px">'+(LIBRARY[key]||[]).length+'</span></button>').join('');
+      container.querySelectorAll('.filter-btn').forEach(btn=>{
+        btn.addEventListener('click',function(){
+          const cat=this.getAttribute('data-cat');
+          activeFilter=activeFilter===cat?null:cat;
+          filterSub=null;filterDetail=null;
+          renderFilters();
+          render();
+        });
+      });
+    }else if(activeTab==='manual'){
+      renderManualFilters(container);
     }else{
-      const cats=[...new Set(DATA.map(d=>d.category))];
-      container.innerHTML=cats.map(c=>{
-        const meta=CATEGORY_META[c]||{icon:'●'};
-        const count=DATA.filter(d=>d.category===c).length;
-        return '<button class="filter-btn'+(activeFilter===c?' active':'')+'" data-cat="'+c+'">'+meta.icon+' '+c+' <span style="opacity:0.5;margin-left:2px">'+count+'</span></button>';
-      }).join('');
+      renderCheatsheetFilters(container);
     }
+  }
 
-    container.querySelectorAll('.filter-btn').forEach(btn=>{
-      btn.addEventListener('click',function(){
-        const cat=this.getAttribute('data-cat');
-        activeFilter=activeFilter===cat?null:cat;
-        renderFilters();
+  function renderCheatsheetFilters(container){
+    const cats=CATEGORY_ORDER;
+    const riskOptions=['']+RISK_ORDER;
+    const allProfiles=[...new Set(DATA.flatMap(d=>d.profiles||[]))].sort();
+    const catOpts=cats.map(c=>{
+      const meta=CATEGORY_META[c]||{icon:'●'};
+      const count=DATA.filter(d=>d.category===c).length;
+      return '<option value="'+c+'"'+(activeFilter===c?' selected':'')+'>'+meta.icon+' '+c+' ('+count+')</option>';
+    }).join('');
+    const riskOpts=RISK_ORDER.map(r=>'<option value="'+r+'"'+(filterSub===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>').join('');
+    const profOpts=allProfiles.map(p=>'<option value="'+p+'"'+(filterDetail===p?' selected':'')+'>'+p+'</option>').join('');
+
+    container.innerHTML='<div class="filter-row">'+
+      '<select id="flt-cat" class="filter-select"><option value="">All Categories ('+DATA.length+')</option>'+catOpts+'</select>'+
+      '<select id="flt-risk" class="filter-select"><option value="">All Risk Levels</option>'+riskOpts+'</select>'+
+      '<select id="flt-prof" class="filter-select"><option value="">All Profiles</option>'+profOpts+'</select>'+
+      '</div>';
+
+    setTimeout(()=>{
+      $('#flt-cat').addEventListener('change',function(){
+        activeFilter=this.value||null;filterSub=null;filterDetail=null;
+        renderFilters();render();
+      });
+      $('#flt-risk').addEventListener('change',function(){
+        filterSub=this.value||null;
         render();
       });
-    });
+      $('#flt-prof').addEventListener('change',function(){
+        filterDetail=this.value||null;
+        render();
+      });
+    },0);
+  }
+
+  function renderManualFilters(container){
+    fetch('manual.json').then(r=>r.json()).then(items=>{
+      const sections=[...new Set(items.map(i=>i.section))].sort();
+      const cats=[...new Set(items.map(i=>MANUAL_CAT_MAP[i.section]||'').filter(Boolean))].sort();
+      const secOpts=sections.map(s=>{
+        const count=items.filter(i=>i.section===s).length;
+        return '<option value="'+esc(s)+'"'+(activeFilter===s?' selected':'')+'>'+esc(s)+' ('+count+')</option>';
+      }).join('');
+      const catOpts=cats.map(c=>'<option value="'+c+'"'+(filterSub===c?' selected':'')+'>'+c+'</option>').join('');
+
+      container.innerHTML='<div class="filter-row">'+
+        '<select id="flt-manual-sec" class="filter-select"><option value="">All Sections</option>'+secOpts+'</select>'+
+        '<select id="flt-manual-cat" class="filter-select"><option value="">All Categories</option>'+catOpts+'</select>'+
+        '</div>';
+
+      setTimeout(()=>{
+        $('#flt-manual-sec').addEventListener('change',function(){
+          activeFilter=this.value||null;filterSub=null;
+          renderFilters();render();
+        });
+        $('#flt-manual-cat').addEventListener('change',function(){
+          filterSub=this.value||null;
+          render();
+        });
+      },0);
+    }).catch(()=>{container.innerHTML=''});
+  }
+
+  function renderLibraryFilters(container){
+    const sources=LIBRARY.sources||[];
+    const domains=[...new Set(sources.map(d=>d.domain).filter(Boolean))].sort();
+    const subdomains=activeFilter
+      ? [...new Set(sources.filter(s=>s.domain===activeFilter).map(s=>s.subdomain).filter(Boolean))].sort()
+      : [...new Set(sources.map(s=>s.subdomain).filter(Boolean))].sort();
+
+    const countInDomain=(dom)=>sources.filter(s=>s.domain===dom).length;
+    const countInSub=(sub)=>sources.filter(s=>s.subdomain===sub).length;
+    const countInDomSub=(dom,sub)=>sources.filter(s=>s.domain===dom&&s.subdomain===sub).length;
+
+    const domOpts=domains.map(d=>{
+      const cnt=activeFilter?countInDomSub(activeFilter,d):countInDomain(d);
+      return '<option value="'+esc(d)+'"'+(activeFilter===d?' selected':'')+'>'+esc(shortDomain(d))+' ('+cnt+')</option>';
+    }).join('');
+    const subOpts=subdomains.map(s=>{
+      const cnt=activeFilter?countInDomSub(activeFilter,s):countInSub(s);
+      return '<option value="'+esc(s)+'"'+(filterSub===s?' selected':'')+'>'+esc(shortDomain(s))+' ('+cnt+')</option>';
+    }).join('');
+
+    container.innerHTML='<div class="filter-row">'+
+      '<select id="flt-domain" class="filter-select"><option value="">All Domains ('+sources.length+')</option>'+domOpts+'</select>'+
+      '<select id="flt-subdomain" class="filter-select"><option value="">All Subdomains</option>'+subOpts+'</select>'+
+      '</div>';
+
+    setTimeout(()=>{
+      $('#flt-domain').addEventListener('change',function(){
+        activeFilter=this.value||null;filterSub=null;
+        renderFilters();render();
+      });
+      $('#flt-subdomain').addEventListener('change',function(){
+        filterSub=this.value||null;
+        render();
+      });
+    },0);
   }
 
   function render(){
     const q=$('#search').value.toLowerCase();
     if(activeTab==='library'){
-      renderLibrary(q);
-      return;
+      renderLibrary(q);return;
     }
     if(activeTab==='operational'){
-      renderOperational(q);
-      return;
+      renderOperational(q);return;
+    }
+    if(activeTab==='manual'){
+      renderManual(q);return;
     }
     let items=DATA.filter(d=>{
       if(activeFilter&&d.category!==activeFilter)return false;
+      if(filterSub&&d.risk!==filterSub)return false;
+      if(filterDetail&&(!d.profiles||!d.profiles.includes(filterDetail)))return false;
       if(q){
         const hay=(d.name+' '+d.command+' '+d.description+' '+(d.details||'')+' '+d.category+' '+d.profiles.join(' ')+' '+(d.requires||[]).join(' ')).toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
-    $('#stats').textContent=items.length+' of '+DATA.length+' commands'+(activeFilter?' in '+activeFilter:'');
+    $('#stats').textContent=items.length+' of '+DATA.length+' commands'
+      +(activeFilter?' in '+activeFilter:'')
+      +(filterSub?' · '+filterSub:'')
+      +(filterDetail?' · '+filterDetail:'');
 
     const content=$('#content');
     const grouped={};
     items.forEach(d=>{
-      if(!grouped[d.category])grouped[d.category]=[];
-      grouped[d.category].push(d);
+      if(!grouped[d.category])grouped[d.category]={};
+      const risk=d.risk||'safe';
+      if(!grouped[d.category][risk])grouped[d.category][risk]=[];
+      grouped[d.category][risk].push(d);
     });
 
     let html='';
@@ -121,15 +246,26 @@
       if(!grouped[c])return;
       const meta=CATEGORY_META[c]||{icon:'●'};
       const catClass='cat-'+c.toLowerCase();
+      let totalInCat=0;
+      Object.values(grouped[c]).forEach(arr=>totalInCat+=arr.length);
       html+='<div class="category-section" data-cat="'+c+'">';
       html+='<div class="category-header open" onclick="toggleCategory(this)">';
       html+='<span class="arrow">&#9654;</span>';
       html+='<span class="category-icon">'+meta.icon+'</span>';
       html+='<span class="category-title '+catClass+'">'+esc(c)+'</span>';
-      html+='<span class="category-count">'+grouped[c].length+'</span>';
+      html+='<span class="category-count">'+totalInCat+'</span>';
       html+='</div>';
-      html+='<div class="category-body open">'+renderCards(grouped[c])+'</div>';
-      html+='</div>';
+      html+='<div class="category-body open">';
+      RISK_ORDER.forEach(r=>{
+        if(!grouped[c][r])return;
+        const riskLabel=r==='destructive'?'Destructive':r==='review'?'Review':'Safe';
+        const riskClass='r-'+r;
+        html+='<div class="risk-subgroup">';
+        html+='<div class="risk-header"><span class="risk-indicator '+riskClass+'"></span><span class="risk-label">'+riskLabel+'</span><span class="category-count">'+grouped[c][r].length+'</span></div>';
+        html+='<div class="grid">'+renderCards(grouped[c][r])+'</div>';
+        html+='</div>';
+      });
+      html+='</div></div>';
     });
 
     if(!items.length){
@@ -143,24 +279,39 @@
   function renderLibrary(q){
     let sources=LIBRARY.sources||[];
     if(activeFilter)sources=sources.filter(s=>s.domain===activeFilter);
+    if(filterSub)sources=sources.filter(s=>s.subdomain===filterSub);
     if(q){
       sources=sources.filter(s=>{
         const hay=(s.title+' '+s.author+' '+s.summary+' '+s.context_name+' '+s.domain+' '+s.subdomain+' '+s.projects+' '+s.bundle_id+' '+s.skill_id+' '+s.agent_id).toLowerCase();
         return hay.includes(q);
       });
     }
-    $('#stats').textContent=sources.length+' of '+(LIBRARY.sources||[]).length+' library sources · '+(LIBRARY.contexts||[]).length+' contexts · '+(LIBRARY.skills||[]).length+' skills · '+(LIBRARY.agents||[]).length+' agents';
-    const grouped={};
+    const allSources=LIBRARY.sources||[];
+    $('#stats').textContent=sources.length+' of '+allSources.length+' library sources'
+      +(activeFilter?' in '+esc(shortDomain(activeFilter)):'')
+      +(filterSub?' / '+esc(shortDomain(filterSub)):'')
+      +' · '+(LIBRARY.contexts||[]).length+' contexts · '+(LIBRARY.skills||[]).length+' skills · '+(LIBRARY.agents||[]).length+' agents';
+
+    const topGrouped={};
     sources.forEach(s=>{
       const key=s.domain||'Sem domínio';
-      if(!grouped[key])grouped[key]=[];
-      grouped[key].push(s);
+      if(!topGrouped[key])topGrouped[key]={};
+      const sub=s.subdomain||'Sem subdomínio';
+      if(!topGrouped[key][sub])topGrouped[key][sub]=[];
+      topGrouped[key][sub].push(s);
     });
+
     let html='';
-    Object.keys(grouped).sort().forEach(domain=>{
+    Object.keys(topGrouped).sort().forEach(domain=>{
+      const subs=topGrouped[domain];
       html+='<div class="library-section">';
-      html+='<div class="library-header"><span class="library-title">'+esc(shortDomain(domain))+'</span><span class="library-count">'+grouped[domain].length+'</span></div>';
-      html+='<div class="library-grid">'+grouped[domain].map(renderLibraryCard).join('')+'</div>';
+      html+='<div class="library-header"><span class="library-title">'+esc(shortDomain(domain))+'</span><span class="library-count">'+sources.filter(s=>s.domain===domain).length+'</span></div>';
+      Object.keys(subs).sort().forEach(sub=>{
+        html+='<div class="library-subsection">';
+        html+='<div class="library-subheader"><span class="library-subtitle">'+esc(shortDomain(sub))+'</span><span class="library-count">'+subs[sub].length+'</span></div>';
+        html+='<div class="library-grid">'+subs[sub].map(renderLibraryCard).join('')+'</div>';
+        html+='</div>';
+      });
       html+='</div>';
     });
     if(!sources.length)html='<div class="no-results"><span class="emoji">🔍</span>No library sources match your search.</div>';
@@ -264,6 +415,71 @@
     $('#modal-profiles').innerHTML='Type: <span class="tag tag-profile">'+esc(kind)+'</span>';
     $('#modal-requires').innerHTML='';
     currentModalCmd=id;
+    $('#modal-overlay').classList.add('active');
+    document.body.style.overflow='hidden';
+  }
+
+  function renderManual(q){
+    fetch('manual.json').then(r=>r.json()).then(items=>{
+      let filtered=items.filter(item=>{
+        if(activeFilter&&item.section!==activeFilter)return false;
+        const mapped=MANUAL_CAT_MAP[item.section]||'';
+        if(filterSub&&mapped!==filterSub)return false;
+        if(q&&!(item.command.toLowerCase().includes(q)||item.description.toLowerCase().includes(q)||item.section.toLowerCase().includes(q)))return false;
+        return true;
+      });
+      const grouped={};
+      filtered.forEach(item=>{
+        const sec=item.section;
+        if(!grouped[sec])grouped[sec]={};
+        const cat=MANUAL_CAT_MAP[sec]||'General';
+        if(!grouped[sec][cat])grouped[sec][cat]=[];
+        grouped[sec][cat].push(item);
+      });
+      let html='';
+      Object.keys(grouped).sort().forEach(section=>{
+        const cats=grouped[section];
+        html+='<div class="library-section"><div class="library-header"><span class="library-title">'+esc(section)+'</span><span class="library-count">'+filtered.filter(i=>i.section===section).length+'</span></div>';
+        Object.keys(cats).sort().forEach(cat=>{
+          if(cat!=='General'){
+            html+='<div class="library-subsection"><div class="library-subheader"><span class="library-subtitle">'+esc(cat)+'</span><span class="library-count">'+cats[cat].length+'</span></div>';
+          }
+          html+='<div class="library-grid">'+cats[cat].map(renderManualCard).join('')+'</div>';
+          if(cat!=='General')html+='</div>';
+        });
+        html+='</div>';
+      });
+      $('#stats').textContent=filtered.length+' of '+items.length+' manual entries'
+        +(activeFilter?' in '+esc(activeFilter):'')
+        +(filterSub?' · '+esc(filterSub):'');
+      if(!html)html='<div class="no-results"><span class="emoji">🔍</span>No manual entries match your search.</div>';
+      $('#content').innerHTML=html;
+      bindManualClicks();
+    }).catch(e=>console.error(e));
+  }
+
+  function renderManualCard(item){
+    const cat=MANUAL_CAT_MAP[item.section]||'';
+    const catBadge=cat?'<span class="manual-cat-badge cat-'+cat.toLowerCase()+'">'+esc(cat)+'</span>':'';
+    return '<div class="library-card paper" data-manual="'+esc(item.command)+'" data-manual-desc="'+esc(item.description)+'"><div class="library-domain">'+esc(item.section)+catBadge+'</div><div class="card-header"><span class="card-name">'+esc(item.command)+'</span></div><div class="card-desc">'+esc(item.description)+'</div></div>';
+  }
+
+  function bindManualClicks(){
+    $$('.library-card[data-manual]').forEach(card=>{card.addEventListener('click',function(){openManualModal(this.getAttribute('data-manual'),this.getAttribute('data-manual-desc'))})});
+  }
+
+  function openManualModal(cmd,desc){
+    $('#modal-name').textContent=cmd;
+    $('#modal-cat').textContent='Manual';
+    $('#modal-cat').className='modal-cat cat-zsh';
+    $('#modal-command').innerHTML='<code>'+esc(cmd)+'</code>';
+    $('#modal-description').textContent=desc||'Comando padrão do ambiente';
+    $('#modal-details').innerHTML='<strong>Fonte:</strong><br>CHEATSHEET.md';
+    $('#modal-risk').textContent='standard';
+    $('#modal-risk').className='modal-risk risk-badge r-safe';
+    $('#modal-profiles').innerHTML='Source: CHEATSHEET.md';
+    $('#modal-requires').innerHTML='';
+    currentModalCmd=cmd;
     $('#modal-overlay').classList.add('active');
     document.body.style.overflow='hidden';
   }

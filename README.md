@@ -258,6 +258,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | [Troubleshooting](docs/troubleshooting.md) | Common issues |
 | [COMPATIBILIDADE_DISTROS.md](COMPATIBILIDADE_DISTROS.md) | Per-distro compatibility (PT) |
 | [Interactive Cheatsheet](docs/cheatsheet/index.html) | Searchable cheatsheet + operational map UI |
+| [Manual](docs/cheatsheet/manual.md) | Complete manual with 325 commands across all components |
 
 ## Reload Guide
 
