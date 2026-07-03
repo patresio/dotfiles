@@ -445,12 +445,6 @@
   },
   {
     "section": "Navegacao e Qualidade de Vida",
-    "command": "tr",
-    "description": "Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`",
-    "details": "O comando `tr`: Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tr"
-  },
-  {
-    "section": "Navegacao e Qualidade de Vida",
     "command": "cat",
     "description": "Usa `bat` (syntax highlight, numerado, bonito)",
     "details": "O comando `cat`: Usa `bat` (syntax highlight, numerado, bonito). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  cat"
@@ -802,12 +796,6 @@
     "command": "mkdir",
     "description": "`mkdir -p`",
     "details": "O comando `mkdir`: `mkdir -p`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkdir"
-  },
-  {
-    "section": "Seguranca",
-    "command": "backup_ssh",
-    "description": "`7z` + validacao",
-    "details": "O comando `backup_ssh`: `7z` + validacao. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  backup_ssh"
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
@@ -1894,5 +1882,53 @@
     "command": "exec zsh",
     "description": "Reinicia o shell completamente (melhor para env vars novas)",
     "details": "O comando `exec zsh`: Reinicia o shell completamente (melhor para env vars novas). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  exec zsh"
+  },
+  {
+    "section": "Tmux — Multiplexador de Terminal",
+    "command": "tdev [name]",
+    "description": "Create tmux development layout",
+    "details": "O comando `tdev [name]`: Create tmux development layout. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  tdev [name]"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "mkbak <file|dir>",
+    "description": "mkbak <file|dir>",
+    "details": "O comando `mkbak <file|dir>`: mkbak <file|dir>. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  mkbak <file|dir>"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "extract <archive>",
+    "description": "extract <archive>",
+    "details": "O comando `extract <archive>`: extract <archive>. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  extract <archive>"
+  },
+  {
+    "section": "Navegacao e Qualidade de Vida",
+    "command": "dtouch <path/file>",
+    "description": "dtouch <path/file>",
+    "details": "O comando `dtouch <path/file>`: dtouch <path/file>. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  dtouch <path/file>"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "servehere [port]",
+    "description": "servehere [port]",
+    "details": "O comando `servehere [port]`: servehere [port]. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  servehere [port]"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "ports [tcp|udp]",
+    "description": "ports [tcp|udp]",
+    "details": "O comando `ports [tcp|udp]`: ports [tcp|udp]. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ports [tcp|udp]"
+  },
+  {
+    "section": "Sistema e Performance",
+    "command": "memoryUsage <regex>",
+    "description": "memoryUsage <regex>",
+    "details": "O comando `memoryUsage <regex>`: memoryUsage <regex>. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  memoryUsage <regex>"
+  },
+  {
+    "section": "Python & Django",
+    "command": "uvsh [.venv]",
+    "description": "uvsh [.venv]",
+    "details": "O comando `uvsh [.venv]`: uvsh [.venv]. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  uvsh [.venv]"
   }
 ]

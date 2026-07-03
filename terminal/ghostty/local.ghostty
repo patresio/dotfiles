@@ -88,4 +88,4 @@ keybind = ctrl+a>ctrl+z=text:\x01\x7a
 # Tema e fonte por último
 font-family = JetBrainsMono Nerd Font
 font-size = 12
-theme = Synthwave
+theme = cyberdream

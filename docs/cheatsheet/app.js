@@ -4,6 +4,7 @@
   let activeFilter=null;
   let filterSub=null;
   let filterDetail=null;
+  let filterTopic=null;
   let activeTab='cheatsheet';
   const $=s=>document.querySelector(s);
   const $$=s=>document.querySelectorAll(s);
@@ -59,7 +60,7 @@
     $('#theme-toggle').addEventListener('click',toggleTheme);
     $$('#tabs .tab-btn').forEach(btn=>btn.addEventListener('click',()=>{
       activeTab=btn.getAttribute('data-tab');
-      activeFilter=null;filterSub=null;filterDetail=null;
+      activeFilter=null;filterSub=null;filterDetail=null;filterTopic=null;
       $$('#tabs .tab-btn').forEach(b=>b.classList.toggle('active',b===btn));
       render();
       renderFilters();
@@ -71,7 +72,7 @@
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape'){
         if($('#modal-overlay').classList.contains('active')){closeModal();return}
-        if(activeFilter||filterSub||filterDetail){activeFilter=null;filterSub=null;filterDetail=null;renderFilters();render();return}
+        if(activeFilter||filterSub||filterDetail||filterTopic){activeFilter=null;filterSub=null;filterDetail=null;filterTopic=null;renderFilters();render();return}
         $('#search').value='';$('#search').blur();render()
       }
       if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#search').focus()}
@@ -101,11 +102,36 @@
     const cats=CATEGORY_ORDER;
     const riskOptions=['']+RISK_ORDER;
     const allProfiles=[...new Set(DATA.flatMap(d=>d.profiles||[]))].sort();
-    const catOpts=cats.map(c=>{
+    
+    const categoryGroups={};
+    cats.forEach(c=>{
       const meta=CATEGORY_META[c]||{icon:'●'};
       const count=DATA.filter(d=>d.category===c).length;
-      return '<option value="'+c+'"'+(activeFilter===c?' selected':'')+'>'+meta.icon+' '+c+' ('+count+')</option>';
+      categoryGroups[c]={label:meta.icon+' '+c,count,children:[]};
+    });
+    
+    DATA.forEach(d=>{
+      if(d.subcategory){
+        const cat=categoryGroups[d.category];
+        if(cat)cat.children.push(d.subcategory);
+      }
+    });
+    
+    Object.values(categoryGroups).forEach(group=>{
+      if(group.children){
+        group.children=[...new Set(group.children)].sort();
+      }
+    });
+    
+    const catOpts=Object.entries(categoryGroups).map(([cat,group])=>{
+      return '<optgroup label="'+group.label+'">'+
+        '<option value="cat:'+esc(cat)+'">'+group.label+' (all '+group.count+')</option>'+
+        (group.children||[]).map(sub=>
+          '<option value="sub:'+esc(cat)+'|'+esc(sub)+'">'+'  └─ '+esc(sub)+' ('+DATA.filter(d=>d.category===cat&&d.subcategory===sub).length+')</option>')
+      .join('')+
+      '</optgroup>';
     }).join('');
+    
     const riskOpts=RISK_ORDER.map(r=>'<option value="'+r+'"'+(filterSub===r?' selected':'')+'>'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>').join('');
     const profOpts=allProfiles.map(p=>'<option value="'+p+'"'+(filterDetail===p?' selected':'')+'>'+p+'</option>').join('');
 
@@ -117,7 +143,16 @@
 
     setTimeout(()=>{
       $('#flt-cat').addEventListener('change',function(){
-        activeFilter=this.value||null;filterSub=null;filterDetail=null;
+        const value=this.value;
+        if(value.startsWith('cat:')){
+          activeFilter=value.slice(4);filterTopic=null;
+        }else if(value.startsWith('sub:')){
+          const parts=value.slice(4).split('|');
+          activeFilter=parts[0]||null;filterTopic=parts[1]||null;
+        }else{
+          activeFilter=null;filterTopic=null;
+        }
+        filterSub=null;filterDetail=null;
         renderFilters();render();
       });
       $('#flt-risk').addEventListener('change',function(){
@@ -150,13 +185,33 @@
 
   function renderManualFilters(container){
     fetch('manual.json').then(r=>r.json()).then(items=>{
+      // Create nested parent/child structure
       const sections=[...new Set(items.map(i=>i.section))].sort();
       const cats=[...new Set(items.map(i=>MANUAL_CAT_MAP[i.section]||'').filter(Boolean))].sort();
+      
+      // Create parent-to-child mapping for manual items
+      const sectionToCategory=new Map();
+      const sectionCategoryCounts=new Map();
+      items.forEach(item=>{
+        const section=item.section||'';
+        const category=MANUAL_CAT_MAP[section]||'';
+        if(!sectionCategoryCounts.has(section))sectionCategoryCounts.set(section,0);
+        sectionCategoryCounts.set(section,sectionCategoryCounts.get(section)+1);
+        if(!sectionToCategory.has(section))sectionToCategory.set(section,new Set());
+        if(category)sectionToCategory.get(section).add(category);
+      });
+
+      // Build nested options
       const secOpts=sections.map(s=>{
-        const count=items.filter(i=>i.section===s).length;
+        const count=sectionCategoryCounts.get(s)||0;
         return '<option value="'+esc(s)+'"'+(activeFilter===s?' selected':'')+'>'+esc(s)+' ('+count+')</option>';
       }).join('');
-      const catOpts=cats.map(c=>'<option value="'+c+'"'+(filterSub===c?' selected':'')+'>'+c+'</option>').join('');
+      
+      const catOpts=activeFilter?Array.from(sectionToCategory.get(activeFilter)||[]).map(c=>{
+        const count=items.filter(i=>i.section===activeFilter&&MANUAL_CAT_MAP[i.section]===c).length;
+        return '<option value="'+esc(c)+'"'+(filterSub===c?' selected':'')+'>'+esc(c)+' ('+count+')</option>';
+      }).join(''):
+        '<option value="">All Categories</option>' + cats.map(c=>'<option value="'+esc(c)+'"'+(filterSub===c?' selected':'')+'>'+esc(c)+'</option>').join('');
 
       container.innerHTML='<div class="filter-row">'+
         '<select id="flt-manual-sec" class="filter-select"><option value="">All Sections</option>'+secOpts+'</select>'+
@@ -226,6 +281,7 @@
     }
     let items=DATA.filter(d=>{
       if(activeFilter&&d.category!==activeFilter)return false;
+      if(filterTopic&&d.subcategory!==filterTopic)return false;
       if(filterSub&&d.risk!==filterSub)return false;
       if(filterDetail&&(!d.profiles||!d.profiles.includes(filterDetail)))return false;
       if(q){
@@ -236,6 +292,7 @@
     });
     $('#stats').textContent=items.length+' of '+DATA.length+' commands'
       +(activeFilter?' in '+activeFilter:'')
+      +(filterTopic?' · '+filterTopic:'')
       +(filterSub?' · '+filterSub:'')
       +(filterDetail?' · '+filterDetail:'');
 
@@ -312,18 +369,19 @@
     Object.keys(topGrouped).sort().forEach(domain=>{
       const subs=topGrouped[domain];
       html+='<div class="library-section">';
-      html+='<div class="library-header"><span class="library-title">'+esc(shortDomain(domain))+'</span><span class="library-count">'+sources.filter(s=>s.domain===domain).length+'</span></div>';
+      html+='<div class="library-header open" onclick="toggleLibrarySection(this)"><span class="arrow">&#9654;</span><span class="library-title">'+esc(shortDomain(domain))+'</span><span class="library-count">'+sources.filter(s=>s.domain===domain).length+'</span></div><div class="library-body open">';
       Object.keys(subs).sort().forEach(sub=>{
         html+='<div class="library-subsection">';
         html+='<div class="library-subheader"><span class="library-subtitle">'+esc(shortDomain(sub))+'</span><span class="library-count">'+subs[sub].length+'</span></div>';
         html+='<div class="library-grid">'+subs[sub].map(renderLibraryCard).join('')+'</div>';
         html+='</div>';
       });
-      html+='</div>';
+      html+='</div></div>';
     });
     if(!sources.length)html='<div class="no-results"><span class="emoji">🔍</span>No library sources match your search.</div>';
     $('#content').innerHTML=html;
     bindLibraryClicks();
+    bindTagClicks();
   }
 
   function renderLibraryCard(s){
@@ -333,9 +391,9 @@
       '<div class="card-header"><span class="card-name">'+esc(s.title)+'</span></div>'+
       '<div class="card-desc">'+esc(s.summary||s.context_name||'')+'</div>'+
       '<div class="library-meta">'+
-        '<span class="library-tag">'+esc(s.context_id||'')+'</span>'+
-        '<span class="library-tag">'+esc(s.skill_id||'')+'</span>'+
-        '<span class="library-tag">'+esc(s.agent_id||'')+'</span>'+
+        renderEntityTag(s.context_id)+
+        renderEntityTag(s.skill_id)+
+        renderEntityTag(s.agent_id)+
         '<span class="library-tag">'+esc(s.priority||'')+'</span>'+
       '</div></div>';
   }
@@ -378,15 +436,21 @@
       });
       total+=items.length;
       if(!items.length)return;
+      const byCat={};
+      items.forEach(item=>{const cat=item.category||'Geral'; if(!byCat[cat])byCat[cat]=[]; byCat[cat].push(item)});
       html+='<div class="library-section">';
-      html+='<div class="library-header"><span class="library-title">'+group.title+'</span><span class="library-count">'+items.length+'</span></div>';
-      html+='<div class="library-grid">'+items.map(item=>renderOperationalCard(group.key,item)).join('')+'</div>';
-      html+='</div>';
+      html+='<div class="library-header open" onclick="toggleLibrarySection(this)"><span class="arrow">&#9654;</span><span class="library-title">'+group.title+'</span><span class="library-count">'+items.length+'</span></div><div class="library-body open">';
+      Object.keys(byCat).sort().forEach(cat=>{
+        html+='<div class="library-subsection"><div class="library-subheader"><span class="library-subtitle">'+esc(cat)+'</span><span class="library-count">'+byCat[cat].length+'</span></div>';
+        html+='<div class="library-grid">'+byCat[cat].map(item=>renderOperationalCard(group.key,item)).join('')+'</div></div>';
+      });
+      html+='</div></div>';
     });
     $('#stats').textContent=total+' operational entries · '+(LIBRARY.sources||[]).length+' sources backing map';
     if(!html)html='<div class="no-results"><span class="emoji">🔍</span>No operational entries match your search.</div>';
     $('#content').innerHTML=html;
     bindOperationalClicks();
+    bindTagClicks();
   }
 
   function renderInstallGuide(guide){
@@ -415,7 +479,7 @@
       '<div class="library-domain op-label">'+esc(kind.slice(0,1).toUpperCase()+kind.slice(1))+'</div>'+
       '<div class="card-header"><span class="card-name">'+esc(id+' '+title).trim()+'</span></div>'+
       '<div class="card-desc">'+esc(desc)+'</div>'+
-      '<div class="library-meta">'+tags.filter(Boolean).map(t=>'<span class="library-tag">'+esc(String(t).slice(0,48))+'</span>').join('')+'</div>'+
+      '<div class="library-meta">'+tags.filter(Boolean).flatMap(splitRefs).map(renderEntityTag).join('')+'</div>'+
       '</div>';
   }
 
@@ -470,7 +534,7 @@
       let html='';
       Object.keys(grouped).sort().forEach(section=>{
         const cats=grouped[section];
-        html+='<div class="library-section"><div class="library-header"><span class="library-title">'+esc(section)+'</span><span class="library-count">'+filtered.filter(i=>i.section===section).length+'</span></div>';
+        html+='<div class="library-section"><div class="library-header open" onclick="toggleLibrarySection(this)"><span class="arrow">&#9654;</span><span class="library-title">'+esc(section)+'</span><span class="library-count">'+filtered.filter(i=>i.section===section).length+'</span></div><div class="library-body open">';
         Object.keys(cats).sort().forEach(cat=>{
           if(cat!=='General'){
             html+='<div class="library-subsection"><div class="library-subheader"><span class="library-subtitle">'+esc(cat)+'</span><span class="library-count">'+cats[cat].length+'</span></div>';
@@ -478,7 +542,7 @@
           html+='<div class="library-grid">'+cats[cat].map(renderManualCard).join('')+'</div>';
           if(cat!=='General')html+='</div>';
         });
-        html+='</div>';
+        html+='</div></div>';
       });
       $('#stats').textContent=filtered.length+' of '+items.length+' manual entries'
         +(activeFilter?' in '+esc(activeFilter):'')
@@ -568,6 +632,54 @@
     const body=header.nextElementSibling;
     body.classList.toggle('open');
   };
+
+  window.toggleLibrarySection=function(header){
+    header.classList.toggle('open');
+    const body=header.nextElementSibling;
+    if(body)body.classList.toggle('open');
+  };
+
+  function splitRefs(value){
+    return String(value||'').split(/[;,]/).map(s=>s.trim()).filter(Boolean);
+  }
+
+  function entityKind(id){
+    if(/^CTX\d+/.test(id))return 'contexts';
+    if(/^SK\d+/.test(id))return 'skills';
+    if(/^AG\d+/.test(id))return 'agents';
+    if(/^B\d+/.test(id))return 'bundles';
+    if(/^PRJ\d+/.test(id))return 'projects';
+    if(/^WF\d+/.test(id))return 'workflows';
+    return '';
+  }
+
+  function entityTagClass(id){
+    const kind=entityKind(String(id));
+    return kind?(' tag-'+kind.replace('contexts','ctx').replace('skills','skill').replace('agents','agent').replace('bundles','bundle').replace('projects','prj').replace('workflows','wf')):'';
+  }
+
+  function renderEntityTag(id){
+    if(!id)return '';
+    const clean=String(id).trim();
+    const kind=entityKind(clean);
+    return '<span class="library-tag'+entityTagClass(clean)+(kind?' tag-clickable':'')+'" '+(kind?'data-navigate="'+esc(clean)+'"':'')+'>'+esc(clean.slice(0,48))+'</span>';
+  }
+
+  function bindTagClicks(){
+    $$('[data-navigate]').forEach(tag=>tag.addEventListener('click',function(e){
+      e.stopPropagation();
+      navigateToEntity(this.getAttribute('data-navigate'));
+    }));
+  }
+
+  function navigateToEntity(id){
+    const kind=entityKind(id);
+    if(!kind)return;
+    activeTab='operational';activeFilter=kind;filterSub=id;filterDetail=null;
+    $$('#tabs .tab-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('data-tab')==='operational'));
+    closeModal();renderFilters();render();
+    setTimeout(()=>{const card=document.querySelector('[data-entity="'+CSS.escape(id)+'"]'); if(card)card.scrollIntoView({behavior:'smooth',block:'center'})},50);
+  }
 
   function formatDetails(details){
     return String(details||'').split('\n').map(line=>{

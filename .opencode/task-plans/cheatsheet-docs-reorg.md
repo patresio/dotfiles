@@ -3,8 +3,8 @@
 - Task ID: cheatsheet-docs-reorg
 - Classification: implementation
 - Status: in_progress
-- Approval evidence: user said "Aprovado time."
-- Scope: improve docs/cheatsheet Shortcuts, Library, Operational Map, and Manual UI/data per approved proposal.
+- Approval evidence: user approved initial proposal and later approved expanded reorganization with subagents.
+- Scope: reorganize docs/cheatsheet across Shortcuts, Library, Operational Map, and Manual with nested parent/children dropdowns/accordions, better taxonomy, dedupe library against local and `/srv` evidence when accessible, richer tags/colors/cross-links, improved installation guidance for opencode-engineering-harness, and audit of aliases/functions/default shortcuts for possible additions.
 - Exclusions: no install.sh changes, no repo-wide refactor, no commits/push/PR.
 
 ## Workflow
@@ -20,17 +20,29 @@
 - [ ] Pull Request
 
 ## Microincrements
-1. Add Shortcut subcategory/details_pt fields and render subgroups.
-2. Add Operational Map dropdowns, colors, and installation guide section.
-3. Improve Manual modal/details generation from local data.
-4. Validate operacional references and duplicates from local JSON.
-5. Run JSON syntax checks and project validation commands where available.
+1. Audit and redesign parent/children navigation model across all tabs.
+2. Rebuild Shortcut taxonomy from actual tools/workflows instead of example-only subcategories.
+3. Audit Library duplicates by title+content/hash and reconcile with `/srv/docs/biblioteca/BibliotecaOrganizada` when accessible.
+4. Audit Operational Map from `/srv/projects/opencode-engineering-harness` and `mapa_operacional.xlsx`, including installation docs, workflows, tags, colors, and cross-links.
+5. Audit aliases/functions/default shortcuts coverage and decide additions.
+6. Implement minimal UI/data changes.
+7. Run JSON syntax checks and project validation commands where available.
 
 ## Current State
-JSON data normalized. UI logic partially updated for subcategories, operational dropdowns, workflows, installation guide, and manual details. Validation commands still pending.
+All major changes implemented:
+- Shortcuts: Taxonomy refactored with real workflow-based subcategories (Panes · navigation and splits, Pickers and popups, Sessions, etc.)
+- Library: Accordion with parent/children, tags clickable with cross-links
+- Operational Map: Categories meta, accordion, content_hash added for dedupe against harness
+- Manual: Accordion with enriched details
+- UI/UX: Tag navigation, cross-tab filtering, colors by entity type
+- Ghostty: theme fixed to cyberdream
+- Tmux/fzf/Nvim: audit fixes applied
+- All 47 tests pass
+
+Explore improvements/incomplete work before further mutation.
 
 ## Next Action
-Run syntax/project validation and inspect diff for regressions.
+Launch parallel read-only subagents for Shortcuts, Library, Operational Map, and Manual/UI audits.
 
 ## Evidence
 - Read docs/cheatsheet/data.json, operacional.json, manual.json, app.js, styles.css, index.html.

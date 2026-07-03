@@ -187,7 +187,7 @@ done
 
 # Copy mode vi bindings
 for key in v y; do
-  if echo "$ALL_KEYS" | grep -q "bind-key.*-T copy-mode-vi.*${key}"; then
+  if tmux -L "$SOCKET" list-keys -T copy-mode-vi "$key" >/dev/null 2>&1; then
     ok "copy-mode-vi + $key existe"
   else
     fail "copy-mode-vi + $key não encontrado"
@@ -208,14 +208,14 @@ else
 fi
 
 # Reload
-if echo "$ALL_KEYS" | grep -q 'bind-key.*-T prefix.*r.*source-file'; then
+if tmux -L "$SOCKET" list-keys -T prefix r 2>/dev/null | grep -q 'source-file'; then
   ok "Prefix + r → source-file (reload)"
 else
   fail "Prefix + r → source-file não encontrado"
 fi
 
 # Synchronize panes
-if echo "$ALL_KEYS" | grep -q 'bind-key.*-T prefix.*a.*synchronize-panes'; then
+if tmux -L "$SOCKET" list-keys -T prefix a 2>/dev/null | grep -q 'synchronize-panes'; then
   ok "Prefix + a → synchronize-panes"
 else
   fail "Prefix + a → synchronize-panes não encontrado"

@@ -19,7 +19,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "Switch window/session via FZF. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Switch window/session via FZF. Use quando estiver no contexto de Sessões e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sessões"
   },
   {
     "id": "tp-f",
@@ -41,7 +42,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "FZF file picker in new window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "FZF file picker in new window. Use quando estiver no contexto de Pickers e popups e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pickers e popups"
   },
   {
     "id": "tp-C-f",
@@ -64,7 +66,8 @@
       "fzf",
       "fzf-tmux"
     ],
-    "details_pt": "FZF file picker in popup (60%). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "FZF file picker in popup (60%). Use quando estiver no contexto de Pickers e popups e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pickers e popups"
   },
   {
     "id": "tp-quote",
@@ -85,7 +88,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Split window horizontally (inherit dir). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window horizontally (inherit dir). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-percent",
@@ -106,7 +110,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Split window vertically (inherit dir). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window vertically (inherit dir). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-pipe",
@@ -127,7 +132,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Split window vertically (快捷键). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window vertically (快捷键). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-dash",
@@ -148,7 +154,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Split window horizontally (快捷键). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window horizontally (快捷键). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-h",
@@ -169,7 +176,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Select pane left. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Select pane left. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-j",
@@ -190,7 +198,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Select pane down. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Select pane down. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-k",
@@ -211,7 +220,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Select pane up. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Select pane up. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-l",
@@ -232,7 +242,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Select pane right. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Select pane right. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-H",
@@ -241,7 +252,7 @@
     "description": "Resize pane left (5 cells)",
     "details": "Resize current pane 5 cells to the left.\nRepeatable.\n\nPrefix: C-a (default)",
     "details_pt": "Redimensiona o painel 5 células para a esquerda, aumentando-o. Use quando precisar de mais espaço horizontal para o painel atual. Repetível: segure a combinação para aumentar progressivamente.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Panes · redimensionar",
     "category": "Tmux",
     "profiles": [
       "desktop",
@@ -263,7 +274,7 @@
     "description": "Resize pane down (5 cells)",
     "details": "Resize current pane 5 cells down.\nRepeatable.\n\nPrefix: C-a (default)",
     "details_pt": "Redimensiona o painel 5 células para baixo, diminuindo-o. Use quando precisar dar mais espaço para outros painéis abaixo. Repetível: segure a combinação para diminuir progressivamente.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Panes · redimensionar",
     "category": "Tmux",
     "profiles": [
       "desktop",
@@ -285,7 +296,7 @@
     "description": "Resize pane up (5 cells)",
     "details": "Resize current pane 5 cells up.\nRepeatable.\n\nPrefix: C-a (default)",
     "details_pt": "Redimensiona o painel 5 células para cima, aumentando-o. Use quando precisar de mais espaço vertical para o painel atual. Repetível: segure a combinação para aumentar progressivamente.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Panes · redimensionar",
     "category": "Tmux",
     "profiles": [
       "desktop",
@@ -307,7 +318,7 @@
     "description": "Resize pane right (5 cells)",
     "details": "Resize current pane 5 cells to the right.\nRepeatable.\n\nPrefix: C-a (default)",
     "details_pt": "Redimensiona o painel 5 células para a direita, diminuindo-o. Use quando quiser liberar espaço horizontal para o painel vizinho. Repetível: segure a combinação para ajustar com precisão.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Panes · redimensionar",
     "category": "Tmux",
     "profiles": [
       "desktop",
@@ -341,7 +352,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Begin selection in copy mode. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Begin selection in copy mode. Use quando estiver no contexto de Fluxo diário e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Fluxo diário"
   },
   {
     "id": "tp-y",
@@ -362,7 +374,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Copy selection in copy mode. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Copy selection in copy mode. Use quando estiver no contexto de Fluxo diário e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Fluxo diário"
   },
   {
     "id": "tp-p",
@@ -384,7 +397,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "Session picker popup via FZF. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Session picker popup via FZF. Use quando estiver no contexto de Sessões e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sessões"
   },
   {
     "id": "tp-P",
@@ -406,7 +420,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "Project picker popup via FZF. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Project picker popup via FZF. Use quando estiver no contexto de Pickers e popups e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pickers e popups"
   },
   {
     "id": "tp-g",
@@ -428,7 +443,8 @@
       "tmux",
       "lazygit"
     ],
-    "details_pt": "LazyGit in large popup (95%). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "LazyGit in large popup (95%). Use quando estiver no contexto de Pickers e popups e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pickers e popups"
   },
   {
     "id": "tp-u",
@@ -450,7 +466,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "Extract URLs from pane via FZF. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Extract URLs from pane via FZF. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-question",
@@ -472,7 +489,8 @@
       "tmux",
       "fzf"
     ],
-    "details_pt": "Pane history search via FZF. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Pane history search via FZF. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-slash",
@@ -493,7 +511,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Search pane (backward). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Search pane (backward). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-r",
@@ -514,7 +533,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Reload tmux config. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Reload tmux config. Use quando estiver no contexto de Fluxo diário e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Fluxo diário"
   },
   {
     "id": "tp-a",
@@ -535,7 +555,8 @@
     "requires": [
       "tmux"
     ],
-    "details_pt": "Toggle pane synchronization. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle pane synchronization. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-D",
@@ -558,7 +579,8 @@
       "nvim",
       "codex"
     ],
-    "details_pt": "Dev layout: nvim + git + codex (3 panes). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Dev layout: nvim + git + codex (3 panes). Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-C",
@@ -580,7 +602,8 @@
       "tmux",
       "codex"
     ],
-    "details_pt": "Open Codex in horizontal split. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open Codex in horizontal split. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-O",
@@ -602,7 +625,8 @@
       "tmux",
       "opencode"
     ],
-    "details_pt": "Open OpenCode in horizontal split. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open OpenCode in horizontal split. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-A",
@@ -624,7 +648,8 @@
       "tmux",
       "claude"
     ],
-    "details_pt": "Open Claude in horizontal split. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open Claude in horizontal split. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Panes · navegação e splits"
   },
   {
     "id": "tp-I",
@@ -646,7 +671,8 @@
       "tmux",
       "tpm"
     ],
-    "details_pt": "Install TPM plugins. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Install TPM plugins. Use quando estiver no contexto de Plugins e manutenção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Plugins e manutenção"
   },
   {
     "id": "tp-U",
@@ -668,14 +694,15 @@
       "tmux",
       "tpm"
     ],
-    "details_pt": "Update TPM plugins. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Update TPM plugins. Use quando estiver no contexto de Plugins e manutenção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Plugins e manutenção"
   },
   {
     "id": "nv-C-h",
     "name": "Ctrl+h",
     "command": "<C-h>",
     "description": "Go to left window",
-    "details": "Navigate to the window on the left.\nLazyVim default keymap.\n\nMode: Normal",
+    "details": "Navigate to the window on the left.\nSmart-splits override of LazyVim window navigation.\n\nMode: Normal",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -688,14 +715,15 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Go to left window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Go to left window. Smart-splits override. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-C-j",
     "name": "Ctrl+j",
     "command": "<C-j>",
     "description": "Go to lower window",
-    "details": "Navigate to the window below.\nLazyVim default keymap.\n\nMode: Normal",
+    "details": "Navigate to the window below.\nSmart-splits override of LazyVim window navigation.\n\nMode: Normal",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -708,14 +736,15 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Go to lower window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Go to lower window. Smart-splits override. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-C-k",
     "name": "Ctrl+k",
     "command": "<C-k>",
     "description": "Go to upper window",
-    "details": "Navigate to the window above.\nLazyVim default keymap.\n\nMode: Normal",
+    "details": "Navigate to the window above.\nSmart-splits override of LazyVim window navigation.\n\nMode: Normal",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -728,14 +757,15 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Go to upper window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Go to upper window. Smart-splits override. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-C-l",
     "name": "Ctrl+l",
     "command": "<C-l>",
     "description": "Go to right window",
-    "details": "Navigate to the window on the right.\nLazyVim default keymap.\n\nMode: Normal",
+    "details": "Navigate to the window on the right.\nSmart-splits override of LazyVim window navigation.\n\nMode: Normal",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -748,7 +778,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Go to right window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Go to right window. Smart-splits override. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-h",
@@ -768,7 +799,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move cursor to left split (smart-splits). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move cursor to left split (smart-splits). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-j",
@@ -788,7 +820,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move cursor to lower split (smart-splits). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move cursor to lower split (smart-splits). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-k",
@@ -808,7 +841,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move cursor to upper split (smart-splits). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move cursor to upper split (smart-splits). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-l",
@@ -828,7 +862,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move cursor to right split (smart-splits). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move cursor to right split (smart-splits). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-S-h",
@@ -837,7 +872,7 @@
     "description": "Resize split left (smart-splits)",
     "details": "Resize current split 5 cells to the left.\nPowered by smart-splits.nvim.\n\nMode: Normal",
     "details_pt": "Redimensiona o split atual para a esquerda. Use quando quiser reduzir ou ajustar a largura do painel atual em relação ao painel vizinho. Bom para equilibrar editor, terminal e painéis laterais.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -858,7 +893,7 @@
     "description": "Resize split down (smart-splits)",
     "details": "Resize current split 5 cells down.\nPowered by smart-splits.nvim.\n\nMode: Normal",
     "details_pt": "Redimensiona o split atual para baixo, reduzindo espaço vertical do painel atual em certos layouts. Use para liberar mais altura para o painel vizinho. Funciona bem em layouts com terminal abaixo do editor.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -879,7 +914,7 @@
     "description": "Resize split up (smart-splits)",
     "details": "Resize current split 5 cells up.\nPowered by smart-splits.nvim.\n\nMode: Normal",
     "details_pt": "Redimensiona o split atual para cima, aumentando espaço vertical disponível em certos layouts. Use quando precisar ver mais linhas de código ou saída de terminal. Repetível para ajuste fino.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -900,7 +935,7 @@
     "description": "Resize split right (smart-splits)",
     "details": "Resize current split 5 cells to the right.\nPowered by smart-splits.nvim.\n\nMode: Normal",
     "details_pt": "Redimensiona o split atual para a direita, aumentando a largura em layouts lado a lado. Use quando precisar enxergar linhas longas, diffs ou painéis de código maiores. Repetível para ajuste progressivo.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -921,7 +956,7 @@
     "description": "Increase window height",
     "details": "Increase current window height.\nLazyVim default.\n\nMode: Normal",
     "details_pt": "Aumenta a altura da janela atual. Use quando precisar de mais espaço vertical para ver mais linhas de código, logs ou saída de comando. Repetível para aumentar aos poucos sem reorganizar todo o layout.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -942,7 +977,7 @@
     "description": "Decrease window height",
     "details": "Decrease current window height.\nLazyVim default.\n\nMode: Normal",
     "details_pt": "Diminui a altura da janela atual. Use quando quiser liberar espaço vertical para outro split, terminal ou painel de diagnóstico. Bom para ajustar layouts sem fechar janelas.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -963,7 +998,7 @@
     "description": "Decrease window width",
     "details": "Decrease current window width.\nLazyVim default.\n\nMode: Normal",
     "details_pt": "Diminui a largura da janela atual. Use quando quiser dar mais espaço horizontal para outro split ao lado. Útil em comparação de arquivos, diffs e layout com explorador aberto.",
-    "subcategory": "Visual Menor",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -984,7 +1019,7 @@
     "description": "Increase window width",
     "details": "Increase current window width.\nLazyVim default.\n\nMode: Normal",
     "details_pt": "Aumenta a largura da janela atual. Use quando precisar enxergar linhas maiores, tabelas, diffs ou blocos de código sem quebra visual. Funciona bem em layouts com dois painéis lado a lado.",
-    "subcategory": "Visual Maior",
+    "subcategory": "Layout e foco visual",
     "category": "Neovim",
     "profiles": [
       "desktop",
@@ -1016,7 +1051,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Split window below. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window below. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-pipe",
@@ -1036,7 +1072,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Split window right. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Split window right. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-wd",
@@ -1056,7 +1093,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Delete window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete window. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-wm",
@@ -1076,8 +1114,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle zoom. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas.",
-    "subcategory": "Visual Maior"
+    "details_pt": "Toggle zoom. Use quando estiver no contexto de Layout e foco visual e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Layout e foco visual"
   },
   {
     "id": "nv-leader-uz",
@@ -1097,7 +1135,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle Zen mode. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle Zen mode. Use quando estiver no contexto de Layout e foco visual e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Layout e foco visual"
   },
   {
     "id": "nv-S-h",
@@ -1117,7 +1156,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous buffer. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous buffer. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-S-l",
@@ -1137,7 +1177,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next buffer. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next buffer. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv--b",
@@ -1157,7 +1198,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous buffer (alt). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous buffer (alt). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-]b",
@@ -1177,7 +1219,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next buffer (alt). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next buffer (alt). Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-bb",
@@ -1197,7 +1240,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Switch to other buffer. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Switch to other buffer. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-bd",
@@ -1217,7 +1261,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Delete buffer. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete buffer. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-bo",
@@ -1237,7 +1282,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Delete other buffers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete other buffers. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-bi",
@@ -1257,7 +1303,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Delete invisible buffers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete invisible buffers. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-bD",
@@ -1277,7 +1324,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Delete buffer and window. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete buffer and window. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-A-j-move",
@@ -1297,7 +1345,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move line down (insert/visual/normal). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move line down (insert/visual/normal). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-A-k-move",
@@ -1317,7 +1366,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Move line up (insert/visual/normal). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Move line up (insert/visual/normal). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-C-s",
@@ -1337,7 +1387,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Save file. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Save file. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-esc",
@@ -1357,7 +1408,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Escape and clear search highlight. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Escape and clear search highlight. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-ga",
@@ -1377,7 +1429,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Align (mini.align). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Align (mini.align). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-gA",
@@ -1397,7 +1450,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Align with preview (mini.align). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Align with preview (mini.align). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-gco",
@@ -1417,7 +1471,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Add comment below. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add comment below. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-gcO",
@@ -1437,7 +1492,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Add comment above. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add comment above. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-C-n",
@@ -1457,7 +1513,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Multi-cursor: select next match. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Multi-cursor: select next match. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-C-Down-multi",
@@ -1477,7 +1534,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Add cursor below. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add cursor below. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-C-Up-multi",
@@ -1497,7 +1555,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Add cursor above. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add cursor above. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-cf",
@@ -1517,7 +1576,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Format code. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Format code. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-fn",
@@ -1537,7 +1597,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "New file. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "New file. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-ur",
@@ -1557,7 +1618,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Open Runner terminal. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open Runner terminal. Use quando estiver no contexto de Terminal integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Terminal integrado"
   },
   {
     "id": "nv-leader-ui",
@@ -1577,7 +1639,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Inspect position (highlights under cursor). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Inspect position (highlights under cursor). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-uI",
@@ -1597,7 +1660,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Inspect treesitter tree. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Inspect treesitter tree. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv--q",
@@ -1617,7 +1681,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous quickfix. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous quickfix. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-]q",
@@ -1637,7 +1702,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next quickfix. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next quickfix. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-xq",
@@ -1657,7 +1723,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle quickfix list. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle quickfix list. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-xl",
@@ -1677,7 +1744,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle location list. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle location list. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-us",
@@ -1697,7 +1765,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle spelling. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle spelling. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-uw",
@@ -1717,7 +1786,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle wrap. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle wrap. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-uL",
@@ -1737,7 +1807,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle relative line numbers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle relative line numbers. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-ul",
@@ -1757,7 +1828,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle line numbers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle line numbers. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-ud",
@@ -1777,7 +1849,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle diagnostics. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle diagnostics. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-ug",
@@ -1797,7 +1870,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle indent guides. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle indent guides. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-uh",
@@ -1817,7 +1891,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle inlay hints. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle inlay hints. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-uf",
@@ -1837,7 +1912,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle format on save. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle format on save. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-ub",
@@ -1857,7 +1933,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle dark background. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle dark background. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-e",
@@ -1877,7 +1954,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Open file explorer (Snacks sidebar). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open file explorer (Snacks sidebar). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-gg",
@@ -1898,7 +1976,8 @@
       "nvim",
       "lazygit"
     ],
-    "details_pt": "Open LazyGit. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open LazyGit. Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gG",
@@ -1919,7 +1998,8 @@
       "nvim",
       "lazygit"
     ],
-    "details_pt": "Open LazyGit (cwd). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open LazyGit (cwd). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gD",
@@ -1939,7 +2019,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Diffview open. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Diffview open. Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gH",
@@ -1959,7 +2040,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "File history (diffview). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "File history (diffview). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gC",
@@ -1979,7 +2061,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Diffview close. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Diffview close. Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gL",
@@ -1999,7 +2082,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Git log (cwd). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git log (cwd). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gl",
@@ -2019,7 +2103,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Git log (root dir). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git log (root dir). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gb",
@@ -2039,7 +2124,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Git blame line. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git blame line. Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gf",
@@ -2059,7 +2145,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Current file history. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Current file history. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-gB",
@@ -2079,7 +2166,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Git browse (open in browser). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git browse (open in browser). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
     "id": "nv-leader-gY",
@@ -2099,12 +2187,13 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Git browse (copy URL). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git browse (copy URL). Use quando estiver no contexto de Git integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Git integrado"
   },
   {
-    "id": "nv-C-l-ai",
-    "name": "Ctrl+l (insert, AI)",
-    "command": "<C-l>",
+    "id": "nv-M-l-ai",
+    "name": "Alt+l (insert, AI)",
+    "command": "<M-l>",
     "description": "Accept AI suggestion (supermaven)",
     "details": "Accept the current AI completion suggestion.\nPowered by supermaven-nvim.\n\nMode: Insert",
     "category": "Neovim",
@@ -2119,7 +2208,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Accept AI suggestion (supermaven). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Accept AI suggestion (supermaven). Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
   },
   {
     "id": "nv-C-]",
@@ -2139,12 +2229,13 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Clear AI suggestion. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Clear AI suggestion. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
   },
   {
-    "id": "nv-C-j-ai",
-    "name": "Ctrl+j (insert, AI)",
-    "command": "<C-j>",
+    "id": "nv-M-j-ai",
+    "name": "Alt+j (insert, AI)",
+    "command": "<M-j>",
     "description": "Accept AI word",
     "details": "Accept the next word from AI suggestion.\nPowered by supermaven-nvim.\n\nMode: Insert",
     "category": "Neovim",
@@ -2159,7 +2250,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Accept AI word. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Accept AI word. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
   },
   {
     "id": "nv-leader-cI",
@@ -2179,7 +2271,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "AI fix diagnostic. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "AI fix diagnostic. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-ft",
@@ -2199,7 +2292,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle terminal. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle terminal. Use quando estiver no contexto de Terminal integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Terminal integrado"
   },
   {
     "id": "nv-leader-fT",
@@ -2219,7 +2313,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Open terminal (cwd). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open terminal (cwd). Use quando estiver no contexto de Terminal integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Terminal integrado"
   },
   {
     "id": "nv-C-slash",
@@ -2239,7 +2334,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Focus terminal. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Focus terminal. Use quando estiver no contexto de Terminal integrado e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Terminal integrado"
   },
   {
     "id": "nv-K",
@@ -2259,7 +2355,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Hover or diagnostics (smart). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Hover or diagnostics (smart). Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-ca",
@@ -2279,7 +2376,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Code action. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Code action. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-cd",
@@ -2299,7 +2397,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Line diagnostics (float). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Line diagnostics (float). Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-]d",
@@ -2319,7 +2418,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next diagnostic. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next diagnostic. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv--d",
@@ -2339,7 +2439,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous diagnostic. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous diagnostic. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-]e",
@@ -2359,7 +2460,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next error. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next error. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv--e",
@@ -2379,7 +2481,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous error. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous error. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-]w",
@@ -2399,7 +2502,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next warning. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next warning. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv--w",
@@ -2419,7 +2523,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous warning. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous warning. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-xx",
@@ -2439,7 +2544,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Trouble: diagnostics. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Trouble: diagnostics. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-xX",
@@ -2459,7 +2565,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Trouble: buffer diagnostics. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Trouble: buffer diagnostics. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-cs",
@@ -2479,7 +2586,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Trouble: symbols. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Trouble: symbols. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-cS",
@@ -2499,7 +2607,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Trouble: LSP references. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Trouble: LSP references. Use quando estiver no contexto de LSP e diagnóstico e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "LSP e diagnóstico"
   },
   {
     "id": "nv-leader-l",
@@ -2519,7 +2628,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Open Lazy (plugin manager). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open Lazy (plugin manager). Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-L",
@@ -2539,7 +2649,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "LazyVim changelog. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "LazyVim changelog. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-qq",
@@ -2559,7 +2670,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Quit all. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Quit all. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-tab-tab",
@@ -2579,7 +2691,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "New tab. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "New tab. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-tab-]",
@@ -2599,7 +2712,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Next tab. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Next tab. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-tab-[",
@@ -2619,7 +2733,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Previous tab. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Previous tab. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-tab-d",
@@ -2639,7 +2754,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Close tab. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Close tab. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "nv-leader-tab-o",
@@ -2659,7 +2775,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Close other tabs. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Close other tabs. Use quando estiver no contexto de Navegação e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação"
   },
   {
     "id": "ask",
@@ -2681,7 +2798,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Converts natural language to shell command. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Converts natural language to shell command. Use quando estiver no contexto de IA no terminal e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA no terminal"
   },
   {
     "id": "explain",
@@ -2703,7 +2821,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Explains what a command does in Portuguese. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Explains what a command does in Portuguese. Use quando estiver no contexto de IA no terminal e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA no terminal"
   },
   {
     "id": "review",
@@ -2726,7 +2845,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Reviews unstaged git diff with AI. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Reviews unstaged git diff with AI. Use quando estiver no contexto de IA no terminal e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA no terminal"
   },
   {
     "id": "review-cached",
@@ -2749,7 +2869,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Reviews staged git diff with AI. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Reviews staged git diff with AI. Use quando estiver no contexto de IA no terminal e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA no terminal"
   },
   {
     "id": "ai-health",
@@ -2770,7 +2891,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Validates 9Router API configuration. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Validates 9Router API configuration. Use quando estiver no contexto de IA no terminal e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA no terminal"
   },
   {
     "id": "gct",
@@ -2792,7 +2914,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Semantic commit with AI message generation. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Semantic commit with AI message generation. Use quando estiver no contexto de Commits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Commits"
   },
   {
     "id": "gnewb",
@@ -2814,7 +2937,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Guided branch creation (type + slug + task ID). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Guided branch creation (type + slug + task ID). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gdone",
@@ -2836,7 +2960,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Finish branch: push, merge into base, delete. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Finish branch: push, merge into base, delete. Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gcob",
@@ -2859,7 +2984,8 @@
       "git",
       "fzf"
     ],
-    "details_pt": "Checkout branch via FZF (local + remote). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Checkout branch via FZF (local + remote). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gcbc",
@@ -2881,7 +3007,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Create branch from main with rebase. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Create branch from main with rebase. Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gmain",
@@ -2903,7 +3030,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Switch to main/master and pull. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Switch to main/master and pull. Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gdelb",
@@ -2926,7 +3054,8 @@
       "git",
       "fzf"
     ],
-    "details_pt": "Delete branches via FZF (multi-select). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Delete branches via FZF (multi-select). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "glgc",
@@ -2948,7 +3077,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Graphical git log (all branches, colorized). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Graphical git log (all branches, colorized). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "glogg",
@@ -2970,7 +3100,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Compact git log (oneline graph). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Compact git log (oneline graph). Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Status e staging"
   },
   {
     "id": "gstf",
@@ -2993,7 +3124,8 @@
       "git",
       "fzf"
     ],
-    "details_pt": "Stash manager via FZF (pop/apply/drop/diff). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Stash manager via FZF (pop/apply/drop/diff). Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "gchc",
@@ -3016,7 +3148,8 @@
       "git",
       "fzf"
     ],
-    "details_pt": "Checkout commit via FZF (detached HEAD). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Checkout commit via FZF (detached HEAD). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gcheckm",
@@ -3038,7 +3171,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Preview what would be merged (commits + diff). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Preview what would be merged (commits + diff). Use quando estiver no contexto de Commits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Commits"
   },
   {
     "id": "greset",
@@ -3060,7 +3194,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Hard reset (requires typing RESET to confirm). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Hard reset (requires typing RESET to confirm). Use quando estiver no contexto de Segurança e limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Segurança e limpeza"
   },
   {
     "id": "gclni",
@@ -3082,7 +3217,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git clean (dry-run by default, -f or -fx to execute). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git clean (dry-run by default, -f or -fx to execute). Use quando estiver no contexto de Segurança e limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Segurança e limpeza"
   },
   {
     "id": "gpsf",
@@ -3104,7 +3240,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Safe push (confirms before pushing to main). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Safe push (confirms before pushing to main). Use quando estiver no contexto de Branches e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Branches"
   },
   {
     "id": "gs",
@@ -3126,7 +3263,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git status (compact). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git status (compact). Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Status e staging"
   },
   {
     "id": "gadd",
@@ -3148,7 +3286,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git add. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git add. Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Status e staging"
   },
   {
     "id": "gadda",
@@ -3170,7 +3309,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git add all. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git add all. Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Status e staging"
   },
   {
     "id": "gaddp",
@@ -3192,7 +3332,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git add patch (interactive hunk selection). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git add patch (interactive hunk selection). Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Status e staging"
   },
   {
     "id": "gpull",
@@ -3214,7 +3355,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git pull. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git pull. Use quando estiver no contexto de Remoto e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Remoto"
   },
   {
     "id": "gpullr",
@@ -3236,7 +3378,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Git pull with rebase. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Git pull with rebase. Use quando estiver no contexto de Remoto e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Remoto"
   },
   {
     "id": "gamend",
@@ -3258,7 +3401,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Amend last commit (no edit). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Amend last commit (no edit). Use quando estiver no contexto de Commits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Commits"
   },
   {
     "id": "gamendm",
@@ -3280,7 +3424,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "Amend last commit (with message edit). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Amend last commit (with message edit). Use quando estiver no contexto de Commits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Commits"
   },
   {
     "id": "gst",
@@ -3302,7 +3447,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "git stash. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "git stash. Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "gsu",
@@ -3324,7 +3470,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "git stash push -u (include untracked). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "git stash push -u (include untracked). Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "gsl",
@@ -3346,7 +3493,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "git stash list. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "git stash list. Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "gsp",
@@ -3368,7 +3516,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "git stash pop. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "git stash pop. Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "gsa",
@@ -3390,7 +3539,8 @@
     "requires": [
       "git"
     ],
-    "details_pt": "git stash apply. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "git stash apply. Use quando estiver no contexto de Stash e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Stash"
   },
   {
     "id": "dstartch",
@@ -3412,7 +3562,8 @@
       "docker",
       "fzf"
     ],
-    "details_pt": "Start stopped containers via FZF (multi-select). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Start stopped containers via FZF (multi-select). Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "drmimg",
@@ -3434,7 +3585,8 @@
       "docker",
       "fzf"
     ],
-    "details_pt": "Remove Docker images via FZF (multi-select). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Remove Docker images via FZF (multi-select). Use quando estiver no contexto de Imagens e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Imagens"
   },
   {
     "id": "dtopc",
@@ -3456,7 +3608,8 @@
       "docker",
       "fzf"
     ],
-    "details_pt": "Container stats via FZF (multi-select). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Container stats via FZF (multi-select). Use quando estiver no contexto de Inspeção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Inspeção"
   },
   {
     "id": "dexin",
@@ -3477,7 +3630,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Exec into container (auto-detects bash/sh). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Exec into container (auto-detects bash/sh). Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "dlf",
@@ -3498,7 +3652,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Follow container logs. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Follow container logs. Use quando estiver no contexto de Inspeção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Inspeção"
   },
   {
     "id": "dport",
@@ -3519,7 +3674,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Show port mappings. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show port mappings. Use quando estiver no contexto de Inspeção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Inspeção"
   },
   {
     "id": "dip",
@@ -3540,7 +3696,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Show container IP address. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show container IP address. Use quando estiver no contexto de Inspeção e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Inspeção"
   },
   {
     "id": "dinspect",
@@ -3561,7 +3718,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Inspect container (formatted with jq). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Inspect container (formatted with jq). Use quando estiver no contexto de Limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Limpeza"
   },
   {
     "id": "dcleanall",
@@ -3582,7 +3740,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Remove ALL containers, images, volumes (nuclear). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Remove ALL containers, images, volumes (nuclear). Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "drmalli",
@@ -3603,7 +3762,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Force-remove ALL containers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Force-remove ALL containers. Use quando estiver no contexto de Limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Limpeza"
   },
   {
     "id": "dcup",
@@ -3624,7 +3784,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose up -d. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose up -d. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dcdown",
@@ -3645,7 +3806,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose down. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose down. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dclogs",
@@ -3666,7 +3828,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose logs -f. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose logs -f. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dcps",
@@ -3687,7 +3850,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose ps. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose ps. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dcbuild",
@@ -3708,7 +3872,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose build. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose build. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dcrestart",
@@ -3729,7 +3894,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker compose restart. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker compose restart. Use quando estiver no contexto de Compose e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Compose"
   },
   {
     "id": "dps",
@@ -3750,7 +3916,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker ps. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker ps. Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "dpsa",
@@ -3771,7 +3938,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker ps -a. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker ps -a. Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "di",
@@ -3792,7 +3960,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker images. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker images. Use quando estiver no contexto de Imagens e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Imagens"
   },
   {
     "id": "dstop",
@@ -3813,7 +3982,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker stop. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker stop. Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "dstopall",
@@ -3834,7 +4004,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "Stop all running containers. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Stop all running containers. Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "drm",
@@ -3855,7 +4026,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker rm -i. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker rm -i. Use quando estiver no contexto de Limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Limpeza"
   },
   {
     "id": "dprune",
@@ -3876,7 +4048,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker system prune -f. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker system prune -f. Use quando estiver no contexto de Limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Limpeza"
   },
   {
     "id": "dprune-all",
@@ -3897,7 +4070,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker system prune -af (removes all unused). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker system prune -af (removes all unused). Use quando estiver no contexto de Limpeza e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Limpeza"
   },
   {
     "id": "dusage",
@@ -3918,7 +4092,8 @@
     "requires": [
       "docker"
     ],
-    "details_pt": "docker system df. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "docker system df. Use quando estiver no contexto de Containers e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Containers"
   },
   {
     "id": "mkcd",
@@ -3938,7 +4113,8 @@
     ],
     "risk": "safe",
     "requires": [],
-    "details_pt": "Create directory and cd into it. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Create directory and cd into it. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "mkbak",
@@ -3958,7 +4134,8 @@
     ],
     "risk": "safe",
     "requires": [],
-    "details_pt": "Create timestamped backup of file or tar.gz of directory. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Create timestamped backup of file or tar.gz of directory. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "extract",
@@ -3980,7 +4157,8 @@
     "requires": [
       "tar"
     ],
-    "details_pt": "Universal archive extractor (tar, gz, zip, rar, 7z, zst). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Universal archive extractor (tar, gz, zip, rar, 7z, zst). Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "dtouch",
@@ -4000,7 +4178,8 @@
     ],
     "risk": "safe",
     "requires": [],
-    "details_pt": "Create file including parent directories. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Create file including parent directories. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "servehere",
@@ -4022,7 +4201,8 @@
     "requires": [
       "python"
     ],
-    "details_pt": "Start local HTTP server (default port 8000). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Start local HTTP server (default port 8000). Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "ports",
@@ -4044,7 +4224,8 @@
     "requires": [
       "ss"
     ],
-    "details_pt": "Show listening ports. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show listening ports. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "fkill",
@@ -4066,7 +4247,8 @@
     "requires": [
       "fzf"
     ],
-    "details_pt": "Kill process via FZF (sorted by CPU). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Kill process via FZF (sorted by CPU). Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "memoryUsage",
@@ -4086,7 +4268,8 @@
     ],
     "risk": "safe",
     "requires": [],
-    "details_pt": "Show memory usage of processes matching regex. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show memory usage of processes matching regex. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "deletePythonCache",
@@ -4106,7 +4289,8 @@
     ],
     "risk": "safe",
     "requires": [],
-    "details_pt": "Remove __pycache__, .pyc, .pyo, build, dist dirs. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Remove __pycache__, .pyc, .pyo, build, dist dirs. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "cleanup",
@@ -4128,7 +4312,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Full system cleanup (pkg cache, tmp, logs, npm, pip). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Full system cleanup (pkg cache, tmp, logs, npm, pip). Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "atualiza",
@@ -4150,7 +4335,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Update system packages (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Update system packages (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "instala",
@@ -4172,7 +4358,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Install package (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Install package (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "remove",
@@ -4194,7 +4381,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Remove package (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Remove package (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "busca",
@@ -4216,7 +4404,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Search packages (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Search packages (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "info-pkg",
@@ -4238,7 +4427,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Show package info (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show package info (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "limpa-cache",
@@ -4260,7 +4450,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Clean package cache (distro-aware). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Clean package cache (distro-aware). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "limpa-yay",
@@ -4282,7 +4473,8 @@
     "requires": [
       "yay"
     ],
-    "details_pt": "Clean yay/pacman cache (Arch only). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Clean yay/pacman cache (Arch only). Use quando estiver no contexto de Pacotes multi-distro e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pacotes multi-distro"
   },
   {
     "id": "sysupdate",
@@ -4304,7 +4496,8 @@
     "requires": [
       "package manager"
     ],
-    "details_pt": "Update packages + zinit plugins + tmux plugins. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Update packages + zinit plugins + tmux plugins. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sistema e segurança"
   },
   {
     "id": "zshreload",
@@ -4326,7 +4519,8 @@
     "requires": [
       "zsh"
     ],
-    "details_pt": "Recompile and reload Zsh config. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Recompile and reload Zsh config. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sistema e segurança"
   },
   {
     "id": "zshbench",
@@ -4348,7 +4542,8 @@
     "requires": [
       "zsh"
     ],
-    "details_pt": "Benchmark Zsh startup (10 runs). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Benchmark Zsh startup (10 runs). Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sistema e segurança"
   },
   {
     "id": "zshconfig",
@@ -4370,7 +4565,8 @@
     "requires": [
       "code"
     ],
-    "details_pt": "Open ~/.zshrc in VS Code. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open ~/.zshrc in VS Code. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sistema e segurança"
   },
   {
     "id": "zcompile-configs",
@@ -4392,7 +4588,8 @@
     "requires": [
       "zsh"
     ],
-    "details_pt": "Compile all .zsh to .zwc for faster loading. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Compile all .zsh to .zwc for faster loading. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Sistema e segurança"
   },
   {
     "id": "co.",
@@ -4412,7 +4609,8 @@
     "requires": [
       "code"
     ],
-    "details_pt": "Open current directory in VS Code. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open current directory in VS Code. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "agy.",
@@ -4432,7 +4630,8 @@
     "requires": [
       "antigravity"
     ],
-    "details_pt": "Open current directory in Antigravity. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open current directory in Antigravity. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "lg",
@@ -4451,7 +4650,8 @@
     "requires": [
       "lazygit"
     ],
-    "details_pt": "Open lazygit TUI. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Open lazygit TUI. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "meuip",
@@ -4473,7 +4673,8 @@
     "requires": [
       "curl"
     ],
-    "details_pt": "Show public IP address. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show public IP address. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "meuip-all",
@@ -4496,7 +4697,8 @@
       "curl",
       "jq"
     ],
-    "details_pt": "Show full public IP info as JSON. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Show full public IP info as JSON. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "agentssh",
@@ -4518,7 +4720,8 @@
     "requires": [
       "ssh"
     ],
-    "details_pt": "Start ssh-agent. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Start ssh-agent. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
   },
   {
     "id": "patresio",
@@ -4540,7 +4743,8 @@
     "requires": [
       "ssh"
     ],
-    "details_pt": "Add GitHub SSH key for patresio. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add GitHub SSH key for patresio. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
   },
   {
     "id": "patrese",
@@ -4562,7 +4766,8 @@
     "requires": [
       "ssh"
     ],
-    "details_pt": "Add patrese SSH key. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add patrese SSH key. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
   },
   {
     "id": "ssh-aws-connect",
@@ -4584,7 +4789,8 @@
     "requires": [
       "ssh"
     ],
-    "details_pt": "Add AWS Connect SSH key. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Add AWS Connect SSH key. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
   },
   {
     "id": "uvsh",
@@ -4605,7 +4811,8 @@
     "requires": [
       "python"
     ],
-    "details_pt": "Activate Python venv (auto-detects Linux/Windows). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Activate Python venv (auto-detects Linux/Windows). Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "cvenv",
@@ -4626,7 +4833,8 @@
     "requires": [
       "python"
     ],
-    "details_pt": "Create .venv in current project. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Create .venv in current project. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "venv-activate",
@@ -4647,7 +4855,8 @@
     "requires": [
       "python"
     ],
-    "details_pt": "Activate specific virtual environment. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Activate specific virtual environment. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "manage",
@@ -4669,7 +4878,8 @@
       "python",
       "django"
     ],
-    "details_pt": "Run Django manage.py from active venv. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Run Django manage.py from active venv. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Geral"
   },
   {
     "id": "ls",
@@ -4691,7 +4901,8 @@
     "requires": [
       "eza"
     ],
-    "details_pt": "List files with icons (via eza). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "List files with icons (via eza). Use quando estiver no contexto de Navegação shell e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação shell"
   },
   {
     "id": "ll",
@@ -4713,7 +4924,8 @@
     "requires": [
       "eza"
     ],
-    "details_pt": "Long format listing with icons. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Long format listing with icons. Use quando estiver no contexto de Navegação shell e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação shell"
   },
   {
     "id": "lla",
@@ -4735,7 +4947,8 @@
     "requires": [
       "eza"
     ],
-    "details_pt": "Long format listing including hidden files. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Long format listing including hidden files. Use quando estiver no contexto de Navegação shell e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação shell"
   },
   {
     "id": "tree",
@@ -4757,7 +4970,8 @@
     "requires": [
       "eza"
     ],
-    "details_pt": "Tree view with icons. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Tree view with icons. Use quando estiver no contexto de Navegação shell e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação shell"
   },
   {
     "id": "cat",
@@ -4779,7 +4993,8 @@
     "requires": [
       "bat"
     ],
-    "details_pt": "View files with syntax highlighting (via bat). Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "View files with syntax highlighting (via bat). Use quando estiver no contexto de Navegação shell e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Navegação shell"
   },
   {
     "id": "nv-leader-ua",
@@ -4799,7 +5014,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle animate. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle animate. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-us2",
@@ -4819,7 +5035,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle scroll. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle scroll. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-dpp",
@@ -4839,7 +5056,8 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle profiler. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle profiler. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
   },
   {
     "id": "nv-leader-dph",
@@ -4859,6 +5077,210 @@
     "requires": [
       "nvim"
     ],
-    "details_pt": "Toggle profiler highlights. Use este atalho quando quiser executar essa ação rapidamente no fluxo de trabalho. Consulte requisitos e contexto antes de usar em ações destrutivas."
+    "details_pt": "Toggle profiler highlights. Use quando estiver no contexto de Edição e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Edição"
+  },
+  {
+    "id": "nv-leader-aa-avante",
+    "name": "Leader + aa",
+    "command": "<leader>aa",
+    "description": "Avante: ask AI question",
+    "details": "Avante: ask AI question.\nPowered by avante.nvim.\n\nMode: Normal",
+    "category": "Neovim",
+    "profiles": [
+      "desktop",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "nvim",
+      "avante.nvim"
+    ],
+    "details_pt": "Avante: ask AI question. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
+  },
+  {
+    "id": "nv-leader-ae-avante",
+    "name": "Leader + ae",
+    "command": "<leader>ae",
+    "description": "Avante: edit with AI",
+    "details": "Avante: edit with AI.\nPowered by avante.nvim.\n\nMode: Normal",
+    "category": "Neovim",
+    "profiles": [
+      "desktop",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "nvim",
+      "avante.nvim"
+    ],
+    "details_pt": "Avante: edit with AI. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
+  },
+  {
+    "id": "nv-leader-ar-avante",
+    "name": "Leader + ar",
+    "command": "<leader>ar",
+    "description": "Avante: refresh AI response",
+    "details": "Avante: refresh AI response.\nPowered by avante.nvim.\n\nMode: Normal",
+    "category": "Neovim",
+    "profiles": [
+      "desktop",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "nvim",
+      "avante.nvim"
+    ],
+    "details_pt": "Avante: refresh AI response. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
+  },
+  {
+    "id": "nv-leader-ad-avante",
+    "name": "Leader + ad",
+    "command": "<leader>ad",
+    "description": "Avante: toggle debug prefix",
+    "details": "Avante: toggle debug prefix.\nPowered by avante.nvim.\n\nMode: Normal",
+    "category": "Neovim",
+    "profiles": [
+      "desktop",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "nvim",
+      "avante.nvim"
+    ],
+    "details_pt": "Avante: toggle debug prefix. Use quando estiver no contexto de IA e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "IA"
+  },
+  {
+    "id": "tp-C-p",
+    "name": "Prefix + C-p",
+    "command": "Prefix + C-p",
+    "description": "Toggle persistent popup session",
+    "details": "Opens or attaches to a persistent tmux popup session named _popup.\nScript: tmux-popup-toggle.sh\n\nPrefix: C-a (default)",
+    "category": "Tmux",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "tmux"
+    ],
+    "details_pt": "Toggle persistent popup session. Use quando estiver no contexto de Pickers e popups e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Pickers e popups"
+  },
+  {
+    "id": "sshc",
+    "name": "sshc",
+    "command": "sshc <host>",
+    "description": "SSH with tmux status feedback",
+    "details": "Connects to an SSH host with tmux visual feedback and safe temporary TERM handling.",
+    "category": "SSH",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "ssh"
+    ],
+    "details_pt": "SSH with tmux status feedback. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
+  },
+  {
+    "id": "ssh-hosts-fzf",
+    "name": "ssh-hosts-fzf",
+    "command": "ssh-hosts-fzf",
+    "description": "Pick SSH host via FZF",
+    "details": "Reads ~/.ssh/config and opens an FZF picker to connect with sshc.",
+    "category": "SSH",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "ssh",
+      "fzf"
+    ],
+    "details_pt": "Pick SSH host via FZF. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
+  },
+  {
+    "id": "backup-ssh",
+    "name": "backup_ssh",
+    "command": "backup_ssh",
+    "description": "Encrypted backup of SSH keys",
+    "details": "Creates a timestamped encrypted 7z backup of ~/.ssh and validates the archive.",
+    "category": "SSH",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "7z"
+    ],
+    "details_pt": "Encrypted backup of SSH keys. Use quando estiver no contexto de Conexões e chaves e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Conexões e chaves"
+  },
+  {
+    "id": "tdev",
+    "name": "tdev",
+    "command": "tdev [name]",
+    "description": "Create tmux development layout",
+    "details": "Creates or reuses a tmux session/window with terminal and Neovim panes. Auto-activates Python venvs when present.",
+    "category": "Tmux",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "tmux"
+    ],
+    "details_pt": "Create tmux development layout. Use quando estiver no contexto de Fluxo diário e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
+    "subcategory": "Fluxo diário"
   }
 ]

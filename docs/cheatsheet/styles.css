@@ -800,7 +800,18 @@ footer a:hover{
   border:1px solid var(--border);
   border-radius:var(--radius);
   margin-bottom:8px;
+  cursor:pointer;
 }
+
+.library-header .arrow{
+  font-size:10px;
+  color:var(--text-muted);
+  transition:transform var(--transition);
+}
+
+.library-header.open .arrow{transform:rotate(90deg);color:var(--accent)}
+.library-body{display:none}
+.library-body.open{display:block}
 
 .library-title{
   font-size:13px;
@@ -899,6 +910,21 @@ footer a:hover{
   background:var(--surface-3);
   color:var(--text-muted);
 }
+
+.tag-clickable{cursor:pointer;transition:filter var(--transition),transform var(--transition)}
+.tag-clickable:hover{filter:brightness(1.25);transform:translateY(-1px)}
+.tag-ctx{background:rgba(96,165,250,0.12);color:#60a5fa}
+.tag-skill{background:rgba(74,222,128,0.12);color:#4ade80}
+.tag-agent{background:rgba(167,139,250,0.12);color:#a78bfa}
+.tag-bundle{background:rgba(251,191,36,0.12);color:#fbbf24}
+.tag-prj{background:rgba(34,211,238,0.12);color:#22d3ee}
+.tag-wf{background:rgba(251,146,60,0.12);color:#fb923c}
+[data-theme="light"] .tag-ctx{color:#3b82f6}
+[data-theme="light"] .tag-skill{color:#16a34a}
+[data-theme="light"] .tag-agent{color:#7c3aed}
+[data-theme="light"] .tag-bundle{color:#ca8a04}
+[data-theme="light"] .tag-prj{color:#0891b2}
+[data-theme="light"] .tag-wf{color:#ea580c}
 
 .library-domain{
   font-size:10px;

@@ -209,7 +209,6 @@
 | `lla` | `eza -la --icons` (detalhada + ocultos) |
 | `tree` | `eza --icons --tree` |
 | `lt` | `eza --icons --tree -L 2` |
-| `tr` | Tree ignorando `__pycache__`, `node_modules`, `.git`, `.venv`, `dist` |
 
 ### Arquivos
 
