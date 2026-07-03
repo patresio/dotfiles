@@ -1639,6 +1639,12 @@
   },
   {
     "section": "Ghostty — Terminal Emulator",
+    "command": "Ctrl+Enter",
+    "description": "Envia Enter normal (\\r) para shell/TUI",
+    "details": "O comando `Ctrl+Enter`: Envia Enter normal (`\\r`) para shell/TUI. Use quando quiser quebrar linha, confirmar entrada ou evitar fullscreen padrão do Ghostty em aplicações de terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Enter"
+  },
+  {
+    "section": "Ghostty — Terminal Emulator",
     "command": "Ctrl+Shift+H/J/K/L",
     "description": "Navegar entre splits",
     "details": "O comando `Ctrl+Shift+H/J/K/L`: Navegar entre splits. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Ctrl+Shift+H/J/K/L"

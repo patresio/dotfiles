@@ -661,6 +661,7 @@ Mapeamento dos wrappers:
 | Atalho | Acao |
 |--------|------|
 | `Ctrl+Shift+Enter` | Novo split (auto) |
+| `Ctrl+Enter` | Envia Enter normal (`\r`) para shell/TUI |
 | `Ctrl+Shift+H/J/K/L` | Navegar entre splits |
 | `Ctrl+Shift+Z` | Toggle zoom split |
 | `Ctrl+Shift+P` | Paleta de comandos |
@@ -686,6 +687,7 @@ Mapeamento dos wrappers:
 | `Ctrl+A > Ctrl+Z` | Toggle zoom pane tmux |
 
 > `copy-on-select = false` para evitar conflito com tmux copy-mode.
+> `Ctrl+Enter` sobrescreve fullscreen padrao do Ghostty para voltar a funcionar como quebra de linha/confirmacao em shell e TUI.
 
 ### Visual
 
