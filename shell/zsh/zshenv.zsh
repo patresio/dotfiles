@@ -48,6 +48,7 @@ path=(
   "$HOME/.cargo/bin"
   "$HOME/go/bin"
   "$HOME/.opencode/bin"
+  "$HOME/.npm-global/bin"
   $path
 )
 export PATH
