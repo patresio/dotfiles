@@ -19,3 +19,6 @@ backup/
 
 # Neovim
 editors/nvim/lazy-lock.json
+
+# Reference sources (not part of installation)
+omerxx-dotfiles/

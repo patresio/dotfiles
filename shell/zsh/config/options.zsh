@@ -61,6 +61,15 @@ zle-line-init() {
 zle -N zle-keymap-select
 zle -N zle-line-init
 
+# Autosuggestion binds (OmerXX style — sem conflito com atalhos padrão)
+bindkey '^f' autosuggest-accept    # Ctrl+F (no lugar de ^e que é end-of-line)
+bindkey '^g' autosuggest-toggle    # Ctrl+G (no lugar de ^u que é kill-whole-line)
+bindkey '^x' autosuggest-execute   # Ctrl+X (no lugar de ^w que é backward-kill-word)
+
+# jj/jk — escape rápido do insert mode (OmerXX style)
+bindkey -M viins 'jj' vi-cmd-mode
+bindkey -M viins 'jk' vi-cmd-mode
+
 # --- History Search por prefixo (seta cima/baixo) ---
 # Exemplo: digite "git" e aperte ↑ para navegar apenas comandos iniciados por "git"
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search

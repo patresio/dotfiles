@@ -132,6 +132,14 @@ extract() {
 }
 dtouch() { [[ -z "$1" ]] && { logerr "Uso: dtouch <caminho/arquivo>"; return 1; }; mkdir -p -- "$(dirname -- "$1")" && : > "$1"; }
 
+# --- Navegação turbo (OmerXX style) -------------------------------------------
+# cd + ls num comando só
+cx() { cd "$@" && l; }
+# Find + cd via fzf
+fcd() { cd "$(find . -type d -not -path '*/.*' | fzf)" && l; }
+# Find + nvim via fzf
+fv() { nvim "$(find . -type f -not -path '*/.*' | fzf)" }
+
 # --- HTTP local ---------------------------------------------------------------
 servehere() {
   local port="${1:-8000}"

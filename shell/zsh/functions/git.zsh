@@ -86,9 +86,33 @@ gnewb() {
 : "${GCT_AI_MAX_DIFF_BYTES:=12288}"
 # Habilitar/desabilitar IA. Sobrescrever com GCT_AI_ENABLED=false.
 : "${GCT_AI_ENABLED:=true}"
+# Tipos válidos para commit semântico
+: "${GCT_TYPES:=feat fix docs style refactor perf test build ci chore revert}"
 
 gct() {
   _git_or_die || return 1
+
+  # Parse flags
+  local wip_mode=false no_ai=false
+  local args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --wip|-w) wip_mode=true ;;
+      --no-ai)  no_ai=true ;;
+      *)        args+=("$arg") ;;
+    esac
+  done
+
+  # --wip: commit rápido sem interação
+  if $wip_mode; then
+    if git diff --quiet --cached; then
+      echo "Nada staged. Usando git add -A primeiro..."
+      git add -A
+    fi
+    echo "🚧 Commit WIP"
+    git commit -m "🚧 wip: $(git diff --cached --name-only | head -5 | tr '\n' ' ' | head -c 60)"
+    return $?
+  fi
 
   if git diff --quiet --cached; then
     echo "Nada staged. Prepare o staging (git add) e execute gct novamente."
@@ -102,7 +126,12 @@ gct() {
   # Detectar arquivos sensíveis
   if _ai_is_sensitive "${staged_files[@]}"; then
     echo "⚠️  Arquivos sensíveis detectados no staged. Commit manual recomendado."
-    echo "Fluxo manual:"
+    _gct_manual_commit
+    return $?
+  fi
+
+  # --no-ai: vai direto pro manual
+  if $no_ai; then
     _gct_manual_commit
     return $?
   fi
@@ -114,7 +143,6 @@ gct() {
     if [[ $ai_status -eq 0 ]]; then
       return 0
     fi
-    # Falha na IA — informar e usar fallback manual
     echo ""
     echo "ℹ️  IA indisponível. Usando fluxo manual."
     echo ""
@@ -153,24 +181,33 @@ _gct_ai_commit() {
   # Coletar contexto do diff
   local diff_stat diff_names diff_content
   diff_stat=$(git diff --cached --stat)
-  diff_names=$(git diff --cached --name-status)
-  diff_content=$(git diff --cached | head -c "$GCT_AI_MAX_DIFF_BYTES")
+  diff_names=$(git diff --cached --diff-filter=ACMR --name-status)
+  diff_content=$(git diff --cached --diff-filter=ACMR | head -c "$GCT_AI_MAX_DIFF_BYTES")
+
+  # Detectar scope automaticamente dos paths alterados
+  local auto_scope=""
+  local common_dir
+  common_dir=$(git diff --cached --name-only | sed -E 's|/[^/]+$||' | sort -u | head -3 | tr '\n' ',' | sed 's/,$//')
+  [[ -n "$common_dir" ]] && auto_scope="$common_dir"
 
   local total_diff_bytes
   total_diff_bytes=$(git diff --cached | wc -c)
   local truncated=""
   if [[ "$total_diff_bytes" -gt "$GCT_AI_MAX_DIFF_BYTES" ]]; then
-    truncated="(truncado — diff total: ${total_diff_bytes} bytes)"
+    truncated="(truncated — total diff: ${total_diff_bytes} bytes)"
   fi
 
-  local prompt="Generate exactly one Conventional Commit message for this diff.
+  local prompt="Generate a Conventional Commit message for this diff.
 Rules:
 - Format: type(scope): description
-- Valid types only: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
-- Max 72 characters total
-- Single line, no markdown, no explanations, no period
+- Valid types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+- Max 72 chars (first line)
+- Optionally add a blank line then bullet points for details if multiple changes
+- No markdown, no shell syntax, no period at end
 - English only
-- Do NOT include git commit -m or any shell syntax
+- Detect scope automatically from changed paths unless obvious
+
+Suggested scope (use if makes sense): ${auto_scope}
 
 Diff stat:
 ${diff_stat}
@@ -210,28 +247,39 @@ _gct_interact_with_suggestion() {
     echo ""
     echo "📝 Sugestão: ${GREEN}${msg}${RESET}"
     echo ""
-    echo "[Enter] Aceitar  [e] Editar  [r] Regenerar  [c] Cancelar"
+    echo "[Enter] Aceitar  [e] Editar  [a] Amend  [r] Regenerar  [b] Adicionar body  [c] Cancelar"
     echo -n "> "
     read -r action
 
     case "$action" in
       ""|"\n"|"\r")
-        # Aceitar
         git commit -m "$msg"
-        return 0
+        return $?
         ;;
       [eE])
-        # Editar
         vared -p "Editar mensagem: " -c msg
         if _gct_validate_message "$msg"; then
           git commit -m "$msg"
-          return 0
+          return $?
         else
           logwarn "Mensagem inválida após edição."
         fi
         ;;
+      [aA])
+        git commit --amend -m "$msg"
+        return $?
+        ;;
+      [bB])
+        local body=""
+        vared -p "Corpo da mensagem (Ctrl+C p/ pular): " -c body
+        if [[ -n "$body" ]]; then
+          echo -e "$msg\n\n$body" | git commit -F -
+        else
+          git commit -m "$msg"
+        fi
+        return $?
+        ;;
       [rR])
-        # Regenerar
         attempts=$((attempts + 1))
         if [[ $attempts -ge $max_attempts ]]; then
           logwarn "Limite de regenerações atingido."

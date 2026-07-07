@@ -210,6 +210,20 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | limpa-cache | Clean package cache (distro-aware) | safe |
 | limpa-yay | Clean yay/pacman cache (Arch only) | safe |
 
+## Atuin Shell History
+
+> **Config**: `~/.config/atuin/config.toml` → fuzzy search, directory-aware, compact UI
+
+| Command | Description |
+|---------|-------------|
+| `Ctrl+R` | Search history (fuzzy, multi-filter) |
+| `UpArrow` | Search history in current directory |
+| `atuin login` | Login to sync server |
+| `atuin register` | Create new sync account |
+| `atuin import auto` | Import history from shell |
+| `atuin sync` | Manual sync |
+| `atuin stats` | Command usage statistics |
+
 ## Tmux Keybindings
 
 > **Prefix**: `Ctrl+a`

@@ -1,6 +1,6 @@
 # patrese dotfiles
 
-> **Status: v0.9.0 release candidate** — awaiting validation on Fedora/CachyOS.
+> **Status: v0.10.0** — validated on Fedora 44.
 
 Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 14 categories.
 
@@ -9,6 +9,7 @@ Multiplatform dotfiles for terminal development. Declarative profiles, automated
 - **Declarative profiles** — `desktop`, `server`, `wsl`, `minimal` with 2-14 components each
 - **Multi-distro support** — Arch, Fedora, Debian, openSUSE, WSL with auto-detection
 - **AI-powered workflow** — Natural language to shell commands, code review via 9Router
+- **Atuin shell history** — Fuzzy search, directory-aware, encrypted sync across machines
 - **Git productivity** — Semantic commits, branch management, stash tools, all via FZF
 - **Docker helpers** — Interactive container/image management, compose shortcuts, nuclear cleanup
 - **Neovim + LazyVim** — 68 keybindings for navigation, splits, git, AI completion, diagnostics
@@ -49,9 +50,9 @@ Never commit API keys. `~/.zshenv.local` is not versioned.
 
 | Profile | Components | Use Case |
 |---------|-----------|----------|
-| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts | Full dev workstation |
-| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts | Headless servers |
-| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras | Windows WSL |
+| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin | Full dev workstation |
+| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin | Headless servers |
+| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin | Windows WSL |
 | **minimal** | zsh, git | Base setup |
 
 ## Command Reference
@@ -141,7 +142,7 @@ shell/zsh/loaders/         Dynamic loader scripts (aliases.zsh, functions.zsh, p
 shell/zsh/aliases/         Common + platform-specific alias files
 shell/zsh/functions/       Common + domain-specific function files (git, docker, ai, extra)
 shell/zsh/functions/packages/    Per-distro package manager wrappers
-terminal/                  Tmux, FZF, Starship, Alacritty configs
+terminal/                  Tmux, FZF, Starship, Atuin, Alacritty configs
 editors/nvim/              LazyVim config (symlinked to ~/.config/nvim)
 manifests/                 Declarative installer data (profiles, components, packages, links)
 bootstrap/                 Installer modules (detect, cli, profiles, components, packages, plan, ui)
@@ -153,7 +154,8 @@ tests/                     46 test suites (bash-based, no framework)
 1. Zinit plugin manager
 2. FZF (before functions/aliases that reference fzf widgets)
 3. Zoxide
-4. Platform detection
+4. Atuin (shell history)
+5. Platform detection
 5. Aliases (common + distro-specific)
 6. Functions (git, docker, ai, extra, packages)
 7. Starship prompt
@@ -197,6 +199,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | Direnv | yes | — | yes | — |
 | LazyGit | yes | — | — | — |
 | AI (9Router) | yes | — | yes | — |
+| Atuin | yes | yes | yes | — |
 
 ## Keybindings Summary
 
@@ -208,9 +211,10 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | `Prefix + \|` / `-` | Split vertical / horizontal |
 | `Prefix + h/j/k/l` | Navigate panes (vim) |
 | `Prefix + H/J/K/L` | Resize panes |
-| `Prefix + p` / `P` | Session / Project popup (FZF) |
+| `Prefix + s` | Session popup (FZF) |
+| `Prefix + p` | Floax — pane flutuante scratchpad |
+| `Prefix + P` | Project popup (FZF) |
 | `Prefix + C-p` | Persistent popup session |
-| `Prefix + S` | Create sessions for known project roots |
 | `Prefix + g` | LazyGit popup (95%) |
 | `Prefix + D` | Dev layout (nvim + git + codex) |
 | `Prefix + r` | Reload config |

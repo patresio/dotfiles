@@ -56,7 +56,7 @@ while IFS= read -r line; do
   [[ -z "${line// /}" ]] && continue
   strategy=$(echo "$line" | cut -d'|' -f3 | tr -d ' ')
   case "$strategy" in
-    native|official-script|github-release|source|optional|disabled|builtin) ;;
+    native|official-script|github-release|cargo-install|source|optional|disabled|builtin) ;;
     *) echo "FALHA: estratégia inválida: $strategy"; errors=$((errors+1)) ;;
   esac
 done < "$REPO_DIR/manifests/packages.conf"

@@ -177,8 +177,18 @@ ensure_yay_on_arch() {
   fi
 
   log_info "yay não encontrado. Instalando yay no Arch..."
-  run_cmd "$SUDO pacman -Syu --noconfirm --needed base-devel git"
-  run_cmd 'tmp_yay_dir=$(mktemp -d) && git clone https://aur.archlinux.org/yay.git "$tmp_yay_dir/yay" && cd "$tmp_yay_dir/yay" && makepkg -si --noconfirm && rm -rf "$tmp_yay_dir"'
+  run_cmd "$SUDO pacman -Syu --noconfirm --needed base-devel git" || true
+  local yay_built=false
+  local tmp_yay_dir
+  tmp_yay_dir="$(mktemp -d)"
+  if git clone https://aur.archlinux.org/yay.git "$tmp_yay_dir/yay" 2>/dev/null; then
+    (cd "$tmp_yay_dir/yay" && makepkg -si --noconfirm) && yay_built=true
+  fi
+  rm -rf "$tmp_yay_dir"
+  if [[ "$yay_built" != true ]]; then
+    log_warn "Não foi possível compilar yay automaticamente; seguindo com pacman."
+    return
+  fi
 
   if command -v yay >/dev/null 2>&1; then
     PKG_MANAGER="yay"
@@ -228,7 +238,7 @@ install_pkg() {
       run_cmd "$SUDO dnf install -y '$pkg'" || ok=false
       ;;
     zypper)
-      run_cmd "$SUDO zypper --non-interactive install --no-confirm '$pkg'" || ok=false
+      run_cmd "$SUDO zypper --non-interactive install -y '$pkg'" || ok=false
       ;;
     *)
       ok=false
@@ -356,13 +366,17 @@ ensure_cargo() {
     return
   fi
 
-  if command -v rustup >/dev/null 2>&1; then
-    run_cmd "rustup update stable"
+  # Garantir que cargo esteja no PATH (pode vir de .cargo/env de instalação anterior)
+  if [[ -f "$HOME_DIR/.cargo/env" ]]; then
     # shellcheck disable=SC1090
-    [[ -f "$HOME_DIR/.cargo/env" ]] && source "$HOME_DIR/.cargo/env"
+    source "$HOME_DIR/.cargo/env"
   fi
 
   if command -v cargo >/dev/null 2>&1; then
+    # Atualizar rustup se existir, sem falhar se não existir
+    if command -v rustup >/dev/null 2>&1; then
+      run_cmd "rustup update stable" || true
+    fi
     log_success "cargo já está instalado."
     return
   fi
@@ -394,8 +408,9 @@ ensure_cargo() {
   fi
 
   log_warn "cargo ainda não encontrado. Instalando via rustup..."
-  run_cmd "curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal"
+  run_cmd "curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal" || true
 
+  # Recarregar .cargo/env após instalação do rustup
   if [[ -f "$HOME_DIR/.cargo/env" ]]; then
     # shellcheck disable=SC1090
     source "$HOME_DIR/.cargo/env"
@@ -496,26 +511,44 @@ ensure_npm() {
   fi
 }
 
-install_ai_clis() {
-  log_info "Verificando CLIs de IA (claude, codex, opencode, 9router)..."
-
-  if ! command -v claude >/dev/null 2>&1; then
-    run_cmd "curl -fsSL https://claude.ai/install.sh | bash" || log_warn "Não foi possível instalar claude CLI via script oficial."
+install_atuin() {
+  if command -v atuin >/dev/null 2>&1; then
+    log_success "OK: atuin já instalado ($(atuin --version 2>/dev/null || true))"
+    return
   fi
+
+  # Try native package first
+  case "$PKG_MANAGER" in
+    yay|pacman)
+      install_pkg atuin && return
+      ;;
+    dnf)
+      install_pkg atuin && return
+      ;;
+  esac
+
+  # Fallback: cargo install
+  if command -v cargo >/dev/null 2>&1; then
+    log_info "Instalando atuin via cargo..."
+    run_cmd "cargo install atuin --locked"
+    if command -v atuin >/dev/null 2>&1; then
+      log_success "atuin instalado via cargo."
+      return
+    fi
+  fi
+
+  log_warn "Não foi possível instalar atuin automaticamente."
+  log_info "Instale manualmente: cargo install atuin --locked"
+}
+
+install_ai_clis() {
+  log_info "Verificando CLIs de IA..."
 
   ensure_npm
 
   if command -v npm >/dev/null 2>&1; then
-    if ! command -v codex >/dev/null 2>&1; then
-      run_cmd "npm install -g @openai/codex" || log_warn "Não foi possível instalar codex CLI automaticamente."
-    fi
-
     if ! command -v opencode >/dev/null 2>&1; then
       run_cmd "npm install -g opencode-ai" || log_warn "Não foi possível instalar opencode CLI automaticamente."
-    fi
-
-    if ! command -v 9router >/dev/null 2>&1; then
-      run_cmd "npm install -g 9router" || log_warn "Não foi possível instalar 9router CLI automaticamente."
     fi
   fi
 }
@@ -637,7 +670,7 @@ apply_dotfiles() {
 # ==============================
 generate_ls_colors() {
   log_info "Gerando LS_COLORS determinístico..."
-  run_cmd "'$SCRIPT_DIR/scripts/generate-ls-colors.sh'"
+  run_cmd "$SCRIPT_DIR/scripts/generate-ls-colors.sh"
 }
 # ==============================
 # tmux TPM + optimization
@@ -748,13 +781,13 @@ warn_docker_group() {
     return
   fi
 
-  if id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
+  if id -nG "${USER:-$(whoami)}" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
     log_success "Usuário já está no grupo docker."
     return
   fi
 
   log_warn "Docker instalado, mas o usuário atual não está no grupo docker."
-  log_info "Para usar docker sem sudo: sudo usermod -aG docker '$USER'"
+  log_info "Para usar docker sem sudo: sudo usermod -aG docker '${USER:-$(whoami)}'"
   log_info "Depois faça logout/login ou reinicie o WSL."
 }
 
@@ -786,11 +819,7 @@ maybe_set_default_shell() {
   fi
 
   if ask_yes_no "Deseja definir zsh como shell padrão (chsh -s)?" false; then
-    if [[ -n "$SUDO" ]]; then
-      run_cmd "chsh -s '$(command -v zsh)' '$USER'" || log_warn "Não foi possível alterar shell padrão automaticamente."
-    else
-      run_cmd "chsh -s '$(command -v zsh)' '$USER'" || log_warn "Não foi possível alterar shell padrão automaticamente."
-    fi
+    run_cmd "$SUDO chsh -s '$(command -v zsh)' '${USER:-$(whoami)}'" || log_warn "Não foi possível alterar shell padrão automaticamente."
   fi
 }
 
@@ -855,6 +884,7 @@ verify_bootstrap() {
   if [[ "$HAS_GUI" == true ]]; then
     verify_command_group "alacritty" alacritty
   fi
+  verify_command_group "atuin" atuin
   verify_command_group "docker" docker
   log_info "Verificando CLIs de IA opcionais..."
   verify_command_group "codex CLI opcional" codex

@@ -84,7 +84,14 @@ zinit lucid for zsh-users/zsh-autosuggestions
 eval "$(zoxide init zsh)"
 
 # ------------------------------------------------------------------------------
-# 5) Configurações personalizadas (mantidas na pasta de dotfiles)
+# 5) Atuin (Shell History Aprimorado)
+# ------------------------------------------------------------------------------
+if command -v atuin >/dev/null 2>&1; then
+  eval "$(atuin init zsh)"
+fi
+
+# ------------------------------------------------------------------------------
+# 7) Configurações personalizadas (mantidas na pasta de dotfiles)
 # ------------------------------------------------------------------------------
 # Nota: ~/.zshenv já é carregado automaticamente pelo zsh antes do ~/.zshrc.
 #       Aqui carregamos apenas os arquivos de configuração complementares.
@@ -105,7 +112,7 @@ eval "$(zoxide init zsh)"
 [ -f ~/.zsh_functions_ai_9router.zsh ] && source ~/.zsh_functions_ai_9router.zsh
 
 # ------------------------------------------------------------------------------
-# 6) Prompt (Starship) — deixe por último para evitar conflitos de redraw
+# 7) Prompt (Starship) — deixe por último para evitar conflitos de redraw
 # ------------------------------------------------------------------------------
 eval "$(starship init zsh)"
 
@@ -114,7 +121,7 @@ eval "$(starship init zsh)"
 zinit lucid for zdharma-continuum/fast-syntax-highlighting
 
 # ------------------------------------------------------------------------------
-# 7) Finalização
+# 8) Finalização
 # ------------------------------------------------------------------------------
 # O compinit já é tratado pelo snippet 'zpcompinit' no bloco do zinit acima.
 # Não execute compinit aqui novamente para evitar lentidão.

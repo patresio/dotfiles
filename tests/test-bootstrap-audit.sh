@@ -111,7 +111,7 @@ done < "$REPO_DIR/manifests/packages.conf"
 # 1.3: Estratégias em packages.conf são válidas
 echo ""
 echo "--- 1.3: Estratégias válidas ---"
-valid_strategies="native|official-script|github-release|source|optional|disabled|builtin"
+valid_strategies="native|official-script|github-release|cargo-install|source|optional|disabled|builtin"
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ -z "${line// /}" ]] && continue
@@ -119,7 +119,7 @@ while IFS= read -r line; do
   strategy="${strategy// /}"
   valid=true
   case "$strategy" in
-    native|official-script|github-release|source|optional|disabled|builtin) valid=true ;;
+    native|official-script|github-release|cargo-install|source|optional|disabled|builtin) valid=true ;;
     *) valid=false ;;
   esac
   assert "Estratégia '$strategy' para '${pkg_comp}' é válida" "$([ "$valid" == true ] && echo true || echo false)"
@@ -330,6 +330,7 @@ declare -A COMPONENT_STEPS=(
   [lazygit]=""
   [scripts]=""
   [wsl-extras]=""
+  [atuin]="install_atuin"
 )
 
 # 7.1: Todos os componentes declarados têm entrada no mapa
@@ -523,14 +524,14 @@ assert "links.conf não está vazio" "$([ -s "$REPO_DIR/manifests/links.conf" ] 
 echo ""
 echo "=== 12: Consistência de contagens ==="
 
-# 12.1: components.conf tem 15 componentes declarados
+# 12.1: components.conf tem 16 componentes declarados
 comp_declared=0
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ -z "${line// /}" ]] && continue
   comp_declared=$((comp_declared + 1))
 done < "$REPO_DIR/manifests/components.conf"
-assert "components.conf tem 15 componentes" "$([ "$comp_declared" -eq 15 ] && echo true || echo false)"
+assert "components.conf tem 16 componentes" "$([ "$comp_declared" -eq 16 ] && echo true || echo false)"
 
 # 12.2: profiles.conf tem 4 perfis
 prof_declared=0

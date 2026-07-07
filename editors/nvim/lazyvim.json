@@ -1,10 +1,11 @@
 {
   "extras": [
-    "lazyvim.plugins.extras.ai.claudecode",
+    "lazyvim.plugins.extras.ai.avante",
     "lazyvim.plugins.extras.ai.supermaven",
     "lazyvim.plugins.extras.coding.neogen",
     "lazyvim.plugins.extras.editor.aerial",
     "lazyvim.plugins.extras.editor.fzf",
+    "lazyvim.plugins.extras.editor.neo-tree",
     "lazyvim.plugins.extras.editor.telescope",
     "lazyvim.plugins.extras.formatting.prettier",
     "lazyvim.plugins.extras.lang.angular",
@@ -27,7 +28,8 @@
     "lazyvim.plugins.extras.util.dot",
     "lazyvim.plugins.extras.util.gh",
     "lazyvim.plugins.extras.util.mini-hipatterns",
-    "lazyvim.plugins.extras.util.octo"
+    "lazyvim.plugins.extras.util.octo",
+    "lazyvim.plugins.extras.vscode"
   ],
   "install_version": 8,
   "news": {

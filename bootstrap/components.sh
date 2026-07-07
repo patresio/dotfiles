@@ -27,6 +27,7 @@ declare -gA COMPONENT_STEPS=(
   [lazygit]=""
   [scripts]=""
   [wsl-extras]=""
+  [atuin]="install_atuin"
 )
 
 # Inicializa arrays de componentes
