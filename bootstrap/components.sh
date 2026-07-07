@@ -28,6 +28,7 @@ declare -gA COMPONENT_STEPS=(
   [scripts]=""
   [wsl-extras]=""
   [atuin]="install_atuin"
+  [gh-dash]="install_gh_dash"
 )
 
 # Inicializa arrays de componentes

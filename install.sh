@@ -541,6 +541,21 @@ install_atuin() {
   log_info "Instale manualmente: cargo install atuin --locked"
 }
 
+install_gh_dash() {
+  if ! command -v gh >/dev/null 2>&1; then
+    log_warn "gh CLI não encontrado; gh-dash depende do GitHub CLI."
+    return
+  fi
+
+  if gh extension list 2>/dev/null | grep -q "gh-dash"; then
+    log_success "OK: gh-dash já instalado."
+    return
+  fi
+
+  log_info "Instalando gh-dash (GitHub Dashboard)..."
+  run_cmd "gh extension install dlvhdr/gh-dash" || log_warn "Não foi possível instalar gh-dash. Tente manualmente: gh extension install dlvhdr/gh-dash"
+}
+
 install_ai_clis() {
   log_info "Verificando CLIs de IA..."
 
@@ -885,6 +900,7 @@ verify_bootstrap() {
     verify_command_group "alacritty" alacritty
   fi
   verify_command_group "atuin" atuin
+  verify_command_group "gh-dash" dash
   verify_command_group "docker" docker
   log_info "Verificando CLIs de IA opcionais..."
   verify_command_group "codex CLI opcional" codex

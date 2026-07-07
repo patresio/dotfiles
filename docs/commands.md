@@ -224,6 +224,19 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | `atuin sync` | Manual sync |
 | `atuin stats` | Command usage statistics |
 
+## GitHub Dashboard (gh-dash)
+
+> **Config**: `~/.config/gh-dash/config.yml` — PRs/issues dashboard via `gh dash`
+
+| Command | Description |
+|---------|-------------|
+| `gh dash` | Open dashboard (PRs, issues, notifications) |
+| `?` | Show keybindings help inside the TUI |
+| `/` | Filter/search within the dashboard |
+| `Enter` | Open selected PR/issue in browser |
+| `c` | Checkout PR locally |
+| `o` | Open PR/issue in browser |
+
 ## Tmux Keybindings
 
 > **Prefix**: `Ctrl+a`

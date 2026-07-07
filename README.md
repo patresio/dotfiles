@@ -1,6 +1,6 @@
 # patrese dotfiles
 
-> **Status: v0.10.0** — validated on Fedora 44.
+> **Status: v0.11.0** — validated on Fedora 44.
 
 Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 14 categories.
 
@@ -10,6 +10,7 @@ Multiplatform dotfiles for terminal development. Declarative profiles, automated
 - **Multi-distro support** — Arch, Fedora, Debian, openSUSE, WSL with auto-detection
 - **AI-powered workflow** — Natural language to shell commands, code review via 9Router
 - **Atuin shell history** — Fuzzy search, directory-aware, encrypted sync across machines
+- **GitHub Dashboard** — `gh dash` TUI for PRs, issues, and reviews
 - **Git productivity** — Semantic commits, branch management, stash tools, all via FZF
 - **Docker helpers** — Interactive container/image management, compose shortcuts, nuclear cleanup
 - **Neovim + LazyVim** — 68 keybindings for navigation, splits, git, AI completion, diagnostics
@@ -50,7 +51,7 @@ Never commit API keys. `~/.zshenv.local` is not versioned.
 
 | Profile | Components | Use Case |
 |---------|-----------|----------|
-| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin | Full dev workstation |
+| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash | Full dev workstation |
 | **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin | Headless servers |
 | **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin | Windows WSL |
 | **minimal** | zsh, git | Base setup |
@@ -200,6 +201,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | LazyGit | yes | — | — | — |
 | AI (9Router) | yes | — | yes | — |
 | Atuin | yes | yes | yes | — |
+| GitHub Dashboard | yes | — | — | — |
 
 ## Keybindings Summary
 
