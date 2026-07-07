@@ -14,6 +14,7 @@ window-padding-balance = true
 # Aparência
 background-opacity = 0.85
 background-blur = true
+background-blur-radius = 20
 unfocused-split-opacity = 0.88
 font-thicken = true
 font-thicken-strength = 1
@@ -86,7 +87,10 @@ keybind = ctrl+g>r=reload_config
 keybind = ctrl+a>ctrl+s=text:\x01\x73
 keybind = ctrl+a>ctrl+z=text:\x01\x7a
 
-# Tema e fonte por último
+# Shader de fundo: espaço em velocidade warp
+shader = shaders/space.glsl
+
+# Tema e fonte
 font-family = JetBrainsMono Nerd Font
 font-size = 12
 theme = cyberdream
