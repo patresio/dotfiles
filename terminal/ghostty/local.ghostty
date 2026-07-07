@@ -85,7 +85,10 @@ keybind = ctrl+g>r=reload_config
 
 
 # Shader de fundo: espaço em velocidade warp
-shader = shaders/space.glsl
+custom-shader = "$HOME/dotfiles/terminal/ghostty/shaders/space.glsl"
+
+# Optional: Controls when the shader animates (choices: "always", "unfocused", "never")
+custom-shader-animation = "always"
 
 # Tema e fonte
 font-family = JetBrainsMono Nerd Font
