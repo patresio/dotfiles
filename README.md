@@ -51,9 +51,9 @@ Never commit API keys. `~/.zshenv.local` is not versioned.
 
 | Profile | Components | Use Case |
 |---------|-----------|----------|
-| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash | Full dev workstation |
-| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin | Headless servers |
-| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin | Windows WSL |
+| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash, tools | Full dev workstation |
+| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin, tools | Headless servers |
+| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin, tools | Windows WSL |
 | **minimal** | zsh, git | Base setup |
 
 ## Command Reference

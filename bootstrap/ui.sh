@@ -17,9 +17,13 @@ _ui_init_colors() {
     _UI_RED='\033[31m'
     _UI_CYAN='\033[36m'
     _UI_BLUE='\033[34m'
+    _UI_GREEN_NEON='\033[38;5;46m'
+    _UI_PURPLE='\033[38;5;141m'
+    _UI_MAGENTA='\033[38;5;201m'
   else
     _UI_BOLD='' _UI_DIM='' _UI_RESET=''
     _UI_GREEN='' _UI_YELLOW='' _UI_RED='' _UI_CYAN='' _UI_BLUE=''
+    _UI_GREEN_NEON='' _UI_PURPLE='' _UI_MAGENTA=''
   fi
 }
 
@@ -186,6 +190,14 @@ ui_ok()      { _ui_init_colors; printf "${_UI_GREEN}  ✓ %s${_UI_RESET}\n" "$1"
 ui_warn()    { _ui_init_colors; printf "${_UI_YELLOW}  ⚠ %s${_UI_RESET}\n" "$1"; }
 ui_error()   { _ui_init_colors; printf "${_UI_RED}  ✗ %s${_UI_RESET}\n" "$1" >&2; }
 ui_step()    { _ui_init_colors; printf "\n${_UI_BOLD}${_UI_BLUE}[%s]${_UI_RESET}\n" "$1"; }
+
+# --- Cyberpunk Log Tags ---
+ui_ok_tag()  { _ui_init_colors; printf "${_UI_GREEN_NEON}  [  OK  ] %s${_UI_RESET}\n" "$1"; }
+ui_apex()    { _ui_init_colors; printf "${_UI_CYAN}  [ APEX ] %s${_UI_RESET}\n" "$1"; }
+ui_rig()     { _ui_init_colors; printf "${_UI_PURPLE}  [ RIG  ] %s${_UI_RESET}\n" "$1"; }
+ui_skip()    { _ui_init_colors; printf "${_UI_YELLOW}  [ SKIP ] %s${_UI_RESET}\n" "$1"; }
+ui_pit()     { _ui_init_colors; printf "${_UI_MAGENTA}  [ PIT  ] %s${_UI_RESET}\n" "$1"; }
+ui_fail()    { _ui_init_colors; printf "${_UI_RED}  [ FAIL ] %s${_UI_RESET}\n" "$1" >&2; }
 
 # --- Linha separadora ---
 ui_separator() {

@@ -53,6 +53,40 @@ log_success() { ui_ok "$1"; }
 log_warn()    { ui_warn "$1"; }
 log_error()   { ui_error "$1"; }
 
+# ── Cyberpunk Log Tags ──────────────────────────────────────
+log_ok()   { ui_ok_tag "$1"; }
+log_apex() { ui_apex "$1"; }
+log_rig()  { ui_rig "$1"; }
+log_skip() { ui_skip "$1"; }
+log_pit()  { ui_pit "$1"; }
+log_fail() { ui_fail "$1"; }
+
+# ── PATRESE Splash Screen ──────────────────────────────────
+print_splash() {
+  _ui_init_colors
+  local GN="\033[38;5;46m"
+  local P1="\033[38;5;201m"
+  local P2="\033[38;5;171m"
+  local P3="\033[38;5;141m"
+  local P4="\033[38;5;135m"
+  local P5="\033[38;5;99m"
+  local P6="\033[38;5;57m"
+  local CY="\033[1;36m"
+  local WH="\033[1;37m"
+  local GR="\033[1;30m"
+  local RS="\033[0m"
+
+  echo ""
+  printf "${P1}    ▄▄██████▄▄     ${GN}██████████▄▄             ${P1}▄████       ▄▄██████▄▄     ${RS}\n"
+  printf "${P2}  ▄███████▀▀       ${GN}█████  ▀████▄          ${P2}▄████▀          ▀▀███████▄    ${CY}~ dotfiles${RS}\n"
+  printf "${P3}▄███████▀          ${GN}████████████▀        ${P3}▄████▀              ▀███████▄   ${GR}────────────────────────────────────────${RS}\n"
+  printf "${P4}▀███████▄          ${GN}██████▀▀           ${P4}▄████▀                ▄███████▀   ${WH}[ SENIOR SOFTWARE ENGINEER ]${RS}\n"
+  printf "${P5}  ▀███████▄▄       ${GN}██████           ${P5}▄████▀                ▄▄███████▀    ${WH}STATUS: ${CY}Bootstrapping Workstation Rig${RS}\n"
+  printf "${P6}    ▀▀██████▀▀     ${GN}██████         ${P6}█████▀                   ▀▀██████▀▀   ${WH}WEB:    ${CY}dotfiles.patrese.com.br${RS}\n"
+  echo ""
+  printf "${GR}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RS}\n"
+}
+
 run_cmd() {
   local cmd="$1"
   if [[ "$DRY_RUN" == true ]]; then
@@ -556,6 +590,66 @@ install_gh_dash() {
   run_cmd "gh extension install dlvhdr/gh-dash" || log_warn "Não foi possível instalar gh-dash. Tente manualmente: gh extension install dlvhdr/gh-dash"
 }
 
+_install_tool() {
+  local bin="$1" crate="$2" pkg="${3:-$1}"
+  command -v "$bin" >/dev/null 2>&1 && return
+  install_pkg "$pkg" 2>/dev/null || true
+  command -v "$bin" >/dev/null 2>&1 && return
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    run_cmd "cargo install '$crate'" || log_warn "Falha ao instalar $bin via cargo."
+  fi
+}
+
+install_extra_tools() {
+  log_info "Instalando ferramentas CLI extras..."
+
+  # Core tools (native → cargo fallback)
+  _install_tool dust du-dust dust
+  _install_tool duf duf duf
+  _install_tool btm bottom bottom
+  _install_tool procs procs procs
+  _install_tool tldr tealdeer tealdeer
+  _install_tool sd sd sd
+  _install_tool broot broot broot
+
+  # HTTP & DNS
+  _install_tool xh xh xh
+  _install_tool doggo doggo doggo
+
+  # Network
+  _install_tool bandwhich bandwhich bandwhich
+  _install_tool websocat websocat websocat
+
+  # Developer utilities
+  _install_tool hyperfine hyperfine hyperfine
+  _install_tool hexyl hexyl hexyl
+  _install_tool grex grex grex
+
+  # JSON viewer
+  _install_tool fx fx fx
+
+  # Compression (cargo precisa de clang-devel/libclang)
+  _install_tool ouch ouch ouch
+
+  # System info (C binary, native only)
+  if ! command -v fastfetch >/dev/null 2>&1; then
+    install_pkg fastfetch 2>/dev/null || true
+    command -v fastfetch >/dev/null 2>&1 || log_warn "fastfetch não disponível nativamente nesta distro (sem cargo fallback)."
+  fi
+
+  # File manager (native, cargo, ou binary download)
+  if ! command -v yazi >/dev/null 2>&1; then
+    install_pkg yazi 2>/dev/null || true
+    if ! command -v yazi >/dev/null 2>&1; then
+      if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+        run_cmd "cargo install yazi-fm" || log_warn "Falha ao instalar yazi via cargo."
+      fi
+    fi
+  fi
+
+  log_success "Ferramentas CLI verificadas."
+}
+
 install_ai_clis() {
   log_info "Verificando CLIs de IA..."
 
@@ -901,6 +995,24 @@ verify_bootstrap() {
   fi
   verify_command_group "atuin" atuin
   verify_command_group "gh-dash" dash
+  log_info "Verificando ferramentas CLI extras..."
+  verify_command_group "dust" dust
+  verify_command_group "duf" duf
+  verify_command_group "btm" btm
+  verify_command_group "procs" procs
+  verify_command_group "tldr" tldr
+  verify_command_group "sd" sd
+  verify_command_group "xh" xh
+  verify_command_group "doggo" doggo
+  verify_command_group "bandwhich" bandwhich
+  verify_command_group "websocat" websocat
+  verify_command_group "fx" fx
+  verify_command_group "hyperfine" hyperfine
+  verify_command_group "ouch" ouch
+  verify_command_group "hexyl" hexyl
+  verify_command_group "grex" grex
+  verify_command_group "fastfetch" fastfetch
+  verify_command_group "yazi" yazi
   verify_command_group "docker" docker
   log_info "Verificando CLIs de IA opcionais..."
   verify_command_group "codex CLI opcional" codex
@@ -937,7 +1049,7 @@ main() {
   plan_generate
 
   # Banner & system info
-  ui_banner
+  print_splash
   ui_system_info
   ui_separator
   ui_profile_summary

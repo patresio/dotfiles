@@ -690,6 +690,50 @@
 
 ---
 
+## CLI Tools Modernas
+
+> Ferramentas CLI extras instaladas pelo componente `tools`.
+
+### Disco e Sistema
+
+| Comando | Descrição |
+|---------|-----------|
+| `dust` | Uso de disco com gráfico de barras (alternativa ao `du`) |
+| `duf` | Uso de disco formatado (alternativa ao `df`) |
+| `btm` | Monitor de processos (alternativa ao `htop`/`top`) |
+| `procs` | Lista processos com cores, portas, Docker (alternativa ao `ps`) |
+| `fastfetch` | Informação do sistema (alternativa ao `neofetch`) |
+
+### Manipulação de Arquivos
+
+| Comando | Descrição |
+|---------|-----------|
+| `sd` | Substituição de texto tipo sed mas intuitivo |
+| `broot` | Navegador de diretórios tipo tree interativo |
+| `yazi` | Gerenciador de arquivos TUI com previews, tabs, vim bindings |
+| `ouch` | Compressão/descompressão simplificada |
+
+### HTTP e Rede
+
+| Comando | Descrição |
+|---------|-----------|
+| `xh` | HTTP client moderno em Rust (alternativa ao httpie), HTTP/2 |
+| `doggo` | DNS lookup moderno (alternativa ao `dig`) |
+| `bandwhich` | Monitor de largura de banda por processo |
+| `websocat` | netcat para WebSockets |
+| `tldr` | Man pages simplificadas (exemplos práticos) |
+
+### Developer Utilities
+
+| Comando | Descrição |
+|---------|-----------|
+| `hyperfine` | Benchmark de comandos |
+| `hexyl` | Hex viewer colorido |
+| `grex` | Gera regex a partir de exemplos |
+| `fx` | Visualizador JSON interativo |
+
+---
+
 ## Hedr — Agent Multiplexer
 
 > **Hedr** é um multiplexer de terminais feito para AI agents. Mostra status (blocked/working/done/idle) de cada agente em uma sidebar. Alternativa moderna ao tmux para quem roda múltiplos coding agents.

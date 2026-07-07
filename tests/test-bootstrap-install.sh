@@ -46,9 +46,9 @@ assert "install.sh usa cli_parse" "$c"
 grep -q 'cli_resolve_profile' "$REPO_DIR/install.sh" && c=true || c=false
 assert "install.sh usa cli_resolve_profile" "$c"
 
-# --- Test 6: install.sh usa ui_banner ---
-grep -q 'ui_banner' "$REPO_DIR/install.sh" && c=true || c=false
-assert "install.sh usa ui_banner" "$c"
+# --- Test 6: install.sh usa print_splash ---
+grep -q 'print_splash' "$REPO_DIR/install.sh" && c=true || c=false
+assert "install.sh usa print_splash" "$c"
 
 # --- Test 7: install.sh usa ui_system_info ---
 grep -q 'ui_system_info' "$REPO_DIR/install.sh" && c=true || c=false
