@@ -656,6 +656,61 @@
 
 ---
 
+## Hedr — Agent Multiplexer
+
+> Terminal multiplexer built for AI coding agents (Claude Code, Codex, OpenCode, etc). Manages workspaces, tabs, panes with real-time agent state visibility.
+
+### Keybindings Principais
+
+| Atalho | Ação |
+|--------|------|
+| `Ctrl+B c` | Nova aba |
+| `Ctrl+B n` / `Ctrl+B p` | Próxima / Anterior aba |
+| `Ctrl+B 1..9` | Mudar para aba número |
+| `Ctrl+B h/j/k/l` | Navegar painéis |
+| `Ctrl+B v` | Split vertical |
+| `Ctrl+B -` | Split horizontal |
+| `Ctrl+B x` | Fechar painel |
+| `Ctrl+B z` | Zoom painel |
+| `Ctrl+B w` | Seletor de workspace |
+| `Ctrl+B g` | Goto (navegador sessões) |
+| `Ctrl+B shift+n` | Novo workspace |
+| `Ctrl+B shift+w` | Renomear workspace |
+| `Ctrl+B shift+d` | Fechar workspace |
+| `Ctrl+B b` | Toggle sidebar |
+| `Ctrl+B q` | Detach |
+| `Ctrl+B [` | Copy mode |
+| `Ctrl+B ?` | Help (keybindings) |
+
+### Diferenças do Tmux
+
+| Aspecto | Herdr | Tmux |
+|--------|-------|------|
+| **Prefix** | `Ctrl+B` | `Ctrl+A` (nossa config) |
+| **Foco** | AI agents + estado | Terminal genérico |
+| **Sidebar** | Sempre visível | N/A |
+| **Agent state** | Detecta automaticamente | N/A |
+| **Config** | `~/.config/herdr/config.toml` | `~/.tmux.conf` |
+
+### Integração com Tmux
+
+Herdr e Tmux podem rodar juntos:
+- **Local**: tmux usa `Ctrl+A`, Hedr usa `Ctrl+B` (sem conflito)
+- **Servidor**: tmux usa `Ctrl+\`, Hedr usa `Ctrl+B` (ver `docs/tmux-server-profile.md`)
+- **Uso**: Herdr para orchestrar múltiplos agents, Tmux para shells/dev genérico
+
+### Setup
+
+Instalado em: `~/.local/bin/herdr`
+
+Config em: `~/.config/herdr/config.toml`
+
+Iniciar: `herdr` ou `herdr session new <name>`
+
+Docs: https://herdr.dev
+
+---
+
 ## Alacritty — Terminal
 
 | Atalho | Ação |

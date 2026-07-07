@@ -83,9 +83,6 @@ keybind = ctrl+g>z=toggle_split_zoom
 keybind = ctrl+g>e=equalize_splits
 keybind = ctrl+g>r=reload_config
 
-# Tmux integration (prefix = Ctrl+a)
-keybind = ctrl+a>ctrl+s=text:\x01\x73
-keybind = ctrl+a>ctrl+z=text:\x01\x7a
 
 # Shader de fundo: espaço em velocidade warp
 shader = shaders/space.glsl
