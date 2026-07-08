@@ -1035,7 +1035,11 @@ verify_bootstrap() {
     verify_command_group "alacritty" alacritty
   fi
   verify_command_group "atuin" atuin
-  verify_command_group "gh-dash" dash
+  if command -v gh >/dev/null 2>&1 && gh extension list 2>/dev/null | grep -q "gh-dash"; then
+    log_success "OK: gh-dash (gh extension)"
+  else
+    log_warn "Pendente: gh-dash (gh extension install dlvhdr/gh-dash)"
+  fi
   log_info "Verificando ferramentas CLI extras..."
   verify_command_group "dust" dust
   verify_command_group "duf" duf
