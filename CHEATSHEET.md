@@ -1,6 +1,7 @@
 # CHEATSHEET — Dev Environment (Patrese Edition)
 
 > **Filosofia**: terminal como cockpit. Ação fluida. Sem decorar nada.
+> **Refcard completa**: [`docs/references/keybinds-and-commands.md`](docs/references/keybinds-and-commands.md) — inventário de todos os apps, keybinds custom, oficiais, e comandos.
 
 ---
 
