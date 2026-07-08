@@ -655,6 +655,19 @@
 | `Ctrl+G > E` | Equalizar splits |
 | `Ctrl+G > R` | Recarregar config |
 
+### Temas versionados
+
+| Tema | Arquivo |
+|------|---------|
+| `cyberdream` | `terminal/ghostty/themes/cyberdream` |
+| `ayu` | `terminal/ghostty/themes/ayu` |
+| `github` | `terminal/ghostty/themes/github` |
+| `catppuccin` | `terminal/ghostty/themes/catppuccin` |
+| `tokyonight` | `terminal/ghostty/themes/tokyonight` |
+| `dracula` | `terminal/ghostty/themes/dracula` |
+
+Trocar tema: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+G > R`.
+
 ---
 
 ## Hedr — Agent Multiplexer

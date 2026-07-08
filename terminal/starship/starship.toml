@@ -7,8 +7,8 @@ scan_timeout = 80
 palette = "ayu_mirage"
 
 format = '''
-${custom.ssh_origin}[\[ ](bold muted)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold muted)
-$os$shell$character'''
+${custom.ssh_origin}[\[ ](bold cyan)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom$kubernetes[ \]](bold cyan)
+$custom.os_fedora$custom.os_arch$custom.os_cachyos$custom.os_debian$custom.os_ubuntu$custom.os_nixos$custom.os_macos$custom.os_opensuse$custom.os_gentoo$custom.os_alpine$custom.os_manjaro$custom.os_void$custom.os_linux$shell$character'''
 
 [directory]
 truncation_symbol = "📁 "
@@ -88,69 +88,83 @@ detect_files = [
 ]
 detect_folders = ["k8s", "kubernetes", "helm"]
 
-[os]
-disabled = false
-style = "bold muted"
-format = "[$symbol]($style) "
+[custom.os_fedora]
+when = "test -f /etc/fedora-release"
+command = "echo "
+style = "bold blue"
+format = "[$output]($style)"
 
-[os.symbols]
-AlmaLinux = " "
-Alpaquita = " "
-Alpine = " "
-ALTLinux = " "
-Amazon = " "
-Android = " "
-AOSC = " "
-Arch = " "
-Artix = " "
-Bluefin = " "
-CachyOS = " "
-CentOS = " "
-Debian = " "
-DragonFly = " "
-Elementary = " "
-Emscripten = " "
-EndeavourOS = " "
-Fedora = " "
-FreeBSD = " "
-Garuda = " "
-Gentoo = " "
-HardenedBSD = "󰞌 "
-Illumos = " "
-InstantOS = " "
-Ios = "󰀷 "
-Kali = " "
-Linux = " "
-Mabox = " "
-Macos = " "
-Manjaro = " "
-Mariner = " "
-MidnightBSD = " "
-Mint = " "
-NetBSD = " "
-NixOS = " "
-Nobara = " "
-OpenBSD = " "
-OpenCloudOS = " "
-openEuler = " "
-openSUSE = " "
-OracleLinux = "󰺡 "
-PikaOS = " "
-Pop = " "
-Raspbian = " "
-Redhat = "󱄛 "
-RedHatEnterprise = "󱄛 "
-Redox = "󰀘 "
-RockyLinux = " "
-Solus = " "
-SUSE = " "
-Ubuntu = " "
-Ultramarine = " "
-Unknown = " "
-Uos = " "
-Void = " "
-Windows = "󰍲 "
-Zorin = " "
+[custom.os_arch]
+when = "test -f /etc/arch-release && ! grep -qi cachyos /etc/os-release 2>/dev/null"
+command = "echo "
+style = "bold cyan"
+format = "[$output]($style)"
+
+[custom.os_cachyos]
+when = "grep -qi cachyos /etc/os-release 2>/dev/null"
+command = "echo "
+style = "bold green"
+format = "[$output]($style)"
+
+[custom.os_debian]
+when = "test -f /etc/debian_version"
+command = "echo "
+style = "bold red"
+format = "[$output]($style)"
+
+[custom.os_ubuntu]
+when = "test -f /etc/lsb-release && grep -qi ubuntu /etc/lsb-release"
+command = "echo "
+style = "bold yellow"
+format = "[$output]($style)"
+
+[custom.os_nixos]
+when = "test -f /etc/NIXOS"
+command = "echo "
+style = "bold purple"
+format = "[$output]($style)"
+
+[custom.os_macos]
+when = "test $(uname) = Darwin"
+command = "echo "
+style = "bold white"
+format = "[$output]($style)"
+
+[custom.os_opensuse]
+when = "test -f /etc/SuSE-release -o -f /etc/SUSE-brand"
+command = "echo "
+style = "bold green"
+format = "[$output]($style)"
+
+[custom.os_gentoo]
+when = "test -f /etc/gentoo-release"
+command = "echo "
+style = "bold magenta"
+format = "[$output]($style)"
+
+[custom.os_alpine]
+when = "test -f /etc/alpine-release"
+command = "echo "
+style = "bold cyan"
+format = "[$output]($style)"
+
+[custom.os_manjaro]
+when = "test -f /etc/manjaro-release"
+command = "echo "
+style = "bold green"
+format = "[$output]($style)"
+
+[custom.os_void]
+when = "test -f /etc/void-release"
+command = "echo "
+style = "bold orange"
+format = "[$output]($style)"
+
+[custom.os_linux]
+when = "test $(uname) = Linux && ! test -f /etc/fedora-release && ! test -f /etc/arch-release && ! test -f /etc/debian_version && ! test -f /etc/NIXOS && ! test -f /etc/SuSE-release && ! test -f /etc/SUSE-brand && ! test -f /etc/gentoo-release && ! test -f /etc/alpine-release && ! test -f /etc/manjaro-release && ! test -f /etc/void-release"
+command = "echo "
+style = "bold muted"
+format = "[$output]($style)"
 
 [shell]
 disabled = false

@@ -69,7 +69,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Profiles**: desktop (GUI only)
 - **Installation**: Native/optional package when available; config symlinked by installer
 - **Status**: Implemented
-- **Notes**: Uses cyberdream fallback theme, blur, quick terminal, and space shader. Ghostty no longer intercepts `Ctrl+A`, so tmux receives prefix cleanly.
+- **Notes**: Uses cyberdream by default, plus bundled ayu, github, catppuccin, tokyonight, and dracula themes. Includes blur, quick terminal, and space shader. Ghostty no longer intercepts `Ctrl+A`, so tmux receives prefix cleanly.
 
 ## nvim
 
