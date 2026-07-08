@@ -133,12 +133,37 @@ extract() {
 dtouch() { [[ -z "$1" ]] && { logerr "Uso: dtouch <caminho/arquivo>"; return 1; }; mkdir -p -- "$(dirname -- "$1")" && : > "$1"; }
 
 # --- Navegação turbo (OmerXX style) -------------------------------------------
-# cd + ls num comando só
-cx() { cd "$@" && l; }
-# Find + cd via fzf
-fcd() { cd "$(find . -type d -not -path '*/.*' | fzf)" && l; }
-# Find + nvim via fzf
-fv() { nvim "$(find . -type f -not -path '*/.*' | fzf)" }
+cx() {
+  [[ $# -eq 0 ]] && { logerr "Uso: cx <dir>"; return 1; }
+  cd -- "$@" || return
+  if (( $+aliases[l] )); then l; else ls -la; fi
+}
+
+fcd() {
+  _require fzf || return 1
+  local dir
+  if command -v fd >/dev/null 2>&1; then
+    dir=$(fd --type d --hidden --exclude .git | fzf)
+  else
+    dir=$(find . -type d -not -path '*/.*' | fzf)
+  fi
+  [[ -z "$dir" ]] && return 0
+  cd -- "$dir" || return
+  if (( $+aliases[l] )); then l; else ls -la; fi
+}
+
+fv() {
+  _require fzf || return 1
+  _require nvim || return 1
+  local file
+  if command -v fd >/dev/null 2>&1; then
+    file=$(fd --type f --hidden --exclude .git | fzf)
+  else
+    file=$(find . -type f -not -path '*/.*' | fzf)
+  fi
+  [[ -z "$file" ]] && return 0
+  nvim -- "$file"
+}
 
 # --- HTTP local ---------------------------------------------------------------
 servehere() {

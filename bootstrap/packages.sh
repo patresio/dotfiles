@@ -85,8 +85,7 @@ packages_resolve() {
             comp_packages+=("$pkg")
           done
           ;;
-        official-script|github-release|source)
-          # Ferramentas instaladas por script oficial
+        official-script|github-release|cargo-install|source)
           PACKAGES_SCRIPTS+=("$comp")
           ;;
         optional)

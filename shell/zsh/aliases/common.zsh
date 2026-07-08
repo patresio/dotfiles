@@ -12,11 +12,13 @@ alias ..="cd .."
 alias ...="cd ../.."
 alias ....="cd ../../.."
 alias .....="cd ../../../.."
+alias ......="cd ../../../../.."
 alias -- -="cd -"
 
 # --- Listagem (eza/exa/ls) ---------------------------------------------------
 if command -v eza >/dev/null 2>&1; then
   alias ls="eza --icons"
+  alias l="eza -l --icons --git -a"
   alias lsa="eza -a --icons"
   alias ll="eza -l --icons"
   alias lla="eza -la --icons"
@@ -24,6 +26,7 @@ if command -v eza >/dev/null 2>&1; then
   alias lt="eza --icons --tree -L 2"
 elif command -v exa >/dev/null 2>&1; then
   alias ls="exa --icons"
+  alias l="exa -l --icons --git -a"
   alias lsa="exa -a --icons"
   alias ll="exa -l --icons"
   alias lla="exa -la --icons"
@@ -42,10 +45,12 @@ fi
 alias co.="code ."
 alias agy.="antigravity ."
 alias agy="antigravity"
+command -v opencode >/dev/null 2>&1 && alias oc="opencode"
 
 # --- Rede --------------------------------------------------------------------
 alias meuip="curl -s ifconfig.me"
 alias meuip-all="curl -s ifconfig.me/all.json | jq ."
+command -v xh >/dev/null 2>&1 && alias http="xh"
 
 # --- SSH Agent ---------------------------------------------------------------
 alias agentssh='eval $(ssh-agent -s)'

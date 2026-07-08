@@ -333,6 +333,7 @@ declare -A COMPONENT_STEPS=(
   [atuin]="install_atuin"
   [gh-dash]="install_gh_dash"
   [tools]="install_extra_tools"
+  [television]="install_television"
 )
 
 # 7.1: Todos os componentes declarados têm entrada no mapa
@@ -526,14 +527,14 @@ assert "links.conf não está vazio" "$([ -s "$REPO_DIR/manifests/links.conf" ] 
 echo ""
 echo "=== 12: Consistência de contagens ==="
 
-# 12.1: components.conf tem 18 componentes declarados
+# 12.1: components.conf tem 19 componentes declarados
 comp_declared=0
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ -z "${line// /}" ]] && continue
   comp_declared=$((comp_declared + 1))
 done < "$REPO_DIR/manifests/components.conf"
-assert "components.conf tem 18 componentes" "$([ "$comp_declared" -eq 18 ] && echo true || echo false)"
+assert "components.conf tem 19 componentes" "$([ "$comp_declared" -eq 19 ] && echo true || echo false)"
 
 # 12.2: profiles.conf tem 4 perfis
 prof_declared=0

@@ -590,6 +590,23 @@ install_gh_dash() {
   run_cmd "gh extension install dlvhdr/gh-dash" || log_warn "Não foi possível instalar gh-dash. Tente manualmente: gh extension install dlvhdr/gh-dash"
 }
 
+install_television() {
+  if command -v tv >/dev/null 2>&1; then
+    log_success "OK: television já instalado ($(tv --version 2>/dev/null || true))"
+    return
+  fi
+
+  install_pkg television 2>/dev/null || true
+  command -v tv >/dev/null 2>&1 && return
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando television via cargo..."
+    run_cmd "cargo install television --locked" || log_warn "Falha ao instalar television via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install television --locked"
+  fi
+}
+
 _install_tool() {
   local bin="$1" crate="$2" pkg="${3:-$1}"
   command -v "$bin" >/dev/null 2>&1 && return

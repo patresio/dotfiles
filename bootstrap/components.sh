@@ -30,6 +30,7 @@ declare -gA COMPONENT_STEPS=(
   [atuin]="install_atuin"
   [gh-dash]="install_gh_dash"
   [tools]="install_extra_tools"
+  [television]="install_television"
 )
 
 # Inicializa arrays de componentes

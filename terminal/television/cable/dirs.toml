@@ -1,0 +1,10 @@
+[metadata]
+name = "dirs"
+description = "Select directories"
+requirements = ["fd"]
+
+[source]
+command = "fd --type d --hidden --follow --exclude .git"
+
+[preview]
+command = "eza --icons --tree --level=2 '{0}' 2>/dev/null || ls -la '{0}'"

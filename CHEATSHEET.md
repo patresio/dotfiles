@@ -28,8 +28,9 @@
 20. [Alacritty](#-alacritty--terminal)
 21. [Starship](#-starship--prompt)
 22. [Hedr — Agent Multiplexer](#-hedr--agent-multiplexer)
-23. [Variáveis de Ambiente](#-variáveis-de-ambiente)
-24. [Recarga de Configurações](#-recarga-de-configurações-guia-rápido)
+23. [Television — Picker TUI](#-television--picker-tui)
+24. [Variáveis de Ambiente](#-variáveis-de-ambiente)
+25. [Recarga de Configurações](#-recarga-de-configurações-guia-rápido)
 
 ---
 
@@ -789,40 +790,37 @@ Docs: https://herdr.dev
 
 ---
 
-## Hedr — Agent Multiplexer
+## Television — Picker TUI
 
-> **Hedr** é um multiplexer de terminais feito para AI agents. Mostra status (blocked/working/done/idle) de cada agente em uma sidebar. Alternativa moderna ao tmux para quem roda múltiplos coding agents.
+> Picker TUI multi-channel para arquivos, diretórios, aliases, branches Git, histórico e shell integration.
 
 | Comando | Descrição |
 |---------|-----------|
-| `herdr` | Inicia ou anexa à sessão |
-| `herdr --remote <host>` | Conecta a host remoto |
-| `curl -fsSL https://herdr.dev/install.sh \| sh` | Instalação |
-| `brew install herdr` | Instalação via Homebrew |
+| `tv` | Abre Television |
+| `Ctrl+T` | Smart autocomplete no shell |
+| `Ctrl+R` | History picker |
 
-### Atalhos Hedr
+### Canais úteis
 
-| Atalho | Ação |
-|--------|------|
-| `Ctrl+b` + `Shift+n` | Novo workspace |
-| `Ctrl+b` + `v` ou `-` | Split painéis |
-| `Ctrl+b` + `c` | Nova tab |
-| `Ctrl+b` + `w` | Alternar workspaces |
-| `Ctrl+b` + `q` | Detach (agents continuam rodando) |
-| `Ctrl+b` + `?` | Todos os bindings |
+| Canal | Uso |
+|-------|-----|
+| `files` | Arquivos com preview |
+| `dirs` | Diretórios |
+| `alias` | Aliases do shell |
+| `git-branch` | Checkout/merge/rebase/delete de branches |
 
-### Agentes Suportados
+### Config local
 
-| Agente | Integração |
-|--------|------------|
-| Claude Code | State + session |
-| OpenCode | State + session (lifecycle plugin) |
-| Codex | Session |
-| Pi | State + session |
-| Devin CLI | Session |
-| Grok CLI | Session |
+| Caminho | Descrição |
+|---------|-----------|
+| `~/.config/television/config.toml` | Config principal |
+| `~/.config/television/cable/` | Canais customizados |
 
-> **Recomendação**: Hedr é novo (v0.7.1) e promissor. Vale testar em paralelo com tmux para projetos com múltiplos agents.
+### Integração shell
+
+- `Ctrl+T` em comandos como `cd`, `nvim`, `git checkout`
+- `Ctrl+R` para histórico
+- Complementa FZF; não substitui
 
 ---
 

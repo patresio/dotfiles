@@ -1,0 +1,10 @@
+[metadata]
+name = "files"
+description = "Select files"
+requirements = ["fd"]
+
+[source]
+command = "fd --type f --hidden --follow --exclude .git"
+
+[preview]
+command = "bat --style=plain --color=always '{0}' 2>/dev/null || sed -n '1,160p' '{0}'"
