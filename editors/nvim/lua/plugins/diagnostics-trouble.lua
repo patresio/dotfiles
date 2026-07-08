@@ -59,9 +59,17 @@ local function ai_fix_current_diagnostic()
 
   if ai_cli then
     vim.cmd("botright 15split | terminal " .. ai_cli)
-    vim.notify("Prompt do diagnóstico copiado. Cole no terminal da IA com Ctrl-v.", vim.log.levels.INFO, { title = "AI Fix" })
+    vim.notify(
+      "Prompt do diagnóstico copiado. Cole no terminal da IA com Ctrl-v.",
+      vim.log.levels.INFO,
+      { title = "AI Fix" }
+    )
   else
-    vim.notify("Prompt do diagnóstico copiado. Abra sua IA e cole com Ctrl-v.", vim.log.levels.INFO, { title = "AI Fix" })
+    vim.notify(
+      "Prompt do diagnóstico copiado. Abra sua IA e cole com Ctrl-v.",
+      vim.log.levels.INFO,
+      { title = "AI Fix" }
+    )
   end
 end
 
@@ -70,10 +78,20 @@ return {
     "folke/trouble.nvim",
     init = function()
       vim.diagnostic.config({
+        severity_sort = true,
+        signs = {
+          severity = { min = vim.diagnostic.severity.WARN },
+        },
+        underline = {
+          severity = { min = vim.diagnostic.severity.WARN },
+        },
+        virtual_text = false,
+        update_in_insert = false,
         float = {
           border = "rounded",
           focusable = false,
           source = "if_many",
+          severity_sort = true,
         },
       })
     end,
