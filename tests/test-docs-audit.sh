@@ -137,12 +137,12 @@ for alias_name in "${!ALIAS_FILES[@]}"; do
 done
 
 # =============================================================================
-# 4. Ghostty marcado como planejado
+# 4. Ghostty documentado como implementado
 # =============================================================================
 echo ""
 echo "=== 4. Ghostty status ==="
 
-assert "Ghostty marcado como planejado em components.md" "$(grep -qi 'planejado\|planned\|not yet' "$REPO_DIR/docs/components.md" 2>/dev/null && echo true || echo false)"
+assert "Ghostty marcado como implementado em components.md" "$(grep -qi 'Status.*Implemented\|Implementado' "$REPO_DIR/docs/components.md" 2>/dev/null && echo true || echo false)"
 
 # =============================================================================
 # 5. Nenhum segredo aparece

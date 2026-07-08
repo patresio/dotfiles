@@ -13,6 +13,7 @@ Profiles define which components are installed. Each profile targets a specific 
 | starship | x | x | x | |
 | fzf | x | x | x | |
 | tmux | x | x | x | |
+| alacritty | x (GUI) | | x | |
 | ghostty | x (GUI) | | | |
 | nvim | x | | x | |
 | mise | x | x | x | |
@@ -21,39 +22,43 @@ Profiles define which components are installed. Each profile targets a specific 
 | lazygit | x | | | |
 | ai | x | | x | |
 | scripts | x | x | x | |
+| atuin | x | x | x | |
+| gh-dash | x | | | |
+| tools | x | x | x | |
+| television | x | x | x | |
 | wsl-extras | | | x | |
 
 ## desktop
 
 Full development environment with all components. Includes GUI tools (Ghostty), editor (Neovim), AI functions, and all extras.
 
-**Components**: zsh, git, starship, fzf, tmux, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts
+**Components**: zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash, tools, television
 
 **Use case**: Primary development workstation with graphical desktop.
 
-**Steps**: 23 installation steps
+**Steps**: 29 installation steps
 
 ## server
 
 Headless server environment. No GUI components. No Neovim (not in profile). Stripped-down but still includes prompt, search, and version management.
 
-**Components**: zsh, git, starship, fzf, tmux, mise, zoxide, scripts
+**Components**: zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin, tools, television
 
 **Use case**: Remote servers, VPS, containers where only terminal is available.
 
-**Steps**: 18 installation steps
+**Steps**: 22 installation steps
 
-**Note**: Neovim is intentionally excluded from server. You can add it manually by editing `manifests/profiles.conf`.
+**Note**: Neovim is intentionally excluded from server. Server uses `terminal/tmux/tmux.server.conf` with `Ctrl+\\` prefix to avoid nested tmux conflicts. You can add nvim manually by editing `manifests/profiles.conf`.
 
 ## wsl
 
 Windows Subsystem for Linux integration. Includes AI functions, direnv, and Windows-specific helpers (explorer.exe, clip.exe). Does not assume Ghostty (Linux GUI terminal).
 
-**Components**: zsh, git, starship, fzf, tmux, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras
+**Components**: zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin, tools, television
 
 **Use case**: WSL2 development on Windows with cross-platform workflow.
 
-**Steps**: 22 installation steps
+**Steps**: 27 installation steps
 
 ## minimal
 
@@ -63,7 +68,7 @@ Essential base only. Zsh and Git. No prompt, no search, no editor. Good for quic
 
 **Use case**: Testing, minimal containers, or building your own environment step by step.
 
-**Steps**: 9 installation steps
+**Steps**: 10 installation steps
 
 ## workstation Alias
 
@@ -74,7 +79,7 @@ The `workstation` profile name is an alias for `desktop`. Using `--profile works
 Edit `manifests/profiles.conf` to add or remove components:
 
 ```
-desktop|zsh,git,starship,fzf,tmux,ghostty,nvim,mise,zoxide,direnv,lazygit,ai,scripts
+desktop|zsh,git,starship,fzf,tmux,alacritty,ghostty,nvim,mise,zoxide,direnv,lazygit,ai,scripts,atuin,gh-dash,tools,television
 ```
 
 Each component must be declared in `manifests/components.conf`.

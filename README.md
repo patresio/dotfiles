@@ -1,20 +1,21 @@
 # patrese dotfiles
 
-> **Status: v0.11.0** — validated on Fedora 44.
+> **Status: v0.12.0** — validated on Fedora 44.
 
 Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 14 categories.
 
 ## Features
 
-- **Declarative profiles** — `desktop`, `server`, `wsl`, `minimal` with 2-14 components each
+- **Declarative profiles** — `desktop`, `server`, `wsl`, `minimal` with 2-18 components each
 - **Multi-distro support** — Arch, Fedora, Debian, openSUSE, WSL with auto-detection
 - **AI-powered workflow** — Natural language to shell commands, code review via 9Router
 - **Atuin shell history** — Fuzzy search, directory-aware, encrypted sync across machines
 - **GitHub Dashboard** — `gh dash` TUI for PRs, issues, and reviews
+- **Television picker** — `tv` multi-channel picker for aliases, files, dirs, and git branches
 - **Git productivity** — Semantic commits, branch management, stash tools, all via FZF
 - **Docker helpers** — Interactive container/image management, compose shortcuts, nuclear cleanup
 - **Neovim + LazyVim** — 68 keybindings for navigation, splits, git, AI completion, diagnostics
-- **Tmux multiplexing** — Custom prefix, FZF popups, persistent popup session, project session helpers
+- **Tmux multiplexing** — Local `Ctrl+A`, server `Ctrl+\\`, FZF popups, persistent popup session, project helpers
 - **SSH workflow helpers** — tmux-aware `sshc`, encrypted `backup_ssh`, FZF host picker
 - **46 test suites** — Automated validation across all components
 - **Idempotent installer** — Safe to re-run, dry-run preview, profile selection
@@ -40,7 +41,7 @@ cd dotfiles
 ### Post-Install: Secrets
 
 ```bash
-cp zshenv.local.example ~/.zshenv.local
+cp ~/.zshenv.local.example ~/.zshenv.local
 # edit ~/.zshenv.local with your API keys
 exec zsh
 ```
@@ -51,9 +52,9 @@ Never commit API keys. `~/.zshenv.local` is not versioned.
 
 | Profile | Components | Use Case |
 |---------|-----------|----------|
-| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash, tools | Full dev workstation |
-| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin, tools | Headless servers |
-| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin, tools | Windows WSL |
+| **desktop** | zsh, git, starship, fzf, tmux, alacritty, ghostty, nvim, mise, zoxide, direnv, lazygit, ai, scripts, atuin, gh-dash, tools, television | Full dev workstation |
+| **server** | zsh, git, starship, fzf, tmux, mise, zoxide, scripts, atuin, tools, television | Headless servers |
+| **wsl** | zsh, git, starship, fzf, tmux, alacritty, nvim, mise, zoxide, direnv, ai, scripts, wsl-extras, atuin, tools, television | Windows WSL |
 | **minimal** | zsh, git | Base setup |
 
 ## Command Reference
@@ -106,7 +107,8 @@ dusage                              # docker system df
 ### Navigation & Productivity
 
 ```zsh
-.. / ... / .... / .....             # cd up 1-4 levels
+.. / ... / .... / ..... / ......    # cd up 1-5 levels
+cx / fcd / fv                       # cd+list, fzf cd, fzf nvim
 --                                  # cd - (go back)
 ls / ll / lla / tree               # file listing (eza)
 cat                                 # syntax highlighting (bat)
@@ -143,7 +145,7 @@ shell/zsh/loaders/         Dynamic loader scripts (aliases.zsh, functions.zsh, p
 shell/zsh/aliases/         Common + platform-specific alias files
 shell/zsh/functions/       Common + domain-specific function files (git, docker, ai, extra)
 shell/zsh/functions/packages/    Per-distro package manager wrappers
-terminal/                  Tmux, FZF, Starship, Atuin, Alacritty configs
+terminal/                  Tmux, FZF, Starship, Atuin, Television, Alacritty configs
 editors/nvim/              LazyVim config (symlinked to ~/.config/nvim)
 manifests/                 Declarative installer data (profiles, components, packages, links)
 bootstrap/                 Installer modules (detect, cli, profiles, components, packages, plan, ui)
@@ -202,10 +204,11 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | AI (9Router) | yes | — | yes | — |
 | Atuin | yes | yes | yes | — |
 | GitHub Dashboard | yes | — | — | — |
+| Television | yes | yes | yes | — |
 
 ## Keybindings Summary
 
-### Tmux (`Ctrl+a` prefix)
+### Tmux (local `Ctrl+a`, server `Ctrl+\\`)
 
 | Keybinding | Action |
 |------------|--------|
@@ -251,6 +254,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 |-----|-------------|
 | [Installation](docs/installation.md) | Full install guide |
 | [Profiles](docs/profiles.md) | Profile definitions |
+| [Tmux Server Profile](docs/tmux-server-profile.md) | Remote tmux config with `Ctrl+\\` prefix |
 | [Platforms](docs/platforms.md) | Per-platform compatibility |
 | [Commands](docs/commands.md) | Complete command reference (245 entries) |
 | [Operational Library](docs/library/README.md) | MCP/Barsa contexts, skills, agents, bundles, projects |

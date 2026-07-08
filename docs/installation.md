@@ -77,9 +77,9 @@ The `--yes` flag skips all confirmation prompts.
 
 | Profile | Components | Use Case |
 |---------|-----------|----------|
-| desktop | 13 components | Full development environment |
-| server | 8 components | Headless server, no GUI required |
-| wsl | 12 components | Linux + Windows integration |
+| desktop | 18 components | Full development environment |
+| server | 11 components | Headless server, no GUI required |
+| wsl | 16 components | Linux + Windows integration |
 | minimal | 2 components | Just Zsh and Git |
 
 ## What the Installer Does
@@ -97,7 +97,8 @@ The `--yes` flag skips all confirmation prompts.
 11. Installs AI CLIs (claude, codex, opencode, 9router) via npm
 12. Syncs Neovim plugins (Lazy.nvim)
 13. Installs Tmux plugins via TPM
-14. Verifies all configured tools
+14. Installs Television via cargo when enabled
+15. Verifies all configured tools
 
 ## What Gets Symlinked
 
@@ -107,7 +108,8 @@ All symlinks are declared in `manifests/links.conf`. Key symlinks:
 |--------|--------|
 | `shell/zsh/zshenv.zsh` | `~/.zshenv` |
 | `shell/zsh/zshrc.zsh` | `~/.zshrc` |
-| `terminal/tmux/tmux.conf` | `~/.tmux.conf` |
+| `terminal/tmux/tmux.conf` | `~/.tmux.conf` (desktop/wsl) |
+| `terminal/tmux/tmux.server.conf` | `~/.tmux.conf` (server profile) |
 | `terminal/starship/starship.toml` | `~/.config/starship.toml` |
 | `editors/nvim` | `~/.config/nvim` |
 
@@ -130,6 +132,9 @@ Open `nvim` and wait for Lazy.nvim to sync plugins (~5 seconds). All LSP servers
 ### Tmux
 
 Open `tmux`. TPM installs plugins automatically on first run. If not, press `Prefix + I` to install manually.
+
+- desktop/wsl prefix: `Ctrl+A`
+- server prefix: `Ctrl+\\`
 
 ## Reinstallation
 

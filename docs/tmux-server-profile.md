@@ -124,7 +124,7 @@ When installing dotfiles on a server with the `server` profile:
 ./install.sh --profile server --yes
 ```
 
-This will install the server-optimized tmux config with `Ctrl+\` as prefix.
+This installs `terminal/tmux/tmux.server.conf` as `~/.tmux.conf` with `Ctrl+\` as prefix.
 
 ## Testing
 

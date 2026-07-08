@@ -34,7 +34,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Dependencies**: starship
 - **Profiles**: desktop, server, wsl
 - **Installation**: Installed via package manager or cargo fallback
-- **Key features**: Custom modules for docker_project and ssh_origin, neon_storm palette, command_timeout=2200ms, scan_timeout=80ms
+- **Key features**: Custom modules for docker_project and ssh_origin, ayu_mirage palette, command_timeout=2200ms, scan_timeout=80ms
 - **Notes**: Prompt is two lines: context on first, OS/shell/character on second. SSH origin shown when connected remotely.
 
 ## fzf
@@ -52,24 +52,24 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 
 - **Purpose**: Terminal multiplexer with persistent sessions
 - **Category**: terminal
-- **Files**: `terminal/tmux/tmux.conf`, `terminal/tmux/tmux-fzf.sh`, `terminal/tmux/tmux-git-branch`
+- **Files**: `terminal/tmux/tmux.conf`, `terminal/tmux/tmux.server.conf`, `terminal/tmux/tmux-fzf.sh`, `terminal/tmux/tmux-git-branch`
 - **Dependencies**: tmux, TPM (installed automatically)
 - **Profiles**: desktop, server, wsl
 - **Installation**: Installs TPM, installs plugins, copies helper scripts
-- **Key bindings**: `Prefix=C-a`, `Prefix+|/-` splits, `Prefix+hjkl` navigation, `Prefix+p` sessions (FZF), `Prefix+g` lazygit popup
-- **Plugins**: tpm, tmux-yank, tmux-resurrect, tmux-continuum, vim-tmux-navigator
-- **Notes**: `C-h/j/k/l` for vim-tmux-navigator (no prefix), `Prefix+h/j/k/l` for pane navigation. Popup-border-lines=rounded.
+- **Key bindings**: desktop/wsl `Prefix=C-a`; server `Prefix=C-\\`; `Prefix+|/-` splits, `Prefix+hjkl` navigation, `Prefix+p` floating pane/session tooling, `Prefix+g` lazygit popup
+- **Plugins**: tpm, tmux-yank, tmux-resurrect, tmux-continuum, vim-tmux-navigator, tmux-thumbs, tmux-fzf-url, tmux-sessionx, tmux-floax
+- **Notes**: Server profile symlinks `terminal/tmux/tmux.server.conf` to avoid nested tmux conflicts with local `Ctrl+A` and Hedr `Ctrl+B`. `C-h/j/k/l` for vim-tmux-navigator (no prefix), `Prefix+h/j/k/l` for pane navigation. Popup-border-lines=rounded.
 
 ## ghostty
 
 - **Purpose**: High-performance terminal emulator
 - **Category**: terminal, graphical
-- **Files**: Not yet implemented
+- **Files**: `terminal/ghostty/config.ghostty`, `terminal/ghostty/local.ghostty`, `terminal/ghostty/themes/cyberdream`, `terminal/ghostty/shaders/space.glsl`
 - **Dependencies**: Ghostty terminal
 - **Profiles**: desktop (GUI only)
-- **Installation**: Not yet implemented
-- **Status**: PLANNED - will be configured after real installation on Fedora/CachyOS
-- **Notes**: Will require COPR on Fedora, build from source on Debian/openSUSE
+- **Installation**: Native/optional package when available; config symlinked by installer
+- **Status**: Implemented
+- **Notes**: Uses cyberdream fallback theme, blur, quick terminal, and space shader. Ghostty no longer intercepts `Ctrl+A`, so tmux receives prefix cleanly.
 
 ## nvim
 
@@ -80,7 +80,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Profiles**: desktop, wsl
 - **Installation**: Symlink to ~/.config/nvim, headless Lazy sync
 - **Key bindings**: `<leader>e` (explorer), `<leader>gg` (lazygit), `<leader>xx` (trouble), `<leader>ca` (code action), `<leader>cI` (AI fix), `K` (hover)
-- **Notes**: 56 plugins locked, 28 LazyVim extras. Custom pyright config. Startup ~75ms headless.
+- **Notes**: 61 plugins locked, 32 LazyVim extras. Includes opencode.nvim, Harpoon2 extra, Helm/YAML support, and custom pyright config.
 
 ## mise
 
@@ -146,6 +146,50 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Profiles**: desktop, server, wsl
 - **Installation**: Builtin (copies scripts)
 - **Notes**: Scripts are installed to ~/.local/bin.
+
+## atuin
+
+- **Purpose**: Shell history search, sync, and stats
+- **Category**: extra
+- **Files**: `terminal/atuin/config.toml`
+- **Dependencies**: atuin
+- **Profiles**: desktop, server, wsl
+- **Installation**: Native package on Arch/Fedora; cargo fallback on Debian/SUSE
+- **Key commands**: `Ctrl+R`, `atuin sync`, `atuin stats`
+- **Notes**: Directory-aware fuzzy history with compact UI.
+
+## gh-dash
+
+- **Purpose**: GitHub PRs/issues dashboard in terminal
+- **Category**: extra
+- **Files**: `terminal/gh-dash/config.yml`
+- **Dependencies**: GitHub CLI (`gh`)
+- **Profiles**: desktop
+- **Installation**: `gh extension install dlvhdr/gh-dash`
+- **Key commands**: `gh dash`
+- **Notes**: Dashboard for PRs, issues, notifications, and browser checkout workflow.
+
+## tools
+
+- **Purpose**: Modern CLI toolbox
+- **Category**: extra
+- **Files**: Installer only
+- **Dependencies**: dust, duf, btm, procs, tldr/tealdeer, sd, broot, xh, doggo, bandwhich, websocat, fx, hyperfine, ouch, hexyl, grex, fastfetch, yazi
+- **Profiles**: desktop, server, wsl
+- **Installation**: Native packages when available; cargo fallback for most Rust tools
+- **Key commands**: `dust`, `duf`, `btm`, `procs`, `xh`, `hyperfine`, `yazi`
+- **Notes**: Fedora native list is smaller; cargo fills gaps unless `--skip-cargo` is used.
+
+## television
+
+- **Purpose**: Multi-channel TUI picker for files, dirs, aliases, and Git branches
+- **Category**: extra
+- **Files**: `terminal/television/config.toml`, `terminal/television/cable/`
+- **Dependencies**: television (`tv`), fzf-adjacent CLI tools for previews (`fd`, `bat`, `eza`)
+- **Profiles**: desktop, server, wsl
+- **Installation**: `cargo install television --locked` via `install_television`
+- **Key commands**: `tv`, shell `Ctrl+T`, shell `Ctrl+R`
+- **Notes**: Complements FZF. Current custom channels: `alias`, `dirs`, `files`, `git-branch`.
 
 ## wsl-extras
 

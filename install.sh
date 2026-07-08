@@ -769,6 +769,9 @@ apply_dotfiles() {
   for pair in "${LINKS[@]}"; do
     source_rel="${pair%%:*}"
     dest_path="${pair#*:}"
+    if [[ "$PROFILE_NAME" == "server" && "$source_rel" == "terminal/tmux/tmux.conf" ]]; then
+      source_rel="terminal/tmux/tmux.server.conf"
+    fi
     source_path="$SCRIPT_DIR/$source_rel"
 
     if [[ -e "$source_path" || -L "$source_path" ]]; then

@@ -145,9 +145,14 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | ... | cd ../.. | safe |
 | .... | cd ../../.. | safe |
 | ..... | cd ../../../.. | safe |
+| ...... | cd ../../../../.. | safe |
 | -- | cd - (go back) | safe |
+| cx dir | cd into directory and list contents | safe |
+| fcd | Pick directory via FZF and cd into it | safe |
+| fv | Pick file via FZF and open in Neovim | safe |
 | auto_cd | Type directory name to enter it | safe |
 | ls | List files with icons (via eza) | safe |
+| l | Long listing with icons, git, and hidden files | safe |
 | lsa | List files including hidden (via eza) | safe |
 | ll | Long format listing with icons | safe |
 | lla | Long format listing including hidden files | safe |
@@ -171,6 +176,7 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 |---------|-------------|------|
 | co. | Open current directory in VS Code | safe |
 | agy. | Open current directory in Antigravity | safe |
+| oc | Open OpenCode CLI | safe |
 | lg | Open lazygit TUI | safe |
 
 ## Network Commands
@@ -179,6 +185,7 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 |---------|-------------|------|
 | meuip | Show public IP address | safe |
 | meuip-all | Show full public IP info as JSON | safe |
+| http | Alias to `xh` HTTP client | safe |
 
 ## SSH Commands
 
@@ -224,6 +231,16 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | `atuin sync` | Manual sync |
 | `atuin stats` | Command usage statistics |
 
+## Television
+
+> **Config**: `~/.config/television/config.toml` + `~/.config/television/cable/` — multi-channel TUI picker
+
+| Command | Description |
+|---------|-------------|
+| `tv` | Open Television picker |
+| `Ctrl+T` | Smart autocomplete in shell |
+| `Ctrl+R` | History picker |
+
 ## GitHub Dashboard (gh-dash)
 
 > **Config**: `~/.config/gh-dash/config.yml` — PRs/issues dashboard via `gh dash`
@@ -239,7 +256,7 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 
 ## Tmux Keybindings
 
-> **Prefix**: `Ctrl+a`
+> **Prefix**: desktop/wsl `Ctrl+a`, server `Ctrl+\\`
 
 | Keybinding | Description |
 |------------|-------------|
@@ -443,6 +460,11 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | Ctrl+] (insert) | Clear AI suggestion |
 | Ctrl+j (insert) | Accept AI word |
 | Leader + cI | AI fix diagnostic |
+| Leader + ot | Toggle embedded OpenCode |
+| Leader + oa | Ask OpenCode about cursor/selection |
+| Leader + oe | Explain cursor context with OpenCode |
+| Leader + o+ | Add buffer/selection to OpenCode prompt |
+| Leader + on | New OpenCode session |
 
 ### Terminal
 
