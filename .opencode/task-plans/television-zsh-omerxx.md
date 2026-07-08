@@ -16,7 +16,7 @@
 - [x] Build
 - [x] Review
 - [x] Archive
-- [ ] Commit
+- [x] Commit
 - [ ] Push
 - [ ] Pull Request
 
