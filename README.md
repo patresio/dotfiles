@@ -1,6 +1,6 @@
 # patrese dotfiles
 
-> **Status: v0.13.0** — validated on Fedora 44.
+> **Status: v0.13.1** — validated on Fedora 44 + Ubuntu 24.04.
 
 Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 17 categories.
 

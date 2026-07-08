@@ -565,6 +565,15 @@ install_atuin() {
   # Fallback: cargo install
   if command -v cargo >/dev/null 2>&1; then
     log_info "Instalando atuin via cargo..."
+
+    # Verificar se rustc é recente o suficiente
+    local rustc_ver
+    rustc_ver=$(rustc --version 2>/dev/null | grep -oP '\d+\.\d+\.\d+' | head -1)
+    if [[ -n "$rustc_ver" && "$(printf '%s\n' "$rustc_ver" "1.95.0" | sort -V | head -1)" == "$rustc_ver" && "$rustc_ver" != "1.95.0" ]]; then
+      log_info "rustc $rustc_ver muito antigo para atuin. Atualizando rustup..."
+      run_cmd "rustup update stable" || true
+    fi
+
     run_cmd "cargo install atuin --locked"
     if command -v atuin >/dev/null 2>&1; then
       log_success "atuin instalado via cargo."
@@ -1035,10 +1044,12 @@ verify_bootstrap() {
     verify_command_group "alacritty" alacritty
   fi
   verify_command_group "atuin" atuin
-  if command -v gh >/dev/null 2>&1 && gh extension list 2>/dev/null | grep -q "gh-dash"; then
-    log_success "OK: gh-dash (gh extension)"
-  else
-    log_warn "Pendente: gh-dash (gh extension install dlvhdr/gh-dash)"
+  if component_is_active "gh-dash"; then
+    if command -v gh >/dev/null 2>&1 && gh extension list 2>/dev/null | grep -q "gh-dash"; then
+      log_success "OK: gh-dash (gh extension)"
+    else
+      log_warn "Pendente: gh-dash (gh extension install dlvhdr/gh-dash)"
+    fi
   fi
   log_info "Verificando ferramentas CLI extras..."
   verify_command_group "dust" dust
