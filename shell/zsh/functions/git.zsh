@@ -89,16 +89,93 @@ gnewb() {
 # Tipos válidos para commit semântico
 : "${GCT_TYPES:=feat fix docs style refactor perf test build ci chore revert}"
 
+# --- Preview do diff staged antes do AI commit -------------------------------
+_gct_preview_diff() {
+  _has_fzf || return 0
+  local files=("$@")
+  local num=${#files[@]}
+  local stats; stats=$(git diff --cached --stat)
+  echo "📦 ${num} arquivo(s) staged:"
+  echo "$stats"
+  echo ""
+  echo "Pressione Enter para continuar com IA, ou digite 'v' para ver diff completo, ou 'c' para cancelar"
+  echo -n "> "
+  local ans
+  read -r ans
+  case "$ans" in
+    [vV])
+      git diff --cached --color | "$(command -v less 2>/dev/null || echo cat)" -R
+      echo ""
+      echo "Continuar com IA? [Enter/S/n]"
+      read -r ans
+      [[ "$ans" =~ ^[nNcC] ]] && return 1
+      ;;
+    [cC]|q|Q)
+      echo "Cancelado."
+      return 1
+      ;;
+  esac
+}
+
+# --- opencode fallback para commit IA ----------------------------------------
+_gct_ai_commit_opencode() {
+  local diff_stat diff_names diff_content
+  diff_stat=$(git diff --cached --stat)
+  diff_names=$(git diff --cached --name-status)
+  diff_content=$(git diff --cached | head -c "$GCT_AI_MAX_DIFF_BYTES")
+
+  local total_diff_bytes
+  total_diff_bytes=$(git diff --cached | wc -c)
+  local truncated=""
+  if [[ "$total_diff_bytes" -gt "$GCT_AI_MAX_DIFF_BYTES" ]]; then
+    truncated="(truncado — diff total: ${total_diff_bytes} bytes)"
+  fi
+
+  local prompt="Generate exactly one Conventional Commit message for this diff.
+Rules:
+- Format: type(scope): description
+- Valid types only: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+- Max 72 characters total
+- Single line, no markdown, no explanations, no period
+- English only
+- Output ONLY the commit message, nothing else
+
+Diff stat:
+${diff_stat}
+
+Files changed:
+${diff_names}
+
+Diff content ${truncated}:
+${diff_content}"
+
+  echo "🤖 Gerando mensagem via opencode..."
+  local raw_msg
+  raw_msg=$(opencode run --pure "$prompt" 2>/dev/null) || {
+    echo "⚠️  opencode falhou."
+    return 1
+  }
+
+  local msg
+  msg=$(_gct_normalize_message "$raw_msg") || return 1
+  _gct_validate_message "$msg" || {
+    echo "⚠️  Mensagem inválida. Fluxo manual."
+    return 1
+  }
+  _gct_interact_with_suggestion "$msg"
+}
+
 gct() {
   _git_or_die || return 1
 
   # Parse flags
-  local wip_mode=false no_ai=false
+  local wip_mode=false no_ai=false preview=true
   local args=()
   for arg in "$@"; do
     case "$arg" in
       --wip|-w) wip_mode=true ;;
       --no-ai)  no_ai=true ;;
+      --no-preview) preview=false ;;
       *)        args+=("$arg") ;;
     esac
   done
@@ -136,13 +213,31 @@ gct() {
     return $?
   fi
 
-  # Tentar IA se habilitada e helper disponível
-  if [[ "$GCT_AI_ENABLED" == true ]] && typeset -f _ai_9router_request >/dev/null 2>&1; then
-    _gct_ai_commit
-    local ai_status=$?
-    if [[ $ai_status -eq 0 ]]; then
+  # Preview do diff antes de prosseguir
+  if $preview; then
+    _gct_preview_diff "${(@)staged_files}" || return 1
+  fi
+
+  # Tentar IA
+  if [[ "$GCT_AI_ENABLED" == true ]]; then
+    local ai_done=false
+
+    # 1. Tentar via 9router
+    if typeset -f _ai_9router_request >/dev/null 2>&1; then
+      _gct_ai_commit
+      [[ $? -eq 0 ]] && ai_done=true
+    fi
+
+    # 2. Fallback: opencode CLI
+    if ! $ai_done && command -v opencode >/dev/null 2>&1; then
+      _gct_ai_commit_opencode
+      [[ $? -eq 0 ]] && ai_done=true
+    fi
+
+    if $ai_done; then
       return 0
     fi
+
     echo ""
     echo "ℹ️  IA indisponível. Usando fluxo manual."
     echo ""
@@ -247,7 +342,7 @@ _gct_interact_with_suggestion() {
     echo ""
     echo "📝 Sugestão: ${GREEN}${msg}${RESET}"
     echo ""
-    echo "[Enter] Aceitar  [e] Editar  [a] Amend  [r] Regenerar  [b] Adicionar body  [c] Cancelar"
+    echo "[Enter] Aceitar  [e] Editar  [v] Vim  [a] Amend  [r] Regenerar  [b] Body  [c] Cancelar"
     echo -n "> "
     read -r action
 
@@ -263,6 +358,19 @@ _gct_interact_with_suggestion() {
           return $?
         else
           logwarn "Mensagem inválida após edição."
+        fi
+        ;;
+      [vV])
+        local tmp; tmp=$(mktemp)
+        printf '%s' "$msg" > "$tmp"
+        "${EDITOR:-vim}" "$tmp"
+        msg=$(<"$tmp")
+        rm -f "$tmp"
+        if _gct_validate_message "$msg"; then
+          git commit -m "$msg"
+          return $?
+        else
+          logwarn "Mensagem inválida após edição no editor."
         fi
         ;;
       [aA])

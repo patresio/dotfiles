@@ -1055,11 +1055,11 @@ verify_bootstrap() {
   verify_command_group "fastfetch" fastfetch
   verify_command_group "yazi" yazi
   verify_command_group "docker" docker
-  log_info "Verificando CLIs de IA opcionais..."
-  verify_command_group "codex CLI opcional" codex
-  verify_command_group "claude CLI opcional" claude
+  log_info "Verificando CLIs de IA..."
   verify_command_group "opencode CLI opcional" opencode
-  verify_command_group "9router CLI opcional" 9router
+  if [[ "$PROFILE_NAME" == "server" ]]; then
+    verify_command_group "9router CLI opcional" 9router
+  fi
 
   if [[ -f "$HOME_DIR/.local/share/zinit/zinit.git/zinit.zsh" ]]; then
     log_success "OK: zinit"
