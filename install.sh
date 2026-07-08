@@ -511,6 +511,7 @@ go_install_tool_if_missing() {
 
 install_go_tools() {
   go_install_tool_if_missing lazygit github.com/jesseduffield/lazygit@latest
+  go_install_tool_if_missing lazydocker github.com/jesseduffield/lazydocker@latest
 }
 
 ensure_npm() {
@@ -607,6 +608,20 @@ install_television() {
   fi
 }
 
+install_uv() {
+  if command -v uv >/dev/null 2>&1; then
+    log_success "OK: uv já instalado ($(uv --version 2>/dev/null || true))"
+    return
+  fi
+
+  log_info "Instalando uv (gerenciador de pacotes Python)..."
+  if run_cmd "curl -LsSf https://astral.sh/uv/install.sh | sh"; then
+    log_success "uv instalado."
+  else
+    log_warn "Falha ao instalar uv. Instale manualmente: curl -LsSf https://astral.sh/uv/install.sh | sh"
+  fi
+}
+
 _install_tool() {
   local bin="$1" crate="$2" pkg="${3:-$1}"
   command -v "$bin" >/dev/null 2>&1 && return
@@ -642,6 +657,9 @@ install_extra_tools() {
   _install_tool hexyl hexyl hexyl
   _install_tool grex grex grex
 
+  # Task runner
+  _install_tool just just just
+
   # JSON viewer
   _install_tool fx fx fx
 
@@ -663,6 +681,9 @@ install_extra_tools() {
       fi
     fi
   fi
+
+  # Python package manager (uv)
+  install_uv
 
   log_success "Ferramentas CLI verificadas."
 }

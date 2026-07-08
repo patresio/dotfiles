@@ -52,9 +52,9 @@ local function ai_fix_current_diagnostic()
 
   vim.fn.setreg("+", prompt)
 
-  local ai_cli = vim.fn.executable("claude") == 1 and "claude"
+  local ai_cli = vim.fn.executable("opencode") == 1 and "opencode"
     or vim.fn.executable("codex") == 1 and "codex"
-    or vim.fn.executable("opencode") == 1 and "opencode"
+    or vim.fn.executable("claude") == 1 and "claude"
     or nil
 
   if ai_cli then
@@ -75,22 +75,6 @@ return {
           focusable = false,
           source = "if_many",
         },
-      })
-
-      vim.api.nvim_create_autocmd("CursorHold", {
-        group = vim.api.nvim_create_augroup("patrese_line_diagnostics", { clear = true }),
-        callback = function()
-          if vim.fn.mode() ~= "n" or #line_diagnostics() == 0 then
-            return
-          end
-
-          vim.diagnostic.open_float(nil, {
-            scope = "line",
-            focusable = false,
-            border = "rounded",
-            source = "if_many",
-          })
-        end,
       })
     end,
     keys = {
