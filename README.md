@@ -1,8 +1,8 @@
 # patrese dotfiles
 
-> **Status: v0.12.0** — validated on Fedora 44.
+> **Status: v0.13.0** — validated on Fedora 44.
 
-Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 14 categories.
+Multiplatform dotfiles for terminal development. Declarative profiles, automated installation, 245+ commands across 17 categories.
 
 ## Features
 
@@ -17,7 +17,7 @@ Multiplatform dotfiles for terminal development. Declarative profiles, automated
 - **Neovim + LazyVim** — 68 keybindings for navigation, splits, git, AI completion, diagnostics
 - **Tmux multiplexing** — Local `Ctrl+A`, server `Ctrl+\\`, FZF popups, persistent popup session, project helpers
 - **SSH workflow helpers** — tmux-aware `sshc`, encrypted `backup_ssh`, FZF host picker
-- **46 test suites** — Automated validation across all components
+- **47 test suites** — Automated validation across all components
 - **Idempotent installer** — Safe to re-run, dry-run preview, profile selection
 
 ## Quick Start
@@ -145,7 +145,7 @@ shell/zsh/loaders/         Dynamic loader scripts (aliases.zsh, functions.zsh, p
 shell/zsh/aliases/         Common + platform-specific alias files
 shell/zsh/functions/       Common + domain-specific function files (git, docker, ai, extra)
 shell/zsh/functions/packages/    Per-distro package manager wrappers
-terminal/                  Tmux, FZF, Starship, Atuin, Television, Alacritty configs
+terminal/                  Tmux, FZF, Starship, Atuin, Television, Ghostty, Alacritty configs
 editors/nvim/              LazyVim config (symlinked to ~/.config/nvim)
 manifests/                 Declarative installer data (profiles, components, packages, links)
 bootstrap/                 Installer modules (detect, cli, profiles, components, packages, plan, ui)
@@ -159,7 +159,7 @@ tests/                     46 test suites (bash-based, no framework)
 3. Zoxide
 4. Atuin (shell history)
 5. Platform detection
-5. Aliases (common + distro-specific)
+6. Aliases (common + distro-specific)
 6. Functions (git, docker, ai, extra, packages)
 7. Starship prompt
 8. Fast-syntax-highlighting (must be last)
@@ -201,7 +201,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | Zoxide | yes | yes | yes | — |
 | Direnv | yes | — | yes | — |
 | LazyGit | yes | — | — | — |
-| AI (9Router) | yes | — | yes | — |
+| AI (9Router) | — | yes | — | — |
 | Atuin | yes | yes | yes | — |
 | GitHub Dashboard | yes | — | — | — |
 | Television | yes | yes | yes | — |
@@ -282,7 +282,7 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 ## Testing
 
 ```bash
-bash tests/run-tests.sh                              # all 46 test suites
+bash tests/run-tests.sh                              # all 47 test suites
 bash tests/test-zsh-syntax.sh                        # syntax check
 bash tests/test-tmux-audit.sh                        # tmux audit
 bash tests/test-ghostty-audit.sh                     # ghostty audit
