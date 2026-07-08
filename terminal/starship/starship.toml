@@ -7,8 +7,8 @@ scan_timeout = 80
 palette = "ayu_mirage"
 
 format = '''
-${custom.ssh_origin}[\[ ](bold cyan)$directory$git_branch$git_status$python$bun$nodejs$golang$rust$custom.docker_project$kubernetes[ \]](bold cyan)
-$custom.os_fedora$custom.os_arch$custom.os_cachyos$custom.os_debian$custom.os_ubuntu$custom.os_nixos$custom.os_macos$custom.os_opensuse$custom.os_gentoo$custom.os_alpine$custom.os_manjaro$custom.os_void$custom.os_linux$shell$character'''
+${custom.ssh_origin}[\[ ](bold cyan)$directory$git_branch$git_status$python$bun$nodejs$golang$rust${custom.docker_project}$kubernetes[ \]](bold cyan)
+${custom.os_fedora}${custom.os_arch}${custom.os_cachyos}${custom.os_debian}${custom.os_ubuntu}${custom.os_nixos}${custom.os_macos}${custom.os_opensuse}${custom.os_gentoo}${custom.os_alpine}${custom.os_manjaro}${custom.os_void}${custom.os_linux}$shell$character'''
 
 [directory]
 truncation_symbol = "📁 "
