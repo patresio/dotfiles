@@ -46,6 +46,7 @@ alias co.="code ."
 alias agy.="antigravity ."
 alias agy="antigravity"
 command -v opencode >/dev/null 2>&1 && alias oc="opencode"
+command -v herdr >/dev/null 2>&1 && alias hx="herdr"
 
 # --- Rede --------------------------------------------------------------------
 alias meuip="curl -s ifconfig.me"
