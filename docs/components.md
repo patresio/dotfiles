@@ -133,7 +133,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Files**: `shell/zsh/functions/ai.zsh`, `shell/zsh/functions/ai-9router.zsh`
 - **Dependencies**: curl, jq, 9Router API key
 - **Profiles**: desktop, wsl
-- **Installation**: Installs AI CLIs (claude, codex, opencode, 9router) via npm
+- **Installation**: Installs optional AI CLIs supported by this repo (`opencode` today) via npm when available
 - **Key commands**: `ask "question"`, `explain "command"`, `review`, `review --cached`, `ai-health`
 - **Notes**: All AI calls go through `_ai_9router_request`. No direct curl. Keys in `~/.zshenv.local`. Model: `combo-cheap` (configurable via `NINEROUTER_MODEL`).
 
@@ -158,6 +158,17 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Key commands**: `Ctrl+R`, `atuin sync`, `atuin stats`
 - **Notes**: Directory-aware fuzzy history with compact UI.
 
+## gh
+
+- **Purpose**: GitHub CLI oficial
+- **Category**: extra
+- **Files**: None (uses default config)
+- **Dependencies**: curl for official install fallback
+- **Profiles**: desktop, server, wsl
+- **Installation**: Native package when available; official GitHub Linux repo fallback when needed
+- **Key commands**: `gh auth login`, `gh pr status`, `gh repo view`
+- **Notes**: Required for `gh-dash`.
+
 ## gh-dash
 
 - **Purpose**: GitHub PRs/issues dashboard in terminal
@@ -168,6 +179,17 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Installation**: `gh extension install dlvhdr/gh-dash`
 - **Key commands**: `gh dash`
 - **Notes**: Dashboard for PRs, issues, notifications, and browser checkout workflow.
+
+## herdr
+
+- **Purpose**: Agent multiplexer no terminal
+- **Category**: extra
+- **Files**: `terminal/herdr/config.toml`
+- **Dependencies**: curl
+- **Profiles**: desktop, server, wsl
+- **Installation**: `curl -fsSL https://herdr.dev/install.sh | sh`
+- **Key commands**: `herdr`, `herdr session new <name>`
+- **Notes**: Separate from tmux; default prefix `Ctrl+B`. Repo config keeps theme terminal-native, restore on, compact sidebar, no sound/toast noise.
 
 ## tools
 

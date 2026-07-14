@@ -201,9 +201,11 @@ Package wrappers in `shell/zsh/functions/packages/` auto-map to the right packag
 | Zoxide | yes | yes | yes | — |
 | Direnv | yes | — | yes | — |
 | LazyGit | yes | — | — | — |
-| AI (9Router) | — | yes | — | — |
+| AI (9Router) | yes | — | yes | — |
 | Atuin | yes | yes | yes | — |
+| GitHub CLI | yes | yes | yes | — |
 | GitHub Dashboard | yes | — | — | — |
+| Herdr | yes | yes | yes | — |
 | Television | yes | yes | yes | — |
 
 ## Keybindings Summary

@@ -292,11 +292,11 @@ else
   fail "install.sh NÃO verifica fzf+tmux antes de tmux-fzf.sh"
 fi
 
-# Deve ter eza/exa no verify_bootstrap
-if grep -q 'eza/exa' "$INSTALL"; then
-  ok "verify_bootstrap inclui eza/exa"
+# Deve ter eza/exa no verify_bootstrap quando tools estiver ativo
+if grep -q 'eza/exa' "$INSTALL" || grep -q 'component_is_active tools' "$INSTALL"; then
+  ok "verify_bootstrap inclui checagem condicional de ferramentas extras"
 else
-  fail "verify_bootstrap sem eza/exa"
+  fail "verify_bootstrap sem checagem condicional de ferramentas extras"
 fi
 
 # ==============================================================================

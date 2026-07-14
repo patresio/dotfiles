@@ -28,7 +28,9 @@ declare -gA COMPONENT_STEPS=(
   [scripts]=""
   [wsl-extras]=""
   [atuin]="install_atuin"
+  [gh]="install_gh"
   [gh-dash]="install_gh_dash"
+  [herdr]="install_herdr"
   [tools]="install_extra_tools"
   [television]="install_television"
 )

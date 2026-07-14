@@ -285,56 +285,8 @@ install_pkg() {
 }
 
 install_packages_for_distro() {
-  local pkgs=()
-
-  case "$PKG_MANAGER" in
-    yay|pacman)
-      pkgs=(
-        zsh git curl wget unzip zip tmux fzf bat eza fd ripgrep jq zoxide starship
-        openssh neovim alacritty python python-pip nodejs npm go lazygit github-cli git-delta
-        base-devel pkgconf openssl graphviz tree-sitter-cli stylua wl-clipboard xclip
-        direnv docker docker-compose
-      )
-      ;;
-    apt)
-      # Base robusta para Ubuntu/Debian (server inclusive)
-      pkgs=(
-        zsh git curl wget unzip zip zstd p7zip-full tmux fzf bat ripgrep fd-find jq
-        ca-certificates build-essential pkg-config libssl-dev clang libclang-dev cmake net-tools
-        openssh-client neovim python3 python3-pip python3-venv nodejs npm golang-go
-        direnv gh graphviz xclip wl-clipboard docker.io docker-compose-plugin
-      )
-      if [[ "$HAS_GUI" == true ]]; then
-        pkgs+=(alacritty)
-      fi
-      # Ferramentas como eza/starship/lazygit/git-delta/stylua/tree-sitter
-      # nao existem no APT padrao de muitas versoes Ubuntu/Pop!_OS.
-      # Elas entram pelos fallbacks cargo/go abaixo para evitar ruido.
-      ;;
-    dnf)
-      pkgs=(
-        zsh git curl wget unzip zip tmux fzf bat eza fd-find ripgrep jq zoxide starship
-        direnv openssh-clients neovim alacritty python3 python3-pip nodejs npm golang lazygit gh git-delta
-        gcc make pkgconf-pkg-config openssl-devel graphviz tree-sitter-cli stylua
-        wl-clipboard xclip docker docker-compose
-      )
-      ;;
-    zypper)
-      pkgs=(
-        zsh git curl wget unzip zip tmux fzf bat eza fd ripgrep jq zoxide starship
-        direnv openssh neovim alacritty python3 python3-pip nodejs npm go lazygit gh git-delta
-        gcc make pkgconf-pkg-config libopenssl-devel graphviz tree-sitter-cli stylua
-        wl-clipboard xclip docker docker-compose
-      )
-      ;;
-    *)
-      log_warn "Sem gerenciador de pacotes suportado. Pulando instalação automática."
-      return
-      ;;
-  esac
-
   local pkg
-  for pkg in "${pkgs[@]}"; do
+  for pkg in "${PACKAGES_TO_INSTALL[@]}"; do
     install_pkg "$pkg"
   done
 }
@@ -347,6 +299,11 @@ install_packages() {
 
   if [[ "$PKG_MANAGER" == "none" ]]; then
     log_warn "Nenhum gerenciador suportado detectado. Instale pacotes manualmente."
+    return
+  fi
+
+  if [[ ${#PACKAGES_TO_INSTALL[@]} -eq 0 ]]; then
+    log_info "Nenhum pacote nativo previsto para o perfil atual."
     return
   fi
 
@@ -510,6 +467,7 @@ go_install_tool_if_missing() {
 }
 
 install_go_tools() {
+  component_is_active lazygit || return
   go_install_tool_if_missing lazygit github.com/jesseduffield/lazygit@latest
   go_install_tool_if_missing lazydocker github.com/jesseduffield/lazydocker@latest
 }
@@ -585,7 +543,53 @@ install_atuin() {
   log_info "Instale manualmente: cargo install atuin --locked"
 }
 
+install_gh() {
+  if command -v gh >/dev/null 2>&1; then
+    log_success "OK: gh já instalado ($(gh --version 2>/dev/null | head -1 || true))"
+    return
+  fi
+
+  if [[ "$PKG_MANAGER" != "none" ]] && component_has_packages gh; then
+    local gh_pkg
+    for gh_pkg in $(component_packages gh); do
+      install_pkg "$gh_pkg"
+      command -v gh >/dev/null 2>&1 && break
+    done
+  fi
+
+  if command -v gh >/dev/null 2>&1; then
+    log_success "gh instalado via pacote do sistema."
+    return
+  fi
+
+  log_info "Instalando gh via instalador oficial..."
+  run_cmd "curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | $SUDO dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg" || true
+  case "$PKG_MANAGER" in
+    apt)
+      run_cmd "$SUDO chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg" || true
+      run_cmd "printf 'deb [arch=%s signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' \"$(dpkg --print-architecture)\" | $SUDO tee /etc/apt/sources.list.d/github-cli.list > /dev/null" || true
+      run_cmd "$SUDO apt-get update && $SUDO apt-get install -y gh" || log_warn "Não foi possível instalar gh automaticamente via repo oficial."
+      ;;
+    dnf)
+      run_cmd "$SUDO dnf config-manager addrepo --from-repofile=https://cli.github.com/packages/rpm/gh-cli.repo && $SUDO dnf install -y gh" || log_warn "Não foi possível instalar gh automaticamente via repo oficial."
+      ;;
+    zypper)
+      run_cmd "$SUDO zypper addrepo https://cli.github.com/packages/rpm/gh-cli.repo github-cli && $SUDO zypper --gpg-auto-import-keys refresh && $SUDO zypper --non-interactive install -y gh" || log_warn "Não foi possível instalar gh automaticamente via repo oficial."
+      ;;
+    yay|pacman)
+      run_cmd "$SUDO pacman -S --needed --noconfirm github-cli" || log_warn "Não foi possível instalar gh automaticamente via pacman."
+      ;;
+    *)
+      log_warn "Gerenciador sem fluxo automático para gh."
+      ;;
+  esac
+}
+
 install_gh_dash() {
+  if ! command -v gh >/dev/null 2>&1; then
+    install_gh
+  fi
+
   if ! command -v gh >/dev/null 2>&1; then
     log_warn "gh CLI não encontrado; gh-dash depende do GitHub CLI."
     return
@@ -598,6 +602,16 @@ install_gh_dash() {
 
   log_info "Instalando gh-dash (GitHub Dashboard)..."
   run_cmd "gh extension install dlvhdr/gh-dash" || log_warn "Não foi possível instalar gh-dash. Tente manualmente: gh extension install dlvhdr/gh-dash"
+}
+
+install_herdr() {
+  if command -v herdr >/dev/null 2>&1; then
+    log_success "OK: herdr já instalado ($(herdr --version 2>/dev/null | head -1 || true))"
+    return
+  fi
+
+  log_info "Instalando herdr via instalador oficial..."
+  run_cmd "curl -fsSL https://herdr.dev/install.sh | sh" || log_warn "Não foi possível instalar herdr automaticamente. Tente manualmente: curl -fsSL https://herdr.dev/install.sh | sh"
 }
 
 install_television() {
@@ -792,6 +806,55 @@ files_to_copy=(
   "zshenv.local.example:$HOME_DIR/.zshenv.local.example"
 )
 
+should_link_source() {
+  local source_rel="$1"
+
+  case "$source_rel" in
+    shell/*)
+      return 0
+      ;;
+    terminal/fzf/*)
+      component_is_active fzf
+      return $?
+      ;;
+    terminal/tmux/*)
+      component_is_active tmux
+      return $?
+      ;;
+    terminal/atuin/*)
+      component_is_active atuin
+      return $?
+      ;;
+    terminal/gh-dash/*)
+      component_is_active gh-dash
+      return $?
+      ;;
+    terminal/herdr/*)
+      component_is_active herdr
+      return $?
+      ;;
+    terminal/television/*)
+      component_is_active television
+      return $?
+      ;;
+    terminal/starship/*)
+      component_is_active starship
+      return $?
+      ;;
+    terminal/ghostty/*)
+      component_is_active ghostty
+      return $?
+      ;;
+    editors/nvim*)
+      component_is_active nvim
+      return $?
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+}
+
 apply_dotfiles() {
   log_info "Aplicando symlinks dos dotfiles..."
 
@@ -799,6 +862,9 @@ apply_dotfiles() {
   for pair in "${LINKS[@]}"; do
     source_rel="${pair%%:*}"
     dest_path="${pair#*:}"
+    if ! should_link_source "$source_rel"; then
+      continue
+    fi
     if [[ "$PROFILE_NAME" == "server" && "$source_rel" == "terminal/tmux/tmux.conf" ]]; then
       source_rel="terminal/tmux/tmux.server.conf"
     fi
@@ -1009,71 +1075,68 @@ verify_bootstrap() {
   verify_command_group "shell" zsh
   verify_command_group "git" git
   verify_command_group "curl/wget" curl wget
-  verify_command_group "tmux" tmux
-  verify_command_group "fzf" fzf
-  verify_command_group "bat" bat batcat
-  verify_command_group "fd" fd fdfind
-  verify_command_group "ripgrep" rg
-  verify_command_group "jq" jq
-  verify_command_group "zoxide" zoxide
-  verify_command_group "starship" starship
-  verify_command_group "neovim" nvim
-  verify_command_group "python" python3 python
-  verify_command_group "pip" pip3 pip
-  verify_command_group "node" node
-  verify_command_group "npm" npm
-  verify_command_group "go" go
-  verify_command_group "cargo" cargo
-  verify_command_group "GitHub CLI" gh
-  verify_command_group "lazygit" lazygit
-  verify_command_group "eza/exa" eza exa
-  verify_command_group "git-delta" delta
-  verify_command_group "graphviz/dot" dot
-  verify_command_group "tree-sitter CLI" tree-sitter
-  verify_command_group "stylua" stylua
-  verify_command_group "direnv" direnv
-  if command -v mise >/dev/null 2>&1; then
-    log_success "OK: version manager (mise)"
-  elif command -v asdf >/dev/null 2>&1; then
-    log_success "OK: version manager (asdf fallback)"
-  else
-    log_warn "Pendente: version manager (neither mise nor asdf found)"
+
+  component_is_active tmux && verify_command_group "tmux" tmux
+  if component_is_active fzf; then
+    verify_command_group "fzf" fzf
+    verify_command_group "bat" bat batcat
+    verify_command_group "fd" fd fdfind
+    verify_command_group "ripgrep" rg
   fi
+  component_is_active ai && verify_command_group "jq" jq
+  component_is_active zoxide && verify_command_group "zoxide" zoxide
+  component_is_active starship && verify_command_group "starship" starship
+  component_is_active nvim && verify_command_group "neovim" nvim
+  component_is_active direnv && verify_command_group "direnv" direnv
+  component_is_active atuin && verify_command_group "atuin" atuin
+  component_is_active gh && verify_command_group "GitHub CLI" gh
+  component_is_active lazygit && verify_command_group "lazygit" lazygit
+  component_is_active herdr && verify_command_group "herdr" herdr
+
+  if component_is_active mise; then
+    if command -v mise >/dev/null 2>&1; then
+      log_success "OK: version manager (mise)"
+    elif command -v asdf >/dev/null 2>&1; then
+      log_success "OK: version manager (asdf fallback)"
+    else
+      log_warn "Pendente: version manager (neither mise nor asdf found)"
+    fi
+  fi
+
   verify_command_group "clipboard" wl-copy xclip pbcopy clip.exe
-  if [[ "$HAS_GUI" == true ]]; then
+  if [[ "$HAS_GUI" == true ]] && component_is_active alacritty; then
     verify_command_group "alacritty" alacritty
   fi
-  verify_command_group "atuin" atuin
-  if component_is_active "gh-dash"; then
+  if component_is_active gh-dash; then
     if command -v gh >/dev/null 2>&1 && gh extension list 2>/dev/null | grep -q "gh-dash"; then
       log_success "OK: gh-dash (gh extension)"
     else
       log_warn "Pendente: gh-dash (gh extension install dlvhdr/gh-dash)"
     fi
   fi
-  log_info "Verificando ferramentas CLI extras..."
-  verify_command_group "dust" dust
-  verify_command_group "duf" duf
-  verify_command_group "btm" btm
-  verify_command_group "procs" procs
-  verify_command_group "tldr" tldr
-  verify_command_group "sd" sd
-  verify_command_group "xh" xh
-  verify_command_group "doggo" doggo
-  verify_command_group "bandwhich" bandwhich
-  verify_command_group "websocat" websocat
-  verify_command_group "fx" fx
-  verify_command_group "hyperfine" hyperfine
-  verify_command_group "ouch" ouch
-  verify_command_group "hexyl" hexyl
-  verify_command_group "grex" grex
-  verify_command_group "fastfetch" fastfetch
-  verify_command_group "yazi" yazi
-  verify_command_group "docker" docker
-  log_info "Verificando CLIs de IA..."
-  verify_command_group "opencode CLI opcional" opencode
-  if [[ "$PROFILE_NAME" == "server" ]]; then
-    verify_command_group "9router CLI opcional" 9router
+  if component_is_active tools; then
+    log_info "Verificando ferramentas CLI extras..."
+    verify_command_group "dust" dust
+    verify_command_group "duf" duf
+    verify_command_group "btm" btm
+    verify_command_group "procs" procs
+    verify_command_group "tldr" tldr
+    verify_command_group "sd" sd
+    verify_command_group "xh" xh
+    verify_command_group "doggo" doggo
+    verify_command_group "bandwhich" bandwhich
+    verify_command_group "websocat" websocat
+    verify_command_group "fx" fx
+    verify_command_group "hyperfine" hyperfine
+    verify_command_group "ouch" ouch
+    verify_command_group "hexyl" hexyl
+    verify_command_group "grex" grex
+    verify_command_group "fastfetch" fastfetch
+    verify_command_group "yazi" yazi
+  fi
+  if component_is_active ai; then
+    log_info "Verificando CLIs de IA..."
+    verify_command_group "opencode CLI opcional" opencode
   fi
 
   if [[ -f "$HOME_DIR/.local/share/zinit/zinit.git/zinit.zsh" ]]; then
@@ -1082,10 +1145,12 @@ verify_bootstrap() {
     log_warn "Pendente: zinit ($HOME_DIR/.local/share/zinit/zinit.git/zinit.zsh)"
   fi
 
-  if [[ -L "$HOME_DIR/.config/nvim" ]]; then
-    log_success "OK: ~/.config/nvim symlink"
-  else
-    log_warn "Pendente: ~/.config/nvim não é symlink para o repo"
+  if component_is_active nvim; then
+    if [[ -L "$HOME_DIR/.config/nvim" ]]; then
+      log_success "OK: ~/.config/nvim symlink"
+    else
+      log_warn "Pendente: ~/.config/nvim não é symlink para o repo"
+    fi
   fi
 }
 

@@ -315,7 +315,7 @@ echo ""
 echo "=== 7. Mapeamento componente→etapas ==="
 
 declare -A COMPONENT_STEPS=(
-  [zsh]="install_zinit apply_dotfiles optimize_zsh maybe_set_default_shell"
+  [zsh]="install_zinit apply_dotfiles optimize_zsh maybe_set_default_shell generate_ls_colors"
   [git]=""
   [starship]=""
   [fzf]="install_tmux_helpers"
@@ -331,7 +331,9 @@ declare -A COMPONENT_STEPS=(
   [scripts]=""
   [wsl-extras]=""
   [atuin]="install_atuin"
+  [gh]="install_gh"
   [gh-dash]="install_gh_dash"
+  [herdr]="install_herdr"
   [tools]="install_extra_tools"
   [television]="install_television"
 )

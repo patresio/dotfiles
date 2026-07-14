@@ -69,6 +69,8 @@ components_resolve > /dev/null 2>&1
 packages_resolve
 ai_pkgs=$(component_packages ai)
 assert "ai tem pacote jq" "$(echo "$ai_pkgs" | grep -q jq && echo true || echo false)"
+gh_pkgs=$(component_packages gh)
+assert "gh usa github-cli no Arch" "$(echo "$gh_pkgs" | grep -q github-cli && echo true || echo false)"
 
 # --- Test 7: packages_list retorna string ---
 profiles_resolve "desktop" > /dev/null 2>&1
@@ -89,6 +91,13 @@ components_resolve > /dev/null 2>&1
 packages_resolve
 scripts_pkgs=$(component_packages scripts)
 assert "scripts (builtin) não tem pacotes nativos" "$([ -z "$scripts_pkgs" ] && echo true || echo false)"
+
+# --- Test 10: official-script entra em PACKAGES_SCRIPTS ---
+herdr_script=false
+for comp in "${PACKAGES_SCRIPTS[@]}"; do
+  [[ "$comp" == "herdr" ]] && herdr_script=true
+done
+assert "herdr usa official-script" "$herdr_script"
 
 echo ""
 echo "Resultado: $PASS passou, $FAIL falhou"

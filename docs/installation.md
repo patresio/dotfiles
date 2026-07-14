@@ -94,11 +94,13 @@ The `--yes` flag skips all confirmation prompts.
 8. Creates symlinks with automatic backup
 9. Copies `zshenv.local.example` template
 10. Compiles Zsh configs for performance (.zwc)
-11. Installs AI CLIs (claude, codex, opencode, 9router) via npm
-12. Syncs Neovim plugins (Lazy.nvim)
-13. Installs Tmux plugins via TPM
-14. Installs Television via cargo when enabled
-15. Verifies all configured tools
+11. Installs optional AI CLIs supported by the repo via npm (`opencode` today)
+12. Installs GitHub CLI and `gh-dash` when enabled
+13. Installs Herdr via official script when enabled
+14. Syncs Neovim plugins (Lazy.nvim)
+15. Installs Tmux plugins via TPM
+16. Installs Television via cargo when enabled
+17. Verifies active profile tools
 
 ## What Gets Symlinked
 

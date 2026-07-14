@@ -16,7 +16,7 @@
 |-----|---------------|
 | **Lazygit** | TUI completo — `lg` pra abrir, `?` pra help interno. Docs: `lazygit.github.io` |
 | **Lazydocker** | TUI completo — `lazydocker` pra abrir, `?` pra help. Docs: `github.com/jesseduffield/lazydocker` |
-| **Hedr** | **~20 binds** com prefix `Ctrl+B`: tabs, splits, workspaces, sidebar. Docs: `github.com/patrese/herdr` ou CHEATSHEET seção 6 |
+| **Hedr** | **~20 binds** com prefix `Ctrl+B`: tabs, splits, workspaces, sidebar. Docs: `herdr.dev` ou CHEATSHEET seção 6 |
 | **gh-dash** | TUI GitHub — `gh dash` pra abrir. Docs: `github.com/dlvhdr/gh-dash` |
 | **Yazi** | TUI file manager — `yazi` pra abrir. Docs: `yazi-rs.github.io/docs` |
 | **Atuin** | Seta pra cima filtra histórico. Docs: `atuin.sh/docs` |

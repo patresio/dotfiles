@@ -283,7 +283,7 @@ Mesmo layout do local, mas com `Ctrl+\` como prefix para evitar conflito com ses
 
 ## 8. Hedr
 
-Todas oficiais (não customizadas). Docs: `github.com/patrese/herdr`
+Todas oficiais (não customizadas). Docs: `herdr.dev`
 
 | Keybind | Ação |
 |---------|------|
