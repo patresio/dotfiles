@@ -40,6 +40,8 @@ declare -gA COMPONENT_STEPS=(
   [wrkflw]="install_wrkflw"
   [ghgrab]="install_ghgrab"
   [clin]="install_clin"
+  [pi]="install_pi"
+  [omp]="install_omp install_pi_omp_9router_ext"
 )
 
 # Inicializa arrays de componentes

@@ -96,6 +96,24 @@ run_cmd() {
   fi
 }
 
+installer_cache_dir() {
+  local dir="$HOME_DIR/.cache/dotfiles-installer"
+  run_cmd "mkdir -p '$dir' '$HOME_DIR/.local/bin'"
+  printf '%s' "$dir"
+}
+
+cargo_env_prefix() {
+  local cache_dir
+  cache_dir=$(installer_cache_dir)
+  printf 'CARGO_TARGET_DIR=%q ' "$cache_dir/cargo-target"
+}
+
+go_env_prefix() {
+  local cache_dir
+  cache_dir=$(installer_cache_dir)
+  printf 'GOCACHE=%q GOMODCACHE=%q ' "$cache_dir/go-build" "$HOME_DIR/go/pkg/mod"
+}
+
 ask_yes_no() {
   local prompt="$1"
   local default_yes="${2:-true}"
@@ -430,7 +448,7 @@ cargo_install_tool_if_missing() {
     return
   fi
 
-  run_cmd "cargo install --locked '$crate_name'"
+  run_cmd "$(cargo_env_prefix)cargo install --locked '$crate_name'"
 }
 
 install_cargo_tools() {
@@ -463,7 +481,7 @@ go_install_tool_if_missing() {
     return
   fi
 
-  run_cmd "go install '$package_name'"
+  run_cmd "$(go_env_prefix)go install '$package_name'"
 }
 
 install_go_tools() {
@@ -625,7 +643,7 @@ install_television() {
 
   if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando television via cargo..."
-    run_cmd "cargo install television --locked" || log_warn "Falha ao instalar television via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install television --locked" || log_warn "Falha ao instalar television via cargo."
   else
     log_warn "Cargo indisponível; instale manualmente: cargo install television --locked"
   fi
@@ -642,7 +660,7 @@ install_yazi() {
 
   if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando yazi via cargo..."
-    run_cmd "cargo install yazi-fm --locked" || log_warn "Falha ao instalar yazi via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install yazi-fm --locked" || log_warn "Falha ao instalar yazi via cargo."
   else
     log_warn "Cargo indisponível; instale manualmente: cargo install yazi-fm --locked"
   fi
@@ -659,7 +677,7 @@ install_wiremix() {
 
   if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando wiremix via cargo..."
-    run_cmd "cargo install wiremix --locked" || log_warn "Falha ao instalar wiremix via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install wiremix --locked" || log_warn "Falha ao instalar wiremix via cargo."
   else
     log_warn "Cargo indisponível; instale manualmente: cargo install wiremix --locked"
   fi
@@ -697,8 +715,13 @@ install_lazyjournal() {
   fi
 
   local url="https://github.com/Lifailon/lazyjournal/releases/download/${version}/lazyjournal-${os}-${arch}.tar.gz"
-  run_cmd "curl -fsSL '$url' | tar xz -C /tmp && mv /tmp/lazyjournal '$HOME_DIR/.local/bin/'" || log_warn "Falha ao instalar lazyjournal."
-  rm -f /tmp/lazyjournal
+  local cache_dir archive tmp_extract
+  cache_dir=$(installer_cache_dir)
+  archive="$cache_dir/lazyjournal-${os}-${arch}.tar.gz"
+  tmp_extract="$cache_dir/lazyjournal-extract"
+  run_cmd "rm -rf '$tmp_extract' && mkdir -p '$tmp_extract'"
+  run_cmd "curl -fsSL '$url' -o '$archive' && tar xzf '$archive' -C '$tmp_extract' && mv '$tmp_extract/lazyjournal' '$HOME_DIR/.local/bin/'" || log_warn "Falha ao instalar lazyjournal."
+  run_cmd "rm -rf '$tmp_extract' '$archive'"
 }
 
 install_lazysql() {
@@ -709,7 +732,7 @@ install_lazysql() {
 
   if command -v go >/dev/null 2>&1; then
     log_info "Instalando lazysql via go install..."
-    run_cmd "go install github.com/jorgerojas26/lazysql@latest" || log_warn "Falha ao instalar lazysql via go."
+    run_cmd "$(go_env_prefix)go install github.com/jorgerojas26/lazysql@latest" || log_warn "Falha ao instalar lazysql via go."
   else
     log_warn "Go não disponível; instale manualmente: go install github.com/jorgerojas26/lazysql@latest"
   fi
@@ -723,7 +746,7 @@ install_wrkflw() {
 
   if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando wrkflw via cargo..."
-    run_cmd "cargo install wrkflw --locked" || log_warn "Falha ao instalar wrkflw via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install wrkflw --locked" || log_warn "Falha ao instalar wrkflw via cargo."
   else
     log_warn "Cargo indisponível; instale manualmente: cargo install wrkflw --locked"
   fi
@@ -742,7 +765,7 @@ install_ghgrab() {
     run_cmd "npm install -g @ghgrab/ghgrab" || log_warn "Falha ao instalar ghgrab via npm."
   elif command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando ghgrab via cargo..."
-    run_cmd "cargo install ghgrab --locked" || log_warn "Falha ao instalar ghgrab via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install ghgrab --locked" || log_warn "Falha ao instalar ghgrab via cargo."
   else
     log_warn "npm/cargo indisponível; instale manualmente: npm install -g @ghgrab/ghgrab"
   fi
@@ -756,10 +779,50 @@ install_clin() {
 
   if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
     log_info "Instalando clin via cargo..."
-    run_cmd "cargo install clin-rs --locked" || log_warn "Falha ao instalar clin via cargo."
+    run_cmd "$(cargo_env_prefix)cargo install clin-rs --locked" || log_warn "Falha ao instalar clin via cargo."
   else
     log_warn "Cargo indisponível; instale manualmente: cargo install clin-rs --locked"
   fi
+}
+
+install_pi() {
+  if command -v pi >/dev/null 2>&1; then
+    log_success "OK: pi já instalado ($(pi --version 2>/dev/null || true))"
+    return
+  fi
+
+  log_info "Instalando pi via script oficial..."
+  run_cmd "curl -fsSL https://pi.dev/install.sh | sh" || log_warn "Falha ao instalar pi."
+}
+
+install_omp() {
+  if command -v omp >/dev/null 2>&1; then
+    log_success "OK: omp já instalado ($(omp --version 2>/dev/null || true))"
+    return
+  fi
+
+  log_info "Instalando omp via script oficial..."
+  run_cmd "curl -fsSL https://omp.sh/install | sh" || log_warn "Falha ao instalar omp."
+}
+
+ensure_bun_via_mise() {
+  command -v mise >/dev/null 2>&1 || { log_warn "mise indisponível; não foi possível garantir bun."; return 1; }
+  command -v bun >/dev/null 2>&1 && return 0
+  log_info "Instalando bun globalmente via mise..."
+  run_cmd "mise use -g bun@latest" || return 1
+}
+
+install_pi_omp_9router_ext() {
+  command -v pi >/dev/null 2>&1 || { log_warn "pi indisponível; pulando extensão 9router."; return; }
+  command -v omp >/dev/null 2>&1 || { log_warn "omp indisponível; pulando extensão 9router."; return; }
+
+  ensure_bun_via_mise || { log_warn "bun indisponível; pulando extensão pi-9router-ext."; return; }
+
+  log_info "Instalando extensão pi-9router-ext no omp..."
+  run_cmd "omp install npm:pi-9router-ext" || log_warn "Falha ao instalar pi-9router-ext no omp."
+
+  log_info "Instalando extensão pi-9router-ext no pi..."
+  run_cmd "pi install npm:pi-9router-ext" || log_warn "Falha ao instalar pi-9router-ext no pi."
 }
 
 install_uv() {
@@ -1232,6 +1295,11 @@ verify_bootstrap() {
   component_is_active wrkflw && verify_command_group "wrkflw" wrkflw
   component_is_active ghgrab && verify_command_group "ghgrab" ghgrab
   component_is_active clin && verify_command_group "clin" clin
+  component_is_active pi && verify_command_group "pi" pi
+  component_is_active omp && verify_command_group "omp" omp
+  if component_is_active pi || component_is_active omp; then
+    verify_command_group "bun" bun
+  fi
 
   if component_is_active mise; then
     if command -v mise >/dev/null 2>&1; then
