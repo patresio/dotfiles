@@ -29,7 +29,7 @@
 
 ## IA (9Router) — Assistente de Terminal
 
-> Backend: 9Router (API OpenAI-compatible). Modelo padrao: `combo-cheap` (mude com `export NINEROUTER_MODEL=seu_modelo`).
+> Backend: 9Router (API OpenAI-compatible). Modelo padrao: `combo-cheap` (mude com `export NINE_ROUTER_MODEL=seu_modelo`).
 
 | Comando | O que faz | Exemplo |
 |---------|-----------|---------|
@@ -91,7 +91,7 @@
 | `gs` | `git status -sb` | Status compacto |
 | `gadd` | `git add` | Adicionar arquivo(s) |
 | `gadda` | `git add .` | Adicionar tudo |
-| `gaddp` | `git add -p` | Adicionar por hunk (interativo) |
+| `ga` | `git add -p` | Adicionar por hunk (interativo) |
 | `gpull` | `git pull` | Pull normal |
 | `gpullr` | `git pull --rebase` | Pull com rebase |
 | `gamend` | `git commit --amend --no-edit` | Amend sem editar msg |
@@ -282,12 +282,26 @@ Mapeamento dos wrappers:
 
 ---
 
+## TUI Apps
+
+| Comando | Descricao |
+|---------|-----------|
+| `yazi` | File manager TUI com previews, tabs, vim bindings |
+| `wiremix` | Audio mixer TUI para PipeWire |
+| `lazyjournal` | Logs TUI (journald, Docker, K8s) |
+| `lazysql` | Database client TUI |
+| `wrkflw` | GitHub Actions local runner TUI |
+| `ghgrab` | Download arquivos de repos sem clone |
+| `clin` | Notas TUI estilo Obsidian |
+
+---
+
 ## FZF — Navegacao Turbo
 
 | Atalho | Acao |
 |--------|------|
 | `Ctrl+T` | Buscar arquivos no diretorio atual (preview com bat/eza) |
-| `Ctrl+R` | Buscar no historico de comandos |
+| `Ctrl+R` | Buscar no historico (Atuin fuzzy) |
 | `Alt+C` | Navegar para diretorios via FZF |
 
 ### Dentro do FZF
@@ -342,10 +356,9 @@ Mapeamento dos wrappers:
 
 | Alias | Comando |
 |-------|---------|
-| `co.` | `code .` |
-| `agy.` | `antigravity .` |
-| `agy` | `antigravity` |
 | `lg` | `lazygit` |
+| `oc` | `opencode` |
+| `hx` | `herdr` |
 
 ---
 
@@ -737,7 +750,7 @@ Mapeamento dos wrappers:
 | `TABSIZE` | Tamanho do tab (2) |
 | `PIPENV_VENV_IN_PROJECT` | Pipenv cria `.venv` no projeto (1) |
 | `GIT_PRIMARY_BRANCH` | Nome do branch principal (`main`) |
-| `NINEROUTER_MODEL` | Modelo padrao da IA (`combo-cheap`) |
+| `NINE_ROUTER_MODEL` | Modelo padrao da IA (`combo-cheap`) |
 | `OPENROUTER_API_KEY` | Chave da API OpenRouter (em `~/.zshenv.local`) |
 | `SSH_CONNECTION` / `SSH_CLIENT` | Detectadas pelo prompt para mostrar origem de acesso SSH |
 | `PATH` | Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin` |
@@ -778,7 +791,6 @@ exec zsh
 
 | Comando | Descricao |
 |---------|-----------|
-| `zshconfig` | Abre `~/.zshrc` no VS Code |
 | `zshreload` | Recompila + recarrega configs |
 | `zshbench` | Mede tempo de startup (10x) |
 | `exec zsh` | Reinicia o shell completamente (melhor para env vars novas) |

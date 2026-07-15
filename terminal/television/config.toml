@@ -74,5 +74,5 @@ fallback_channel = "files"
 "git-repos" = ["nvim", "code", "git clone"]
 
 [shell_integration.keybindings]
-smart_autocomplete = "ctrl-t"
-command_history = "ctrl-r"
+smart_autocomplete = "ctrl-alt-t"
+command_history = "ctrl-alt-r"

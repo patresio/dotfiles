@@ -31,10 +31,10 @@ API keys and sensitive configuration live in `~/.zshenv.local`. This file is nev
 
 | Variable | Description |
 |----------|-------------|
-| `BASE_URL_9ROUTER` | 9Router API base URL |
-| `NINEROUTER_API_KEY` | 9Router API key (primary) |
-| `NINEROUTER_KEY` | 9Router API key (legacy fallback) |
-| `NINEROUTER_MODEL` | Override default model (default: `combo-cheap`) |
+| `NINE_ROUTER_BASE_URL` | 9Router API base URL |
+| `NINE_ROUTER_API_KEY` | 9Router API key |
+| `NINE_ROUTER_MODEL` | Override default model (default: `combo-cheap`) |
+| `NINE_ROUTER_ENABLE_REASONING` | Expose reasoning levels when supported |
 | `GEMINI_API_KEY` | Google AI Studio key |
 | `GOOGLE_API_KEY` | Google AI Studio key |
 | `HOMELAB_AI_CODING_MCP_URL` | MCP server URL |
@@ -53,8 +53,7 @@ fi
 ## Key Priority
 
 For 9Router API keys:
-1. `NINEROUTER_API_KEY` (canonical)
-2. `NINEROUTER_KEY` (legacy fallback)
+1. `NINE_ROUTER_API_KEY`
 
 ## Model Configuration
 
@@ -62,7 +61,8 @@ Default model: `combo-cheap` (via `combo` provider)
 
 Override with:
 ```bash
-export NINEROUTER_MODEL="your-model-name"
+export NINE_ROUTER_MODEL="your-model-name"
+export NINE_ROUTER_ENABLE_REASONING=true
 ```
 
 ## Timeout Configuration
@@ -76,7 +76,7 @@ Operation-specific timeouts are hardcoded in `ai-9router.zsh`:
 
 Override with:
 ```bash
-export NINEROUTER_TIMEOUT=120  # seconds
+export NINE_ROUTER_TIMEOUT=120  # seconds
 ```
 
 ## Validation
@@ -88,7 +88,7 @@ ai-health
 ```
 
 Checks:
-- `BASE_URL_9ROUTER` is set
+- `NINE_ROUTER_BASE_URL` is set
 - API key is set
 - `curl` is available
 - `jq` is available

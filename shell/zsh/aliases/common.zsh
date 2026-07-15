@@ -3,7 +3,6 @@
 # ==============================================================================
 
 # --- Zsh lifecycle ------------------------------------------------------------
-alias zshconfig="code ~/.zshrc"
 alias zshreload="source ~/.zsh_functions && zcompile_configs && source ~/.zshenv && source ~/.zshrc"
 alias zshbench='for i in {1..10}; do time zsh -i -c exit; done'
 
@@ -41,10 +40,7 @@ elif command -v batcat >/dev/null 2>&1; then
   alias cat="batcat --style=auto --paging=never"
 fi
 
-# --- Editor/Workspace --------------------------------------------------------
-alias co.="code ."
-alias agy.="antigravity ."
-alias agy="antigravity"
+# --- AI / Agent TUI ---------------------------------------------------------
 command -v opencode >/dev/null 2>&1 && alias oc="opencode"
 command -v herdr >/dev/null 2>&1 && alias hx="herdr"
 
@@ -64,7 +60,6 @@ alias gs='git status -sb'
 alias gst='git status'
 alias gadd='git add'
 alias gadda='git add .'
-alias gaddp='git add -p'
 alias ga='git add -p'
 alias gpull='git pull'
 alias gpullr='git pull --rebase'

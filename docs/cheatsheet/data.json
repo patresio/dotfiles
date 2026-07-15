@@ -2877,7 +2877,7 @@
     "name": "ai-health",
     "command": "ai-health",
     "description": "Validates 9Router API configuration",
-    "details": "Checks if 9Router API is configured and reachable.\n\nValidates:\n  - NINEROUTER_API_KEY is set\n  - Base URL is reachable\n  - API responds to requests\n\nRun this if ask/review/explain fail.",
+    "details": "Checks if 9Router API is configured and reachable.\n\nValidates:\n  - NINE_ROUTER_API_KEY is set\n  - Base URL is reachable\n  - API responds to requests\n\nRun this if ask/review/explain fail.",
     "category": "AI",
     "profiles": [
       "desktop",
@@ -3310,29 +3310,6 @@
       "git"
     ],
     "details_pt": "Git add all. Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
-    "subcategory": "Status e staging"
-  },
-  {
-    "id": "gaddp",
-    "name": "gaddp",
-    "command": "gaddp",
-    "description": "Git add patch (interactive hunk selection)",
-    "details": "Interactive hunk-by-hunk staging.\n\nFor each diff hunk, choose:\n  y - stage this hunk\n  n - skip this hunk\n  s - split into smaller hunks\n  q - quit",
-    "category": "Git",
-    "profiles": [
-      "desktop",
-      "server",
-      "wsl",
-      "minimal"
-    ],
-    "platforms": [
-      "all"
-    ],
-    "risk": "safe",
-    "requires": [
-      "git"
-    ],
-    "details_pt": "Git add patch (interactive hunk selection). Use quando estiver no contexto de Status e staging e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
     "subcategory": "Status e staging"
   },
   {
@@ -4546,29 +4523,6 @@
     "subcategory": "Sistema e segurança"
   },
   {
-    "id": "zshconfig",
-    "name": "zshconfig",
-    "command": "zshconfig",
-    "description": "Open ~/.zshrc in VS Code",
-    "details": "Opens Zsh configuration in VS Code.\n\nEquivalent to:\n  code ~/.zshrc",
-    "category": "System",
-    "profiles": [
-      "desktop",
-      "server",
-      "wsl",
-      "minimal"
-    ],
-    "platforms": [
-      "all"
-    ],
-    "risk": "safe",
-    "requires": [
-      "code"
-    ],
-    "details_pt": "Open ~/.zshrc in VS Code. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
-    "subcategory": "Sistema e segurança"
-  },
-  {
     "id": "zcompile-configs",
     "name": "zcompile_configs",
     "command": "zcompile_configs",
@@ -4590,48 +4544,6 @@
     ],
     "details_pt": "Compile all .zsh to .zwc for faster loading. Use quando estiver no contexto de Sistema e segurança e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
     "subcategory": "Sistema e segurança"
-  },
-  {
-    "id": "co.",
-    "name": "co.",
-    "command": "co.",
-    "description": "Open current directory in VS Code",
-    "details": "Opens the current directory in VS Code.\n\nEquivalent to:\n  code .",
-    "category": "Editor",
-    "profiles": [
-      "desktop",
-      "wsl"
-    ],
-    "platforms": [
-      "all"
-    ],
-    "risk": "safe",
-    "requires": [
-      "code"
-    ],
-    "details_pt": "Open current directory in VS Code. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
-    "subcategory": "Geral"
-  },
-  {
-    "id": "agy.",
-    "name": "agy.",
-    "command": "agy.",
-    "description": "Open current directory in Antigravity",
-    "details": "Opens the current directory in Antigravity editor.",
-    "category": "Editor",
-    "profiles": [
-      "desktop",
-      "wsl"
-    ],
-    "platforms": [
-      "all"
-    ],
-    "risk": "safe",
-    "requires": [
-      "antigravity"
-    ],
-    "details_pt": "Open current directory in Antigravity. Use quando estiver no contexto de Geral e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
-    "subcategory": "Geral"
   },
   {
     "id": "lg",
@@ -5282,5 +5194,154 @@
     ],
     "details_pt": "Create tmux development layout. Use quando estiver no contexto de Fluxo diário e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
     "subcategory": "Fluxo diário"
+  },
+  {
+    "id": "yazi",
+    "name": "yazi",
+    "command": "yazi",
+    "description": "File manager TUI with previews, tabs, vim bindings",
+    "details": "Terminal file manager with:\n  - Image/video preview\n  - Tab management\n  - Vim-style navigation\n  - Plugin support\n  - Batch operations",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "yazi"
+    ],
+    "details_pt": "File manager TUI com previews, tabs, vim bindings. Use para navegar e gerenciar arquivos no terminal com preview.",
+    "subcategory": "File management"
+  },
+  {
+    "id": "wiremix",
+    "name": "wiremix",
+    "command": "wiremix",
+    "description": "Audio mixer TUI for PipeWire",
+    "details": "PipeWire audio mixer with:\n  - Volume control\n  - Device selection\n  - Stream management\n  - Visual feedback",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "linux"
+    ],
+    "risk": "safe",
+    "requires": [
+      "wiremix",
+      "pipewire"
+    ],
+    "details_pt": "Audio mixer TUI para PipeWire. Use para controlar volume e dispositivos de áudio.",
+    "subcategory": "Audio"
+  },
+  {
+    "id": "lazyjournal",
+    "name": "lazyjournal",
+    "command": "lazyjournal",
+    "description": "Logs TUI (journald, Docker, K8s)",
+    "details": "Log viewer TUI with:\n  - journald integration\n  - Docker logs\n  - K8s logs\n  - Filtering\n  - Follow mode",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "lazyjournal"
+    ],
+    "details_pt": "Logs TUI para journald, Docker e K8s. Use para visualizar e filtrar logs de serviços.",
+    "subcategory": "Logs"
+  },
+  {
+    "id": "lazysql",
+    "name": "lazysql",
+    "command": "lazysql",
+    "description": "Database client TUI",
+    "details": "Database TUI client with:\n  - Multiple database support\n  - Query editor\n  - Results viewer\n  - Connection management",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "review",
+    "requires": [
+      "lazysql"
+    ],
+    "details_pt": "Database client TUI. Use para gerenciar e consultar bancos de dados no terminal.",
+    "subcategory": "Database"
+  },
+  {
+    "id": "wrkflw",
+    "name": "wrkflw",
+    "command": "wrkflw",
+    "description": "GitHub Actions local runner TUI",
+    "details": "GitHub Actions runner with:\n  - Local execution\n  - Workflow visualization\n  - Debug support\n  - Caching",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "wrkflw"
+    ],
+    "details_pt": "GitHub Actions local runner TUI. Use para testar workflows GitHub Actions localmente.",
+    "subcategory": "CI/CD"
+  },
+  {
+    "id": "ghgrab",
+    "name": "ghgrab",
+    "command": "ghgrab",
+    "description": "Download files from repos without clone",
+    "details": "Download tool with:\n  - Single file download\n  - Directory download\n  - No full clone needed\n  - Fast extraction",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "ghgrab"
+    ],
+    "details_pt": "Download arquivos de repos sem clone. Use para baixar arquivos específicos de repositórios GitHub.",
+    "subcategory": "Download"
+  },
+  {
+    "id": "clin",
+    "name": "clin",
+    "command": "clin",
+    "description": "Notes TUI like Obsidian",
+    "details": "Notes TUI with:\n  - Markdown support\n  - Link navigation\n  - Search\n  - Tag management\n  - Vim bindings",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "clin"
+    ],
+    "details_pt": "Notas TUI estilo Obsidian. Use para criar e gerenciar notas Markdown no terminal.",
+    "subcategory": "Notes"
   }
 ]

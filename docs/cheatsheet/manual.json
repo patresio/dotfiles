@@ -151,12 +151,6 @@
   },
   {
     "section": "Git — Fluxo de Trabalho Produtivo",
-    "command": "gaddp",
-    "description": "`git add -p`",
-    "details": "O comando `gaddp`: `git add -p`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gaddp"
-  },
-  {
-    "section": "Git — Fluxo de Trabalho Produtivo",
     "command": "gpull",
     "description": "`git pull`",
     "details": "O comando `gpull`: `git pull`. Use durante rotina Git para revisar, preparar, sincronizar ou limpar mudanças com menos digitação.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  gpull"
@@ -742,18 +736,6 @@
     "command": "ssh-aws-connect",
     "description": "Adiciona chave AWS",
     "details": "O comando `ssh-aws-connect`: Adiciona chave AWS. Use ao conectar, escolher hosts ou gerenciar chaves SSH com mais segurança.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  ssh-aws-connect"
-  },
-  {
-    "section": "Editor & Workspace",
-    "command": "co.",
-    "description": "`code .`",
-    "details": "O comando `co.`: `code .`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  co."
-  },
-  {
-    "section": "Editor & Workspace",
-    "command": "agy.",
-    "description": "`antigravity .`",
-    "details": "O comando `agy.`: `antigravity .`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  agy."
   },
   {
     "section": "Editor & Workspace",
@@ -1849,9 +1831,9 @@
   },
   {
     "section": "Variaveis de Ambiente",
-    "command": "NINEROUTER_MODEL",
+    "command": "NINE_ROUTER_MODEL",
     "description": "Modelo padrao da IA (`combo-cheap`)",
-    "details": "O comando `NINEROUTER_MODEL`: Modelo padrao da IA (`combo-cheap`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  NINEROUTER_MODEL"
+    "details": "O comando `NINE_ROUTER_MODEL`: Modelo padrao da IA (`combo-cheap`). Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  NINE_ROUTER_MODEL"
   },
   {
     "section": "Variaveis de Ambiente",
@@ -1864,12 +1846,6 @@
     "command": "PATH",
     "description": "Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`",
     "details": "O comando `PATH`: Inclui `$HOME/.local/bin`, `$HOME/.cargo/bin`, `$HOME/go/bin`. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  PATH"
-  },
-  {
-    "section": "Ciclo de Vida do Zsh",
-    "command": "zshconfig",
-    "description": "Abre `~/.zshrc` no VS Code",
-    "details": "O comando `zshconfig`: Abre `~/.zshrc` no VS Code. Use quando precisar executar esta ação no fluxo de trabalho do terminal.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  zshconfig"
   },
   {
     "section": "Ciclo de Vida do Zsh",
@@ -1936,5 +1912,140 @@
     "command": "uvsh [.venv]",
     "description": "uvsh [.venv]",
     "details": "O comando `uvsh [.venv]`: uvsh [.venv]. Use quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  uvsh [.venv]"
+  },
+  {
+    "command": "yazi",
+    "description": "File manager TUI with previews, tabs, vim bindings",
+    "details": "Terminal file manager with:\n  - Image/video preview\n  - Tab management\n  - Vim-style navigation\n  - Plugin support\n  - Batch operations",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "yazi"
+    ],
+    "details_pt": "File manager TUI com previews, tabs, vim bindings. Use para navegar e gerenciar arquivos no terminal com preview.",
+    "subcategory": "File management"
+  },
+  {
+    "command": "wiremix",
+    "description": "Audio mixer TUI for PipeWire",
+    "details": "PipeWire audio mixer with:\n  - Volume control\n  - Device selection\n  - Stream management\n  - Visual feedback",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "linux"
+    ],
+    "risk": "safe",
+    "requires": [
+      "wiremix",
+      "pipewire"
+    ],
+    "details_pt": "Audio mixer TUI para PipeWire. Use para controlar volume e dispositivos de áudio.",
+    "subcategory": "Audio"
+  },
+  {
+    "command": "lazyjournal",
+    "description": "Logs TUI (journald, Docker, K8s)",
+    "details": "Log viewer TUI with:\n  - journald integration\n  - Docker logs\n  - K8s logs\n  - Filtering\n  - Follow mode",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "lazyjournal"
+    ],
+    "details_pt": "Logs TUI para journald, Docker e K8s. Use para visualizar e filtrar logs de serviços.",
+    "subcategory": "Logs"
+  },
+  {
+    "command": "lazysql",
+    "description": "Database client TUI",
+    "details": "Database TUI client with:\n  - Multiple database support\n  - Query editor\n  - Results viewer\n  - Connection management",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "review",
+    "requires": [
+      "lazysql"
+    ],
+    "details_pt": "Database client TUI. Use para gerenciar e consultar bancos de dados no terminal.",
+    "subcategory": "Database"
+  },
+  {
+    "command": "wrkflw",
+    "description": "GitHub Actions local runner TUI",
+    "details": "GitHub Actions runner with:\n  - Local execution\n  - Workflow visualization\n  - Debug support\n  - Caching",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "wrkflw"
+    ],
+    "details_pt": "GitHub Actions local runner TUI. Use para testar workflows GitHub Actions localmente.",
+    "subcategory": "CI/CD"
+  },
+  {
+    "command": "ghgrab",
+    "description": "Download files from repos without clone",
+    "details": "Download tool with:\n  - Single file download\n  - Directory download\n  - No full clone needed\n  - Fast extraction",
+    "category": "System",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "ghgrab"
+    ],
+    "details_pt": "Download arquivos de repos sem clone. Use para baixar arquivos específicos de repositórios GitHub.",
+    "subcategory": "Download"
+  },
+  {
+    "command": "clin",
+    "description": "Notes TUI like Obsidian",
+    "details": "Notes TUI with:\n  - Markdown support\n  - Link navigation\n  - Search\n  - Tag management\n  - Vim bindings",
+    "category": "System",
+    "profiles": [
+      "desktop"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "clin"
+    ],
+    "details_pt": "Notas TUI estilo Obsidian. Use para criar e gerenciar notas Markdown no terminal.",
+    "subcategory": "Notes"
   }
 ]

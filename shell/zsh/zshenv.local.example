@@ -17,14 +17,12 @@
 # --- 9Router (API OpenAI-compatible) ---
 # A URL pode apontar para homelab, VPS, Tailscale ou domínio público.
 # Com ou sem /v1 — o helper normaliza automaticamente.
-# export BASE_URL_9ROUTER="https://your-host:20128/v1"
-# export BASE_URL_9ROUTER="https://your-host:20128"
+# export NINE_ROUTER_BASE_URL="https://your-host:20128/v1"
+# export NINE_ROUTER_BASE_URL="https://your-host:20128"
 # export HOMELAB_AI_CODING_MCP_URL="http://localhost:8811/mcp"
-# export NINEROUTER_API_KEY="replace-with-your-key"
-# export NINEROUTER_MODEL="combo-cheap"        # padrão se omitido
-#
-# Compatibilidade legado: NINEROUTER_KEY ainda é aceito como fallback,
-# mas NINEROUTER_API_KEY sempre tem prioridade.
+# export NINE_ROUTER_API_KEY="replace-with-your-key"
+# export NINE_ROUTER_MODEL="combo-cheap"        # padrão se omitido
+# export NINE_ROUTER_ENABLE_REASONING=false
 
 # --- Context7 ---
 # export CONTEXT_SEVEN_API_KEY="replace-with-your-key"

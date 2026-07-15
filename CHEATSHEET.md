@@ -32,7 +32,7 @@
 <a name="ia"></a>
 ## IA — 9Router + OpenCode
 
-> Backend: 9Router (API OpenAI-compatible). Modelo padrão: `combo-cheap` (mude com `export NINEROUTER_MODEL=seu_modelo`).
+> Backend: 9Router (API OpenAI-compatible). Modelo padrão: `combo-cheap` (mude com `export NINE_ROUTER_MODEL=seu_modelo`).
 
 | Comando | O que faz | Exemplo |
 |---------|-----------|---------|
@@ -103,7 +103,7 @@
 | `gst` | `git status` | Status completo |
 | `gadd` | `git add` | Adicionar arquivo(s) |
 | `gadda` | `git add .` | Adicionar tudo |
-| `gaddp` / `ga` | `git add -p` | Adicionar por hunk (interativo) |
+| `ga` | `git add -p` | Adicionar por hunk (interativo) |
 | `gpull` | `git pull` | Pull normal |
 | `gpullr` | `git pull --rebase` | Pull com rebase |
 | `gpu` | `git push origin HEAD` | Push do branch atual |
@@ -249,8 +249,8 @@
 | Comando | Descrição |
 |---------|-----------|
 | `tv` | Abre Television |
-| `Ctrl+T` | Smart autocomplete no shell |
-| `Ctrl+R` | History picker |
+| `Ctrl+Alt+T` | Smart autocomplete no shell |
+| `Ctrl+Alt+R` | History picker |
 
 | Canal | Uso |
 |-------|-----|
@@ -549,8 +549,8 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | Alias | Comando |
 |-------|---------|
 | `lg` | `lazygit` (TUI) |
-| `co.` | `code .` |
-| `agy` | `antigravity` |
+| `oc` | `opencode` (AI coding agent) |
+| `hx` | `herdr` (agent multiplexer) |
 
 ---
 
@@ -620,7 +620,7 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | `Ctrl+K` | Apaga até o fim da linha |
 | `Ctrl+W` | Apaga palavra anterior (também: executa autosuggestion) |
 | `Ctrl+L` | Limpa tela |
-| `Ctrl+R` | Busca no histórico (FZF turbinado) |
+| `Ctrl+R` | Busca no histórico (Atuin fuzzy) |
 | `Ctrl+J` | Enter alternativo |
 | `Ctrl+D` | Sair do shell (se linha vazia) |
 | `Ctrl+Z` | Suspender processo |
@@ -653,7 +653,6 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | `zshreload` | Recompila configs (.zwc) + recarrega zshenv + zshrc |
 | `zshbench` | Benchmark: mede tempo de startup do zsh (10 execuções) |
 | `zcompile_configs` | Compila manualmente todos `.zsh` para `.zwc` |
-| `zshconfig` | Abre `~/.zshrc` no VS Code |
 
 ### Ferramentas CLI (componente `tools`)
 
@@ -681,6 +680,7 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | Comando | Descrição |
 |---------|-----------|
 | `xh` | HTTP client moderno em Rust (alternativa ao httpie), HTTP/2 |
+| `http` | Atalho para `xh` |
 | `doggo` | DNS lookup moderno (alternativa ao `dig`) |
 | `bandwhich` | Monitor de largura de banda por processo |
 | `websocat` | netcat para WebSockets |
@@ -696,7 +696,18 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | `grex` | Gera regex a partir de exemplos |
 | `fx` | Visualizador JSON interativo |
 | `delta` | Git diff com syntax highlight |
-| `http` | Atalho para `xh` |
+
+### TUI Apps
+
+| Comando | Descrição |
+|---------|-----------|
+| `yazi` | File manager TUI com previews, tabs, vim bindings |
+| `wiremix` | Audio mixer TUI para PipeWire |
+| `lazyjournal` | Logs TUI (journald, Docker, K8s) |
+| `lazysql` | Database client TUI |
+| `wrkflw` | GitHub Actions local runner TUI |
+| `ghgrab` | Download arquivos de repos sem clone |
+| `clin` | Notas TUI estilo Obsidian |
 
 ---
 
@@ -763,11 +774,11 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 |----------|-----------|
 | `EDITOR` | Editor padrão (`nvim` por padrão) |
 | `GIT_PRIMARY_BRANCH` | Nome do branch principal (`main`) |
-| `NINEROUTER_MODEL` | Modelo padrão da IA (`combo-cheap`) |
-| `NINEROUTER_API_KEY` | Chave da API (em `~/.zshenv.local`) |
+| `NINE_ROUTER_MODEL` | Modelo padrão da IA (`combo-cheap`) |
+| `NINE_ROUTER_API_KEY` | Chave da API (em `~/.zshenv.local`) |
 | `GCT_AI_ENABLED` | Habilitar IA no gct (`true`) |
 | `GCT_AI_MAX_DIFF_BYTES` | Tamanho máximo do diff enviado à IA (`12288`) |
-| `BASE_URL_9ROUTER` | URL base do 9Router |
+| `NINE_ROUTER_BASE_URL` | URL base do 9Router |
 
 ---
 

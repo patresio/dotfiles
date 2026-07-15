@@ -135,7 +135,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Profiles**: desktop, wsl
 - **Installation**: Installs optional AI CLIs supported by this repo (`opencode` today) via npm when available
 - **Key commands**: `ask "question"`, `explain "command"`, `review`, `review --cached`, `ai-health`
-- **Notes**: All AI calls go through `_ai_9router_request`. No direct curl. Keys in `~/.zshenv.local`. Model: `combo-cheap` (configurable via `NINEROUTER_MODEL`).
+- **Notes**: All AI calls go through `_ai_9router_request`. No direct curl. Keys in `~/.zshenv.local`. Model: `combo-cheap` (configurable via `NINE_ROUTER_MODEL`).
 
 ## scripts
 

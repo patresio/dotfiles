@@ -99,9 +99,11 @@ export LC_CTYPE=pt_BR.UTF-8
 # Variáveis suportadas:
 #   GEMINI_API_KEY              — Google AI Studio
 #   GOOGLE_API_KEY              — Google AI Studio
-#   BASE_URL_9ROUTER            — URL base do 9Router
+#   NINE_ROUTER_BASE_URL        — URL base do 9Router
 #   HOMELAB_AI_CODING_MCP_URL   — URL do MCP server
-#   NINEROUTER_API_KEY          — Chave de API do 9Router
+#   NINE_ROUTER_API_KEY         — Chave de API do 9Router
+#   NINE_ROUTER_MODEL           — Modelo padrão do 9Router
+#   NINE_ROUTER_ENABLE_REASONING — Habilita reasoning quando suportado
 #   CONTEXT_SEVEN_API_KEY       — Chave de API do Context7
 #   OPENCODE_DISABLE_CLAUDE_CODE_SKILLS — Desabilitar skills (0 ou 1)
 #   OPENCODE_DISABLE_CLAUDE_CODE        — Desabilitar Claude Code (0 ou 1)

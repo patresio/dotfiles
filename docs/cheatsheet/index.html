@@ -1,63 +1,42 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>~ dotfiles Cheatsheet</title>
+  <title>~ dotfiles — Referência</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="cheatsheet.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
 </head>
 <body>
-<div class="container">
-  <header>
-    <h1>~ dotfiles</h1>
-    <div class="search-box">
-      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input type="text" id="search" placeholder="Search commands, shortcuts, aliases..." autofocus>
-      <div class="search-shortcut"><kbd>/</kbd></div>
+<div class="ref-container">
+  <header class="ref-header">
+    <div>
+      <h1>~ dotfiles</h1>
+      <div class="subtitle">Referência completa de comandos e atalhos</div>
     </div>
-    <div class="header-actions">
-      <button class="theme-toggle" id="theme-toggle" title="Toggle theme">
-        <svg id="theme-icon-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
-        <svg id="theme-icon-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-      </button>
+    <div class="search-wrapper">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="text" id="search" placeholder="Buscar ferramenta, comando, atalho..." autofocus>
+      <div class="kbd">/</div>
     </div>
   </header>
-
-  <div class="stats" id="stats">Loading...</div>
-  <div class="tabs" id="tabs">
-    <button class="tab-btn active" data-tab="cheatsheet">Shortcuts</button>
-    <button class="tab-btn" data-tab="library">Library</button>
-    <button class="tab-btn" data-tab="operational">Operational Map</button>
-    <button class="tab-btn" data-tab="manual">Manual</button>
-  </div>
-  <div class="quick-filters" id="quick-filters"></div>
+  
+  <nav class="tool-nav" id="tool-nav"></nav>
   <div id="content"></div>
-  <footer>Offline cheatsheet &middot; No network calls &middot; No data collection &middot; <a href="https://github.com/patresio/dotfiles">GitHub</a></footer>
+  <footer style="text-align:center;padding:24px 0;color:var(--text-muted);font-size:0.85rem">
+    Referência dotfiles · Patrese Edition
+  </footer>
 </div>
 
-<!-- Modal -->
 <div class="modal-overlay" id="modal-overlay">
-  <div class="modal">
-    <button class="modal-close" id="modal-close">&times;</button>
-    <div class="modal-header">
-      <span class="modal-name" id="modal-name"></span>
-      <span class="modal-cat" id="modal-cat"></span>
-    </div>
-    <div class="modal-command" id="modal-command"></div>
-    <div class="modal-description" id="modal-description"></div>
-    <div class="modal-details" id="modal-details"></div>
-    <div class="modal-meta">
-      <span class="modal-risk" id="modal-risk"></span>
-      <span class="modal-profiles" id="modal-profiles"></span>
-      <span class="modal-requires" id="modal-requires"></span>
-    </div>
-    <div class="modal-actions">
-      <button class="modal-copy-btn" id="modal-copy-btn">Copy Command</button>
-    </div>
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modal-close" aria-label="Fechar">×</button>
+    <div id="modal-content"></div>
   </div>
 </div>
 
+<script src="data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

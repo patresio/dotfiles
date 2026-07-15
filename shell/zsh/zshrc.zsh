@@ -91,6 +91,13 @@ if command -v atuin >/dev/null 2>&1; then
 fi
 
 # ------------------------------------------------------------------------------
+# 6) Television (Picker TUI multi-channel)
+# ------------------------------------------------------------------------------
+if command -v tv >/dev/null 2>&1; then
+  eval "$(tv init zsh)"
+fi
+
+# ------------------------------------------------------------------------------
 # 7) Configurações personalizadas (mantidas na pasta de dotfiles)
 # ------------------------------------------------------------------------------
 # Nota: ~/.zshenv já é carregado automaticamente pelo zsh antes do ~/.zshrc.

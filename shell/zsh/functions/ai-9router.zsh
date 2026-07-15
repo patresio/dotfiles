@@ -2,44 +2,36 @@
 # AI — Helper centralizado via 9Router (API OpenAI-compatible)
 # ==============================================================================
 # Variáveis canônicas (em ~/.zshenv.local):
-#   BASE_URL_9ROUTER   — URL base do 9Router (com ou sem /v1, com ou sem /)
-#   NINEROUTER_API_KEY — chave de API (canônica)
-#   NINEROUTER_KEY     — fallback legado (NINEROUTER_API_KEY tem prioridade)
-#   NINEROUTER_MODEL   — modelo (padrão: combo-cheap)
-#   GCT_AI_ENABLED     — habilitar IA no gct (padrão: true)
+#   NINE_ROUTER_BASE_URL        — URL base do 9Router
+#   NINE_ROUTER_API_KEY         — chave de API
+#   NINE_ROUTER_MODEL           — modelo (padrão: combo-cheap)
+#   NINE_ROUTER_ENABLE_REASONING — expõe níveis de reasoning quando suportado
+#   GCT_AI_ENABLED              — habilitar IA no gct (padrão: true)
 #
 # Este arquivo NÃO executa curl no startup — somente quando invocado.
 # ==============================================================================
 
 # --- Resolução de chave -------------------------------------------------------
-# Retorna a chave ativa: NINEROUTER_API_KEY > NINEROUTER_KEY.
 _ai_9router_resolve_key() {
-  local key="${NINEROUTER_API_KEY:-${NINEROUTER_KEY:-}}"
+  local key="${NINE_ROUTER_API_KEY:-}"
   if [[ -z "$key" ]]; then
-    logerr "NINEROUTER_API_KEY (ou NINEROUTER_KEY) não definido. Configure em ~/.zshenv.local"
+    logerr "NINE_ROUTER_API_KEY não definido. Configure em ~/.zshenv.local"
     return 1
   fi
   printf '%s' "$key"
 }
 
 # --- Construção de base URL ---------------------------------------------------
-# Deriva a origem canônica de BASE_URL_9ROUTER.
+# Deriva a origem canônica de NINE_ROUTER_BASE_URL.
 # Aceita qualquer formato e produz exatamente a raiz sem /v1 e sem barra final.
 # A URL pode apontar para homelab, VPS, Tailscale ou domínio público.
-# Exemplos de entrada → saída (comentar no .zshenv.local):
-#   https://myhost:20128        → https://myhost:20128
-#   https://myhost:20128/       → https://myhost:20128
-#   https://myhost:20128/v1     → https://myhost:20128
-#   https://myhost:20128/v1/    → https://myhost:20128
 _ai_9router_base_url() {
-  local raw="${BASE_URL_9ROUTER:-}"
+  local raw="${NINE_ROUTER_BASE_URL:-}"
   if [[ -z "$raw" ]]; then
-    logerr "BASE_URL_9ROUTER não definido. Configure em ~/.zshenv.local"
+    logerr "NINE_ROUTER_BASE_URL não definido. Configure em ~/.zshenv.local"
     return 1
   fi
-  # Remover barra final
   raw="${raw%/}"
-  # Remover /v1 final (qualquer variação: /v1, /v1/)
   raw="${raw%/v1}"
   raw="${raw%/v1/}"
   printf '%s' "$raw"
@@ -47,11 +39,20 @@ _ai_9router_base_url() {
 
 # --- Resolução de modelo ------------------------------------------------------
 _ai_9router_resolve_model() {
-  printf '%s' "${NINEROUTER_MODEL:-combo-cheap}"
+  printf '%s' "${NINE_ROUTER_MODEL:-combo-cheap}"
+}
+
+# --- Reasoning flag -----------------------------------------------------------
+_ai_9router_reasoning_enabled() {
+  local val="${NINE_ROUTER_ENABLE_REASONING:-false}"
+  case "${val:l}" in
+    1|true|on|yes) printf '%s' true ;;
+    *) printf '%s' false ;;
+  esac
 }
 
 # --- Timeouts configuráveis ---------------------------------------------------
-# Sobrescrever via env: NINEROUTER_CONNECT_TIMEOUT, NINEROUTER_TIMEOUT, etc.
+# Sobrescrever via env: NINE_ROUTER_CONNECT_TIMEOUT, NINE_ROUTER_TIMEOUT, etc.
 # Validação: somente inteiros positivos; valores inválidos caem no padrão seguro.
 _ai_9router_validate_timeout() {
   local val="${1:-}" default="${2:-}"
@@ -59,22 +60,22 @@ _ai_9router_validate_timeout() {
   [[ "$val" =~ ^[0-9]+$ ]] && [[ "$val" -gt 0 ]] && { printf '%s' "$val"; return; }
   printf '%s' "$default"
 }
-: "${NINEROUTER_CONNECT_TIMEOUT:=3}"
-: "${NINEROUTER_TIMEOUT:=60}"
-: "${NINEROUTER_REVIEW_TIMEOUT:=120}"
-: "${NINEROUTER_GCT_TIMEOUT:=60}"
-: "${NINEROUTER_HEALTH_TIMEOUT:=10}"
-: "${NINEROUTER_MAX_TOKENS:=1024}"
+: "${NINE_ROUTER_CONNECT_TIMEOUT:=3}"
+: "${NINE_ROUTER_TIMEOUT:=60}"
+: "${NINE_ROUTER_REVIEW_TIMEOUT:=120}"
+: "${NINE_ROUTER_GCT_TIMEOUT:=60}"
+: "${NINE_ROUTER_HEALTH_TIMEOUT:=10}"
+: "${NINE_ROUTER_MAX_TOKENS:=1024}"
 
 # --- Resolução de timeout por operação ----------------------------------------
 _ai_9router_resolve_timeout() {
   local operation="${1:-}"
   local val
   case "$operation" in
-    review)  val=$(_ai_9router_validate_timeout "$NINEROUTER_REVIEW_TIMEOUT" 120) ;;
-    gct)     val=$(_ai_9router_validate_timeout "$NINEROUTER_GCT_TIMEOUT" 60) ;;
-    health)  val=$(_ai_9router_validate_timeout "$NINEROUTER_HEALTH_TIMEOUT" 10) ;;
-    ask|explain|*) val=$(_ai_9router_validate_timeout "$NINEROUTER_TIMEOUT" 60) ;;
+    review)  val=$(_ai_9router_validate_timeout "$NINE_ROUTER_REVIEW_TIMEOUT" 120) ;;
+    gct)     val=$(_ai_9router_validate_timeout "$NINE_ROUTER_GCT_TIMEOUT" 60) ;;
+    health)  val=$(_ai_9router_validate_timeout "$NINE_ROUTER_HEALTH_TIMEOUT" 10) ;;
+    ask|explain|*) val=$(_ai_9router_validate_timeout "$NINE_ROUTER_TIMEOUT" 60) ;;
   esac
   printf '%s' "$val"
 }
@@ -116,7 +117,7 @@ _ai_9router_request() {
   endpoint="${base_url}/v1/chat/completions"
 
   local connect_timeout max_timeout
-  connect_timeout=$(_ai_9router_validate_timeout "$NINEROUTER_CONNECT_TIMEOUT" 3)
+  connect_timeout=$(_ai_9router_validate_timeout "$NINE_ROUTER_CONNECT_TIMEOUT" 3)
   max_timeout=$(_ai_9router_resolve_timeout "$operation")
 
   local tmp_body tmp_http
@@ -129,8 +130,9 @@ _ai_9router_request() {
     payload=$(jq -nc \
       --arg model "$model" \
       --arg content "$prompt" \
-      --argjson max_tokens "$NINEROUTER_MAX_TOKENS" \
-      '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:$max_tokens}')
+      --argjson max_tokens "$NINE_ROUTER_MAX_TOKENS" \
+      --argjson reasoning "$(_ai_9router_reasoning_enabled)" \
+      '{model:$model, messages:[{role:"user", content:$content}], temperature:0.2, max_tokens:$max_tokens, reasoning:$reasoning}')
 
     # Chamada HTTP
     local http_code
@@ -189,7 +191,7 @@ _ai_9router_request() {
       finish_reason=$(command jq -r '.choices[0].finish_reason // empty' "$tmp_body" 2>/dev/null)
       if [[ -z "$content" ]]; then
         if [[ "$finish_reason" == "length" ]]; then
-          logerr "Resposta truncada (finish_reason=length). Aumente NINEROUTER_MAX_TOKENS (atual: $NINEROUTER_MAX_TOKENS)."
+          logerr "Resposta truncada (finish_reason=length). Aumente NINE_ROUTER_MAX_TOKENS (atual: $NINE_ROUTER_MAX_TOKENS)."
         else
           logerr "Resposta JSON válida mas sem conteúdo."
         fi
@@ -256,7 +258,7 @@ ai-health() {
   endpoint="${origin}/api/health"
 
   local connect_timeout health_timeout
-  connect_timeout=$(_ai_9router_validate_timeout "$NINEROUTER_CONNECT_TIMEOUT" 3)
+  connect_timeout=$(_ai_9router_validate_timeout "$NINE_ROUTER_CONNECT_TIMEOUT" 3)
   health_timeout=$(_ai_9router_resolve_timeout "health")
 
   local tmp_body tmp_http
@@ -289,7 +291,7 @@ ai-health() {
         echo "✅ 9Router disponível (HTTP $http_code)"
         ;;
       401|403)
-        echo "🔑 Erro de autenticação (HTTP $http_code). Verifique NINEROUTER_API_KEY."
+        echo "🔑 Erro de autenticação (HTTP $http_code). Verifique NINE_ROUTER_API_KEY."
         return 1
         ;;
       *)

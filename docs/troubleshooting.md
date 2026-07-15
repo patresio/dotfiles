@@ -74,7 +74,7 @@ ai-health
 
 **Cause**: 9Router API returned an unexpected format.
 
-**Diagnosis**: Check `BASE_URL_9ROUTER` and API endpoint.
+**Diagnosis**: Check `NINE_ROUTER_BASE_URL` and API endpoint.
 
 **Fix**: The parser handles JSON, SSE, and hybrid formats. If persistent, check API status with `ai-health`.
 

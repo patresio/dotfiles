@@ -8,8 +8,10 @@
 # ==============================================================================
 
 # --- AI / 9Router ---
-# export BASE_URL_9ROUTER="https://9router.example.com"
-# export NINEROUTER_API_KEY="sk-..."
+# export NINE_ROUTER_BASE_URL="https://9router.example.com"
+# export NINE_ROUTER_API_KEY="sk-..."
+# export NINE_ROUTER_MODEL="combo-cheap"
+# export NINE_ROUTER_ENABLE_REASONING=false
 
 # --- Google AI Studio ---
 # export GEMINI_API_KEY="..."

@@ -3,7 +3,7 @@
 # ==============================================================================
 # Backend: 9Router (API OpenAI-compatible)
 # Helper: _ai_9router_request (em zsh_functions_ai_9router.zsh)
-# Modelo: NINEROUTER_MODEL (padrão: combo-cheap)
+# Modelo: NINE_ROUTER_MODEL (padrão: combo-cheap)
 #
 # Nenhuma chamada de rede ocorre durante startup.
 # ==============================================================================
