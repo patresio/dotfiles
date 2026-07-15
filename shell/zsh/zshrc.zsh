@@ -145,3 +145,4 @@ true
 
 # x-cmd é opcional; quando instalado, carrega seus aliases/funções.
 [[ ! -f "$HOME/.x-cmd.root/X" ]] || source "$HOME/.x-cmd.root/X"
+export PATH=$PATH:$HOME/.local/bin
