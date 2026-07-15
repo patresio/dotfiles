@@ -1,0 +1,32 @@
+# Yazi configuration
+# https://yazi-rs.github.io/docs/configuration/yazi
+
+[manager]
+show_hidden = true
+sort_by = "modified"
+sort_reverse = true
+sort_dir_first = true
+linemode = "size"
+ratio = [1, 3, 4]
+
+[preview]
+max_width = 600
+max_height = 900
+cache_dir = "~/.cache/yazi"
+
+[ opener ]
+open = [
+	{ run = 'xdg-open "$1"', orphan = true, for = "linux" },
+	{ run = 'open "$1"', orphan = true, for = "macos" },
+]
+edit = [
+	{ run = '$EDITOR "$1"', block = true },
+	{ run = 'code "$1"',   desc = "VS Code", orphan = true },
+]
+reveal = [
+	{ run = 'xdg-open "$(dirname "$1")"', desc = "Reveal", for = "linux" },
+	{ run = 'open "$(dirname "$1")"',     desc = "Reveal", for = "macos" },
+]
+extract = [
+	{ run = 'ya extract "$1"', desc = "Extract here", for = "linux" },
+]

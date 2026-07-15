@@ -336,6 +336,13 @@ declare -A COMPONENT_STEPS=(
   [herdr]="install_herdr"
   [tools]="install_extra_tools"
   [television]="install_television"
+  [yazi]="install_yazi"
+  [wiremix]="install_wiremix"
+  [lazyjournal]="install_lazyjournal"
+  [lazysql]="install_lazysql"
+  [wrkflw]="install_wrkflw"
+  [ghgrab]="install_ghgrab"
+  [clin]="install_clin"
 )
 
 # 7.1: Todos os componentes declarados têm entrada no mapa

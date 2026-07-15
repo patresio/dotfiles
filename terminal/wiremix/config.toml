@@ -1,0 +1,26 @@
+# Wiremix configuration
+# https://github.com/tsowell/wiremix
+
+# Target frames per second (0 = unlimited)
+fps = 60
+
+# Audio peak meters: off, mono, auto
+peaks = "auto"
+
+# Maximum volume percent
+max_volume_percent = 100
+
+# Initial tab: playback, recording, output, input, configuration
+tab = "playback"
+
+# Tabs to display and their order
+tabs = ["playback", "recording", "output", "input", "configuration"]
+
+# Mouse support
+mouse = true
+
+# Theme
+theme = "default"
+
+# Character set
+char_set = "default"

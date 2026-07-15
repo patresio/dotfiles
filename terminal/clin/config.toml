@@ -1,0 +1,13 @@
+# Clin configuration
+# https://github.com/reekta92/clin-rs
+
+# Custom vault storage path (default: ~/.local/share/clin)
+# storage = "~/.local/share/clin"
+
+# Default theme (options: TokyoNight, CatppuccinMocha, OneDark, Gruvbox, Dracula, Nord, RosePine, Everforest, Kanagawa, Solarized)
+theme = "TokyoNight"
+
+# Editor settings
+[editor]
+line_numbers = true
+mouse = true

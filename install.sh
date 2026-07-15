@@ -631,6 +631,137 @@ install_television() {
   fi
 }
 
+install_yazi() {
+  if command -v yazi >/dev/null 2>&1; then
+    log_success "OK: yazi já instalado ($(yazi --version 2>/dev/null || true))"
+    return
+  fi
+
+  install_pkg yazi 2>/dev/null || true
+  command -v yazi >/dev/null 2>&1 && return
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando yazi via cargo..."
+    run_cmd "cargo install yazi-fm --locked" || log_warn "Falha ao instalar yazi via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install yazi-fm --locked"
+  fi
+}
+
+install_wiremix() {
+  if command -v wiremix >/dev/null 2>&1; then
+    log_success "OK: wiremix já instalado ($(wiremix --version 2>/dev/null || true))"
+    return
+  fi
+
+  install_pkg wiremix 2>/dev/null || true
+  command -v wiremix >/dev/null 2>&1 && return
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando wiremix via cargo..."
+    run_cmd "cargo install wiremix --locked" || log_warn "Falha ao instalar wiremix via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install wiremix --locked"
+  fi
+}
+
+install_lazyjournal() {
+  if command -v lazyjournal >/dev/null 2>&1; then
+    log_success "OK: lazyjournal já instalado ($(lazyjournal --version 2>/dev/null || true))"
+    return
+  fi
+
+  log_info "Instalando lazyjournal via GitHub release..."
+  local arch
+  arch=$(uname -m)
+  local os
+  os=$(uname -s | tr '[:upper:]' '[:lower:]')
+
+  case "$arch" in
+    x86_64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) log_warn "Arquitetura não suportada: $arch"; return ;;
+  esac
+
+  case "$os" in
+    linux) os="linux" ;;
+    darwin) os="darwin" ;;
+    *) log_warn "SO não suportado: $os"; return ;;
+  esac
+
+  local version
+  version=$(curl -s https://api.github.com/repos/Lifailon/lazyjournal/releases/latest | grep -o '"tag_name": "[^"]*"' | cut -d'"' -f4)
+  if [[ -z "$version" ]]; then
+    log_warn "Não foi possível obter versão do lazyjournal."
+    return
+  fi
+
+  local url="https://github.com/Lifailon/lazyjournal/releases/download/${version}/lazyjournal-${os}-${arch}.tar.gz"
+  run_cmd "curl -fsSL '$url' | tar xz -C /tmp && mv /tmp/lazyjournal '$HOME_DIR/.local/bin/'" || log_warn "Falha ao instalar lazyjournal."
+  rm -f /tmp/lazyjournal
+}
+
+install_lazysql() {
+  if command -v lazysql >/dev/null 2>&1; then
+    log_success "OK: lazysql já instalado ($(lazysql --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v go >/dev/null 2>&1; then
+    log_info "Instalando lazysql via go install..."
+    run_cmd "go install github.com/jorgerojas26/lazysql@latest" || log_warn "Falha ao instalar lazysql via go."
+  else
+    log_warn "Go não disponível; instale manualmente: go install github.com/jorgerojas26/lazysql@latest"
+  fi
+}
+
+install_wrkflw() {
+  if command -v wrkflw >/dev/null 2>&1; then
+    log_success "OK: wrkflw já instalado ($(wrkflw --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando wrkflw via cargo..."
+    run_cmd "cargo install wrkflw --locked" || log_warn "Falha ao instalar wrkflw via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install wrkflw --locked"
+  fi
+}
+
+install_ghgrab() {
+  if command -v ghgrab >/dev/null 2>&1; then
+    log_success "OK: ghgrab já instalado ($(ghgrab --version 2>/dev/null || true))"
+    return
+  fi
+
+  ensure_npm
+
+  if command -v npm >/dev/null 2>&1; then
+    log_info "Instalando ghgrab via npm..."
+    run_cmd "npm install -g @ghgrab/ghgrab" || log_warn "Falha ao instalar ghgrab via npm."
+  elif command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando ghgrab via cargo..."
+    run_cmd "cargo install ghgrab --locked" || log_warn "Falha ao instalar ghgrab via cargo."
+  else
+    log_warn "npm/cargo indisponível; instale manualmente: npm install -g @ghgrab/ghgrab"
+  fi
+}
+
+install_clin() {
+  if command -v clin >/dev/null 2>&1; then
+    log_success "OK: clin já instalado ($(clin --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando clin via cargo..."
+    run_cmd "cargo install clin-rs --locked" || log_warn "Falha ao instalar clin via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install clin-rs --locked"
+  fi
+}
+
 install_uv() {
   if command -v uv >/dev/null 2>&1; then
     log_success "OK: uv já instalado ($(uv --version 2>/dev/null || true))"
@@ -693,16 +824,6 @@ install_extra_tools() {
   if ! command -v fastfetch >/dev/null 2>&1; then
     install_pkg fastfetch 2>/dev/null || true
     command -v fastfetch >/dev/null 2>&1 || log_warn "fastfetch não disponível nativamente nesta distro (sem cargo fallback)."
-  fi
-
-  # File manager (native, cargo, ou binary download)
-  if ! command -v yazi >/dev/null 2>&1; then
-    install_pkg yazi 2>/dev/null || true
-    if ! command -v yazi >/dev/null 2>&1; then
-      if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
-        run_cmd "cargo install yazi-fm" || log_warn "Falha ao instalar yazi via cargo."
-      fi
-    fi
   fi
 
   # Python package manager (uv)
@@ -835,6 +956,18 @@ should_link_source() {
       ;;
     terminal/television/*)
       component_is_active television
+      return $?
+      ;;
+    terminal/yazi/*)
+      component_is_active yazi
+      return $?
+      ;;
+    terminal/wiremix/*)
+      component_is_active wiremix
+      return $?
+      ;;
+    terminal/clin/*)
+      component_is_active clin
       return $?
       ;;
     terminal/starship/*)
@@ -1092,6 +1225,13 @@ verify_bootstrap() {
   component_is_active gh && verify_command_group "GitHub CLI" gh
   component_is_active lazygit && verify_command_group "lazygit" lazygit
   component_is_active herdr && verify_command_group "herdr" herdr
+  component_is_active yazi && verify_command_group "yazi" yazi
+  component_is_active wiremix && verify_command_group "wiremix" wiremix
+  component_is_active lazyjournal && verify_command_group "lazyjournal" lazyjournal
+  component_is_active lazysql && verify_command_group "lazysql" lazysql
+  component_is_active wrkflw && verify_command_group "wrkflw" wrkflw
+  component_is_active ghgrab && verify_command_group "ghgrab" ghgrab
+  component_is_active clin && verify_command_group "clin" clin
 
   if component_is_active mise; then
     if command -v mise >/dev/null 2>&1; then
@@ -1132,7 +1272,6 @@ verify_bootstrap() {
     verify_command_group "hexyl" hexyl
     verify_command_group "grex" grex
     verify_command_group "fastfetch" fastfetch
-    verify_command_group "yazi" yazi
   fi
   if component_is_active ai; then
     log_info "Verificando CLIs de IA..."
