@@ -4909,6 +4909,75 @@
     "subcategory": "Navegação shell"
   },
   {
+    "id": "fzf-ctrl-r",
+    "name": "Ctrl+R",
+    "command": "Ctrl+R",
+    "description": "Search shell history with fzf",
+    "details": "Search and recall shell command history using fzf interactive picker.\n\nRebound after tv init zsh — fzf wins over television.\n\nType partial command then Ctrl+R to search filtered history.",
+    "category": "Navigation",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "fzf"
+    ],
+    "details_pt": "Buscar histórico de comandos com fzf. Rebindeado após tv init zsh para fzf ganhar do television. Digite parte do comando e Ctrl+R para buscar.",
+    "subcategory": "Navegação shell"
+  },
+  {
+    "id": "fzf-ctrl-t",
+    "name": "Ctrl+T",
+    "command": "Ctrl+T",
+    "description": "Search files with fzf",
+    "details": "Search and select files using fzf interactive picker.\n\nRebound after tv init zsh — fzf wins over television.\n\nInserts selected file path at cursor.",
+    "category": "Navigation",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "fzf"
+    ],
+    "details_pt": "Buscar arquivos com fzf. Rebindeado após tv init zsh para fzf ganhar do television. Insere o caminho do arquivo no cursor.",
+    "subcategory": "Navegação shell"
+  },
+  {
+    "id": "fzf-alt-c",
+    "name": "Alt+C",
+    "command": "Alt+C",
+    "description": "Navigate directories with fzf",
+    "details": "Search and cd into directories using fzf interactive picker.\n\nFalls back to find if fd/fdfind is not available.",
+    "category": "Navigation",
+    "profiles": [
+      "desktop",
+      "server",
+      "wsl",
+      "minimal"
+    ],
+    "platforms": [
+      "all"
+    ],
+    "risk": "safe",
+    "requires": [
+      "fzf"
+    ],
+    "details_pt": "Navegar diretórios com fzf. Busca diretórios com fd/fdfind, com fallback para find. Insere cd no diretório selecionado.",
+    "subcategory": "Navegação shell"
+  },
+  {
     "id": "nv-leader-ua",
     "name": "Leader + ua",
     "command": "<leader>ua",
