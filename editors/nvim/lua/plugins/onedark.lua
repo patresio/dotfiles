@@ -17,5 +17,8 @@ return {
     vim.api.nvim_set_hl(0, "SignColumn", { bg = "none" })
     vim.api.nvim_set_hl(0, "LineNr", { bg = "none" })
     vim.api.nvim_set_hl(0, "FoldColumn", { bg = "none" })
+    -- Popups de completação: onedark.nvim mantém o bg padrão (só Normal/NormalFloat
+    -- ficam transparentes com transparent=true). Não precisa override.
+    -- Ajustar aqui se popups ficarem ilegíveis no futuro.
   end,
 }
