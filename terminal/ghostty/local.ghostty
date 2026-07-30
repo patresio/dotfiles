@@ -33,6 +33,10 @@ copy-on-select = false
 right-click-action = copy-or-paste
 mouse-hide-while-typing = true
 
+# OSC 52 clipboard — necessário para yank do nvim via SSH/tmux/herdr
+clipboard-read = allow
+clipboard-write = allow
+
 # Histórico: 64 MiB por terminal
 scrollback-limit = 67108864
 
