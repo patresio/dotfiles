@@ -214,11 +214,10 @@ Mesmo layout do local, mas com `Ctrl+\` como prefix para evitar conflito com ses
 
 | Keybind (shell) | Ação |
 |-----------------|------|
-| `Ctrl+T` | Buscar arquivos |
-| `Ctrl+R` | Buscar histórico |
+| `Ctrl+T` | Buscar arquivos (fzf — ganha sobre television) |
+| `Ctrl+R` | Buscar histórico (fzf — ganha sobre television) |
 | `Alt+C` | Navegar diretórios |
-| `Ctrl+T` (television) | Smart autocomplete (se TV ativo) |
-| `Ctrl+R` (television) | Command history (se TV ativo) |
+| | Television usa `tv` comando direto; `^R`/`^T` no shell são do fzf |
 
 | Keybind (popup FZF) | Ação |
 |----------------------|------|
