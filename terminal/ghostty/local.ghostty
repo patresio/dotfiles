@@ -48,6 +48,7 @@ notify-on-command-finish-after = 10s
 # Splits
 keybind = ctrl+shift+enter=new_split:auto
 keybind = ctrl+enter=text:\r
+keybind = shift+enter=text:\n
 keybind = ctrl+shift+h=goto_split:left
 keybind = ctrl+shift+j=goto_split:down
 keybind = ctrl+shift+k=goto_split:up
