@@ -12,7 +12,7 @@ window-padding-y = 8
 window-padding-balance = true
 
 # Aparência
-background-opacity = 0.85
+background-opacity = 0.75
 background-blur = true
 background-blur-radius = 20
 unfocused-split-opacity = 0.88
@@ -44,6 +44,10 @@ scrollback-limit = 67108864
 notify-on-command-finish = unfocused
 notify-on-command-finish-action = no-bell,notify
 notify-on-command-finish-after = 10s
+
+# NOTA: background-blur no KDE Plasma requer o plugin Blur ativado:
+#   System Settings → Desktop Effects → Blur (checkbox + configure)
+# No GNOME, requer a extensão Blur My Shell (instalada via gnome-blur component)
 
 # Splits
 keybind = ctrl+shift+enter=new_split:auto
@@ -89,11 +93,9 @@ keybind = ctrl+g>e=equalize_splits
 keybind = ctrl+g>r=reload_config
 
 
-# Shader de fundo: espaço em velocidade warp
-custom-shader = "$HOME/dotfiles/terminal/ghostty/shaders/space.glsl"
-
-# Optional: Controls when the shader animates (choices: "always", "unfocused", "never")
-custom-shader-animation = "always"
+# Shader de fundo (desativado temporariamente p/ testar efeito fosco)
+# custom-shader = "$HOME/dotfiles/terminal/ghostty/shaders/space.glsl"
+# custom-shader-animation = "always"
 
 # Tema e fonte
 font-family = JetBrainsMono Nerd Font
