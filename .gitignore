@@ -29,3 +29,9 @@ omerxx-dotfiles/
 
 # OpenCode task plans (local, not versioned)
 .opencode/task-plans/
+
+# OpenCode/Claude runtime state
+.claude/
+.opencode/changes/
+.opencode/goals/
+tui.json
