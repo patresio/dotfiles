@@ -20,3 +20,11 @@ vim.g.clipboard = {
 
 -- CursorHold: resposta mais rápida (diagnóstico line-level, aerial highlight)
 vim.opt.updatetime = 200
+
+-- Frosted glass: blending suave em janelas flutuantes (Telescope, LSP
+-- hover, popups) contra o fundo transparente/blurado do terminal.
+-- Valores 10-25 dão efeito "acrílico"; 0 = bordas duras.
+vim.o.winblend = 15
+-- Pmenu (completion menu) mantém bg opaco por padrão do colorscheme
+-- para legibilidade; pumblend adiciona blending leve sem destruir contraste
+vim.o.pumblend = 10
