@@ -1,6 +1,15 @@
-# --- Informações Pessoais ---
-git config --global user.name "Ricardo Luis Barbosa Pereira"
-git config --global user.email "patresio@gmail.com"
+# ==============================================================================
+# gitconfig.base — Configuração Git genérica e reutilizável
+# ==============================================================================
+# Esta configuração é aplicada pelo bootstrap sempre.
+# NÃO contém identidade pessoal (user.name/user.email) — esses valores
+# devem estar no ~/.gitconfig local ou via gitconfig.local.
+#
+# Para configurar sua identidade:
+#   git config --global user.name "Seu Nome"
+#   git config --global user.email "seu@email.com"
+# Ou copie git/gitconfig.local.example → git/gitconfig.local e edite.
+# ==============================================================================
 
 # --- Editor e Usabilidade ---
 git config --global core.editor "code --wait"
@@ -22,14 +31,11 @@ git config --global mergetool.vscode.cmd "code --wait \$MERGED"
 git config --global fetch.prune true
 
 # --- Configuração do Delta (requer instalação prévia) ---
-# Instalar git-delta 
-# sudo pacman -S git-delta
+# Instalar git-delta:
+#   Fedora: sudo dnf install git-delta
+#   Arch:   sudo pacman -S git-delta
+#   macOS:  brew install git-delta
 git config --global core.pager "delta"
 git config --global interactive.diffFilter "delta --color-only"
 git config --global delta.features "side-by-side line-numbers decorations"
 git config --global delta.syntax-theme "gruvbox"
-git config --global delta.plus-style "syntax #01A700"
-git config --global delta.minus-style "syntax #F83333"
-git config --global alias.lg "log --graph --oneline --decorate --all"
-
-echo "✅ Configurações avançadas do Git aplicadas!"

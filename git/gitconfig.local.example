@@ -1,0 +1,22 @@
+# ==============================================================================
+# gitconfig.local.example — Template para identidade pessoal Git
+# ==============================================================================
+# Copie este arquivo para git/gitconfig.local (não versionado) e edite:
+#   cp git/gitconfig.local.example git/gitconfig.local
+#   # edit git/gitconfig.local
+#
+# O bootstrap aplicará gitconfig.local SOMENTE se:
+#   - arquivo existe
+#   - user.name e user.email ainda não configurados
+# Isso preserva sua identidade existente e evita sobreposição.
+# ==============================================================================
+
+# --- Identidade Pessoal (EDITE ESTES VALORES) ---
+git config --global user.name "Seu Nome"
+git config --global user.email "seu@email.com"
+
+# --- GPG/SSH Signing (opcional) ---
+# git config --global user.signingkey <seu-key-id>
+# git config --global commit.gpgsign true
+# git config --global gpg.format ssh
+# git config --global gpg.ssh.allowedSigners "seu@email.com <SSH_KEY> ..."
