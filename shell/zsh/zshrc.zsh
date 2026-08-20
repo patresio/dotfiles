@@ -97,6 +97,14 @@ if command -v tv >/dev/null 2>&1; then
   eval "$(tv init zsh)"
 fi
 
+# Fzf retoma bindings do Ctrl+R e Ctrl+T (television bind sobre ^R e ^T)
+# ---------------------------------------------------------------------------
+# O television init sobrescreve ^R (tv-shell-history) e ^T (tv-smart-autocomplete).
+# Queremos fzf-history-widget e fzf-file-widget como padrão.
+# Television continua acessível via comando `tv` direto ou bind custom.
+bindkey '^R' fzf-history-widget
+bindkey '^T' fzf-file-widget
+
 # ------------------------------------------------------------------------------
 # 7) Configurações personalizadas (mantidas na pasta de dotfiles)
 # ------------------------------------------------------------------------------

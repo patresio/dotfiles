@@ -6,8 +6,8 @@
 | **Tmux** | **35+ binds** com prefix `Ctrl+A` (local) ou `Ctrl+\` (server): splits, navegação `hjkl`, resize `HJKL`, FZF pickers, lazygit popup, tmux-sessionx/floax, dev layout, sync-panes |
 | **Ghostty** | **17 keybinds**: `Ctrl+Shift+Enter` (split), `Ctrl+Shift+H/J/K/L` (navegação), `` Ctrl+\` `` (quake terminal), `Ctrl+G >` (sequence commands) |
 | **Neovim** | **~80 keymaps** em 14 plugins: OpenCode (9 binds leader+o), Snacks (12 binds), Trouble/diagnostics (10 binds), smart-splits (12 binds), supermaven (3 binds), Diffview (3 binds), visual-multi (3 binds), mini-align (2 binds), aerial (20+ binds no buffer aerial) |
-| **FZF** | 8 custom binds: `Ctrl+Space` (preview), `Ctrl+U/D` (scroll), `Alt+S/E` (VS Code/editor), `Ctrl+Y` (clipboard) |
-| **Television** | **25+ binds** no config.toml: navegação `Ctrl+N/P/J/K`, `Tab` seleção, `Ctrl+F/S/R/X/O` ações, canais cable com `Ctrl+D/M/R` (git-branch) |
+| **FZF** | 11 custom binds: `Ctrl+R` (history), `Ctrl+T` (files), `Alt+C` (dirs), `Ctrl+Space` (preview), `Ctrl+U/D` (scroll), `Alt+S/E` (VS Code/editor), `Ctrl+Y` (clipboard). **Obs:** fzf ganha `^R`/`^T` sobre television via rebind pós-init no zshrc |
+| **Television** | **25+ binds** no config.toml: navegação `Ctrl+N/P/J/K`, `Tab` seleção, `Ctrl+F/S/R/X/O` ações, canais cable com `Ctrl+D/M/R` (git-branch). **Obs:** bindings `^R`/`^T` de shell são do fzf (não TV) — ver keybinding-decisions.md |
 | **Alacritty** | 7 keybinds padrão: `Ctrl+Shift+N/C/V`, `Ctrl++/-/0`, `Ctrl+Shift+F/K` |
 
 ## Apps com KEYBINDS OFICIAIS (não definimos aqui)

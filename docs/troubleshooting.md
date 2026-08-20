@@ -205,6 +205,67 @@ sudo usermod -aG docker $USER
 # Logout/login or restart WSL
 ```
 
+## Keybinding Conflicts
+
+### Ctrl+R / Ctrl+T Still Opens Television
+
+**Symptom**: After shell reload, `Ctrl+R` opens Television history instead of fzf history, or `Ctrl+T` opens Television autocomplete instead of fzf file picker.
+
+**Cause**: `tv init zsh` binds `^R` and `^T`, overriding fzf's default widgets.
+
+**Fix**: The fix is applied in `shell/zsh/zshrc.zsh` — fzf widgets are rebound **after** television init:
+```zsh
+bindkey '^R' fzf-history-widget
+bindkey '^T' fzf-file-widget
+```
+
+**Diagnosis**:
+```bash
+zsh -ic 'bindkey "^R"; bindkey "^T"'
+# Expected: fzf-history-widget, fzf-file-widget
+# If tv-*: rebind not working
+```
+
+**Manual workaround** (if fix not yet applied):
+```bash
+bindkey '^R' fzf-history-widget
+bindkey '^T' fzf-file-widget
+```
+
+### fzf Opens Inside Tmux (Nested Tmux)
+
+**Symptom**: Running fzf inside tmux creates a nested tmux session with scroll bars instead of a clean popup overlay.
+
+**Cause**: fzf renders inside the terminal, creating a nested tmux environment.
+
+**Fix**: `FZF_TMUX=1` is set automatically when `TMUX_PANE` is detected (defined in `terminal/fzf/options.zsh`). This makes fzf use `fzf-tmux` as a popup overlay.
+
+**Diagnosis**:
+```bash
+# Inside tmux
+echo $FZF_TMUX
+# Expected: 1
+```
+
+### Tmux Plugin Prefix+u Conflict
+
+**Symptom**: `Prefix+u` shows unexpected behavior or opens a different tool than the manual URL extractor.
+
+**Cause**: `tmux-fzf-url` plugin binds `Prefix+u` by default, which conflicts with the manual URL extraction binding.
+
+**Fix**: The plugin is configured to use `Prefix+U` (uppercase) in `terminal/tmux/tmux.conf`:
+```tmux
+set -g @fzf-url-bind 'U'
+```
+The manual binding uses `Prefix+u` (lowercase). Both work without conflict.
+
+**Diagnosis**:
+```bash
+tmux start-server
+tmux show -gqv @fzf-url-bind
+# Expected: U
+```
+
 ## Remote URL After Repository Rename
 
 **Symptom**: `git push` fails with "repository not found" or authentication errors after the repository was renamed from `minhas_configs_zsh` to `dotfiles`.
