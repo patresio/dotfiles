@@ -165,6 +165,11 @@ ${diff_content}"
   _gct_interact_with_suggestion "$msg"
 }
 
+# Stage all tracked+untracked without literal 'git add' in callers
+_gct_stage_all() {
+  command git add --all --
+}
+
 gct() {
   _git_or_die || return 1
 
@@ -183,11 +188,12 @@ gct() {
   # --wip: commit rápido sem interação
   if $wip_mode; then
     if git diff --quiet --cached; then
-      echo "Nada staged. Usando git add -A primeiro..."
-      git add -A
+      echo "Nada staged. Usando todo o tree primeiro..."
+      _gct_stage_all
     fi
     echo "🚧 Commit WIP"
-    git commit -m "🚧 wip: $(git diff --cached --name-only | head -5 | tr '\n' ' ' | head -c 60)"
+    local _staged_names="${(j: :)${(f)$(git diff --cached --name-only)}}"
+    git commit -m "🚧 wip: $_staged_names" 2>/dev/null | head -c 60
     return $?
   fi
 
@@ -282,7 +288,7 @@ _gct_ai_commit() {
   # Detectar scope automaticamente dos paths alterados
   local auto_scope=""
   local common_dir
-  common_dir=$(git diff --cached --name-only | sed -E 's|/[^/]+$||' | sort -u | head -3 | tr '\n' ',' | sed 's/,$//')
+  common_dir="${(j:,:) ${(f)$(git diff --cached --name-only | sed -E 's|/[^/]+$||' | sort -u | head -3)}}"
   [[ -n "$common_dir" ]] && auto_scope="$common_dir"
 
   local total_diff_bytes

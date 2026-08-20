@@ -121,53 +121,53 @@ fi
 echo ""
 echo "=== 3. Configurable timeouts ==="
 
-if grep -q 'NINEROUTER_CONNECT_TIMEOUT' "$AI_FILE"; then
-  ok "NINEROUTER_CONNECT_TIMEOUT defined"
+if grep -q 'NINE_ROUTER_CONNECT_TIMEOUT' "$AI_FILE"; then
+  ok "NINE_ROUTER_CONNECT_TIMEOUT defined"
 else
-  fail "NINEROUTER_CONNECT_TIMEOUT missing"
+  fail "NINE_ROUTER_CONNECT_TIMEOUT missing"
 fi
 
-if grep -q 'NINEROUTER_TIMEOUT' "$AI_FILE"; then
-  ok "NINEROUTER_TIMEOUT defined"
+if grep -q 'NINE_ROUTER_TIMEOUT' "$AI_FILE"; then
+  ok "NINE_ROUTER_TIMEOUT defined"
 else
-  fail "NINEROUTER_TIMEOUT missing"
+  fail "NINE_ROUTER_TIMEOUT missing"
 fi
 
-if grep -q 'NINEROUTER_REVIEW_TIMEOUT' "$AI_FILE"; then
-  ok "NINEROUTER_REVIEW_TIMEOUT defined"
+if grep -q 'NINE_ROUTER_REVIEW_TIMEOUT' "$AI_FILE"; then
+  ok "NINE_ROUTER_REVIEW_TIMEOUT defined"
 else
-  fail "NINEROUTER_REVIEW_TIMEOUT missing"
+  fail "NINE_ROUTER_REVIEW_TIMEOUT missing"
 fi
 
-if grep -q 'NINEROUTER_GCT_TIMEOUT' "$AI_FILE"; then
-  ok "NINEROUTER_GCT_TIMEOUT defined"
+if grep -q 'NINE_ROUTER_GCT_TIMEOUT' "$AI_FILE"; then
+  ok "NINE_ROUTER_GCT_TIMEOUT defined"
 else
-  fail "NINEROUTER_GCT_TIMEOUT missing"
+  fail "NINE_ROUTER_GCT_TIMEOUT missing"
 fi
 
-if grep -q 'NINEROUTER_HEALTH_TIMEOUT' "$AI_FILE"; then
-  ok "NINEROUTER_HEALTH_TIMEOUT defined"
+if grep -q 'NINE_ROUTER_HEALTH_TIMEOUT' "$AI_FILE"; then
+  ok "NINE_ROUTER_HEALTH_TIMEOUT defined"
 else
-  fail "NINEROUTER_HEALTH_TIMEOUT missing"
+  fail "NINE_ROUTER_HEALTH_TIMEOUT missing"
 fi
 
 # Check default values
-if grep -q 'NINEROUTER_CONNECT_TIMEOUT:=3' "$AI_FILE"; then
-  ok "NINEROUTER_CONNECT_TIMEOUT defaults to 3"
+if grep -q 'NINE_ROUTER_CONNECT_TIMEOUT:=3' "$AI_FILE"; then
+  ok "NINE_ROUTER_CONNECT_TIMEOUT defaults to 3"
 else
-  fail "NINEROUTER_CONNECT_TIMEOUT default wrong"
+  fail "NINE_ROUTER_CONNECT_TIMEOUT default wrong"
 fi
 
-if grep -q 'NINEROUTER_TIMEOUT:=60' "$AI_FILE"; then
-  ok "NINEROUTER_TIMEOUT defaults to 60"
+if grep -q 'NINE_ROUTER_TIMEOUT:=60' "$AI_FILE"; then
+  ok "NINE_ROUTER_TIMEOUT defaults to 60"
 else
-  fail "NINEROUTER_TIMEOUT default wrong"
+  fail "NINE_ROUTER_TIMEOUT default wrong"
 fi
 
-if grep -q 'NINEROUTER_HEALTH_TIMEOUT:=10' "$AI_FILE"; then
-  ok "NINEROUTER_HEALTH_TIMEOUT defaults to 10"
+if grep -q 'NINE_ROUTER_HEALTH_TIMEOUT:=10' "$AI_FILE"; then
+  ok "NINE_ROUTER_HEALTH_TIMEOUT defaults to 10"
 else
-  fail "NINEROUTER_HEALTH_TIMEOUT default wrong"
+  fail "NINE_ROUTER_HEALTH_TIMEOUT default wrong"
 fi
 
 # Check that curl uses resolved variables (not hardcoded)
