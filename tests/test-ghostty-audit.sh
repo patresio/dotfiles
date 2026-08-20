@@ -107,6 +107,24 @@ echo ""
 echo "=============================="
 TOTAL=$((PASS + FAIL + WARN))
 echo "Total: $TOTAL | Passou: $PASS | Falhou: $FAIL | Avisos: $WARN"
+
+echo ""
+echo "=== 4. Detecção de configuração Ghostty legada (obsoleta) ==="
+# Quando a arquitetura ativa usa config.ghostty → local.ghostty,
+# um arquivo solto ~/.config/ghostty/config conflita e pode confundir
+# auditorias futuras (já aconteceu — valores diverge: theme=catppuccin,
+# opacity=0.85 vs local.ghostty theme=ayu, opacity=0.95)
+LEGACY_CONFIG="$HOME/.config/ghostty/config"
+if [[ -f "$LEGACY_CONFIG" ]]; then
+  fail "Arquivo legado ~/.config/ghostty/config existe — conflito potencial"
+else
+  ok "Nenhum arquivo ~/.config/ghostty/config legado (cadeia ativa única)"
+fi
+
+echo ""
+echo "=============================="
+TOTAL=$((PASS + FAIL + WARN))
+echo "Total: $TOTAL | Passou: $PASS | Falhou: $FAIL | Avisos: $WARN"
 if [[ $FAIL -eq 0 ]]; then
   echo "RESULTADO: SUCESSO"
 else
