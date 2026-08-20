@@ -45,10 +45,16 @@ else
   fail "theme não configurado corretamente"
 fi
 
-if grep -q "^background-opacity = 0.75" "$LOCAL_FILE"; then
-  ok "background-opacity = 0.75"
+if grep -q "^background-opacity = 0.95" "$LOCAL_FILE"; then
+  ok "background-opacity = 0.95"
 else
-  fail "background-opacity não é 0.75"
+  fail "background-opacity não é 0.95"
+fi
+
+if grep -q "^unfocused-split-opacity = 0.98" "$LOCAL_FILE"; then
+  ok "unfocused-split-opacity = 0.98"
+else
+  fail "unfocused-split-opacity não é 0.98"
 fi
 
 if grep -q "^font-family = JetBrainsMono Nerd Font" "$LOCAL_FILE"; then
