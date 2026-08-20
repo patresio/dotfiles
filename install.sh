@@ -900,10 +900,23 @@ install_ai_clis() {
 
   ensure_npm
 
+  # 1. Install OpenCode CLI
   if command -v npm >/dev/null 2>&1; then
     if ! command -v opencode >/dev/null 2>&1; then
       run_cmd "npm install -g opencode-ai" || log_warn "Não foi possível instalar opencode CLI automaticamente."
     fi
+  fi
+
+  # 2. Install OpenStrut (configures OpenCode/OpenTrust)
+  #    Idempotent: --force overwrites existing config safely.
+  #    Source: github:patresio/openstrut (user-defined).
+  #    Responsibility ends here — dotfiles do not manage
+  #    ~/.config/opencode after this point.
+  if command -v npx >/dev/null 2>&1; then
+    log_info "Instalando OpenStrut via npx..."
+    run_cmd "npx github:patresio/openstrut install --force" || log_warn "Não foi possível instalar OpenStrut automaticamente."
+  else
+    log_warn "npx não encontrado — OpenStrut não instalado."
   fi
 }
 
