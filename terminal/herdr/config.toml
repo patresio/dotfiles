@@ -33,10 +33,10 @@ pane_gaps = true
 show_agent_labels_on_pane_borders = true
 hide_tab_bar_when_single_tab = true
 agent_panel_sort = "priority"
-accent = "cyan"
+accent = "magenta"
 
 [ui.toast]
-delivery = "off"
+delivery = "herdr"
 delay_seconds = 1
 
 [ui.toast.clipboard]
@@ -44,7 +44,7 @@ enabled = true
 position = "bottom-center"
 
 [ui.sound]
-enabled = false
+enabled = true
 
 [advanced]
 scrollback_limit_bytes = 10000000
