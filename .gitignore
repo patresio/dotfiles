@@ -26,3 +26,6 @@ opencode.json
 # Reference sources (not part of installation)
 omerxx-dotfiles/
 
+
+# OpenCode task plans (local, not versioned)
+.opencode/task-plans/
