@@ -22,30 +22,36 @@ fail() { echo "  FALHA: $1"; FAIL=$((FAIL + 1)); }
 # ==============================================================================
 echo "=== 1. Variáveis canônicas ==="
 
-grep -q 'NINEROUTER_API_KEY' "$AI_FILE" && ok "NINEROUTER_API_KEY presente" || fail "NINEROUTER_API_KEY ausente"
-grep -q 'NINEROUTER_KEY' "$AI_FILE" && ok "NINEROUTER_KEY (fallback) presente" || fail "NINEROUTER_KEY ausente"
-grep -q 'NINEROUTER_MODEL:-combo-cheap' "$AI_FILE" && ok "Modelo padrão combo-cheap" || fail "Modelo padrão não encontrado"
+grep -q 'NINE_ROUTER_API_KEY' "$AI_FILE" && ok "NINE_ROUTER_API_KEY presente" || fail "NINE_ROUTER_API_KEY ausente"
+grep -q 'NINE_ROUTER_API_KEY' "$AI_FILE" && ok "NINE_ROUTER_API_KEY presente (único)" || fail "NINE_ROUTER_API_KEY ausente"
+grep -q 'NINE_ROUTER_MODEL:-combo-cheap' "$AI_FILE" && ok "Modelo padrão combo-cheap" || fail "Modelo padrão não encontrado"
 grep -q 'GCT_AI_ENABLED:=true' "$GIT_FILE" && ok "GCT_AI_ENABLED padrão true" || fail "GCT_AI_ENABLED não é true"
-grep -q 'NINEROUTER_MODEL' "$EXAMPLE" && ok "NINEROUTER_MODEL no example" || fail "NINEROUTER_MODEL ausente no example"
-grep -q 'NINEROUTER_KEY' "$EXAMPLE" && ok "NINEROUTER_KEY (legado) no example" || fail "NINEROUTER_KEY ausente no example"
+grep -q 'NINE_ROUTER_MODEL' "$EXAMPLE" && ok "NINE_ROUTER_MODEL no example" || fail "NINE_ROUTER_MODEL ausente no example"
+grep -q 'NINE_ROUTER_API_KEY' "$EXAMPLE" && ok "NINE_ROUTER_API_KEY no example" || fail "NINE_ROUTER_API_KEY ausente no example"
 
 # ==============================================================================
 # 2. Prioridade de chave
 # ==============================================================================
 echo ""
-echo "=== 2. Prioridade de chave ==="
+echo "=== 2. Resolução de chave (única) ==="
 
 resolve_body=$(awk '/^_ai_9router_resolve_key\(\)/,/^}/' "$AI_FILE")
-if echo "$resolve_body" | grep -q 'NINEROUTER_API_KEY:-.*NINEROUTER_KEY'; then
-  ok "NINEROUTER_API_KEY tem prioridade sobre NINEROUTER_KEY"
+if echo "$resolve_body" | grep -q 'NINE_ROUTER_API_KEY'; then
+  ok "NINE_ROUTER_API_KEY é a única chave resolvida"
 else
-  fail "Prioridade de chave não configurada corretamente"
+  fail "NINE_ROUTER_API_KEY não é a chave resolvida"
+fi
+
+if echo "$resolve_body" | grep -q 'logerr'; then
+  ok "Emite logerr quando chave ausente"
+else
+  fail "Sem logerr para chave ausente"
 fi
 
 if echo "$resolve_body" | grep -q 'return 1'; then
-  ok "Retorna erro quando ambas as chaves ausentes"
+  ok "Retorna erro quando chave ausente"
 else
-  fail "Não retorna erro sem chaves"
+  fail "Não retorna erro sem chave"
 fi
 
 # ==============================================================================
@@ -54,13 +60,13 @@ fi
 echo ""
 echo "=== 3. API key nunca em stdout/stderr ==="
 
-if grep -n 'echo.*\$NINEROUTER_API_KEY\|print.*\$NINEROUTER_API_KEY\|printf.*\$NINEROUTER_API_KEY' "$AI_FILE" >/dev/null 2>&1; then
+if grep -n 'echo.*\$NINE_ROUTER_API_KEY\|print.*\$NINE_ROUTER_API_KEY\|printf.*\$NINE_ROUTER_API_KEY' "$AI_FILE" >/dev/null 2>&1; then
   fail "Valor da API key pode ser impresso em stdout"
 else
   ok "Valor da API key não é impresso em stdout"
 fi
 
-if grep -n 'log.*\$NINEROUTER_API_KEY\|logerr.*\$NINEROUTER_API_KEY' "$AI_FILE" >/dev/null 2>&1; then
+if grep -n 'log.*\$NINE_ROUTER_API_KEY\|logerr.*\$NINE_ROUTER_API_KEY' "$AI_FILE" >/dev/null 2>&1; then
   fail "Valor da API key pode aparecer em logs"
 else
   ok "Valor da API key não aparece em logs"
@@ -148,9 +154,9 @@ echo "=== 6. curl flags ==="
 
 grep -q 'connect-timeout' "$AI_FILE" && ok "connect-timeout presente" || fail "connect-timeout ausente"
 grep -q 'max-time' "$AI_FILE" && ok "max-time presente" || fail "max-time ausente"
-grep -q 'NINEROUTER_CONNECT_TIMEOUT' "$AI_FILE" && ok "connect-timeout configurável" || fail "connect-timeout não configurável"
-grep -q 'NINEROUTER_TIMEOUT' "$AI_FILE" && ok "timeout configurável" || fail "timeout não configurável"
-grep -q 'NINEROUTER_HEALTH_TIMEOUT' "$AI_FILE" && ok "health timeout configurável" || fail "health timeout não configurável"
+grep -q 'NINE_ROUTER_CONNECT_TIMEOUT' "$AI_FILE" && ok "connect-timeout configurável" || fail "connect-timeout não configurável"
+grep -q 'NINE_ROUTER_TIMEOUT' "$AI_FILE" && ok "timeout configurável" || fail "timeout não configurável"
+grep -q 'NINE_ROUTER_HEALTH_TIMEOUT' "$AI_FILE" && ok "health timeout configurável" || fail "health timeout não configurável"
 grep -q 'silent' "$AI_FILE" && ok "silent" || fail "silent ausente"
 grep -q 'show-error' "$AI_FILE" && ok "show-error" || fail "show-error ausente"
 
