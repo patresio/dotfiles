@@ -169,7 +169,7 @@ done
 
 # Pane navigation (with prefix)
 for key in h j k l; do
-  if tmux -L "$SOCKET" list-keys -T prefix "$key" 2>/dev/null | grep -q "select-pane"; then
+  if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*${key}.*select-pane"; then
     ok "Prefix + $key → select-pane"
   else
     fail "Prefix + $key → select-pane não encontrado"
@@ -208,14 +208,14 @@ else
 fi
 
 # Reload
-if tmux -L "$SOCKET" list-keys -T prefix r 2>/dev/null | grep -q 'source-file'; then
+if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*r.*source-file"; then
   ok "Prefix + r → source-file (reload)"
 else
   fail "Prefix + r → source-file não encontrado"
 fi
 
 # Synchronize panes
-if tmux -L "$SOCKET" list-keys -T prefix a 2>/dev/null | grep -q 'synchronize-panes'; then
+if echo "$ALL_KEYS" | grep -q "bind-key.*-T prefix.*a.*synchronize-panes\|bind.*-T prefix.*a.*set.*synchronize"; then
   ok "Prefix + a → synchronize-panes"
 else
   fail "Prefix + a → synchronize-panes não encontrado"
