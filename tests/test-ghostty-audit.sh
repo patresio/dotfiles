@@ -15,34 +15,34 @@ fail() { echo "  FALHA: $1"; FAIL=$((FAIL + 1)); }
 warn() { echo "  WARN: $1"; WARN=$((WARN + 1)); }
 
 echo "=== 1. Arquivos e links ==="
-THEME_FILE="$REPO_DIR/terminal/ghostty/themes/cyberdream"
+THEME_FILE="$REPO_DIR/terminal/ghostty/themes/ayu"
 
 if [[ -f "$THEME_FILE" ]]; then
-  ok "Tema fallback cyberdream existe no repositório"
+  ok "Tema ayu existe no repositório"
 else
-  fail "Tema fallback cyberdream ausente"
+  fail "Tema ayu ausente"
 fi
 
-if grep -q "terminal/ghostty/themes/cyberdream:\$HOME/.config/ghostty/themes/cyberdream" "$REPO_DIR/manifests/links.conf"; then
-  ok "Entrada do tema fallback cyberdream no links.conf"
+if grep -q "terminal/ghostty/themes/ayu:\$HOME/.config/ghostty/themes/ayu" "$REPO_DIR/manifests/links.conf"; then
+  ok "Entrada do tema ayu no links.conf"
 else
-  fail "Entrada do tema fallback cyberdream ausente no links.conf"
+  fail "Entrada do tema ayu ausente no links.conf"
 fi
 
-if [[ -f "$THEME_FILE" ]]; then
-  ok "Tema configurado usa fallback versionado no repositório"
+if [[ -f "$REPO_DIR/terminal/ghostty/themes/cyberdream" ]]; then
+  ok "Tema fallback cyberdream também disponível no repositório"
 else
-  fail "Tema fallback versionado ausente"
+  warn "Tema fallback cyberdream ausente (opcional)"
 fi
 
 echo ""
 echo "=== 2. Configurações essenciais (local.ghostty) ==="
 LOCAL_FILE="$REPO_DIR/terminal/ghostty/local.ghostty"
 
-if grep -q "^theme = cyberdream" "$LOCAL_FILE"; then
-  ok "theme = cyberdream"
+if grep -q "^theme = ayu" "$LOCAL_FILE"; then
+  ok "theme = ayu"
 else
-  fail "theme não configurado corretamente"
+  fail "theme não configurado corretamente (esperado: ayu)"
 fi
 
 if grep -q "^background-opacity = 0.95" "$LOCAL_FILE"; then
@@ -88,7 +88,7 @@ else
 fi
 
 echo ""
-echo "=== 3. Validação da paleta do tema fallback (cyberdream) ==="
+echo "=== 3. Validação da paleta do tema ayu ==="
 if grep -q "^palette = 0=" "$THEME_FILE" && grep -q "^palette = 15=" "$THEME_FILE"; then
   ok "Paleta ANSI completa detectada"
 else
