@@ -4,6 +4,10 @@
 # padrão do fzf respeitam (FZF_DEFAULT_OPTS, FZF_DEFAULT_COMMAND, etc).
 # ---------------------------------------------------------------------------
 
+# FZF_TMUX: usar fzf-tmux dentro do tmux (popup overlay evita nested tmux)
+# ---------------------------------------------------------------------------
+[[ -n "${TMUX_PANE-}" ]] && export FZF_TMUX=1
+
 # --- Comando base de busca (fd → fdfind → find) -----------------------------
 if command -v fd >/dev/null 2>&1; then
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git --exclude node_modules --exclude target'
