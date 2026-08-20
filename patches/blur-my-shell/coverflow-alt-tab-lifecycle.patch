@@ -1,0 +1,90 @@
+--- /usr/share/gnome-shell/extensions/blur-my-shell@aunetx/components/coverflow_alt_tab.js	2026-04-08 21:00:00.000000000 -0300
++++ /home/patrese/.local/share/gnome-shell/extensions/blur-my-shell@aunetx/components/coverflow_alt_tab.js	2026-08-20 08:46:42.292013773 -0300
+@@ -16,9 +16,11 @@
+     enable() {
+         this._log("blurring coverflow alt-tab");
+ 
++        this._child_added_id = null;
++
+         this.update_backgrounds();
+ 
+-        this.connections.connect(
++        this._child_added_id = this.connections.connect(
+             Main.layoutManager.uiGroup,
+             "child-added",
+             (_, child) => this.try_blur(child)
+@@ -61,24 +63,69 @@
+                 "bms-coverflow-alt-tab-blurred-widget"
+             );
+ 
++            // create_background_with_effects() pushed the new manager as the
++            // last entry of this.background_managers
++            const background_manager =
++                this.background_managers[this.background_managers.length - 1];
++
++            // the background_actor is inserted as a CHILD of the coverflow
++            // group (owned by CoverflowAltTab), which can destroy it at any
++            // time (e.g. when alt-tab closes). When that happens, Clutter
++            // cascades the destruction down to the Meta.BackgroundActor that
++            // background_manager created inside it too. Track that external
++            // destroy so remove_background_actors() never tries to destroy
++            // any of these objects twice.
++            background_actor._bms_coverflow_destroyed = false;
++            background_actor.connect("destroy", () => {
++                background_actor._bms_coverflow_destroyed = true;
++                if (background_manager)
++                    background_manager._bms_coverflow_destroyed = true;
++
++                const idx = this.background_actors.indexOf(background_actor);
++                if (idx >= 0)
++                    this.background_actors.splice(idx, 1);
++
++                const midx = this.background_managers.indexOf(background_manager);
++                if (midx >= 0)
++                    this.background_managers.splice(midx, 1);
++            });
++
+             this.background_actors.push(background_actor);
+         }
+     }
+ 
+     remove_background_actors() {
+-        this.background_actors.forEach((actor) => actor.destroy());
++        // snapshot and clear the collections first: this makes the cleanup
++        // idempotent, a second call finds empty arrays and does nothing.
++        const actors = this.background_actors;
+         this.background_actors = [];
+ 
+-        this.background_managers.forEach((background_manager) => {
+-            background_manager._bms_pipeline.destroy();
+-            background_manager.destroy();
+-        });
++        const managers = this.background_managers;
+         this.background_managers = [];
++
++        actors.forEach((actor) => {
++            if (!actor._bms_coverflow_destroyed)
++                actor.destroy();
++        });
++
++        managers.forEach((background_manager) => {
++            if (background_manager._bms_pipeline)
++                background_manager._bms_pipeline.destroy();
++            if (!background_manager._bms_coverflow_destroyed)
++                background_manager.destroy();
++        });
+     }
+ 
+     disable() {
+         this._log("removing blur from coverflow alt-tab");
+ 
++        // disconnect the child-added listener first, so no new background
++        // actor can be added while we are cleaning up the existing ones
++        if (this._child_added_id) {
++            this.connections.disconnect_all_for(Main.layoutManager.uiGroup);
++            this._child_added_id = null;
++        }
++
+         this.remove_background_actors();
+         this.connections.disconnect_all();
+     }
