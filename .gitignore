@@ -20,5 +20,9 @@ backup/
 # Neovim
 editors/nvim/lazy-lock.json
 
+# Legacy AI config (superseded by OpenStrut runtime)
+opencode.json
+
 # Reference sources (not part of installation)
 omerxx-dotfiles/
+
