@@ -172,8 +172,8 @@ assert "index.html sem CDN" "$(grep -qi 'cdn\|googleapis\|jsdelivr\|unpkg' "$REP
 # 6.2: Sem chamadas de rede
 assert "app.js sem fetch para URLs externas" "$(grep -qi 'fetch.*http' "$REPO_DIR/docs/cheatsheet/app.js" 2>/dev/null && echo false || echo true)"
 
-# 6.3: data.json referenciado localmente
-assert "data.json referenciado localmente" "$(grep -q 'data.json' "$REPO_DIR/docs/cheatsheet/app.js" 2>/dev/null && echo true || echo false)"
+# 6.3: data.js referenciado localmente
+assert "data.js referenciado localmente" "$(grep -q 'data.js' "$REPO_DIR/docs/cheatsheet/app.js" "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
 
 # 6.4: CSS referenciado localmente
 assert "styles.css referenciado localmente" "$(grep -q 'styles.css' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
