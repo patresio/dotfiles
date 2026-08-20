@@ -21,8 +21,9 @@ fi
 unset fzf_bin_dir
 
 # Resolver diretório de shell files do fzf
+# Fedora: /usr/share/fzf/shell/ | Arch/Debian: /usr/share/fzf/ | Manual: ~/.fzf/shell/
 local _fzf_shell_dir=""
-for dir in "$HOME/.fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf"; do
+for dir in "$HOME/.fzf/shell" "/usr/share/fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf/shell" "/usr/local/share/fzf"; do
   if [[ -f "$dir/key-bindings.zsh" ]]; then
     _fzf_shell_dir="$dir"
     break

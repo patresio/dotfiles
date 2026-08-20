@@ -398,9 +398,71 @@ for cmd in fd fdfind bat batcat eza exa rg; do
   fi
 done
 
-# ==============================================================================
+# =============================================================================
+# 9. ZLE WIDGETS (regressão: unhandled ZLE widget warnings)
+# =============================================================================
+
+echo ""
+echo "=== 9. ZLE Widget Validation ==="
+
+# 9.1: key-bindings.zsh discoverable by setup.zsh
+fzf_shell_found=false
+for dir in "$HOME/.fzf/shell" "/usr/share/fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf/shell" "/usr/local/share/fzf"; do
+  if [[ -f "$dir/key-bindings.zsh" ]]; then
+    fzf_shell_found=true
+    break
+  fi
+done
+if [[ "$fzf_shell_found" == true ]]; then
+  ok "key-bindings.zsh discoverable by setup.zsh search path"
+else
+  fail "key-bindings.zsh NOT found in any search path"
+fi
+
+# 9.2: widgets registered in ZLE
+widget_check=$(zsh -lic '
+  zmodload zsh/zleparameter
+  print "fzf-history=${widgets[fzf-history-widget]-MISSING}"
+  print "fzf-file=${widgets[fzf-file-widget]-MISSING}"
+' 2>&1)
+
+if echo "$widget_check" | grep -q "fzf-history=user:"; then
+  ok "fzf-history-widget registered in ZLE"
+else
+  fail "fzf-history-widget NOT registered (MISSING)"
+fi
+
+if echo "$widget_check" | grep -q "fzf-file=user:"; then
+  ok "fzf-file-widget registered in ZLE"
+else
+  fail "fzf-file-widget NOT registered (MISSING)"
+fi
+
+# 9.3: no "unhandled ZLE widget" warnings
+warnings=$(zsh -lic 'exit' 2>&1)
+if echo "$warnings" | grep -q "unhandled ZLE widget"; then
+  fail "zsh -lic produces 'unhandled ZLE widget' warnings"
+else
+  ok "zsh -lic clean — no unhandled ZLE widget warnings"
+fi
+
+# 9.4: Ctrl+R and Ctrl+T bound to fzf widgets
+bind_output=$(zsh -lic 'bindkey | grep -E "\\^R|\\^T"' 2>&1)
+if echo "$bind_output" | grep -q '^"\^R" fzf-history-widget'; then
+  ok "Ctrl+R bound to fzf-history-widget"
+else
+  fail "Ctrl+R NOT bound to fzf-history-widget"
+fi
+
+if echo "$bind_output" | grep -q '^"\^T" fzf-file-widget'; then
+  ok "Ctrl+T bound to fzf-file-widget"
+else
+  fail "Ctrl+T NOT bound to fzf-file-widget"
+fi
+
+# =============================================================================
 # Resultado
-# ==============================================================================
+# =============================================================================
 echo ""
 echo "=============================="
 TOTAL=$((PASS + FAIL + WARN))
