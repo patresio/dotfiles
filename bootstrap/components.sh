@@ -13,7 +13,7 @@
 # Cada etapa é um nome de função que pode ser chamada
 declare -gA COMPONENT_STEPS=(
   [zsh]="install_zinit apply_dotfiles optimize_zsh maybe_set_default_shell generate_ls_colors"
-  [git]=""
+  [git]="configure_git"
   [starship]=""
   [fzf]="install_tmux_helpers"
   [tmux]="install_tmux_helpers install_tmux_plugins"

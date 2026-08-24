@@ -52,6 +52,42 @@ case "$DOTFILES_PKG_MANAGER" in
     ;;
 esac
 
+# --- Icone do OS para o prompt ------------------------------------------------
+# Resolvido UMA VEZ aqui, e consumido pelo Starship via [env_var.DF_OS_ICON].
+#
+# Por que nao usar o modulo [os] nativo do Starship: ele custa 5-6ms POR PROMPT
+# (medido com `starship timings` no Starship 1.26 - foi o modulo mais caro de
+# todos, pois a crate os_info faz uma deteccao pesada). Como o sistema
+# operacional nao muda no meio da sessao, pagar esse custo a cada Enter e
+# desperdicio. Aqui reaproveitamos o /etc/os-release que JA foi lido acima.
+#
+# Bonus: o modulo [os] do Starship falha SILENCIOSAMENTE se qualquer chave de
+# [os.symbols] for invalida (ex.: "OpenSUSE" em vez de "openSUSE") - a tabela
+# inteira e descartada sem aviso. Esta abordagem nao tem essa classe de bug.
+case "${DOTFILES_DISTRO_ID}" in
+  cachyos|arch)                DF_OS_ICON=$'\uf303' ;;
+  endeavouros)                 DF_OS_ICON=$'\uf322' ;;
+  manjaro)                     DF_OS_ICON=$'\uf312' ;;
+  artix)                       DF_OS_ICON=$'\uf31f' ;;
+  garuda)                      DF_OS_ICON=$'\uf337' ;;
+  fedora)                      DF_OS_ICON=$'\uf30a' ;;
+  rhel|centos|rocky|almalinux) DF_OS_ICON=$'\uf316' ;;
+  debian)                      DF_OS_ICON=$'\uf306' ;;
+  ubuntu)                      DF_OS_ICON=$'\uf31c' ;;
+  linuxmint)                   DF_OS_ICON=$'\uf30e' ;;
+  pop)                         DF_OS_ICON=$'\uf32a' ;;
+  kali)                        DF_OS_ICON=$'\uf327' ;;
+  raspbian)                    DF_OS_ICON=$'\uf315' ;;
+  opensuse*|sles|suse)         DF_OS_ICON=$'\uf314' ;;
+  gentoo)                      DF_OS_ICON=$'\uf30d' ;;
+  alpine)                      DF_OS_ICON=$'\uf300' ;;
+  nixos)                       DF_OS_ICON=$'\uf313' ;;
+  void)                        DF_OS_ICON=$'\uf32e' ;;
+  darwin|macos)                DF_OS_ICON=$'\uf302' ;;
+  *)                           DF_OS_ICON=$'\uf17c' ;;   # Tux generico
+esac
+export DF_OS_ICON
+
 # --- Helpers ------------------------------------------------------------------
 df_has() { command -v "$1" >/dev/null 2>&1; }
 df_is_wsl() { grep -qi microsoft /proc/version 2>/dev/null; }

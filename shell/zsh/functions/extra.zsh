@@ -2,6 +2,50 @@
 # FUNÇÕES EXTRAS — Automação e Manutenção
 # ==============================================================================
 
+# --- Herdr lifecycle ----------------------------------------------------------
+# Herdr usa arquitetura client/server persistente. Detach fecha o TUI, mas não
+# mata o servidor nem agentes — comportamento intencional. Estes helpers evitam
+# pkill/kill -9 e usam somente a API suportada pelo Herdr 0.8.0.
+hstatus() {
+  _require herdr || return 1
+  print -r -- "=== Herdr status ==="
+  command herdr status
+  print -r -- ""
+  print -r -- "=== Sessões ==="
+  command herdr session list
+}
+
+hdetach() {
+  print -r -- "No Herdr: Ctrl+Alt+Q (direto)"
+  print -r -- "Fallback oficial: Ctrl+B, solte, Q"
+  print -r -- "Isto fecha apenas o cliente; servidor/sessão continuam ativos."
+}
+
+hstop() {
+  _require herdr || return 1
+  local session="${1:-}"
+
+  if [[ -n "$session" ]]; then
+    print -r -- "Parando sessão Herdr: $session"
+    command herdr session stop "$session"
+  else
+    print -r -- "Parando o servidor Herdr ativo e seus panes..."
+    command herdr server stop
+  fi
+}
+
+hclean() {
+  _require herdr || return 1
+  local session="${1:-}"
+  [[ -z "$session" ]] && { logerr "Uso: hclean <sessão-parada>"; return 1; }
+
+  print -n -- "Remover permanentemente a sessão parada '$session'? Digite REMOVER: "
+  local answer
+  read -r answer
+  [[ "$answer" == "REMOVER" ]] || { logwarn "Cancelado."; return 1; }
+  command herdr session delete "$session"
+}
+
 # --- sysupdate: Atualiza TUDO (multi-distro, Zinit, Tmux) --------------------
 sysupdate() {
   echo "🚀 Iniciando atualização completa do sistema..."

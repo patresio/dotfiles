@@ -237,11 +237,10 @@ deletePythonCache() {
 
 # Layout de desenvolvimento tmux:
 # tdev              -> nvim + terminal inferior
-# tdev claude       -> nvim + terminal inferior
-# tdev codex        -> nvim + codex + terminal inferior
-# tdev opencode     -> nvim + opencode + terminal inferior
-# tdev openclaude   -> nvim + openclaude + terminal inferior
-# tdev codex nome   -> cria janela/sessão com nome customizado
+# tdev <nome>       -> cria janela/sessão com nome customizado
+#
+# Nota: o argumento é apenas o NOME da sessão/janela; a função não inicia um
+# agente de IA. Codex foi removido das integrações por não estar instalado.
 _tdev_activate_venv() {
   local candidate=""
 

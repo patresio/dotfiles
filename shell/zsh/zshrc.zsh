@@ -25,6 +25,15 @@ zinit light-mode for \
   zdharma-continuum/zinit-annex-rust
 
 # ------------------------------------------------------------------------------
+# Keymap e timeout ANTES dos plugins — para que eles registrem
+# seus widgets no keymap correto (viins), não no emacs órfão.
+# man zshzle: KEYTIMEOUT em centésimos de segundo (default 40 = 400ms).
+# 20 (200ms) é o valor de consenso para vi-mode: responsivo sem quebrar
+# sequências de escape multi-byte (setas, F-keys) em SSH/terminais lentos.
+bindkey -v
+KEYTIMEOUT=20
+
+# ------------------------------------------------------------------------------
 # 2) Plugins (Substituindo Oh My Zsh por Zinit Snippets)
 # ------------------------------------------------------------------------------
 #
@@ -50,7 +59,7 @@ elif command -v asdf >/dev/null 2>&1; then
 fi
 
 # History plugin — precisa estar pronto desde o primeiro comando
-zinit lucid for OMZL::history.zsh
+zinit light-mode lucid for OMZL::history.zsh
 
 # Configuração determinística de LS_COLORS e tab-completion menu
 typeset _dotfiles_lscolors_file="${XDG_DATA_HOME:-$HOME/.local/share}/lscolors.sh"
@@ -66,11 +75,33 @@ fi
 unset _dotfiles_lscolors_file
 
 # Compleções (compinit) — carrega no startup para completar imediatamente
-zinit lucid atinit='zpcompinit; zpcdreplay' for zsh-users/zsh-completions
+#
+# PERFORMANCE: `zpcompinit` chama compinit sem `-C`, o que dispara `compaudit`
+# — uma varredura de permissões em TODOS os diretórios do $fpath. Medido com
+# zprof: compaudit rodava 2x, somando 9,5% do tempo de startup.
+#
+# Estratégia adotada: auditar de verdade UMA VEZ por dia e, no resto das vezes,
+# usar o cache com `-C`. Assim mantemos a checagem de segurança (que existe para
+# detectar diretórios de completion com permissão de escrita para terceiros)
+# sem pagá-la a cada shell aberto.
+_df_compinit() {
+  autoload -Uz compinit
+  local zcd="${ZDOTDIR:-$HOME}/.zcompdump"
+  # glob qualifier N.mh-24 = existe (N), arquivo comum (.), modificado há menos
+  # de 24 horas (mh-24). Ver `man zshexpn`, seção Glob Qualifiers.
+  if [[ -n "$zcd"(N.mh-24) ]]; then
+    compinit -C -d "$zcd"      # cache quente: pula compaudit
+  else
+    compinit -d "$zcd"         # 1x/dia: auditoria completa
+    # Recompila o dump para .zwc — carga mais rápida nos próximos shells
+    [[ -s "$zcd" && ( ! -s "${zcd}.zwc" || "$zcd" -nt "${zcd}.zwc" ) ]] && zcompile -R -- "${zcd}.zwc" "$zcd"
+  fi
+}
+zinit light-mode lucid atinit='_df_compinit; zpcdreplay' for zsh-users/zsh-completions
 
 # Autosuggestions assíncrono costuma causar redraw glitches em alguns terminais
 typeset -g ZSH_AUTOSUGGEST_USE_ASYNC=0
-zinit lucid for zsh-users/zsh-autosuggestions
+zinit light-mode lucid for zsh-users/zsh-autosuggestions
 
 # ------------------------------------------------------------------------------
 # 3) FZF (deve ser carregado ANTES de funções e aliases)
@@ -88,6 +119,11 @@ eval "$(zoxide init zsh)"
 # ------------------------------------------------------------------------------
 if command -v atuin >/dev/null 2>&1; then
   eval "$(atuin init zsh)"
+  # Atuin sobrescreve k/j/'/' no vicmd; restaura navegação vi nativa.
+  # ^R (viins/emacs) continua no Atuin — é o binding que queremos dele.
+  bindkey -M vicmd 'k' up-line-or-history
+  bindkey -M vicmd 'j' down-line-or-history
+  bindkey -M vicmd '/' vi-history-search-backward
 fi
 
 # ------------------------------------------------------------------------------
@@ -133,7 +169,7 @@ eval "$(starship init zsh)"
 
 # Syntax highlighting deve ser o último a ser carregado para hookar widgets
 # de edição corretamente e evitar artefatos visuais no prompt.
-zinit lucid for zdharma-continuum/fast-syntax-highlighting
+zinit light-mode lucid for zdharma-continuum/fast-syntax-highlighting
 
 # ------------------------------------------------------------------------------
 # 8) Finalização
@@ -154,6 +190,7 @@ true
 # x-cmd é opcional; quando instalado, carrega seus aliases/funções.
 [[ ! -f "$HOME/.x-cmd.root/X" ]] || source "$HOME/.x-cmd.root/X"
 
-# >>> oh-my-opencode-slim background subagents >>>
-export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true
-# <<< oh-my-opencode-slim background subagents <<<
+# NOTA: OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS foi movido para zshenv.zsh,
+# junto das demais variáveis OPENCODE_*. Variáveis de ambiente não pertencem ao
+# zshrc (que só roda em shell interativo) — assim o opencode também enxerga a
+# flag quando invocado por scripts, hooks de git ou pelo editor.

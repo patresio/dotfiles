@@ -1,0 +1,67 @@
+#!/bin/sh
+# tmux-status-right — Monta o lado direito da status bar em UM ÚNICO fork.
+#
+# Motivação de performance:
+#   A versão anterior encadeava 2-3 comandos no `status-right`, e o tmux
+#   forka um shell para CADA `#(...)`. Com status-interval 5 isso significava
+#   ~36 forks/minuto por cliente tmux conectado. Este script consolida tudo
+#   em um único processo, chamado uma vez por intervalo.
+#
+# Uso: tmux-status-right <caminho_do_pane>
+# Saída: string já formatada com escapes de cor do tmux.
+
+pane_path="${1:-$PWD}"
+
+# --- Paleta (ayu mirage — igual ao Starship e ao tema do Ghostty) ---
+MUTED='#[fg=#707a8c]'
+BLUE='#[fg=#73d0ff]'
+GREEN='#[fg=#87d96c]'
+YELLOW='#[fg=#facc6e]'
+ORANGE='#[fg=#ffd173]'
+RED='#[fg=#f28779]'
+
+out=''
+sep="${MUTED}  "
+
+# --- Git: branch + estado sujo/limpo -----------------------------------------
+if git -C "$pane_path" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  branch=$(git -C "$pane_path" symbolic-ref --short HEAD 2>/dev/null \
+        || git -C "$pane_path" rev-parse --short HEAD 2>/dev/null)
+
+  if [ -n "$branch" ]; then
+    # --quiet + exit code evita o custo de formatar a saída completa
+    if git -C "$pane_path" diff --quiet --ignore-submodules HEAD 2>/dev/null; then
+      git_color="$GREEN"   # árvore limpa
+      git_icon=''
+    else
+      git_color="$YELLOW"  # há mudanças
+      git_icon=''
+    fi
+    out="${git_color}${git_icon} ${branch}"
+  fi
+fi
+
+# --- Carga do sistema: colore conforme pressão por núcleo ---------------------
+if [ -r /proc/loadavg ]; then
+  load1=$(cut -d' ' -f1 /proc/loadavg)
+  ncpu=$(nproc 2>/dev/null || echo 1)
+
+  # Compara load1 contra nº de núcleos sem depender de bc/awk
+  load_int=${load1%%.*}
+  if [ "$load_int" -ge "$ncpu" ] 2>/dev/null; then
+    load_color="$RED"
+  elif [ "$((load_int * 2))" -ge "$ncpu" ] 2>/dev/null; then
+    load_color="$ORANGE"
+  else
+    load_color="$MUTED"
+  fi
+
+  [ -n "$out" ] && out="${out}${sep}"
+  out="${out}${load_color} ${load1}"
+fi
+
+# --- Relógio ------------------------------------------------------------------
+[ -n "$out" ] && out="${out}${sep}"
+out="${out}${BLUE}$(date '+%H:%M')"
+
+printf '%s' "$out"

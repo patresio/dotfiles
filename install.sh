@@ -29,6 +29,8 @@ source "$DOTFILES_ROOT/bootstrap/cli.sh"
 source "$DOTFILES_ROOT/bootstrap/components.sh"
 source "$DOTFILES_ROOT/bootstrap/packages.sh"
 source "$DOTFILES_ROOT/bootstrap/plan.sh"
+source "$DOTFILES_ROOT/bootstrap/links.sh"
+source "$DOTFILES_ROOT/bootstrap/verify.sh"
 
 detect_load
 profiles_load "$DOTFILES_ROOT"
@@ -1003,101 +1005,7 @@ files_to_copy=(
   "zshenv.local.example:$HOME_DIR/.zshenv.local.example"
 )
 
-should_link_source() {
-  local source_rel="$1"
 
-  case "$source_rel" in
-    shell/*)
-      return 0
-      ;;
-    terminal/fzf/*)
-      component_is_active fzf
-      return $?
-      ;;
-    terminal/tmux/*)
-      component_is_active tmux
-      return $?
-      ;;
-    terminal/atuin/*)
-      component_is_active atuin
-      return $?
-      ;;
-    terminal/gh-dash/*)
-      component_is_active gh-dash
-      return $?
-      ;;
-    terminal/herdr/*)
-      component_is_active herdr
-      return $?
-      ;;
-    terminal/television/*)
-      component_is_active television
-      return $?
-      ;;
-    terminal/yazi/*)
-      component_is_active yazi
-      return $?
-      ;;
-    terminal/wiremix/*)
-      component_is_active wiremix
-      return $?
-      ;;
-    terminal/clin/*)
-      component_is_active clin
-      return $?
-      ;;
-    terminal/starship/*)
-      component_is_active starship
-      return $?
-      ;;
-    terminal/ghostty/*)
-      component_is_active ghostty
-      return $?
-      ;;
-    editors/nvim*)
-      component_is_active nvim
-      return $?
-      ;;
-    *)
-      return 0
-      ;;
-  esac
-}
-
-apply_dotfiles() {
-  log_info "Aplicando symlinks dos dotfiles..."
-
-  local pair source_rel dest_path source_path
-  for pair in "${LINKS[@]}"; do
-    source_rel="${pair%%:*}"
-    dest_path="${pair#*:}"
-    if ! should_link_source "$source_rel"; then
-      continue
-    fi
-    if [[ "$PROFILE_NAME" == "server" && "$source_rel" == "terminal/tmux/tmux.conf" ]]; then
-      source_rel="terminal/tmux/tmux.server.conf"
-    fi
-    source_path="$SCRIPT_DIR/$source_rel"
-
-    if [[ -e "$source_path" || -L "$source_path" ]]; then
-      link_with_backup "$source_path" "$dest_path"
-    else
-      log_warn "Origem não encontrada, pulando: $source_path"
-    fi
-  done
-
-  for pair in "${files_to_copy[@]}"; do
-    source_rel="${pair%%:*}"
-    dest_path="${pair#*:}"
-    source_path="$SCRIPT_DIR/$source_rel"
-
-    if [[ -f "$source_path" ]]; then
-      copy_template_if_missing "$source_path" "$dest_path"
-    else
-      log_warn "Template de origem não encontrado, pulando: $source_path"
-    fi
-  done
-}
 
 # ==============================
 # Geradores e Scripts locais
@@ -1113,8 +1021,14 @@ install_tmux_helpers() {
   log_info "Instalando helpers do tmux..."
   run_cmd "mkdir -p '$HOME_DIR/.local/bin'"
 
-  run_cmd "cp '$SCRIPT_DIR/terminal/tmux/tmux-git-branch' '$HOME_DIR/.local/bin/tmux-git-branch'"
-  run_cmd "chmod +x '$HOME_DIR/.local/bin/tmux-git-branch'"
+  # Helpers de status/clipboard — todos independentes de distro.
+  for helper in tmux-git-branch tmux-status-right; do
+    run_cmd "cp '$SCRIPT_DIR/terminal/tmux/$helper' '$HOME_DIR/.local/bin/$helper'"
+    run_cmd "chmod +x '$HOME_DIR/.local/bin/$helper'"
+  done
+
+  run_cmd "cp '$SCRIPT_DIR/scripts/df-clip' '$HOME_DIR/.local/bin/df-clip'"
+  run_cmd "chmod +x '$HOME_DIR/.local/bin/df-clip'"
 
   # fzf-preview requer fzf
   if [[ -f "$SCRIPT_DIR/terminal/fzf/scripts/preview" ]]; then
@@ -1185,45 +1099,14 @@ sync_neovim_plugins() {
   run_cmd "nvim --headless '+Lazy! sync' '+qa'" || log_warn "Lazy sync falhou; abra o Neovim para concluir manualmente."
 }
 
-install_alacritty() {
-  if [[ "$HAS_GUI" == false ]]; then
-    log_info "Ambiente sem GUI detectado; Alacritty será ignorado."
-    return
-  fi
 
-  local alacritty_dest="$HOME_DIR/.config/alacritty/alacritty.toml"
-  local alacritty_src
 
-  if [[ "$IS_WSL" == true ]]; then
-    alacritty_src="$DOTFILES_ROOT/terminal/alacritty/alacritty-wsl.toml"
-    log_info "Alacritty WSL: usando config com wsl.exe"
-  else
-    alacritty_src="$DOTFILES_ROOT/terminal/alacritty/alacritty.toml"
-    log_info "Alacritty Linux: usando config nativo"
-  fi
 
-  if [[ ! -f "$alacritty_src" ]]; then
-    log_warn "Alacritty config não encontrado: $alacritty_src"
-    return
-  fi
 
-  link_with_backup "$alacritty_src" "$alacritty_dest"
-}
+# ==============================
+# Git config via include (declarative, idempotent)
+# ==============================
 
-warn_docker_group() {
-  if ! command -v docker >/dev/null 2>&1; then
-    return
-  fi
-
-  if id -nG "${USER:-$(whoami)}" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
-    log_success "Usuário já está no grupo docker."
-    return
-  fi
-
-  log_warn "Docker instalado, mas o usuário atual não está no grupo docker."
-  log_info "Para usar docker sem sudo: sudo usermod -aG docker '${USER:-$(whoami)}'"
-  log_info "Depois faça logout/login ou reinicie o WSL."
-}
 
 optimize_zsh() {
   if ! command -v zsh >/dev/null 2>&1; then
@@ -1267,112 +1150,9 @@ has_any_command() {
   return 1
 }
 
-verify_command_group() {
-  local label="$1"
-  shift
 
-  if has_any_command "$@"; then
-    log_success "OK: $label"
-  else
-    log_warn "Pendente: $label ($*)"
-  fi
-}
 
-verify_bootstrap() {
-  log_info "Verificando ferramentas configuradas..."
 
-  verify_command_group "shell" zsh
-  verify_command_group "git" git
-  verify_command_group "curl/wget" curl wget
-
-  component_is_active tmux && verify_command_group "tmux" tmux
-  if component_is_active fzf; then
-    verify_command_group "fzf" fzf
-    verify_command_group "bat" bat batcat
-    verify_command_group "fd" fd fdfind
-    verify_command_group "ripgrep" rg
-  fi
-  component_is_active ai && verify_command_group "jq" jq
-  component_is_active zoxide && verify_command_group "zoxide" zoxide
-  component_is_active starship && verify_command_group "starship" starship
-  component_is_active nvim && verify_command_group "neovim" nvim
-  component_is_active direnv && verify_command_group "direnv" direnv
-  component_is_active atuin && verify_command_group "atuin" atuin
-  component_is_active gh && verify_command_group "GitHub CLI" gh
-  component_is_active lazygit && verify_command_group "lazygit" lazygit
-  component_is_active herdr && verify_command_group "herdr" herdr
-  component_is_active yazi && verify_command_group "yazi" yazi
-  component_is_active wiremix && verify_command_group "wiremix" wiremix
-  component_is_active lazyjournal && verify_command_group "lazyjournal" lazyjournal
-  component_is_active lazysql && verify_command_group "lazysql" lazysql
-  component_is_active wrkflw && verify_command_group "wrkflw" wrkflw
-  component_is_active ghgrab && verify_command_group "ghgrab" ghgrab
-  component_is_active clin && verify_command_group "clin" clin
-  component_is_active pi && verify_command_group "pi" pi
-  component_is_active omp && verify_command_group "omp" omp
-  if component_is_active pi || component_is_active omp; then
-    verify_command_group "bun" bun
-  fi
-
-  if component_is_active mise; then
-    if command -v mise >/dev/null 2>&1; then
-      log_success "OK: version manager (mise)"
-    elif command -v asdf >/dev/null 2>&1; then
-      log_success "OK: version manager (asdf fallback)"
-    else
-      log_warn "Pendente: version manager (neither mise nor asdf found)"
-    fi
-  fi
-
-  verify_command_group "clipboard" wl-copy xclip pbcopy clip.exe
-  if [[ "$HAS_GUI" == true ]] && component_is_active alacritty; then
-    verify_command_group "alacritty" alacritty
-  fi
-  if component_is_active gh-dash; then
-    if command -v gh >/dev/null 2>&1 && gh extension list 2>/dev/null | grep -q "gh-dash"; then
-      log_success "OK: gh-dash (gh extension)"
-    else
-      log_warn "Pendente: gh-dash (gh extension install dlvhdr/gh-dash)"
-    fi
-  fi
-  if component_is_active tools; then
-    log_info "Verificando ferramentas CLI extras..."
-    verify_command_group "dust" dust
-    verify_command_group "duf" duf
-    verify_command_group "btm" btm
-    verify_command_group "procs" procs
-    verify_command_group "tldr" tldr
-    verify_command_group "sd" sd
-    verify_command_group "xh" xh
-    verify_command_group "doggo" doggo
-    verify_command_group "bandwhich" bandwhich
-    verify_command_group "websocat" websocat
-    verify_command_group "fx" fx
-    verify_command_group "hyperfine" hyperfine
-    verify_command_group "ouch" ouch
-    verify_command_group "hexyl" hexyl
-    verify_command_group "grex" grex
-    verify_command_group "fastfetch" fastfetch
-  fi
-  if component_is_active ai; then
-    log_info "Verificando CLIs de IA..."
-    verify_command_group "opencode CLI opcional" opencode
-  fi
-
-  if [[ -f "$HOME_DIR/.local/share/zinit/zinit.git/zinit.zsh" ]]; then
-    log_success "OK: zinit"
-  else
-    log_warn "Pendente: zinit ($HOME_DIR/.local/share/zinit/zinit.git/zinit.zsh)"
-  fi
-
-  if component_is_active nvim; then
-    if [[ -L "$HOME_DIR/.config/nvim" ]]; then
-      log_success "OK: ~/.config/nvim symlink"
-    else
-      log_warn "Pendente: ~/.config/nvim não é symlink para o repo"
-    fi
-  fi
-}
 
 # ==============================
 # Main

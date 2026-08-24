@@ -17,6 +17,9 @@ backup/
 .env
 *.env
 
+# Ghostty: overrides por máquina (não versionado)
+terminal/ghostty/local.ghostty
+
 # Neovim
 editors/nvim/lazy-lock.json
 
@@ -26,6 +29,10 @@ opencode.json
 # Reference sources (not part of installation)
 omerxx-dotfiles/
 
+
+# Artefatos binários gerados (regenerar via script)
+docs/cheatsheet/operacional.db
+docs/cheatsheet/mapa_operacional.xlsx
 
 # OpenCode task plans (local, not versioned)
 .opencode/task-plans/

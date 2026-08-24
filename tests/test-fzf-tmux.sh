@@ -116,6 +116,7 @@ echo ""
 echo "=== 3. .tmux.conf ==="
 
 TMUX_CONF="$REPO_DIR/terminal/tmux/tmux.conf"
+TMUX_COMMON="$REPO_DIR/terminal/tmux/tmux.common.conf"
 
 # Deve ter prefix C-a
 if grep -q 'prefix C-a' "$TMUX_CONF"; then
@@ -124,22 +125,22 @@ else
   fail "Prefix C-a ausente"
 fi
 
-# Deve ter mouse on
-if grep -q 'mouse on' "$TMUX_CONF"; then
+# Deve ter mouse on (em tmux.common.conf)
+if grep -q 'mouse on' "$TMUX_COMMON"; then
   ok "Mouse habilitado"
 else
   fail "Mouse não habilitado"
 fi
 
-# Deve ter vi mode
-if grep -q 'mode-keys vi' "$TMUX_CONF"; then
+# Deve ter vi mode (em tmux.common.conf)
+if grep -q 'mode-keys vi' "$TMUX_COMMON"; then
   ok "Vi mode"
 else
   fail "Vi mode ausente"
 fi
 
-# Deve ter Ghostty terminal-features
-if grep -q 'ghostty' "$TMUX_CONF"; then
+# Deve ter Ghostty terminal-features (em tmux.common.conf)
+if grep -q 'ghostty' "$TMUX_COMMON"; then
   ok "Ghostty terminal-features"
 else
   fail "Ghostty não configurado"
@@ -158,11 +159,15 @@ fi
 echo ""
 echo "=== 4. Bindings FZF no tmux ==="
 
-# C-l para tmux-fzf.sh (com prefix, NÃO conflita com vim-tmux-navigator)
-if grep -q 'bind C-l.*tmux-fzf.sh' "$TMUX_CONF"; then
-  ok "Prefix+C-l para tmux-fzf.sh"
+# Prefix+w para tmux-fzf.sh
+# Este bind ficava em C-l, mas o plugin vim-tmux-navigator registra C-l e o TPM
+# carrega DEPOIS do tmux.conf, sobrescrevendo-o. Comprovado com:
+#   tmux list-keys -T prefix | grep 'C-l'   ->   send-keys C-l
+# Por isso o teste agora exige `w` (window), que nenhum plugin reivindica.
+if grep -q 'bind w.*tmux-fzf.sh' "$TMUX_CONF"; then
+  ok "Prefix+w para tmux-fzf.sh"
 else
-  fail "Binding C-l para tmux-fzf.sh ausente"
+  fail "Binding Prefix+w para tmux-fzf.sh ausente"
 fi
 
 # f para fzf-preview
@@ -202,7 +207,7 @@ fi
 
 # Deve ter tpm, yank, resurrect, continuum, vim-tmux-navigator
 for plugin in tpm tmux-yank tmux-resurrect tmux-continuum vim-tmux-navigator; do
-  if grep -q "$plugin" "$TMUX_CONF"; then
+  if grep -q "$plugin" "$TMUX_CONF" || grep -q "$plugin" "$TMUX_COMMON"; then
     ok "Plugin $plugin presente"
   else
     fail "Plugin $plugin ausente"
@@ -217,7 +222,7 @@ echo "=== 6. Sem conflitos ==="
 
 # bind -r h/j/k/l NÃO deve ser sobrescrito por vim-tmux-navigator
 # vim-tmux-navigator usa C-h/j/k/l (sem prefix), nossos usam prefix + h/j/k/l
-if grep -q 'bind -r h select-pane' "$TMUX_CONF"; then
+if grep -q 'bind -r h select-pane' "$TMUX_CONF" || grep -q 'bind -r h select-pane' "$TMUX_COMMON"; then
   ok "bind -r h/j/k/l preservados (com prefix)"
 else
   fail "bind -r h/j/k/l ausentes"
@@ -293,7 +298,9 @@ else
 fi
 
 # Deve ter eza/exa no verify_bootstrap quando tools estiver ativo
-if grep -q 'eza/exa' "$INSTALL" || grep -q 'component_is_active tools' "$INSTALL"; then
+VERIFY="$REPO_DIR/bootstrap/verify.sh"
+if grep -q 'eza/exa' "$INSTALL" || grep -q 'component_is_active tools' "$INSTALL" || \
+   grep -q 'eza/exa' "$VERIFY" || grep -q 'component_is_active tools' "$VERIFY"; then
   ok "verify_bootstrap inclui checagem condicional de ferramentas extras"
 else
   fail "verify_bootstrap sem checagem condicional de ferramentas extras"

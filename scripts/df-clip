@@ -1,0 +1,45 @@
+#!/bin/sh
+# df-clip — Envia stdin para o clipboard do sistema, resolvendo o backend.
+#
+# Ordem de detecção: Wayland → X11 → macOS → WSL.
+# Usado pelos binds de clipboard do tmux e por funções do zsh, para que exista
+# UMA única implementação em vez de a mesma cadeia de `command -v` repetida
+# em cada bind (que, além de ilegível, quebrava com a precedência de `&&`/`||`).
+#
+# Uso:  <comando> | df-clip
+#       df-clip < arquivo
+#
+# Flag opcional:
+#   -o, --out   lê do clipboard e escreve em stdout (operação inversa)
+
+set -e
+
+clip_out() {
+  if   command -v wl-paste  >/dev/null 2>&1; then wl-paste --no-newline
+  elif command -v xclip     >/dev/null 2>&1; then xclip -selection clipboard -o
+  elif command -v xsel      >/dev/null 2>&1; then xsel --clipboard --output
+  elif command -v pbpaste   >/dev/null 2>&1; then pbpaste
+  elif command -v powershell.exe >/dev/null 2>&1; then
+    powershell.exe -NoProfile -Command Get-Clipboard 2>/dev/null | tr -d '\r'
+  else
+    echo "df-clip: nenhum backend de clipboard encontrado" >&2
+    return 1
+  fi
+}
+
+clip_in() {
+  if   command -v wl-copy >/dev/null 2>&1; then wl-copy
+  elif command -v xclip   >/dev/null 2>&1; then xclip -selection clipboard
+  elif command -v xsel    >/dev/null 2>&1; then xsel --clipboard --input
+  elif command -v pbcopy  >/dev/null 2>&1; then pbcopy
+  elif command -v clip.exe >/dev/null 2>&1; then clip.exe
+  else
+    echo "df-clip: nenhum backend de clipboard encontrado" >&2
+    return 1
+  fi
+}
+
+case "${1:-}" in
+  -o|--out) clip_out ;;
+  *)        clip_in  ;;
+esac

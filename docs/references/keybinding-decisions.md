@@ -7,29 +7,52 @@
 │ Term Emulator (Ghostty/Alacritty)            │
 │  Ctrl+Shift+{H,J,K,L} → split navigation    │
 │  Ctrl+Shift+Enter     → new split            │
+│  Ctrl+` (backquote)  → quake terminal        │
 ├─────────────────────────────────────────────┤
-│ Tmux (prefix Ctrl+A)                         │
+│ Tmux Local (prefix Ctrl+A)                   │
 │  vim-tmux-navigator: Ctrl+h/j/k/l (no prefix)│
 │  Prefix + h/j/k/l    → select-pane           │
 │  Prefix + {H,J,K,L}  → resize-pane           │
 │  Prefix + u          → extrair URLs (manual) │
 │  Prefix + U          → tmux-fzf-url (plugin) │
+│  Prefix + C-f/l/o/p  → fzf/popups            │
 ├─────────────────────────────────────────────┤
 │ Shell (Zsh)                                  │
 │  fzf:   Ctrl+R → history  (GANHA sobre TV)   │
 │  fzf:   Ctrl+T → files    (GANHA sobre TV)   │
 │  fzf:   Alt+C  → directories                 │
+│  autosuggest: Ctrl+F/G/X → accept/toggle/exec│
+│  vi-mode: jj/jk → escape, ^A/^E/^? → nav     │
 │  atuin: ↑       → history search             │
 ├─────────────────────────────────────────────┤
 │ Television (tv)                              │
 │  Comando `tv` directo ou binds no config.toml│
 │  NÃO sobrescreve Ctrl+R/Ctrl+T no shell      │
+│  Shell binds: Ctrl+Alt+T/R → autocomplete/history │
 ├─────────────────────────────────────────────┤
 │ Neovim (LazyVim)                             │
-│  <leader> prefix, smart-splits, Trouble, etc.│
-│  Ctrl+h/j/k/l → navegação entre splits       │
+│  <leader> = Space prefix                     │
+│  smart-splits: Ctrl+h/j/k/l (buffer nav)     │
+│  smart-splits: Alt+h/j/k/l (resize)          │
+│  aerial: <leader>a / <leader>fs              │
+│  trouble: <leader>xx / <leader>xX / <leader>cs │
+├─────────────────────────────────────────────┤
+│ Terminal (Ghostty)                           │
+│  Ctrl+Shift+Enter → new split                │
+│  Ctrl+Shift+H/J/K/L → goto split             │
+│  Ctrl+Shift+Z → toggle zoom                  │
+│  Ctrl+` → quake terminal                     │
+│  Ctrl+G > v/s/z/e/r → chord commands         │
+├─────────────────────────────────────────────┤
+│ Hedr (prefix Ctrl+B)                         │
+│  Tabs, splits, workspaces, sidebar           │
+│  allow_nested = false                        │
 └─────────────────────────────────────────────┘
 ```
+
+### Tmux Server (SSH) — prefix `Ctrl+\`
+- Isolado do tmux local (prefix C-a) e Hedr (prefix C-B)
+- `allow_nested = false` no Hedr evita conflitos
 
 ## Conflict Matrix
 
@@ -49,6 +72,14 @@
 | C12 | `Prefix + h/j/k/l` | tmux ↔ tmux-fzf-url | Ambos usam bind `h/j/k/l` com prefix | Tmux `-r` (repeat) permite coexistir; sem conflito real |
 | C13 | `Ctrl+F` | neovim ↔ tmux | Neovim usa como forward; tmux bind `C-f` popup fzf | Neovim captura no buffer; tmux quando fora do neovim |
 | C14 | nested tmux | herdr ↔ tmux ↔ ssh | Herdr + tmux local + tmux server remote = 3 layers de prefix | `allow_nested=false` no herdr; tmux server usa `Ctrl+\` diferente |
+| R1 | `Ctrl+A` | tmux prefix ↔ zsh beginning-of-line | Tmux captura primeiro (camada 3 > 2). No tmux, `C-A` não funciona como beginning-of-line | **Aceitar**: usar `Home`/`End` ou `C-E`+`C-A`. Workaround: `bindkey '^A' beginning-of-line` só fora do tmux |
+| R2 | `Ctrl+F` | tmux `C-f` (fzf-tmux) ↔ zsh `autosuggest-accept` | Tmux com prefix captura; sem prefix, zsh vence | **Aceitar**: zsh `^F` só funciona fora do tmux ou sem prefix |
+| R3 | `Ctrl+H/J/K/L` | vim-tmux-navigator (sem prefix) ↔ nvim smart-splits ↔ zsh `backward-char` | Prioridade: Nvim (buffer) > Tmux (pane) > Zsh | **Aceitar**: funciona por layer priority |
+| R4 | `Ctrl+L` | tmux `Prefix+C-l` ↔ zsh `clear` | Tmux com prefix é explícito | **Aceitar**: sem conflito real |
+| R5 | `Ctrl+O` | tmux `Prefix+C-o` (opencode) ↔ TV `toggle_preview` | Tmux com prefix | **Aceitar** |
+| R6 | `Ctrl+\`` | Ghostty quake ↔ tmux server prefix | Camadas diferentes (terminal vs tmux remoto) | **Aceitar**: só conflita se Ghostty + SSH + tmux server simultâneo |
+| R7 | `Ctrl+S` | terminal XON/XOFF ↔ nvim save | `stty -ixon` no zshenv resolve | **Fix aplicado**: `stty -ixon` no zshenv.zsh |
+| R8 | `Ctrl+Z` | Ghostty toggle_split_zoom ↔ zsh suspend | Ghostty captura primeiro | **Aceitar**: `C-Z` no shell para suspender = `C-Z` `C-Z` (duplo) |
 
 ## Layer Priority
 
@@ -85,6 +116,19 @@ bindkey '^T' fzf-file-widget
 
 ```tmux
 set -g @fzf-url-bind 'U'
+```
+
+### FIX C8/R7 — stty -ixon para liberar Ctrl+S
+
+**File:** `shell/zsh/zshenv.zsh` (após configurações de terminal)
+
+```zsh
+# Desabilita XON/XOFF flow control (Ctrl+S/Ctrl+Q) para liberar Ctrl+S
+# no terminal. Necessário para: Neovim save (C-s), fzf bindings, etc.
+# Deve vir antes de qualquer keybind que use C-s.
+if [[ -t 0 ]]; then
+  stty -ixon 2>/dev/null || true
+fi
 ```
 
 ## How to Test

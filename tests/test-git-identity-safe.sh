@@ -49,19 +49,20 @@ echo "=== 2. Config defaults genéricos presentes ==="
 if [[ -z "$BASE_SCRIPT" ]]; then
   fail "Script base não encontrado — não foi possível validar"
 else
-  if grep -q 'init.defaultBranch' "$BASE_SCRIPT"; then
+  # Check for keys in declarative INI format (key = value)
+  if grep -q 'defaultBranch' "$BASE_SCRIPT"; then
     ok "init.defaultBranch configurado"
   else
     fail "init.defaultBranch ausente"
   fi
 
-  if grep -q 'pull.rebase' "$BASE_SCRIPT"; then
+  if grep -q 'rebase.*=.*true' "$BASE_SCRIPT"; then
     ok "pull.rebase configurado"
   else
     fail "pull.rebase ausente"
   fi
 
-  if grep -q 'push.autoSetupRemote' "$BASE_SCRIPT"; then
+  if grep -q 'autoSetupRemote.*=.*true' "$BASE_SCRIPT"; then
     ok "push.autoSetupRemote configurado"
   else
     fail "push.autoSetupRemote ausente"

@@ -1,0 +1,58 @@
+# Yazi keymap — vim-style bindings for daily use
+# https://yazi-rs.github.io/docs/configuration/keymap
+
+[manager]
+# Navigation (vim-style with Ctrl)
+"<C-j>" = [ "move_down" ]
+"<C-k>" = [ "move_up" ]
+"<C-l>" = [ "enter" ]
+"<C-h>" = [ "leave" ]
+"<Tab>" = [ "select", "move_down" ]
+"<S-Tab>" = [ "unselect", "move_up" ]
+
+# Operations
+"<Enter>" = [ "open" ]
+"<Space>" = [ "select" ]
+"dd" = [ "delete" ]
+"yy" = [ "yank" ]
+"pp" = [ "paste" ]
+"r" = [ "rename" ]
+"c" = [ "create" ]
+"." = [ "toggle_hidden" ]
+"/" = [ "search" ]
+"?" = [ "search_reverse" ]
+
+# Preview
+"<C-d>" = [ "preview_scroll_down" ]
+"<C-u>" = [ "preview_scroll_up" ]
+
+# Tabs
+"gt" = [ "tab_next" ]
+"gT" = [ "tab_prev" ]
+"gn" = [ "tab_create" ]
+"gc" = [ "tab_close" ]
+
+# Sorting
+"gs" = [ "sort_by", "size" ]
+"gm" = [ "sort_by", "mtime" ]
+"gn" = [ "sort_by", "name" ]
+"ge" = [ "sort_by", "extension" ]
+
+[input]
+"<C-a>" = [ "move_head" ]
+"<C-e>" = [ "move_end" ]
+"<Enter>" = [ "submit" ]
+"<Esc>" = [ "abort" ]
+"<C-w>" = [ "delete_word" ]
+"<C-u>" = [ "delete_line" ]
+"<C-k>" = [ "delete_end" ]
+
+[confirm]
+"y" = [ "confirm" ]
+"n" = [ "abort" ]
+"<Enter>" = [ "confirm" ]
+"<Esc>" = [ "abort" ]
+
+[help]
+"q" = [ "close" ]
+"<Esc>" = [ "close" ]

@@ -1,41 +1,41 @@
-# ==============================================================================
-# gitconfig.base — Configuração Git genérica e reutilizável
-# ==============================================================================
-# Esta configuração é aplicada pelo bootstrap sempre.
-# NÃO contém identidade pessoal (user.name/user.email) — esses valores
-# devem estar no ~/.gitconfig local ou via gitconfig.local.
-#
-# Para configurar sua identidade:
-#   git config --global user.name "Seu Nome"
-#   git config --global user.email "seu@email.com"
-# Ou copie git/gitconfig.local.example → git/gitconfig.local e edite.
-# ==============================================================================
+# git/gitconfig.base — incluído via [include] no ~/.gitconfig
+# NÃO contém identidade pessoal (user.name/user.email ficam no ~/.gitconfig)
 
-# --- Editor e Usabilidade ---
-git config --global core.editor "code --wait"
-git config --global color.ui auto
-git config --global help.autocorrect 1
+[core]
+	editor = nvim
+	pager = delta
 
-# --- Fluxo de Trabalho Moderno ---
-git config --global init.defaultBranch main
-git config --global pull.rebase true
-git config --global push.autoSetupRemote true
+[init]
+	defaultBranch = main
 
-# --- Integração Visual com VS Code ---
-git config --global diff.tool vscode
-git config --global difftool.vscode.cmd "code --wait --diff \$LOCAL \$REMOTE"
-git config --global merge.tool vscode
-git config --global mergetool.vscode.cmd "code --wait \$MERGED"
+[pull]
+	rebase = true
 
-# --- Limpeza Automática ---
-git config --global fetch.prune true
+[push]
+	autoSetupRemote = true
 
-# --- Configuração do Delta (requer instalação prévia) ---
-# Instalar git-delta:
-#   Fedora: sudo dnf install git-delta
-#   Arch:   sudo pacman -S git-delta
-#   macOS:  brew install git-delta
-git config --global core.pager "delta"
-git config --global interactive.diffFilter "delta --color-only"
-git config --global delta.features "side-by-side line-numbers decorations"
-git config --global delta.syntax-theme "gruvbox"
+[fetch]
+	prune = true
+
+[help]
+	autocorrect = 1
+
+[color]
+	ui = auto
+
+[interactive]
+	diffFilter = delta --color-only
+
+[delta]
+	features = side-by-side line-numbers decorations
+	syntax-theme = gruvbox
+	navigate = true
+
+[merge]
+	conflictStyle = zdiff3
+
+[diff]
+	algorithm = histogram
+
+[rerere]
+	enabled = true

@@ -10,6 +10,7 @@ PASS=0
 FAIL=0
 WARN=0
 TMUX_CONF="$REPO_DIR/terminal/tmux/tmux.conf"
+TMUX_COMMON="$REPO_DIR/terminal/tmux/tmux.common.conf"
 SOCKET="dotfiles-audit-$$"
 
 ok()  { echo "  OK: $1"; PASS=$((PASS + 1)); }
@@ -45,6 +46,9 @@ fi
 # ==============================================================================
 echo ""
 echo "=== 1. Configuração ==="
+
+# Copy common config to expected location for test
+cp "$TMUX_COMMON" "$HOME/.tmux.common.conf"
 
 # Prefix
 prefix=$(tmux -L "$SOCKET" show-options -g prefix 2>/dev/null | awk '{print $2}')
@@ -158,8 +162,9 @@ echo "=== 2. Bindings ==="
 
 ALL_KEYS=$(tmux -L "$SOCKET" list-keys 2>/dev/null)
 
-# Prefix bindings
-for binding in "C-l" "f" "r" "a" "p" "P" "g" "u" "?" "I" "U" "D" "C" "O" "A" "|" "-"; do
+# Prefix bindings efetivos. C-l e C foram removidos: C-l é do
+# vim-tmux-navigator; C era o Codex morto. w/e são window/project picker.
+for binding in "w" "e" "f" "r" "a" "p" "P" "g" "u" "?" "I" "U" "D" "O" "A" "C-y" "]" "b" "|" "-"; do
   if tmux -L "$SOCKET" list-keys -T prefix "$binding" >/dev/null 2>&1; then
     ok "Prefix + $binding existe"
   else
@@ -350,9 +355,9 @@ fi
 echo ""
 echo "=== 5. Plugins ==="
 
-# Check plugin declarations
+# Check plugin declarations (check both tmux.conf and tmux.common.conf)
 for plugin in tpm tmux-resurrect tmux-continuum tmux-yank vim-tmux-navigator; do
-  if grep -q "@plugin.*$plugin" "$TMUX_CONF"; then
+  if grep -q "@plugin.*$plugin" "$TMUX_CONF" || grep -q "@plugin.*$plugin" "$TMUX_COMMON"; then
     ok "Plugin $plugin declarado"
   else
     fail "Plugin $plugin não declarado"
@@ -361,36 +366,36 @@ done
 
 # Check no deprecated plugins
 for plugin in tmux-copycat tmux-prefix-highlight tmux-sessionist; do
-  if grep -q "@plugin.*$plugin" "$TMUX_CONF"; then
+  if grep -q "@plugin.*$plugin" "$TMUX_CONF" || grep -q "@plugin.*$plugin" "$TMUX_COMMON"; then
     fail "Plugin deprecated $plugin ainda presente"
   else
     ok "Plugin deprecated $plugin removido"
   fi
 done
 
-# Check TPM is last
+# Check TPM is last (in tmux.conf, the desktop-specific one)
 if tail -1 "$TMUX_CONF" | grep -q 'run.*tpm'; then
   ok "TPM init é última linha"
 else
   fail "TPM init não é última linha"
 fi
 
-# Check resurrect config
-if grep -q '@resurrect-capture-pane-contents' "$TMUX_CONF"; then
+# Check resurrect config (in common)
+if grep -q '@resurrect-capture-pane-contents' "$TMUX_COMMON"; then
   ok "resurrect-capture-pane-contents configurado"
 else
   fail "resurrect-capture-pane-contents não configurado"
 fi
 
-# Check continuum config
-if grep -q '@continuum-save-interval' "$TMUX_CONF"; then
+# Check continuum config (in common)
+if grep -q '@continuum-save-interval' "$TMUX_COMMON"; then
   ok "continuum-save-interval configurado"
 else
   fail "continuum-save-interval não configurado"
 fi
 
 # Check continuum-restore is off (safe default)
-if grep -q "@continuum-restore 'off'" "$TMUX_CONF"; then
+if grep -q "@continuum-restore 'off'" "$TMUX_COMMON"; then
   ok "continuum-restore = off (seguro)"
 else
   warn "continuum-restore pode não ser off"
@@ -403,7 +408,7 @@ echo ""
 echo "=== 6. Dependências ==="
 
 # Commands used in tmux.conf
-for cmd in fzf lazygit tmux git xdg-open codex opencode claude; do
+for cmd in fzf lazygit tmux git xdg-open opencode claude; do
   if grep -q "$cmd" "$TMUX_CONF"; then
     if command -v "$cmd" >/dev/null 2>&1; then
       ok "Comando $cmd disponível"
@@ -544,24 +549,54 @@ else
 fi
 
 # ==============================================================================
-# 11. PALETA ADWAITA DARK
+# 11. PALETA AYU MIRAGE
 # ==============================================================================
+# O tmux usava a paleta Adwaita/GNOME (#1d1d20, #ff9b5c, #c061cb) enquanto o
+# Starship usava ayu_mirage e o Ghostty o tema ayu — as tres camadas visiveis
+# ao mesmo tempo, com paletas diferentes. Agora as tres compartilham ayu mirage.
 echo ""
-echo "=== 11. Paleta Adwaita Dark ==="
+echo "=== 11. Paleta ayu mirage ==="
 
-for color in "#1d1d20" "#ffffff" "#5e5c64" "#c0bfbc" "#241f31" "#57e389" "#51a1ff" "#4fd2fd" "#c061cb" "#f8e45c"; do
-  if grep -Fqi "$color" "$TMUX_CONF"; then
-    ok "Cor Adwaita Dark $color presente"
+# Procura a cor em tmux.conf/tmux.common.conf IGNORANDO comentarios.
+# Sem o filtro de comentarios, seria impossivel documentar no proprio arquivo
+# de que paleta viemos ("antes era #ff9b5c...") sem reprovar o teste.
+# NOTA: monta o conteudo numa variavel ANTES de filtrar. Com `set -o pipefail`
+# (ativo no topo deste arquivo), um `grep -q` no fim do pipe fecha a saida cedo,
+# o `sed` a montante recebe SIGPIPE e o pipefail transforma isso em falha do
+# comando inteiro — fazendo cores presentes serem reportadas como ausentes.
+check_color() {
+  # Um único awk, sem pipeline e sem grep -q: determinístico sob pipefail.
+  # Linhas de comentário são ignoradas; comentários inline após `# ` também.
+  awk -v color="$1" '
+    /^[[:space:]]*#/ { next }
+    {
+      line = $0
+      sub(/#[[:space:]].*$/, "", line)
+      if (index(tolower(line), tolower(color))) found = 1
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$TMUX_CONF" "$TMUX_COMMON"
+}
+
+# Cores que DEVEM estar presentes (ayu mirage — iguais as do starship.toml)
+for color in "#1f2430" "#cbccc6" "#707a8c" "#ffd173" "#73d0ff" "#87d96c" "#facc6e" "#f28779"; do
+  if check_color "$color"; then
+    ok "Cor ayu mirage $color presente"
   else
-    fail "Cor Adwaita Dark $color ausente"
+    fail "Cor ayu mirage $color ausente"
   fi
 done
 
-for color in "#16181a" "#7b8496" "#3c4048" "#5eff6c" "#5ef1ff" "#5ea1ff" "#bd5eff" "#f1ff5e" "#1e1e2e" "#cdd6f4" "#a6e3a1" "#89b4fa" "#585b70" "#45475a" "#cba6f7" "#f9e2af"; do
-  if grep -Fqi "$color" "$TMUX_CONF"; then
-    fail "Cor antiga $color ainda presente"
+# Cores de paletas anteriores que NAO devem reaparecer.
+# Inclui a Adwaita (#1d1d20...), que era a paleta ate a unificacao, e as
+# catppuccin/cyberdream de migracoes mais antigas.
+for color in "#1d1d20" "#c0bfbc" "#241f31" "#ff9b5c" "#c061cb" "#57e389" "#4fd2fd" "#51a1ff" "#f8e45c" "#e05b5b" \
+             "#16181a" "#7b8496" "#3c4048" "#5eff6c" "#5ef1ff" "#5ea1ff" "#bd5eff" "#f1ff5e" \
+             "#1e1e2e" "#cdd6f4" "#a6e3a1" "#89b4fa" "#585b70" "#45475a" "#cba6f7" "#f9e2af"; do
+  if check_color "$color"; then
+    fail "Cor de paleta antiga $color ainda presente"
   else
-    ok "Cor antiga $color ausente"
+    ok "Cor de paleta antiga $color ausente"
   fi
 done
 

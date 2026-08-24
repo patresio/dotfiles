@@ -2,6 +2,17 @@ return {
   {
     "stevearc/aerial.nvim",
     branch = "nvim-0.11",
+    cmd = { "AerialToggle", "AerialOpen", "AerialNavToggle" },
+    keys = {
+      { "<leader>a", "<cmd>AerialToggle!<CR>", desc = "Aerial Toggle" },
+      {
+        "<leader>fs",
+        function()
+          require("aerial").snacks_picker()
+        end,
+        desc = "Aerial Picker (Snacks)",
+      },
+    },
     opts = {
       backends = { "treesitter", "lsp", "markdown", "man" },
       layout = {
