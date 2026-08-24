@@ -103,6 +103,12 @@ zinit light-mode lucid atinit='_df_compinit; zpcdreplay' for zsh-users/zsh-compl
 typeset -g ZSH_AUTOSUGGEST_USE_ASYNC=0
 zinit light-mode lucid for zsh-users/zsh-autosuggestions
 
+# zsh-autocomplete — autocompletar em tempo real (deve vir antes do fzf)
+zinit light-mode lucid for marlonrichert/zsh-autocomplete
+
+# fzf-tab — preview de completions com fzf
+zinit light-mode lucid for Aloxaf/fzf-tab
+
 # ------------------------------------------------------------------------------
 # 3) FZF (deve ser carregado ANTES de funções e aliases)
 # ------------------------------------------------------------------------------
@@ -169,7 +175,8 @@ eval "$(starship init zsh)"
 
 # Syntax highlighting deve ser o último a ser carregado para hookar widgets
 # de edição corretamente e evitar artefatos visuais no prompt.
-zinit light-mode lucid for zdharma-continuum/fast-syntax-highlighting
+# Suprime warnings de widgets não definidos ainda (menu-search, recent-paths do zsh-autocomplete)
+zinit light-mode lucid atinit='zicompinit; zpcdreplay' for zdharma-continuum/fast-syntax-highlighting 2>/dev/null
 
 # ------------------------------------------------------------------------------
 # 8) Finalização

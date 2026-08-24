@@ -86,16 +86,16 @@ assert "profiles.conf formato válido (2 campos)" "$c"
 
 # --- Test 9: Nenhum componente duplicado ---
 errors=0
-seen=""
+declare -A seen=()
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ -z "${line// /}" ]] && continue
   name="${line%%|*}"
-  if echo "$seen" | grep -qw "$name"; then
+  if [[ -n "${seen[$name]:-}" ]]; then
     echo "FALHA: componente duplicado: $name"
     errors=$((errors+1))
   fi
-  seen="$seen $name"
+  seen["$name"]=1
 done < "$REPO_DIR/manifests/components.conf"
 [[ "$errors" -eq 0 ]] && c=true || c=false
 assert "nenhum componente duplicado" "$c"
