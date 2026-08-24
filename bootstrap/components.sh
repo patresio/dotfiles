@@ -14,6 +14,9 @@
 declare -gA COMPONENT_STEPS=(
   [zsh]="install_zinit apply_dotfiles optimize_zsh maybe_set_default_shell generate_ls_colors"
   [git]="configure_git"
+  [zsh-autocomplete]=""
+  [fzf-tab]=""
+  [trash-cli]=""
   [starship]=""
   [fzf]="install_tmux_helpers"
   [tmux]="install_tmux_helpers install_tmux_plugins"

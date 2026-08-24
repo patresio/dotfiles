@@ -384,6 +384,27 @@ cleanup() {
     loginfo "Espaço disponível depois: $space_after"
 }
 
+# --- trash: safe rm alternative (XDG compliant) ---------------------------------
+trash() {
+  local trash_dir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files"
+  local info_dir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/info"
+  mkdir -p "$trash_dir" "$info_dir"
+
+  local file timestamp info_file
+  for file in "$@"; do
+    [[ -e "$file" ]] || { logwarn "Arquivo não encontrado: $file"; continue; }
+    timestamp=$(date +"%Y%m%d%H%M%S")
+    local basename_file="${file##*/}"
+    local dest_name="${basename_file}.${timestamp}"
+    mv -v -- "$file" "$trash_dir/$dest_name"
+    cat > "$info_dir/${dest_name}.trashinfo" <<EOF
+[Trash Info]
+Path=$(realpath -- "$file")
+DeletionDate=$(date -Iseconds)
+EOF
+  done
+}
+
 # --- Zcompile Optimization ---------------------------------------------------
 # Compila arquivos de configuração do Zsh para .zwc para carregamento mais rápido
 zcompile_configs() {
