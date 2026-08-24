@@ -16,6 +16,71 @@ directory = "~/.herdr/worktrees"
 [remote]
 manage_ssh_config = true
 
+# ==============================================================================
+# Teclas — Herdr 0.8.0
+# ==============================================================================
+# `Ctrl+B`, solte, `Q` é o detach oficial. Na prática, os logs mostraram muitas
+# tentativas com Esc (`flushing lone escape`) e o Herdr parece "não fechar"
+# porque o cliente fecha, mas o servidor/sessão persistente continua — design
+# intencional, igual a detach no tmux.
+#
+# `Ctrl+Alt+Q` é um detach DIRETO, sem prefix mode: funciona como saída de
+# emergência quando a sequência Ctrl+B,Q não registra. Ctrl+Shift+Q não foi
+# usado porque o Ghostty já captura essa tecla para fechar a aplicação inteira.
+[keys]
+prefix = "ctrl+b"
+detach = "ctrl+alt+q"
+help = "prefix+?"
+settings = "prefix+s"
+reload_config = "prefix+shift+r"
+workspace_picker = "prefix+w"
+goto = "prefix+g"
+new_workspace = "prefix+shift+n"
+rename_workspace = "prefix+shift+w"
+close_workspace = "prefix+shift+d"
+new_tab = "prefix+c"
+rename_tab = "prefix+shift+t"
+previous_tab = "prefix+p"
+next_tab = "prefix+n"
+switch_tab = "prefix+1..9"
+close_tab = "prefix+shift+x"
+edit_scrollback = "prefix+e"
+focus_pane_left = "prefix+h"
+focus_pane_down = "prefix+j"
+focus_pane_up = "prefix+k"
+focus_pane_right = "prefix+l"
+cycle_pane_next = "prefix+tab"
+cycle_pane_previous = "prefix+shift+tab"
+split_vertical = "prefix+v"
+split_horizontal = "prefix+minus"
+close_pane = "prefix+x"
+zoom = "prefix+z"
+resize_mode = "prefix+r"
+toggle_sidebar = "prefix+b"
+
+# Popups preservam o layout e fecham automaticamente quando o comando termina.
+# Todos os binários são componentes do perfil desktop deste repositório.
+[[keys.command]]
+key = "prefix+alt+g"
+type = "popup"
+command = "lazygit"
+width = "92%"
+height = "90%"
+
+[[keys.command]]
+key = "prefix+alt+b"
+type = "popup"
+command = "btop"
+width = "90%"
+height = "85%"
+
+[[keys.command]]
+key = "prefix+alt+y"
+type = "popup"
+command = "yazi"
+width = "92%"
+height = "90%"
+
 [ui]
 sidebar_width = 32
 sidebar_min_width = 18
@@ -44,7 +109,8 @@ enabled = true
 position = "bottom-center"
 
 [ui.sound]
-enabled = true
+# Evita notificações duplicadas (Herdr toast + desktop/agent).
+enabled = false
 
 [advanced]
 scrollback_limit_bytes = 10000000

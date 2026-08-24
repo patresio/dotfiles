@@ -356,17 +356,19 @@ while IFS= read -r line; do
   assert "Componente '$comp_name' tem entrada em COMPONENT_STEPS" "$([ "$has_entry" == true ] && echo true || echo false)"
 done < "$REPO_DIR/manifests/components.conf"
 
-# 7.2: Todas as etapas são funções existentes no install.sh
-for comp in "${!COMPONENT_STEPS[@]}"; do
-  steps="${COMPONENT_STEPS[$comp]}"
-  [[ -z "$steps" ]] && continue
-  for step in $steps; do
-    # Verificar se a função existe no install.sh
-    func_exists=true
-    grep -qE "^(function )?${step}\s*\(\)" "$REPO_DIR/install.sh" 2>/dev/null || func_exists=false
-    assert "Etapa '$step' do componente '$comp' é função definida" "$([ "$func_exists" == true ] && echo true || echo false)"
+# 7.2: Todas as etapas são funções existentes no install.sh ou bootstrap modules
+  for comp in "${!COMPONENT_STEPS[@]}"; do
+    steps="${COMPONENT_STEPS[$comp]}"
+    [[ -z "$steps" ]] && continue
+    for step in $steps; do
+      # Verificar se a função existe no install.sh ou bootstrap modules
+      func_exists=true
+      grep -qE "^(function )?${step}\s*\(\)" "$REPO_DIR/install.sh" 2>/dev/null || \
+      grep -qE "^(function )?${step}\s*\(\)" "$REPO_DIR/bootstrap/links.sh" 2>/dev/null || \
+      grep -qE "^(function )?${step}\s*\(\)" "$REPO_DIR/bootstrap/verify.sh" 2>/dev/null || func_exists=false
+      assert "Etapa '$step' do componente '$comp' é função definida" "$([ "$func_exists" == true ] && echo true || echo false)"
+    done
   done
-done
 
 # =============================================================================
 # SECTION 8: Resolução de perfil para todos os perfis

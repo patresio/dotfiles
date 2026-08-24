@@ -14,7 +14,7 @@
 #   /usr/local/share/fzf/ — instalação manual local
 # ---------------------------------------------------------------------------
 
-local fzf_bin_dir="$HOME/.fzf/bin"
+typeset -g fzf_bin_dir="$HOME/.fzf/bin"
 if [[ ! "$PATH" == *"${fzf_bin_dir}"* ]]; then
   PATH="${PATH:+${PATH}:}${fzf_bin_dir}"
 fi
@@ -22,7 +22,7 @@ unset fzf_bin_dir
 
 # Resolver diretório de shell files do fzf
 # Fedora: /usr/share/fzf/shell/ | Arch/Debian: /usr/share/fzf/ | Manual: ~/.fzf/shell/
-local _fzf_shell_dir=""
+typeset -g _fzf_shell_dir=""
 for dir in "$HOME/.fzf/shell" "/usr/share/fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf/shell" "/usr/local/share/fzf"; do
   if [[ -f "$dir/key-bindings.zsh" ]]; then
     _fzf_shell_dir="$dir"

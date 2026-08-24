@@ -36,8 +36,13 @@ else
 fi
 
 echo ""
-echo "=== 2. Configurações essenciais (local.ghostty) ==="
-LOCAL_FILE="$REPO_DIR/terminal/ghostty/local.ghostty"
+echo "=== 2. Configurações essenciais (config.ghostty) ==="
+# As asserções abaixo liam local.ghostty, que era uma CÓPIA byte-a-byte do
+# config.ghostty — toda a config (86 keybinds inclusive) era parseada 2x a cada
+# abertura do terminal. local.ghostty voltou a ser o que o nome diz: overrides
+# por máquina, não-versionado e normalmente vazio. A fonte da verdade é o
+# config.ghostty, e é ele que este teste deve auditar.
+LOCAL_FILE="$REPO_DIR/terminal/ghostty/config.ghostty"
 
 if grep -q "^theme = ayu" "$LOCAL_FILE"; then
   ok "theme = ayu"
@@ -63,8 +68,11 @@ else
   fail "font-family não é JetBrainsMono Nerd Font"
 fi
 
-if grep -q "^background-blur = true" "$LOCAL_FILE"; then
-  ok "background-blur = true"
+# Ghostty 1.3 aceita boolean ou intensidade inteira na mesma chave. Valores
+# positivos ativam blur; a config usa 20. No KDE a intensidade é ignorada e o
+# compositor aplica seu valor global.
+if grep -qE '^background-blur = (true|[1-9][0-9]*)$' "$LOCAL_FILE"; then
+  ok "background-blur está ativo"
 else
   fail "background-blur não está ativo"
 fi
@@ -85,6 +93,33 @@ if grep -q "background-opacity-cells = true" "$LOCAL_FILE"; then
   fail "background-opacity-cells explícito (proibido)"
 else
   ok "background-opacity-cells ausente (correto)"
+fi
+
+# Opções mortas/legadas encontradas na auditoria do Ghostty 1.3.1 Linux.
+if grep -qE '^font-thicken(-strength)?[[:space:]]*=' "$LOCAL_FILE"; then
+  fail "font-thicken é macOS-only e não deve estar na config compartilhada"
+else
+  ok "font-thicken macOS-only ausente"
+fi
+if grep -qE '^background-blur-radius[[:space:]]*=' "$LOCAL_FILE"; then
+  fail "background-blur-radius legado presente; use background-blur = <int>"
+else
+  ok "background-blur-radius legado ausente"
+fi
+if grep -qE '^clipboard-write[[:space:]]*=' "$LOCAL_FILE"; then
+  fail "clipboard-write não existe na config efetiva do Ghostty 1.3.1"
+else
+  ok "clipboard-write legado ausente"
+fi
+if grep -qE '^command[[:space:]]*=[[:space:]]*/usr/bin/zsh' "$LOCAL_FILE"; then
+  fail "shell hardcoded em /usr/bin/zsh"
+else
+  ok "shell não está hardcoded"
+fi
+if grep -q '^clipboard-read = ask$' "$LOCAL_FILE"; then
+  ok "leitura OSC 52 exige confirmação"
+else
+  fail "clipboard-read deve ser ask"
 fi
 
 echo ""

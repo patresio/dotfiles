@@ -28,7 +28,7 @@ for f in README.md docs/architecture.md docs/installation.md docs/profiles.md do
   assert "Arquivo $f existe" "$([ -f "$REPO_DIR/$f" ] && echo true || echo false)"
 done
 
-for f in docs/cheatsheet/index.html docs/cheatsheet/styles.css docs/cheatsheet/app.js docs/cheatsheet/data.json; do
+for f in docs/cheatsheet/index.html docs/cheatsheet/styles.css docs/cheatsheet/cheatsheet.css docs/cheatsheet/professional.css docs/cheatsheet/readability.css docs/cheatsheet/keymap.css docs/cheatsheet/app.js docs/cheatsheet/data.js docs/cheatsheet/learning.js docs/cheatsheet/data.json; do
   assert "Arquivo $f existe" "$([ -f "$REPO_DIR/$f" ] && echo true || echo false)"
 done
 
@@ -177,9 +177,28 @@ assert "data.js referenciado localmente" "$(grep -q 'data.js' "$REPO_DIR/docs/ch
 
 # 6.4: CSS referenciado localmente
 assert "styles.css referenciado localmente" "$(grep -q 'styles.css' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
+assert "professional.css referenciado localmente" "$(grep -q 'professional.css' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
+assert "readability.css referenciado localmente" "$(grep -q 'readability.css' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
+assert "keymap.css referenciado localmente" "$(grep -q 'keymap.css' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
 
 # 6.5: JS referenciado localmente
 assert "app.js referenciado localmente" "$(grep -q 'app.js' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
+assert "learning.js referenciado localmente" "$(grep -q 'learning.js' "$REPO_DIR/docs/cheatsheet/index.html" 2>/dev/null && echo true || echo false)"
+
+# 6.6: UX de aprendizado presente
+assert "Hub possui modo Aprender" "$(grep -q 'data-mode="learn"' "$REPO_DIR/docs/cheatsheet/index.html" && echo true || echo false)"
+assert "Hub possui modo Referencia" "$(grep -q 'data-mode="reference"' "$REPO_DIR/docs/cheatsheet/index.html" && echo true || echo false)"
+assert "Hub possui mapa de teclas" "$(grep -q 'data-mode="keymap"' "$REPO_DIR/docs/cheatsheet/index.html" && echo true || echo false)"
+assert "Hub possui busca global" "$(grep -q 'renderGlobalSearch' "$REPO_DIR/docs/cheatsheet/app.js" && echo true || echo false)"
+assert "Hub diferencia origem oficial/custom/plugin" "$(grep -q 'sourceExplanation' "$REPO_DIR/docs/cheatsheet/app.js" && echo true || echo false)"
+
+# 6.7: Atalhos auditados nao podem regredir para a configuracao antiga
+assert "Cheatsheet usa FZF no Ctrl+R" "$(grep -q "Ctrl+R'.*histórico (FZF)\|Ctrl+R'.*History picker (FZF)" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Ghostty documenta novo lider" "$(grep -q 'Ctrl+Alt+Space' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Ghostty nao documenta lider Ctrl+G antigo" "$(! grep -q 'Ctrl+G >\|Ctrl+G →' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Tmux documenta project picker Prefix+e" "$(grep -q "Prefix + e'.*Project picker" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Herdr documenta detach direto" "$(grep -q "Ctrl+Alt+Q'.*Detach direto" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Herdr explica detach vs stop" "$(grep -q 'Detach não é stop' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 
 # =============================================================================
 # 7. JS sem erro de sintaxe
@@ -188,8 +207,10 @@ echo ""
 echo "=== 7. JavaScript sintaxe ==="
 
 if command -v node >/dev/null 2>&1; then
-  node --check "$REPO_DIR/docs/cheatsheet/app.js" 2>/dev/null
-  assert "app.js passa node --check" "$([ $? -eq 0 ] && echo true || echo false)"
+  for js in data.js learning.js app.js; do
+    node --check "$REPO_DIR/docs/cheatsheet/$js" 2>/dev/null
+    assert "$js passa node --check" "$([ $? -eq 0 ] && echo true || echo false)"
+  done
 else
   assert "app.js sintaxe (node nao disponivel)" "true"
 fi

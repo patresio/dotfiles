@@ -1,93 +1,63 @@
+-- smart-splits.nvim — navegação e resize de splits integrados ao tmux
+--
+-- ESQUEMA DE TECLAS (decidido para eliminar ambiguidade entre camadas):
+--
+--   <C-h/j/k/l>    → NAVEGAR entre splits. Mesma tecla que o vim-tmux-navigator
+--                    usa no tmux, de propósito: o smart-splits detecta a borda
+--                    do split e delega para o tmux quando não há mais para onde
+--                    ir. Uma tecla só, comportamento contínuo entre nvim e tmux.
+--
+--   <A-h/j/k/l>    → REDIMENSIONAR o split atual.
+--
+-- ANTES: <A-h/j/k/l> e <C-h/j/k/l> faziam AMBOS "mover cursor" (12 keymaps,
+-- 8 deles duplicados), e o resize ficava no pouco ergonômico <A-S-h/j/k/l>.
+-- Havia ainda sobreposição com o vim-tmux-navigator sem que ficasse claro
+-- quem vencia. Agora cada modificador tem uma responsabilidade única.
+--
+-- `lazy = false` está ligado globalmente em config/lazy.lua, então declarar
+-- `keys` aqui já basta para o plugin carregar sob demanda.
+
+local function nav(dir)
+  return function()
+    require("smart-splits")["move_cursor_" .. dir]()
+  end
+end
+
+local function resize(dir)
+  return function()
+    require("smart-splits")["resize_" .. dir]()
+  end
+end
+
 return {
   {
     "mrjones2014/smart-splits.nvim",
-    event = "VeryLazy",
+    lazy = true,
     keys = {
-      {
-        "<A-h>",
-        function()
-          require("smart-splits").move_cursor_left()
-        end,
-        desc = "Move left",
-      },
-      {
-        "<A-j>",
-        function()
-          require("smart-splits").move_cursor_down()
-        end,
-        desc = "Move down",
-      },
-      {
-        "<A-k>",
-        function()
-          require("smart-splits").move_cursor_up()
-        end,
-        desc = "Move up",
-      },
-      {
-        "<A-l>",
-        function()
-          require("smart-splits").move_cursor_right()
-        end,
-        desc = "Move right",
-      },
-      {
-        "<C-h>",
-        function()
-          require("smart-splits").move_cursor_left()
-        end,
-        desc = "Move left",
-      },
-      {
-        "<C-j>",
-        function()
-          require("smart-splits").move_cursor_down()
-        end,
-        desc = "Move down",
-      },
-      {
-        "<C-k>",
-        function()
-          require("smart-splits").move_cursor_up()
-        end,
-        desc = "Move up",
-      },
-      {
-        "<C-l>",
-        function()
-          require("smart-splits").move_cursor_right()
-        end,
-        desc = "Move right",
-      },
+      -- Navegação — contínua entre splits do nvim e panes do tmux
+      { "<C-h>", nav("left"), desc = "Ir para split à esquerda" },
+      { "<C-j>", nav("down"), desc = "Ir para split abaixo" },
+      { "<C-k>", nav("up"), desc = "Ir para split acima" },
+      { "<C-l>", nav("right"), desc = "Ir para split à direita" },
 
-      {
-        "<A-S-h>",
-        function()
-          require("smart-splits").resize_left()
-        end,
-        desc = "Resize left",
-      },
-      {
-        "<A-S-j>",
-        function()
-          require("smart-splits").resize_down()
-        end,
-        desc = "Resize down",
-      },
-      {
-        "<A-S-k>",
-        function()
-          require("smart-splits").resize_up()
-        end,
-        desc = "Resize up",
-      },
-      {
-        "<A-S-l>",
-        function()
-          require("smart-splits").resize_right()
-        end,
-        desc = "Resize right",
-      },
+      -- Resize — Alt + hjkl
+      { "<A-h>", resize("left"), desc = "Diminuir largura do split" },
+      { "<A-j>", resize("down"), desc = "Diminuir altura do split" },
+      { "<A-k>", resize("up"), desc = "Aumentar altura do split" },
+      { "<A-l>", resize("right"), desc = "Aumentar largura do split" },
+    },
+    opts = {
+      -- Na borda: parar, em vez do default 'wrap'.
+      -- Espelha `@vim_navigator_no_wrap '1'` do tmux.common.conf — sem isso, o
+      -- nvim dá a volta e o tmux não, gerando comportamentos opostos na mesma
+      -- tecla. Valores válidos ('split'|'wrap'|'stop') conferidos em
+      -- lua/smart-splits/types.lua do plugin instalado.
+      at_edge = "stop",
+      -- A entrega para o pane do tmux acontece ANTES do at_edge, via
+      -- multiplexer_integration (autodetectado). Não precisa configurar.
+      default_amount = 3,
+      -- Não navegar para outro pane quando o pane do tmux está em zoom
+      disable_multiplexer_nav_when_zoomed = true,
     },
   },
 }

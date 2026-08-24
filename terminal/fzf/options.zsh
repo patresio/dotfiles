@@ -4,9 +4,17 @@
 # padrão do fzf respeitam (FZF_DEFAULT_OPTS, FZF_DEFAULT_COMMAND, etc).
 # ---------------------------------------------------------------------------
 
-# FZF_TMUX: usar fzf-tmux dentro do tmux (popup overlay evita nested tmux)
+# Popup do tmux
 # ---------------------------------------------------------------------------
-[[ -n "${TMUX_PANE-}" ]] && export FZF_TMUX=1
+# `FZF_TMUX=1` era o mecanismo antigo (delegava ao script `fzf-tmux`).
+# Desde o fzf 0.53 a flag nativa `--tmux` faz o mesmo dentro do próprio binary,
+# sem processo intermediário. Confirmado em `fzf --help` (0.74.3):
+#   --tmux[=OPTS]   Alias for --popup   (requires tmux 3.3+)
+# Aplicamos via FZF_DEFAULT_OPTS mais abaixo, para valer em todos os pickers.
+_fzf_tmux_opts=""
+if [[ -n "${TMUX_PANE-}" ]]; then
+  _fzf_tmux_opts="--tmux center,80%,70%"
+fi
 
 # --- Comando base de busca (fd → fdfind → find) -----------------------------
 if command -v fd >/dev/null 2>&1; then
@@ -51,6 +59,8 @@ else
 fi
 
 # --- FZF_DEFAULT_OPTS (respeitado por todos os bindings) ---------------------
+# SEM preview aqui — preview só nos pickers de arquivo (Ctrl+T, Alt+C)
+# para evitar erro silencioso em pickers de texto (gnewb, tmux sessions, pkg_search, URLs)
 export FZF_DEFAULT_OPTS="
 --height=80%
 --layout=reverse
@@ -60,18 +70,21 @@ export FZF_DEFAULT_OPTS="
 --info=inline
 --pointer='▶'
 --marker='✓'
---preview '${_fzf_preview_cmd}'
---preview-window=right:60%:wrap,border-rounded
+--cycle
+--scroll-off=3
 --bind='ctrl-space:toggle-preview'
---bind='ctrl-u:preview-half-page-up,ctrl-d:preview-half-page-down'
---bind='alt-s:execute(code {})+abort'
+--bind='alt-up:preview-half-page-up,alt-down:preview-half-page-down'
+--bind='alt-k:preview-up,alt-j:preview-down'
+--bind='alt-a:select-all,alt-t:toggle-all'
+--bind='alt-w:toggle-wrap'
 --bind='alt-e:execute(\${EDITOR:-nvim} {})+abort'
 --bind='ctrl-y:execute-silent(if command -v wl-copy >/dev/null 2>&1; then printf \"%s\" {} | wl-copy; elif command -v xclip >/dev/null 2>&1; then printf \"%s\" {} | xclip -selection clipboard; elif command -v pbcopy >/dev/null 2>&1; then printf \"%s\" {} | pbcopy; elif command -v clip.exe >/dev/null 2>&1; then printf \"%s\" {} | clip.exe; fi)+abort'
+${_fzf_tmux_opts}
 ${_fzf_color_opts}"
 
 # --- Ctrl+T: buscar arquivos ------------------------------------------------
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_CTRL_T_OPTS="--preview '${_fzf_preview_cmd}' --preview-window=right:60%:wrap"
+export FZF_CTRL_T_OPTS="--preview '${_fzf_preview_cmd}' --preview-window=right:60%:wrap,border-rounded"
 
 # --- Alt+C: navegar diretórios ----------------------------------------------
 if command -v fd >/dev/null 2>&1; then
@@ -81,6 +94,7 @@ elif command -v fdfind >/dev/null 2>&1; then
 else
   export FZF_ALT_C_COMMAND='find . -type d -not -path "*/.git/*" -not -path "*/node_modules/*" -not -path "*/target/*"'
 fi
+export FZF_ALT_C_OPTS="--preview '${_fzf_preview_cmd}' --preview-window=right:60%:wrap,border-rounded"
 
 # Limpar variáveis de helper
-unset _fzf_preview_cmd _fzf_color_opts
+unset _fzf_preview_cmd _fzf_color_opts _fzf_tmux_opts

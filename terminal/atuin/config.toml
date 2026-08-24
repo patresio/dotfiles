@@ -6,3 +6,6 @@ secrets_filter = true
 
 [sync]
 records = true
+
+[ai]
+enabled = true

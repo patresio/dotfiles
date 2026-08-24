@@ -3,14 +3,14 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-ALIASES="$REPO_DIR/shell/zsh/aliases_common.zsh"
+ALIASES="$REPO_DIR/shell/zsh/aliases/common.zsh"
 FUNCS_GIT="$REPO_DIR/shell/zsh/functions/git.zsh"
 
 FAIL=0
 
 # 1. greset NÃO deve ser um alias
 if grep -q "^alias greset=" "$ALIASES"; then
-  echo "FALHA: greset ainda é um alias em zsh_aliases_common.zsh."
+  echo "FALHA: greset ainda é um alias em shell/zsh/aliases/common.zsh."
   FAIL=1
 else
   echo "OK: greset não é mais um alias."

@@ -1,9 +1,14 @@
 # Yazi configuration
 # https://yazi-rs.github.io/docs/configuration/yazi
 
-[manager]
+# NOTA: a seção chama-se [mgr] (renomeada de [manager] pelo upstream).
+# Yazi ignora seções desconhecidas SILENCIOSAMENTE — usar [manager] faz o
+# arquivo inteiro virar no-op sem nenhuma mensagem de erro.
+[mgr]
 show_hidden = true
-sort_by = "modified"
+# Yazi 26.5.6: `modified` foi removido/renomeado; o enum válido é `mtime`.
+# Validado pelo parser da versão instalada (`yazi --debug`).
+sort_by = "mtime"
 sort_reverse = true
 sort_dir_first = true
 linemode = "size"

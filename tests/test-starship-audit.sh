@@ -131,23 +131,34 @@ echo "=== 3. Módulos ==="
 
 # Parse format string to find referenced modules
 FORMAT=$(grep -A1 '^format' "$STARSHIP_TOML" | tr -d '\n' | sed 's/format = //')
-# Check required modules exist as TOML sections
-for mod in directory git_branch git_status python bun nodejs golang rust kubernetes os shell character; do
-  if grep -q "^\[$mod\]" "$STARSHIP_TOML" || grep -q "^\[custom\." "$STARSHIP_TOML"; then
+# Módulos efetivamente usados pelo format atual.
+for mod in directory git_branch git_state git_status python bun nodejs golang rust kubernetes shell cmd_duration jobs status character; do
+  if grep -q "^\[$mod\]" "$STARSHIP_TOML"; then
     ok "Módulo [$mod] definido"
   else
     fail "Módulo [$mod] ausente"
   fi
 done
 
-# Custom modules
-for custom in docker_project ssh_origin; do
-  if grep -q "\[custom\.$custom\]" "$STARSHIP_TOML"; then
-    ok "Custom module [$custom] definido"
-  else
-    fail "Custom module [$custom] ausente"
-  fi
-done
+# O ícone do OS usa env_var em vez de [os]: medido em <1ms contra 5-6ms do
+# módulo os nativo no Starship 1.26.
+if grep -q '^\[env_var\.DF_OS_ICON\]' "$STARSHIP_TOML"; then
+  ok "Módulo [env_var.DF_OS_ICON] definido"
+else
+  fail "Módulo [env_var.DF_OS_ICON] ausente"
+fi
+
+# Único custom intencional: Docker com detect_files + command vazio (zero fork).
+if grep -q '^\[custom\.docker_project\]' "$STARSHIP_TOML"; then
+  ok "Custom module [docker_project] definido"
+else
+  fail "Custom module [docker_project] ausente"
+fi
+if grep -q '^\[custom\.ssh_origin\]' "$STARSHIP_TOML"; then
+  fail "custom.ssh_origin voltou — use username/hostname nativos (zero fork)"
+else
+  ok "custom.ssh_origin ausente (username/hostname nativos)"
+fi
 
 # Palette
 if grep -q 'palette = "ayu_mirage"' "$STARSHIP_TOML"; then
@@ -194,13 +205,15 @@ fi
 echo ""
 echo "=== 4. Timeouts ==="
 
-CMD_TIMEOUT=$(grep 'command_timeout' "$STARSHIP_TOML" | grep -oE '[0-9]+')
-SCAN_TIMEOUT=$(grep 'scan_timeout' "$STARSHIP_TOML" | grep -oE '[0-9]+')
+# Ancorar no início evita capturar os números citados nos comentários de
+# performance (que antes produziam "500\n500" e erro aritmético no [[ ]]).
+CMD_TIMEOUT=$(grep -E '^command_timeout[[:space:]]*=' "$STARSHIP_TOML" | grep -oE '[0-9]+' | head -1)
+SCAN_TIMEOUT=$(grep -E '^scan_timeout[[:space:]]*=' "$STARSHIP_TOML" | grep -oE '[0-9]+' | head -1)
 
 if [[ -n "$CMD_TIMEOUT" ]]; then
-  if [[ "$CMD_TIMEOUT" -ge 1000 && "$CMD_TIMEOUT" -le 5000 ]]; then
-    ok "command_timeout = ${CMD_TIMEOUT}ms (adequado)"
-  elif [[ "$CMD_TIMEOUT" -lt 1000 ]]; then
+  if [[ "$CMD_TIMEOUT" -ge 300 && "$CMD_TIMEOUT" -le 1000 ]]; then
+    ok "command_timeout = ${CMD_TIMEOUT}ms (adequado; 500ms é o padrão upstream)"
+  elif [[ "$CMD_TIMEOUT" -lt 300 ]]; then
     warn "command_timeout = ${CMD_TIMEOUT}ms (pode ser baixo)"
   else
     warn "command_timeout = ${CMD_TIMEOUT}ms (pode ser alto)"
