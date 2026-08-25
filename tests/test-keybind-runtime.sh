@@ -104,7 +104,7 @@ echo ""
 echo "=== 5. Pickers (fzf deve vencer television e atuin no ^R/^T) ==="
 # `tv init zsh` e `atuin init zsh` reivindicam ^R/^T. O zshrc os restaura
 # DEPOIS, de proposito. Se alguem mover a ordem de carregamento, isto quebra.
-assert_bound '^R'      'Ctrl+R historico'  'fzf-history-widget'
+assert_bound '^R'      'Ctrl+R historico'  'atuin-search'
 assert_bound '^T'      'Ctrl+T arquivos'   'fzf-file-widget'
 assert_bound '^[c'     'Alt+C diretorios'  'fzf-cd-widget'
 

@@ -446,12 +446,12 @@ else
   ok "zsh -lic clean — no unhandled ZLE widget warnings"
 fi
 
-# 9.4: Ctrl+R and Ctrl+T bound to fzf widgets
-bind_output=$(zsh -lic 'bindkey | grep -E "\\^R|\\^T"' 2>&1)
-if echo "$bind_output" | grep -q '^"\^R" fzf-history-widget'; then
-  ok "Ctrl+R bound to fzf-history-widget"
+# 9.4: Ctrl+R and Ctrl+T bound to correct widgets
+bind_output=$(zsh -lic 'bindkey | grep -E "\^R|\^T"' 2>&1)
+if echo "$bind_output" | grep -q '^"\^R" atuin-search'; then
+  ok "Ctrl+R bound to atuin-search"
 else
-  fail "Ctrl+R NOT bound to fzf-history-widget"
+  fail "Ctrl+R NOT bound to atuin-search"
 fi
 
 if echo "$bind_output" | grep -q '^"\^T" fzf-file-widget'; then

@@ -193,7 +193,7 @@ assert "Hub possui busca global" "$(grep -q 'renderGlobalSearch' "$REPO_DIR/docs
 assert "Hub diferencia origem oficial/custom/plugin" "$(grep -q 'sourceExplanation' "$REPO_DIR/docs/cheatsheet/app.js" && echo true || echo false)"
 
 # 6.7: Atalhos auditados nao podem regredir para a configuracao antiga
-assert "Cheatsheet usa FZF no Ctrl+R" "$(grep -q "Ctrl+R'.*histórico (FZF)\|Ctrl+R'.*History picker (FZF)" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Cheatsheet usa Atuin no Ctrl+R" "$(grep -q "Ctrl+R'.*Busca fuzzy no histórico\|Ctrl+R'.*histórico (Atuin)\|Ctrl+R'.*History picker (Atuin)" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Ghostty documenta novo lider" "$(grep -q 'Ctrl+Alt+Space' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Ghostty nao documenta lider Ctrl+G antigo" "$(! grep -q 'Ctrl+G >\|Ctrl+G →' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Tmux documenta project picker Prefix+e" "$(grep -q "Prefix + e'.*Project picker" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"

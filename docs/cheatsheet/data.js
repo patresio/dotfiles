@@ -8,9 +8,6 @@ const TOOLS = [
     intro: 'Zsh é o shell padrão configurado nos dotfiles. Utiliza Zinit para gerenciar plugins, compilação .zwc para performance, e funções customizadas para produtividade.',
     config: '~/.zshenv, shell/zsh/zshrc.zsh',
     shortcuts: [
-      { keys: 'Ctrl+R', action: 'Busca fuzzy no histórico (Atuin)', context: 'Global' },
-      { keys: 'Ctrl+T', action: 'File picker (FZF)', context: 'Global' },
-      { keys: 'Alt+C', action: 'Directory navigator (FZF)', context: 'Global' },
       { keys: 'Ctrl+A / Ctrl+E', action: 'Início / Fim da linha', context: 'Edição' },
       { keys: 'Ctrl+W', action: 'Apaga palavra anterior', context: 'Edição' },
       { keys: 'Ctrl+U / Ctrl+K', action: 'Apaga até início / fim da linha', context: 'Edição' },
@@ -426,7 +423,6 @@ const TOOLS = [
     config: 'terminal/fzf/options.zsh, terminal/fzf/setup.zsh',
     shortcuts: [
       { keys: 'Ctrl+T', action: 'File picker com preview', context: 'Global' },
-      { keys: 'Ctrl+R', action: 'History picker (Atuin)', context: 'Global' },
       { keys: 'Alt+C', action: 'Directory navigator', context: 'Global' },
       { keys: 'Tab', action: 'Selecionar múltiplos itens', context: 'Dentro do FZF' },
       { keys: 'Ctrl+Space', action: 'Toggle preview', context: 'Dentro do FZF' },
@@ -441,8 +437,6 @@ const TOOLS = [
         level: 'basic',
         cmds: [
           { key: 'Ctrl+T', desc: 'File picker com preview (bat)', when: 'Encontrar e selecionar arquivo', example: 'Ctrl+T → busque → Enter insere path' },
-          { key: 'Ctrl+R', desc: 'History picker (Atuin)', when: 'Buscar no histórico de comandos', example: 'Ctrl+R → digite "git" → Enter executa' },
-          { key: 'Alt+C', desc: 'Directory navigator (fd)', when: 'Encontrar e navegar para diretório', example: 'Alt+C → busque "proj" → Enter faz cd' }
         ]
       },
       {

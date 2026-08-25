@@ -106,6 +106,27 @@ zinit light-mode lucid for zsh-users/zsh-autosuggestions
 # zsh-autocomplete — autocompletar em tempo real (deve vir antes do fzf)
 zinit light-mode lucid for marlonrichert/zsh-autocomplete
 
+# Fix: zsh-autocomplete binda setas no keymap 'main' para up-line-or-search,
+# que dispara completion durante navegação de histórico (erro "no matching...").
+# Rebind explícito nos keymaps corretos APÓS o plugin carregar.
+zinit ice wait'0' lucid atload'
+  # viins (modo insert do vi) - keymap ativo após bindkey -v
+  bindkey -M viins "^[[A" up-line-or-beginning-search
+  bindkey -M viins "^[[B" down-line-or-beginning-search
+  bindkey -M viins "^[OA" up-line-or-beginning-search
+  bindkey -M viins "^[OB" down-line-or-beginning-search
+  # emacs keymap (fallback)
+  bindkey -M emacs "^[[A" up-line-or-beginning-search
+  bindkey -M emacs "^[[B" down-line-or-beginning-search
+  bindkey -M emacs "^[OA" up-line-or-beginning-search
+  bindkey -M emacs "^[OB" down-line-or-beginning-search
+  # main keymap (onde zsh-autocomplete fez os binds problemáticos)
+  bindkey -M main "^[[A" up-line-or-beginning-search
+  bindkey -M main "^[[B" down-line-or-beginning-search
+  bindkey -M main "^[OA" up-line-or-beginning-search
+  bindkey -M main "^[OB" down-line-or-beginning-search
+' zinit light zdharma-continuum/null
+
 # fzf-tab — preview de completions com fzf
 zinit light-mode lucid for Aloxaf/fzf-tab
 
@@ -135,16 +156,110 @@ fi
 # ------------------------------------------------------------------------------
 # 6) Television (Picker TUI multi-channel)
 # ------------------------------------------------------------------------------
+# Carregado via zinit lazy para evitar erro "can't change option: zle" durante
+# o startup — o atload executa os keybinds somente depois do ZLE ativo.
 if command -v tv >/dev/null 2>&1; then
-  eval "$(tv init zsh)"
+  zinit ice wait'0' lucid \
+    atload'
+      zle -N tv-smart-autocomplete _tv_smart_autocomplete
+      zle -N tv-shell-history _tv_shell_history
+      bindkey "^T" tv-smart-autocomplete
+      bindkey "^R" tv-shell-history
+    ' \
+    atinit'
+      # Widgets usados pelos keybinds do television (inline completion)
+      _disable_bracketed_paste() {
+        if [[ -n $zle_bracketed_paste ]]; then
+          print -nr ${zle_bracketed_paste[2]} >${TTY:-/dev/tty}
+        fi
+      }
+      _enable_bracketed_paste() {
+        if [[ -n $zle_bracketed_paste ]]; then
+          print -nr ${zle_bracketed_paste[1]} >${TTY:-/dev/tty}
+        fi
+      }
+      __tv_path_completion() {
+        local base lbuf suffix tail dir leftover matches
+        base=$1
+        lbuf=$2
+        suffix=""
+        tail=" "
+        eval "base=$base" 2> /dev/null || return
+        [[ $base = *"/"* ]] && dir="$base"
+        while [ 1 ]; do
+          if [[ -z "$dir" || -d ${dir} ]]; then
+            leftover=${base/#"$dir"}
+            leftover=${leftover/#\/}
+            [ -z "$dir" ] && dir='.'
+            [ "$dir" != "/" ] && dir="${dir/%\//}"
+            zle -I
+            matches=$(
+              shift
+              tv "$dir" --autocomplete-prompt "$lbuf" --inline --no-status-bar --input "$leftover" < /dev/tty | while read -r item; do
+                item="${item%$suffix}$suffix"
+                dirP="$dir/"
+                [[ $dirP = "./" ]] && dirP=""
+                echo -n -E "$dirP${(q)item} "
+              done
+            )
+            matches=${matches% }
+            if [ -n "$matches" ]; then
+              LBUFFER="$lbuf$matches$tail"
+            fi
+            zle reset-prompt
+            break
+          fi
+          dir=$(dirname "$dir")
+          dir=${dir%/}/
+        done
+      }
+      _tv_smart_autocomplete() {
+        _disable_bracketed_paste
+        local tokens prefix trigger lbuf
+        setopt localoptions noshwordsplit noksh_arrays noposixbuiltins
+        tokens=(${(z)LBUFFER})
+        if [ ${#tokens} -lt 1 ]; then
+          zle ${fzf_default_completion:-expand-or-complete}
+          return
+        fi
+        [[ ${LBUFFER[-1]} == " " ]] && tokens+=("")
+        if [[ ${LBUFFER} = *"${tokens[-2]-}${tokens[-1]}" ]]; then
+          tokens[-2]="${tokens[-2]-}${tokens[-1]}"
+          tokens=(${tokens[0,-2]})
+        fi
+        lbuf=$LBUFFER
+        prefix=${tokens[-1]}
+        [ -n "${tokens[-1]}" ] && lbuf=${lbuf:0:-${#tokens[-1]}}
+        __tv_path_completion "$prefix" "$lbuf"
+        _enable_bracketed_paste
+      }
+      _tv_shell_history() {
+        emulate -L zsh
+        zle -I
+        _disable_bracketed_paste
+        local current_prompt
+        current_prompt=$LBUFFER
+        local output
+        output=$(history -n -1 0 | tv --no-status-bar --input "$current_prompt" --inline $*)
+        zle reset-prompt
+        if [[ -n $output ]]; then
+          RBUFFER=""
+          LBUFFER=$(echo "$output")
+        fi
+        _enable_bracketed_paste
+      }
+    ' \
+    from"local" \
+    src"shell/zsh/completions/_tv" \
+    light zdharma-continuum/null
 fi
 
-# Fzf retoma bindings do Ctrl+R e Ctrl+T (television bind sobre ^R e ^T)
+# Fzf/Atuin retêm bindings do Ctrl+R e Ctrl+T (television bind sobre ^R e ^T no atload)
 # ---------------------------------------------------------------------------
-# O television init sobrescreve ^R (tv-shell-history) e ^T (tv-smart-autocomplete).
-# Queremos fzf-history-widget e fzf-file-widget como padrão.
+# O television atload sobrescreve ^R (tv-shell-history) e ^T (tv-smart-autocomplete).
+# Queremos fzf-history-widget/atuin-search e fzf-file-widget como padrão.
 # Television continua acessível via comando `tv` direto ou bind custom.
-bindkey '^R' fzf-history-widget
+bindkey '^R' atuin-search
 bindkey '^T' fzf-file-widget
 
 # ------------------------------------------------------------------------------

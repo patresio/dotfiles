@@ -36,7 +36,7 @@ $username$hostname[\[ ](bold cyan)$directory$git_branch$git_state$git_status$pyt
 ${env_var.DF_OS_ICON} $shell$cmd_duration$jobs$status$character'''
 
 [directory]
-truncation_symbol = "…/"
+truncation_symbol = "/"
 truncation_length = 3
 truncate_to_repo = true
 style = "bold cyan"

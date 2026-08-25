@@ -20,20 +20,14 @@ if [[ ! "$PATH" == *"${fzf_bin_dir}"* ]]; then
 fi
 unset fzf_bin_dir
 
-# Resolver diretório de shell files do fzf
-# Fedora: /usr/share/fzf/shell/ | Arch/Debian: /usr/share/fzf/ | Manual: ~/.fzf/shell/
-typeset -g _fzf_shell_dir=""
-for dir in "$HOME/.fzf/shell" "/usr/share/fzf/shell" "/usr/share/fzf" "/usr/local/share/fzf/shell" "/usr/local/share/fzf"; do
-  if [[ -f "$dir/key-bindings.zsh" ]]; then
-    _fzf_shell_dir="$dir"
-    break
-  fi
-done
+# Usar versões corrigidas do nosso dotfiles para evitar erro "can't change option: zle"
+# As versões do sistema (/usr/share/fzf/) tentam restaurar a opção zle que falha no startup
+typeset -g _fzf_patched_dir="${DOTFILES_ROOT}/shell/zsh/fzf-patched"
 
-# Key-bindings do pacote fzf (Ctrl+T, Ctrl+R, Alt+C, etc)
-[[ -n "$_fzf_shell_dir" && -f "$_fzf_shell_dir/key-bindings.zsh" ]] && source "$_fzf_shell_dir/key-bindings.zsh"
+# Key-bindings do pacote fzf (Ctrl+T, Ctrl+R, Alt+C, etc) — VERSÃO CORRIGIDA
+[[ -f "$_fzf_patched_dir/key-bindings.zsh" ]] && source "$_fzf_patched_dir/key-bindings.zsh"
 
-# Completions do fzf (tab completion para variáveis, processos, etc)
-[[ -n "$_fzf_shell_dir" && -f "$_fzf_shell_dir/completion.zsh" ]] && source "$_fzf_shell_dir/completion.zsh"
+# Completions do fzf (tab completion para variáveis, processos, etc) — VERSÃO CORRIGIDA
+[[ -f "$_fzf_patched_dir/completion.zsh" ]] && source "$_fzf_patched_dir/completion.zsh"
 
-unset _fzf_shell_dir
+unset _fzf_patched_dir

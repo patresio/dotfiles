@@ -25,7 +25,7 @@ let failed=0;
 for(const [key,owners] of globalKeys){
   if(owners.length>1){console.error(`FALHA: ${key} tem múltiplos proprietários globais: ${owners.join(', ')}`);failed++}
 }
-const expected={"Ctrl+R":"FZF","Ctrl+T":"FZF","Alt+C":"FZF"};
+const expected={"Ctrl+R":"Atuin","Ctrl+T":"FZF","Alt+C":"FZF"};
 for(const [key,owner] of Object.entries(expected)){
   const row=c.KEY_OWNERSHIP.find(x=>x.key===key);
   if(!row||row.owner!==owner){console.error(`FALHA: mapa não declara ${key} → ${owner}`);failed++}

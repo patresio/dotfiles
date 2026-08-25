@@ -15,8 +15,8 @@ const TOOL_GROUPS = [
 ];
 
 const KEY_OWNERSHIP = [
-  { key: "Ctrl+R", host: "Zsh / ZLE", owner: "FZF", widget: "fzf-history-widget", status: "intencional", note: "Atuin tenta registrar a tecla antes, mas o zshrc rebinda para FZF depois." },
-  { key: "Ctrl+T", host: "Zsh / ZLE", owner: "FZF", widget: "fzf-file-widget", status: "intencional", note: "Television também tenta registrar; FZF vence por decisão explícita." },
+  { key: "Ctrl+R", host: "Zsh / ZLE", owner: "Atuin", widget: "atuin-search", status: "intencional", note: "Atuin registra Ctrl+R para busca fuzzy no histórico; FZF não registra mais este binding." },
+  { key: "Ctrl+T", host: "Zsh / ZLE", owner: "FZF", widget: "fzf-file-widget", status: "intencional", note: "FZF registra Ctrl+T para file picker; Atuin não registra este binding." },
   { key: "Alt+C", host: "Zsh / ZLE", owner: "FZF", widget: "fzf-cd-widget", status: "intencional", note: "ZLE recebe o evento; o widget e a funcionalidade pertencem ao FZF." },
   { key: "Ctrl+H/J/K/L", host: "Neovim dentro do tmux", owner: "smart-splits + tmux navigator", widget: "move_cursor / select-pane", status: "integração", note: "Neovim captura primeiro e delega ao tmux quando chega à borda do split." },
   { key: "Tab / Shift+Tab", host: "Dependente do contexto", owner: "Zsh completion ou FZF", widget: "completion / selection", status: "contextual", note: "No prompt completa; dentro do FZF seleciona itens. Não estão ativos ao mesmo tempo." },
