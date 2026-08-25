@@ -241,7 +241,8 @@ else
 fi
 
 # Check prefix+h/j/k/l don't conflict with navigator
-prefix_nav=$(echo "$ALL_KEYS" | grep -E 'bind-key.*-r.*-T prefix.*[hjkl].*select-pane' | wc -l)
+# Use word boundary to avoid matching "Right", "Left" etc.
+prefix_nav=$(echo "$ALL_KEYS" | grep -E 'bind-key.*-r.*-T prefix.*[[:space:]]+(h|j|k|l)[[:space:]]+select-pane' | wc -l)
 if [[ "$prefix_nav" -eq 4 ]]; then
   ok "Prefix+h/j/k/l (com -r) não conflita com navigator"
 else

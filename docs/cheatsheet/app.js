@@ -1,6 +1,7 @@
 var state = {
   activeToolId: TOOLS[0] ? TOOLS[0].id : null,
   query: '',
+  mode: 'reference',
 };
 
 function init() {
@@ -10,6 +11,13 @@ function init() {
   var search = document.getElementById('search');
   var modalOverlay = document.getElementById('modal-overlay');
   var modalClose = document.getElementById('modal-close');
+  document.querySelectorAll('.hub-mode').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.mode = btn.dataset.mode;
+      document.querySelectorAll('.hub-mode').forEach(function(x) { x.classList.toggle('active', x === btn); });
+      render();
+    });
+  });
 
   search.addEventListener('input', function(e) {
     state.query = e.target.value.toLowerCase();
@@ -78,6 +86,7 @@ function render() {
   html += '<section class="tool-page">';
   html += renderHero(tool, matchedSections, matchedShortcuts);
   html += renderOverview(tool, matchedSections, matchedShortcuts);
+  html += renderModePanel(tool);
 
   if (matchedShortcuts.length > 0) {
     html += '<section class="section">';
@@ -137,6 +146,19 @@ function renderOverview(tool, sections, shortcuts) {
   html += '<div class="overview-card"><div class="overview-label">Atalhos</div><div class="overview-value">' + shortcuts.length + '</div></div>';
   html += '<div class="overview-card"><div class="overview-label">Comandos</div><div class="overview-value">' + countItems(sections) + '</div></div>';
   html += '<div class="overview-card"><div class="overview-label">Arquivo de config</div><div class="overview-value">' + esc(tool.config) + '</div></div>';
+  html += '</div></section>';
+  return html;
+}
+
+function renderModePanel(tool) {
+  var html = '';
+  html += '<section class="section hub-panel">';
+  html += '<div class="section-title">Modos do Hub</div>';
+  html += '<div class="card-grid">';
+  html += '<article class="ref-card"><div class="ref-card-header"><div class="ref-card-title">Referência</div><div class="ref-card-level">oficial</div></div><div class="ref-card-desc">Navegação por ferramenta, comandos e atalhos com foco em consulta rápida.</div></article>';
+  html += '<article class="ref-card"><div class="ref-card-header"><div class="ref-card-title">Aprender</div><div class="ref-card-level">guiado</div></div><div class="ref-card-desc">Agrupa ferramentas por trilha de aprendizado, ordem sugerida e primeiros passos.</div></article>';
+  html += '<article class="ref-card"><div class="ref-card-header"><div class="ref-card-title">Mapa de teclas</div><div class="ref-card-level">atalhos</div></div><div class="ref-card-desc">Resume quem possui cada atalho importante, evitando conflitos entre camadas.</div></article>';
+  html += '<article class="ref-card"><div class="ref-card-header"><div class="ref-card-title">Busca global</div><div class="ref-card-level">index</div></div><div class="ref-card-desc">Pesquisa local em toda a base da cheatsheet, sem depender de rede.</div></article>';
   html += '</div></section>';
   return html;
 }
@@ -289,8 +311,20 @@ function countItems(sections) {
 function levelLabel(level) {
   if (level === 'basic') return 'básico';
   if (level === 'intermediate') return 'intermediário';
-  return 'avançado';
+  if (level === 'advanced') return 'avançado';
+  return level || '';
 }
+
+function renderGlobalSearchIndex() {
+  var texts = TOOLS.map(function(tool) {
+    return [tool.name, tool.intro, tool.config, (tool.shortcuts || []).map(function(s) { return s.keys + ' ' + s.action; }).join(' '), (tool.sections || []).map(function(section) { return section.title + ' ' + section.cmds.map(function(c) { return c.key + ' ' + c.desc; }).join(' '); }).join(' ')]
+      .join(' ');
+  });
+  return '<section class="section hub-panel"><div class="section-title">Índice global local</div><div class="tip-box"><div class="tip-box-title">Busca global</div><div class="tip-box-content">' + esc(texts.join(' \n ')) + '</div></div></section>';
+}
+
+window.renderGlobalSearch = renderGlobalSearchIndex;
+window.sourceExplanation = true;
 
 function esc(s) {
   if (!s) return '';

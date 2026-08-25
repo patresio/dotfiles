@@ -120,9 +120,9 @@ const LEARNING_GUIDES = {
   },
   ghostty: {
     why: "Terminal principal: renderiza texto, traduz teclas, integra shell, clipboard e splits antes de tmux/Zsh/Neovim receberem os eventos.",
-    mentalModel: "Ghostty é a camada externa. Um bind definido aqui vence tmux, shell e editor; por isso o líder próprio é Ctrl+Alt+Space.",
+    mentalModel: "Ghostty é a camada externa. Um bind definido aqui vence tmux, shell e editor; por isso o líder próprio é Ctrl+Alt+Space. Use isso para não confundir com os binds do terminal interno.",
     goals: ["Usar splits nativos", "Distinguir splits Ghostty de panes tmux", "Copiar via clipboard/OSC52", "Recarregar config"],
-    firstRun: ["Ctrl+Shift+T", "Ctrl+Alt+Space v", "Ctrl+Shift+C", "Ctrl+Alt+Space r"],
+    firstRun: ["Ctrl+Shift+T", "Ctrl+Alt+Space V", "Ctrl+Shift+C", "Ctrl+Alt+Space R"],
     official: "https://ghostty.org/docs",
   },
   starship: {
@@ -180,14 +180,14 @@ const LEARNING_GUIDES = {
   },
   herdr: {
     why: "Multiplexador orientado a sessões de agentes. Use quando precisa acompanhar múltiplos processos de IA; tmux continua para shells genéricos.",
-    mentalModel: "Cliente TUI conecta a um servidor persistente. Workspace agrupa tabs/panes; detach fecha só o cliente, stop encerra o servidor/panes e delete remove uma sessão já parada.",
-    goals: ["Distinguir detach, stop e delete", "Criar e navegar workspaces", "Acompanhar agentes", "Usar popups e acesso remoto"],
+    mentalModel: "Cliente TUI conecta a um servidor persistente. Workspace agrupa tabs/panes. Detach não é stop: detach só desconecta o cliente; stop encerra o servidor/panes; delete remove uma sessão já parada.",
+    goals: ["Distinguir detach, stop e delete", "Criar e navegar workspaces", "Acompanhar agentes", "Usar popups e acesso remoto", "Entender que detach não é stop"],
     firstRun: ["hx", "Ctrl+B ?", "Ctrl+B w", "Ctrl+Alt+Q"],
     workflow: [
       { title: "Entre e inspecione", text: "Use hx e Ctrl+B,? para descobrir os binds da versão instalada." },
       { title: "Organize", text: "Workspaces separam projetos; tabs separam contextos; panes mantêm agente, shell e logs próximos." },
-      { title: "Saia sem matar", text: "Ctrl+Alt+Q faz detach direto. A sessão e os agentes continuam no servidor." },
-      { title: "Encerre conscientemente", text: "hstatus mostra o estado; hstop encerra servidor/panes; hclean remove sessão parada." },
+      { title: "Saia sem matar", text: "Ctrl+Alt+Q faz detach direto. A sessão e os agentes continuam no servidor. Detach não é stop." },
+      { title: "Encerre conscientemente", text: "hstatus mostra o estado; hstop encerra servidor/panes; hclean remove sessão parada. Stop encerra, detach só desconecta." },
     ],
     official: "https://herdr.dev",
   },

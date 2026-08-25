@@ -6,6 +6,9 @@
   <title>~ dotfiles — Referência</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="cheatsheet.css">
+  <link rel="stylesheet" href="professional.css">
+  <link rel="stylesheet" href="readability.css">
+  <link rel="stylesheet" href="keymap.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
 </head>
 <body>
@@ -23,6 +26,12 @@
   </header>
   
   <nav class="tool-nav" id="tool-nav"></nav>
+  <div class="hub-modes">
+    <button class="hub-mode active" data-mode="reference">Referência</button>
+    <button class="hub-mode" data-mode="learn">Aprender</button>
+    <button class="hub-mode" data-mode="keymap">Mapa de teclas</button>
+    <button class="hub-mode" data-mode="global-search">Busca global</button>
+  </div>
   <div id="content"></div>
   <footer style="text-align:center;padding:24px 0;color:var(--text-muted);font-size:0.85rem">
     Referência dotfiles · Patrese Edition
@@ -37,6 +46,7 @@
 </div>
 
 <script src="data.js"></script>
-<script src="app.js"></script>
+  <script src="learning.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
