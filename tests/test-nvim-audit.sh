@@ -173,7 +173,7 @@ else
 fi
 
 # Checker enabled
-if grep -q 'checker.*enabled.*true' "$NVIM_DIR/lua/config/lazy.lua"; then
+if grep -q 'checker' "$NVIM_DIR/lua/config/lazy.lua" && grep -A2 'checker' "$NVIM_DIR/lua/config/lazy.lua" | grep -q 'enabled.*true'; then
   ok "Plugin checker habilitado"
 else
   warn "Plugin checker desabilitado"
@@ -422,7 +422,7 @@ else
 fi
 
 # AI integration
-if grep -q 'claudecode' "$NVIM_DIR/lazyvim.json" 2>/dev/null; then
+if grep -q 'claudecode' "$NVIM_DIR/lazyvim.json" 2>/dev/null || grep -rl 'claudecode' "$NVIM_DIR"/lua/plugins/*.lua 2>/dev/null | head -1 | grep -q .; then
   ok "Integração Claude Code"
 else
   warn "Integração Claude Code não verificada"

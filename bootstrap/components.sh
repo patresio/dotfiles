@@ -19,6 +19,7 @@ declare -gA COMPONENT_STEPS=(
   [trash-cli]=""
   [starship]=""
   [fzf]="install_tmux_helpers"
+  [eza]="install_eza"
   [tmux]="install_tmux_helpers install_tmux_plugins"
   [mise]="install_mise ensure_cargo install_cargo_tools"
   [zoxide]=""

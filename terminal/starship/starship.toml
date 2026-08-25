@@ -26,14 +26,14 @@ palette = "ayu_mirage"
 # ==============================================================================
 # FORMATO
 # ==============================================================================
-# Linha 1: contexto (onde estou, em que branch, com qual runtime)
-# Linha 2: estado (duração do último comando, jobs, erro) + prompt
+# Linha 1: contexto (onde estou, em que branch, com qual runtime) + duração
+# Linha 2: estado + prompt
 #
 # `$cmd_duration` é a adição de maior valor prático: mostra quanto tempo o
 # último comando levou, sem custo (o Starship já cronometra internamente).
 format = '''
-$username$hostname[\[ ](bold cyan)$directory$git_branch$git_state$git_status$python$bun$nodejs$golang$rust${custom.docker_project}$kubernetes[ \]](bold cyan)
-${env_var.DF_OS_ICON} $shell$cmd_duration$jobs$status$character'''
+$username$hostname[\[ ](bold cyan)$directory$git_branch$git_state$git_status$python$bun$nodejs$golang$rust${custom.docker_project}$kubernetes$cmd_duration[ \]](bold cyan)
+${env_var.DF_OS_ICON} $shell$jobs$status$character'''
 
 [directory]
 truncation_symbol = "/"
@@ -53,7 +53,7 @@ read_only_style = "bold red"
 "Developer" = " "
 
 [git_branch]
-symbol = ""
+symbol = " "
 style = "bold yellow"
 format = " | [[$symbol $branch](fg:yellow)]($style)"
 truncation_length = 24
@@ -83,28 +83,28 @@ cherry_pick = "CHERRY"
 bisect = "BISECT"
 
 [python]
-symbol = ""
+symbol = "󰌠 "
 style = "bold yellow"
 format = ' | [[$symbol $version(\($virtualenv\))](fg:yellow)]($style)'
 detect_env_vars = ["VIRTUAL_ENV"]
 
 [bun]
-symbol = ""
+symbol = "󰜱 "
 style = "bold orange"
 format = " | [[$symbol $version](fg:orange)]($style)"
 
 [nodejs]
-symbol = ""
+symbol = "󰎙 "
 style = "bold green"
 format = " | [[$symbol $version](fg:green)]($style)"
 
 [golang]
-symbol = ""
+symbol = "󰟓 "
 style = "bold cyan"
 format = " | [[$symbol $version](fg:cyan)]($style)"
 
 [rust]
-symbol = ""
+symbol = "󱘗 "
 style = "bold orange"
 format = " | [[$symbol $version](fg:orange)]($style)"
 
@@ -180,7 +180,7 @@ show_milliseconds = false
 
 # Jobs em background — evita esquecer processos suspensos com Ctrl+Z
 [jobs]
-symbol = ""
+symbol = "⚙ "
 style = "bold blue"
 format = " [$symbol$number]($style)"
 number_threshold = 1

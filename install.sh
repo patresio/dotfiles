@@ -563,6 +563,66 @@ install_atuin() {
   log_info "Instale manualmente: cargo install atuin --locked"
 }
 
+install_eza() {
+  if command -v eza >/dev/null 2>&1; then
+    log_success "OK: eza já instalado ($(eza --version 2>/dev/null | head -1 || true))"
+    return
+  fi
+
+  # Try native package first
+  case "$PKG_MANAGER" in
+    yay|pacman)
+      install_pkg eza && return
+      ;;
+    dnf)
+      install_pkg eza && return
+      ;;
+    zypper)
+      install_pkg eza && return
+      ;;
+  esac
+
+  # Fallback: cargo install
+  if command -v cargo >/dev/null 2>&1; then
+    log_info "Instalando eza via cargo..."
+    run_cmd "cargo install eza --locked"
+    if command -v eza >/dev/null 2>&1; then
+      log_success "eza instalado via cargo."
+      return
+    fi
+  fi
+
+  # Fallback: GitHub releases (for Debian/Ubuntu)
+  log_info "Instalando eza via GitHub releases..."
+  local eza_version
+  eza_version=$(curl -s https://api.github.com/repos/eza-community/eza/releases/latest | grep -oP '"tag_name":\s*"\K[^"]+' | head -1)
+  if [[ -n "$eza_version" ]]; then
+    local arch
+    arch=$(uname -m)
+    local eza_arch
+    case "$arch" in
+      x86_64) eza_arch="x86_64-unknown-linux-gnu" ;;
+      aarch64) eza_arch="aarch64-unknown-linux-gnu" ;;
+      *) eza_arch="x86_64-unknown-linux-gnu" ;;
+    esac
+    local eza_url="https://github.com/eza-community/eza/releases/download/${eza_version}/eza_${eza_arch}.tar.gz"
+    local tmp_dir
+    tmp_dir=$(mktemp -d)
+    if run_cmd "curl -fsSL '$eza_url' | tar -xz -C '$tmp_dir'" && [[ -f "$tmp_dir/eza" ]]; then
+      run_cmd "install -m 755 '$tmp_dir/eza' '/usr/local/bin/eza'"
+      if command -v eza >/dev/null 2>&1; then
+        log_success "eza ${eza_version} instalado via GitHub releases."
+        rm -rf "$tmp_dir"
+        return
+      fi
+    fi
+    rm -rf "$tmp_dir"
+  fi
+
+  log_warn "Não foi possível instalar eza automaticamente."
+  log_info "Instale manualmente: cargo install eza --locked"
+}
+
 install_gh() {
   if command -v gh >/dev/null 2>&1; then
     log_success "OK: gh já instalado ($(gh --version 2>/dev/null | head -1 || true))"

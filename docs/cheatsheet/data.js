@@ -205,7 +205,7 @@ const TOOLS = [
           { key: 'Prefix + Ctrl+P', desc: 'Popup scratchpad persistente', when: 'Área de trabalho temporária', example: 'Ctrl+A Ctrl+P' },
           { key: 'Prefix + u', desc: 'Extrair URLs do histórico', when: 'Abrir URLs encontradas no terminal', example: 'Ctrl+A u' },
           { key: 'Prefix + ?', desc: 'Buscar no histórico do painel', when: 'Procurar texto no scrollback', example: 'Ctrl+A ?' },
-          { key: 'Prefix + p', desc: 'Projeto picker via FZF', when: 'Abrir diretório de projeto', example: 'Ctrl+A p' },
+          { key: 'Prefix + e', desc: 'Project picker via FZF', when: 'Abrir diretório de projeto', example: 'Ctrl+A e' },
           { key: 'Prefix + S', desc: 'Criar sessões de projeto', when: 'Auto-criar sessões para projetos conhecidos', example: 'Ctrl+A S' },
           { key: 'Prefix + I', desc: 'Instalar plugins via TPM', when: 'Instalar plugins novos', example: 'Ctrl+A I' },
           { key: 'Prefix + U', desc: 'Atualizar plugins via TPM', when: 'Atualizar todos os plugins', example: 'Ctrl+A U' }
@@ -239,7 +239,7 @@ const TOOLS = [
     icon: '⟁',
     tagline: 'Agent multiplexer no terminal',
     badge: 'AI',
-    intro: 'Herdr é um multiplexador para AI agents (opencode, codex, antigravity). Diferente do tmux que é para shells genéricos, Herdr gerencia sessões de agentes com sidebar, restore automático, e acesso remoto via SSH.',
+    intro: 'Herdr é um multiplexador para AI agents (opencode, codex, antigravity). Diferente do tmux que é para shells genéricos, Herdr gerencia sessões de agentes com sidebar, restore automático, e acesso remoto via SSH. Detach não é stop.',
     config: 'terminal/herdr/config.toml',
     shortcuts: [
       { keys: 'Ctrl+B c', action: 'Nova aba', context: 'Abas' },
@@ -249,7 +249,7 @@ const TOOLS = [
       { keys: 'Ctrl+B -', action: 'Split horizontal', context: 'Panes' },
       { keys: 'Ctrl+B w', action: 'Seletor de workspace', context: 'Workspaces' },
       { keys: 'Ctrl+B b', action: 'Toggle sidebar', context: 'UI' },
-      { keys: 'Ctrl+B q', action: 'Detach', context: 'Sessões' }
+      { keys: 'Ctrl+Alt+Q', action: 'Detach direto', context: 'Sessões' }
     ],
     sections: [
       {
@@ -274,7 +274,7 @@ const TOOLS = [
           { key: 'Ctrl+B g', desc: 'Session navigator', when: 'Navegar entre sessões', example: 'Ctrl+B g' },
           { key: 'Ctrl+B [', desc: 'Copy mode', when: 'Copiar texto do terminal', example: 'Ctrl+B [' },
           { key: 'Ctrl+B ?', desc: 'Help', when: 'Ver todos os atalhos', example: 'Ctrl+B ?' },
-          { key: 'Ctrl+B q', desc: 'Detach', when: 'Desconectar da sessão', example: 'Ctrl+B q' }
+          { key: 'Ctrl+Alt+Q', desc: 'Detach direto', when: 'Desconectar da sessão', example: 'Ctrl+Alt+Q' }
         ]
       },
       {
@@ -601,11 +601,11 @@ const TOOLS = [
       { keys: 'Ctrl+Shift+Z', action: 'Toggle zoom split', context: 'Splits' },
       { keys: 'Ctrl+Shift+P', action: 'Paleta de comandos', context: 'UI' },
       { keys: 'Ctrl+Backquote', action: 'Quick terminal (quake)', context: 'UI' },
-      { keys: 'Ctrl+G > V', action: 'Split à direita', context: 'Sequência' },
-      { keys: 'Ctrl+G > S', action: 'Split abaixo', context: 'Sequência' },
-      { keys: 'Ctrl+G > Z', action: 'Toggle zoom', context: 'Sequência' },
-      { keys: 'Ctrl+G > E', action: 'Equalize splits', context: 'Sequência' },
-      { keys: 'Ctrl+G > R', action: 'Recarregar config', context: 'Sequência' }
+      { keys: 'Ctrl+Alt+Space > V', action: 'Split à direita', context: 'Sequência' },
+      { keys: 'Ctrl+Alt+Space > S', action: 'Split abaixo', context: 'Sequência' },
+      { keys: 'Ctrl+Alt+Space > Z', action: 'Toggle zoom', context: 'Sequência' },
+      { keys: 'Ctrl+Alt+Space > E', action: 'Equalize splits', context: 'Sequência' },
+      { keys: 'Ctrl+Alt+Space > R', action: 'Recarregar config', context: 'Sequência' }
     ],
     sections: [
       {
@@ -625,15 +625,17 @@ const TOOLS = [
         ]
       },
       {
-        title: 'Sequências Ctrl+G',
+        title: 'Sequências Ctrl+Alt+Space',
+        note: 'Líder novo do Ghostty; Ctrl+G antigo foi removido do hub para evitar conflito com atalhos do shell.',
         level: 'basic',
-        tip: { title: 'Sequência', content: 'Pressione `Ctrl+G`, solte, depois pressione a tecla indicada.' },
+        tip: { title: 'Sequência', content: 'Pressione `Ctrl+Alt+Space`, solte, depois pressione a tecla indicada.' },
         cmds: [
-          { key: 'Ctrl+G > V', desc: 'Split à direita', when: 'Dividir terminal verticalmente', example: 'Ctrl+G → V' },
-          { key: 'Ctrl+G > S', desc: 'Split abaixo', when: 'Dividir terminal horizontalmente', example: 'Ctrl+G → S' },
-          { key: 'Ctrl+G > Z', desc: 'Toggle zoom', when: 'Maximizar/restaurar painel', example: 'Ctrl+G → Z' },
-          { key: 'Ctrl+G > E', desc: 'Equalize splits', when: 'Igualar tamanho dos splits', example: 'Ctrl+G → E' },
-          { key: 'Ctrl+G > R', desc: 'Recarregar config', when: 'Após editar config do ghostty', example: 'Ctrl+G → R' }
+          { key: 'Ctrl+Alt+Space > V', desc: 'Split à direita', when: 'Dividir terminal verticalmente', example: 'Ctrl+Alt+Space → V' },
+          { key: 'Ctrl+Alt+Space > S', desc: 'Split abaixo', when: 'Dividir terminal horizontalmente', example: 'Ctrl+Alt+Space → S' },
+          { key: 'Ctrl+Alt+Space > Z', desc: 'Toggle zoom', when: 'Maximizar/restaurar painel', example: 'Ctrl+Alt+Space → Z' },
+          { key: 'Ctrl+Alt+Space > E', desc: 'Equalize splits', when: 'Igualar tamanho dos splits', example: 'Ctrl+Alt+Space → E' },
+          { key: 'Ctrl+Alt+Space > R', desc: 'Recarregar config', when: 'Após editar config do ghostty', example: 'Ctrl+Alt+Space → R' }
+        /* Origin: official */
         ]
       }
     ]
