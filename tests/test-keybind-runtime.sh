@@ -90,7 +90,7 @@ echo ""
 echo "=== 3. Navegacao de linha e historico ==="
 assert_bound '^[[H'    'Home'              'beginning-of-line'
 assert_bound '^[[F'    'End'               'end-of-line'
-assert_bound '^[[A'    'Seta cima'         'up-line-or-beginning-search'
+assert_bound '^[[A'    'Seta cima'         'atuin-up-search-viins'
 assert_bound '^[[B'    'Seta baixo'        'down-line-or-beginning-search'
 assert_bound '^[[5~'   'PageUp'            'up-line-or-beginning-search'
 assert_bound '^[[6~'   'PageDown'          'down-line-or-beginning-search'

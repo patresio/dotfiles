@@ -65,7 +65,8 @@ esac
 # [os.symbols] for invalida (ex.: "OpenSUSE" em vez de "openSUSE") - a tabela
 # inteira e descartada sem aviso. Esta abordagem nao tem essa classe de bug.
 case "${DOTFILES_DISTRO_ID}" in
-  cachyos|arch)                DF_OS_ICON=$'\uf303' ;;
+  cachyos)                     DF_OS_ICON=$'\uf385' ;;  # logo oficial (Symbols Nerd Font >= 3.4)
+  arch)                        DF_OS_ICON=$'\uf303' ;;
   endeavouros)                 DF_OS_ICON=$'\uf322' ;;
   manjaro)                     DF_OS_ICON=$'\uf312' ;;
   artix)                       DF_OS_ICON=$'\uf31f' ;;

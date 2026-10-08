@@ -109,21 +109,16 @@ zinit light-mode lucid for marlonrichert/zsh-autocomplete
 # Fix: zsh-autocomplete binda setas no keymap 'main' para up-line-or-search,
 # que dispara completion durante navegação de histórico (erro "no matching...").
 # Rebind explícito nos keymaps corretos APÓS o plugin carregar.
+# Seta para cima fica com o Atuin (atuin-up-search, ligado em `atuin init`); só ↓ é rebindado aqui.
 zinit ice wait'0' lucid atload'
   # viins (modo insert do vi) - keymap ativo após bindkey -v
-  bindkey -M viins "^[[A" up-line-or-beginning-search
   bindkey -M viins "^[[B" down-line-or-beginning-search
-  bindkey -M viins "^[OA" up-line-or-beginning-search
   bindkey -M viins "^[OB" down-line-or-beginning-search
   # emacs keymap (fallback)
-  bindkey -M emacs "^[[A" up-line-or-beginning-search
   bindkey -M emacs "^[[B" down-line-or-beginning-search
-  bindkey -M emacs "^[OA" up-line-or-beginning-search
   bindkey -M emacs "^[OB" down-line-or-beginning-search
   # main keymap (onde zsh-autocomplete fez os binds problemáticos)
-  bindkey -M main "^[[A" up-line-or-beginning-search
   bindkey -M main "^[[B" down-line-or-beginning-search
-  bindkey -M main "^[OA" up-line-or-beginning-search
   bindkey -M main "^[OB" down-line-or-beginning-search
 ' zinit light zdharma-continuum/null
 
@@ -316,3 +311,6 @@ true
 # junto das demais variáveis OPENCODE_*. Variáveis de ambiente não pertencem ao
 # zshrc (que só roda em shell interativo) — assim o opencode também enxerga a
 # flag quando invocado por scripts, hooks de git ou pelo editor.
+
+# PATH do usuário
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac

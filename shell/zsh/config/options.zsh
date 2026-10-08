@@ -128,9 +128,8 @@ bindkey -M viins 'jk' vi-cmd-mode
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search
 zle -N down-line-or-beginning-search
-bindkey '^[[A' up-line-or-beginning-search
+# ↑ fica com o Atuin (atuin-up-search); ↓ e PageUp/PageDown seguem a busca por prefixo.
 bindkey '^[[B' down-line-or-beginning-search
-[[ -n "${terminfo[kcuu1]}" ]] && bindkey "${terminfo[kcuu1]}" up-line-or-beginning-search
 [[ -n "${terminfo[kcud1]}" ]] && bindkey "${terminfo[kcud1]}" down-line-or-beginning-search
 
 # --- Flow control: libera Ctrl+S e Ctrl+Q ---
