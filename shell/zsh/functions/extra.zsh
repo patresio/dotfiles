@@ -2,6 +2,17 @@
 # FUNÇÕES EXTRAS — Automação e Manutenção
 # ==============================================================================
 
+# --- Yazi: `y` abre o Yazi e faz cd para a última pasta visitada ao sair ------
+y() {
+  _require yazi || return 1
+  local tmp cwd
+  tmp=$(mktemp -t "yazi-cwd.XXXXXX") || return 1
+  command yazi "$@" --cwd-file="$tmp"
+  cwd=$(<"$tmp")
+  [[ -n "$cwd" && "$cwd" != "$PWD" ]] && builtin cd -- "$cwd"
+  rm -f -- "$tmp"
+}
+
 # --- Herdr lifecycle ----------------------------------------------------------
 # Herdr usa arquitetura client/server persistente. Detach fecha o TUI, mas não
 # mata o servidor nem agentes — comportamento intencional. Estes helpers evitam

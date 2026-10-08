@@ -65,7 +65,8 @@ else
     sed 's/^ratio = .*/ratio = [1]/' "$YAZI_CONF" > "$YDIR/yazi.toml"
 
     if grep -q 'ratio = \[1\]' "$YDIR/yazi.toml"; then
-      out=$(YAZI_CONFIG_HOME="$YDIR" timeout 5 yazi --debug 2>&1 || true)
+      # Yazi precisa de TTY: sem pty ele aborta com ENOTTY antes de ler a config.
+      out=$(YAZI_CONFIG_HOME="$YDIR" script -qec "timeout 5 yazi" /dev/null 2>&1 || true)
       if printf '%s' "$out" | grep -qiE 'parse error|invalid length'; then
         ok "Yazi ACUSA erro na secao [mgr] — logo, a secao esta sendo lida"
       else

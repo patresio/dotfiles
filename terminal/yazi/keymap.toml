@@ -1,58 +1,33 @@
-# Yazi keymap — vim-style bindings for daily use
-# https://yazi-rs.github.io/docs/configuration/keymap
+# Yazi keymap — só o que difere dos padrões (prepend_keymap).
+# Formato atual: [[mgr.prepend_keymap]]. O formato antigo ([manager] "<tecla>" = [...])
+# é rejeitado pelo parser. Padrões úteis mantidos: h/j/k/l, a (criar), r, d, y, p,
+# t (nova aba), [ ] (trocar aba), , (ordenar), ? (ajuda).
+[[mgr.prepend_keymap]]
+on   = "<C-j>"
+run  = "arrow 1"
+desc = "Mover para baixo"
 
-[manager]
-# Navigation (vim-style with Ctrl)
-"<C-j>" = [ "move_down" ]
-"<C-k>" = [ "move_up" ]
-"<C-l>" = [ "enter" ]
-"<C-h>" = [ "leave" ]
-"<Tab>" = [ "select", "move_down" ]
-"<S-Tab>" = [ "unselect", "move_up" ]
+[[mgr.prepend_keymap]]
+on   = "<C-k>"
+run  = "arrow -1"
+desc = "Mover para cima"
 
-# Operations
-"<Enter>" = [ "open" ]
-"<Space>" = [ "select" ]
-"dd" = [ "delete" ]
-"yy" = [ "yank" ]
-"pp" = [ "paste" ]
-"r" = [ "rename" ]
-"c" = [ "create" ]
-"." = [ "toggle_hidden" ]
-"/" = [ "search" ]
-"?" = [ "search_reverse" ]
+[[mgr.prepend_keymap]]
+on   = "<C-l>"
+run  = "enter"
+desc = "Entrar na pasta"
 
-# Preview
-"<C-d>" = [ "preview_scroll_down" ]
-"<C-u>" = [ "preview_scroll_up" ]
+[[mgr.prepend_keymap]]
+on   = "<C-h>"
+run  = "leave"
+desc = "Subir uma pasta"
 
-# Tabs
-"gt" = [ "tab_next" ]
-"gT" = [ "tab_prev" ]
-"gn" = [ "tab_create" ]
-"gc" = [ "tab_close" ]
+[[mgr.prepend_keymap]]
+on   = "<Tab>"
+run  = [ "toggle", "arrow 1" ]
+desc = "Marcar e descer"
 
-# Sorting
-"gs" = [ "sort_by", "size" ]
-"gm" = [ "sort_by", "mtime" ]
-"gn" = [ "sort_by", "name" ]
-"ge" = [ "sort_by", "extension" ]
-
-[input]
-"<C-a>" = [ "move_head" ]
-"<C-e>" = [ "move_end" ]
-"<Enter>" = [ "submit" ]
-"<Esc>" = [ "abort" ]
-"<C-w>" = [ "delete_word" ]
-"<C-u>" = [ "delete_line" ]
-"<C-k>" = [ "delete_end" ]
-
-[confirm]
-"y" = [ "confirm" ]
-"n" = [ "abort" ]
-"<Enter>" = [ "confirm" ]
-"<Esc>" = [ "abort" ]
-
-[help]
-"q" = [ "close" ]
-"<Esc>" = [ "close" ]
+[[mgr.prepend_keymap]]
+on   = "<S-Tab>"
+run  = [ "toggle", "arrow -1" ]
+desc = "Marcar e subir"
