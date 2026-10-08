@@ -56,10 +56,10 @@ else
   fail "background-opacity não é 0.95"
 fi
 
-if grep -q "^unfocused-split-opacity = 0.98" "$LOCAL_FILE"; then
-  ok "unfocused-split-opacity = 0.98"
+if grep -q "^unfocused-split-opacity = 0.9" "$LOCAL_FILE"; then
+  ok "unfocused-split-opacity = 0.9"
 else
-  fail "unfocused-split-opacity não é 0.98"
+  fail "unfocused-split-opacity não é 0.9"
 fi
 
 if grep -q "^font-family = JetBrainsMono Nerd Font" "$LOCAL_FILE"; then

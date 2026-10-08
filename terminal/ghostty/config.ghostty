@@ -19,7 +19,16 @@ background-opacity = 0.95
 # No KDE a intensidade é ignorada e o KWin usa o blur global, mas `20` mantém
 # semântica correta também em plataformas que suportam intensidade individual.
 background-blur = 20
-unfocused-split-opacity = 0.98
+# Foco legível entre splits: painel inativo mais apagado, divisor na cor do tema.
+unfocused-split-opacity = 0.9
+unfocused-split-fill = #1f2430
+split-divider-color = #33415e
+# Ayu: o cinza de comentários (#5c6773) fica fraco sobre o fundo; 1.3 corrige
+# só o que estiver ilegível, sem alterar as demais cores.
+minimum-contrast = 1.3
+window-theme = dark
+resize-overlay = never
+cursor-style = bar
 # font-thicken/font-thicken-strength removidos: docs do 1.3.1 dizem macOS only;
 # no renderer Linux fontconfig/freetype eram configuração morta.
 adjust-cell-height = 1
@@ -90,7 +99,6 @@ command-palette-entry = title:Dividir à direita,action:new_split:right
 command-palette-entry = title:Dividir abaixo,action:new_split:down
 command-palette-entry = title:Maximizar divisão,action:toggle_split_zoom
 command-palette-entry = title:Equalizar divisões,action:equalize_splits
-command-palette-entry = title=Copiar caminho do scrollback completo,action=write_scrollback_file
 command-palette-entry = title:Alternar transparência,action:toggle_background_opacity
 command-palette-entry = title:Alternar tela cheia,action:toggle_fullscreen
 command-palette-entry = title:Alternar somente leitura,action:toggle_readonly
