@@ -13,6 +13,10 @@ if [[ ! -f $HOME/.local/share/zinit/zinit.git/zinit.zsh ]]; then
   command git clone https://github.com/zdharma-continuum/zinit "$HOME/.local/share/zinit/zinit.git"
 fi
 
+# Sem isso o Zinit cria `alias zi=zinit`, que esconde o `zi` interativo do
+# zoxide (o erro "Missing a subcommand" vinha do zinit, não do zoxide).
+typeset -gA ZINIT
+ZINIT[NO_ALIASES]=1
 source "$HOME/.local/share/zinit/zinit.git/zinit.zsh"
 autoload -Uz _zinit
 (( ${+_comps} )) && _comps[zinit]=_zinit
