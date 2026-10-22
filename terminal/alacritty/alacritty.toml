@@ -1,26 +1,42 @@
 # ===========================
-# ALACRITTY - CYBERPUNK RETROWAVE CLEAN
-# Powered by Patrese 🧠⚡
-# Linux Native — usa shell padrão do sistema
+# ALACRITTY — Catppuccin, acrílico, pronto para agentes de IA
+# Linux nativo — usa o shell padrão do sistema
 # ===========================
+
+# Tema: Catppuccin Mocha como base; o theme-toggle (`prefix + T` no tmux) escreve o
+# segundo arquivo (claro ou escuro), que vence o primeiro, e o Alacritty
+# recarrega sozinho ao detectar a mudança. Import ausente é ignorado.
+[general]
+import = [
+  "~/.config/alacritty/themes/catppuccin-mocha.toml",
+  "~/.local/state/theme/alacritty.toml",
+]
+live_config_reload = true
 
 [window]
 padding = { x = 8, y = 6 }
 decorations = "Full"
-opacity = 0.85             # Aumentei um pouco para melhor legibilidade
+# Acrílico: mesma opacidade do Ghostty; blur pede o efeito Blur do KWin.
+opacity = 0.88
+blur = true
 startup_mode = "Maximized"
 dynamic_title = true
 dynamic_padding = false
 
 [scrolling]
-history = 10000
+# Saída de agentes é longa; 100k linhas (máximo do Alacritty) evita perder o
+# começo de um diff ou log grande.
+history = 100000
 multiplier = 3
 
 [font]
-normal = { family = "JetBrains Mono", style = "Regular" }
-bold = { family = "JetBrains Mono", style = "Bold" }
-italic = { family = "JetBrains Mono", style = "Italic" }
-size = 13.0
+# Nerd Font: os blocos arredondados do tmux e os ícones do Starship/herdr usam
+# glifos que a JetBrains Mono comum não tem (viravam quadradinhos).
+normal = { family = "JetBrainsMono Nerd Font", style = "Regular" }
+bold = { family = "JetBrainsMono Nerd Font", style = "Bold" }
+italic = { family = "JetBrainsMono Nerd Font", style = "Italic" }
+bold_italic = { family = "JetBrainsMono Nerd Font", style = "Bold Italic" }
+size = 12.0
 # Melhora renderização de fontes
 builtin_box_drawing = true
 
@@ -31,46 +47,11 @@ thickness = 0.25
 unfocused_hollow = true
 
 # ===========================
-# 🎨 TEMA: DARK HACKER CLEAN (Tokyo Night)
+# 🎨 TEMA: Catppuccin — base em themes/catppuccin-mocha.toml; o theme-toggle
+#    gera ~/.local/state/theme/alacritty.toml (Mocha ou Latte)
 # ===========================
-
-[colors.primary]
-background = "#0A0B0D" # Preto profundo suave
-foreground = "#C0CAF5" # Cinza-azulado legível
-
-[colors.normal]
-black = "#1D202F"
-red = "#F7768E"
-green = "#9ECE6A"
-yellow = "#E0AF68"
-blue = "#7AA2F7"
-magenta = "#BB9AF7"
-cyan = "#7DCFFF"
-white = "#A9B1D6"
-
-[colors.bright]
-black = "#414868"
-red = "#F7768E"
-green = "#9ECE6A"
-yellow = "#E0AF68"
-blue = "#7AA2F7"
-magenta = "#BB9AF7"
-cyan = "#7DCFFF"
-white = "#C0CAF5"
-
-# Cores de seleção
-[colors.selection]
-text = "#0A0B0D"
-background = "#7AA2F7"
-
-# Cores de busca
-[colors.search.matches]
-foreground = "#0A0B0D"
-background = "#E0AF68"
-
-[colors.search.focused_match]
-foreground = "#0A0B0D"
-background = "#9ECE6A"
+# Ficam fora deste arquivo porque o Alacritty carrega o arquivo principal por
+# ÚLTIMO: cores aqui venceriam o tema escolhido pelo theme-toggle.
 
 # ===========================
 # ⌨️ KEYBINDINGS ERGONÔMICOS
@@ -118,6 +99,13 @@ action = "SearchForward"
 key = "K"
 mods = "Control|Shift"
 action = "ClearHistory"
+
+# Shift+Enter = nova linha sem enviar, nos agentes (Claude Code, Pi, OpenCode).
+# Mesmo envio do Ghostty (shift+enter=text:\n).
+[[keyboard.bindings]]
+key = "Return"
+mods = "Shift"
+chars = "\n"
 
 # Scroll rápido
 [[keyboard.bindings]]
