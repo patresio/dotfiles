@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# =============================================================================
+# theme-toggle — alterna Catppuccin Mocha (escuro) / Latte (claro) em Ghostty,
+#                Alacritty, tmux e nvim de uma vez
+# =============================================================================
+# Uso: theme-toggle            # alterna
+#      theme-toggle dark|light # força um modo
+#      theme-toggle status     # mostra o modo atual
+#
+# Estado em ~/.local/state/theme/mode, lido por:
+#   - Ghostty:   config-file = ?~/.local/state/theme/ghostty.conf (gerado aqui)
+#                + SIGUSR2, que faz o Ghostty recarregar a config;
+#   - Alacritty: importa ~/.local/state/theme/alacritty.toml (gerado aqui) e
+#                recarrega sozinho ao ver o arquivo mudar;
+#   - tmux:      tmux.conf carrega themes/catppuccin-<flavour>.conf ao iniciar;
+#                aqui o arquivo é recarregado em todos os servidores abertos;
+#   - nvim:      plugins/colorscheme.lua relê o modo ao receber SIGUSR1;
+#   - Starship e herdr usam cores ANSI do terminal: seguem sozinhos.
+# Atalho: `prefix + T` no tmux.
+# =============================================================================
+set -euo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+mode_file="$state_dir/mode"
+mkdir -p "$state_dir"
+
+current="$(cat "$mode_file" 2>/dev/null || echo dark)"
+
+case "${1:-toggle}" in
+  dark | light) next="$1" ;;
+  toggle) [[ "$current" == "dark" ]] && next=light || next=dark ;;
+  status)
+    echo "$current"
+    exit 0
+    ;;
+  *)
+    echo "uso: theme-toggle [dark|light|status]" >&2
+    exit 2
+    ;;
+esac
+
+printf '%s\n' "$next" >"$mode_file"
+
+if [[ "$next" == "light" ]]; then
+  flavour=latte
+  ghostty_theme="Catppuccin Latte"
+  # base mantle surface0 text  red green yellow blue pink teal  sub1 / brights
+  bg="#eff1f5" fg="#4c4f69" sel="#acb0be" split_fill="#e6e9ef" divider="#bcc0cc"
+  normal=("#5c5f77" "#d20f39" "#40a02b" "#df8e1d" "#1e66f5" "#ea76cb" "#179299" "#acb0be")
+  bright=("#6c6f85" "#d20f39" "#40a02b" "#df8e1d" "#1e66f5" "#ea76cb" "#179299" "#bcc0cc")
+else
+  flavour=mocha
+  ghostty_theme="Catppuccin Mocha"
+  bg="#1e1e2e" fg="#cdd6f4" sel="#585b70" split_fill="#181825" divider="#45475a"
+  normal=("#45475a" "#f38ba8" "#a6e3a1" "#f9e2af" "#89b4fa" "#f5c2e7" "#94e2d5" "#bac2de")
+  bright=("#585b70" "#f38ba8" "#a6e3a1" "#f9e2af" "#89b4fa" "#f5c2e7" "#94e2d5" "#a6adc8")
+fi
+
+# --- Ghostty ------------------------------------------------------------------
+cat >"$state_dir/ghostty.conf" <<EOF
+# Gerado por theme-toggle — não editar.
+theme = $ghostty_theme
+unfocused-split-fill = $split_fill
+split-divider-color = $divider
+EOF
+pkill -USR2 -x ghostty 2>/dev/null || true
+
+# --- Alacritty (recarrega sozinho quando o arquivo importado muda) ------------
+names=(black red green yellow blue magenta cyan white)
+{
+  echo "# Gerado por theme-toggle — não editar. Catppuccin ${flavour^}."
+  printf '\n[colors.primary]\nbackground = "%s"\nforeground = "%s"\n' "$bg" "$fg"
+  printf '\n[colors.selection]\ntext = "%s"\nbackground = "%s"\n' "$fg" "$sel"
+  printf '\n[colors.normal]\n'
+  for i in "${!names[@]}"; do printf '%s = "%s"\n' "${names[$i]}" "${normal[$i]}"; done
+  printf '\n[colors.bright]\n'
+  for i in "${!names[@]}"; do printf '%s = "%s"\n' "${names[$i]}" "${bright[$i]}"; done
+} >"$state_dir/alacritty.toml"
+
+# --- tmux (todos os servidores do usuário) ------------------------------------
+theme_conf="$HOME/.config/tmux/themes/catppuccin-$flavour.conf"
+if command -v tmux >/dev/null 2>&1 && [[ -f "$theme_conf" ]]; then
+  for socket in "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)"/*; do
+    [[ -S "$socket" ]] || continue
+    tmux -S "$socket" source-file "$theme_conf" 2>/dev/null &&
+      tmux -S "$socket" refresh-client -S 2>/dev/null || true
+  done
+fi
+
+# --- nvim ---------------------------------------------------------------------
+pkill -USR1 -x nvim 2>/dev/null || true
+
+if [[ -n "${TMUX:-}" ]]; then
+  tmux display-message "Tema: Catppuccin ${flavour^}"
+else
+  echo "Tema: Catppuccin ${flavour^}"
+fi

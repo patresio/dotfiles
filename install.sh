@@ -1090,6 +1090,10 @@ install_tmux_helpers() {
   run_cmd "cp '$SCRIPT_DIR/scripts/df-clip' '$HOME_DIR/.local/bin/df-clip'"
   run_cmd "chmod +x '$HOME_DIR/.local/bin/df-clip'"
 
+  # theme-toggle (prefix + T): Catppuccin Mocha/Latte em Ghostty, Alacritty, tmux e nvim.
+  run_cmd "cp '$SCRIPT_DIR/scripts/theme-toggle' '$HOME_DIR/.local/bin/theme-toggle'"
+  run_cmd "chmod +x '$HOME_DIR/.local/bin/theme-toggle'"
+
   # fzf-preview requer fzf
   if [[ -f "$SCRIPT_DIR/terminal/fzf/scripts/preview" ]]; then
     if command -v fzf >/dev/null 2>&1; then
