@@ -1,0 +1,14 @@
+{
+  "mongoUri": "mongodb://100.86.91.30:27017/pi_context?directConnection=true",
+  "softThreshold": 60,
+  "hardThreshold": 85,
+  "recentFraction": 0.30,
+  "minRecentTurns": 2,
+  "minToolChars": 4000,
+  "rawTtlHours": 48,
+  "jevProvider": "typesafe",
+  "jevModel": "jev-latest",
+  "summaryProvider": "9router",
+  "summaryModel": "pi-memory",
+  "summaryMaxTokens": 8192
+}

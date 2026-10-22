@@ -58,6 +58,10 @@ should_link_source() {
       component_is_active television
       return $?
       ;;
+    agents/pi/*)
+      component_is_active pi
+      return $?
+      ;;
     editors/nvim*)
       component_is_active nvim
       return $?
