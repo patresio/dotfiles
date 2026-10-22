@@ -3,49 +3,67 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>~ dotfiles — Referência</title>
+  <title>dotfiles · Atalhos</title>
+  <meta name="description" content="Todos os atalhos e comandos do terminal, tmux, nvim, git e agentes de IA — com trilhas de aprendizado e treino.">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="cheatsheet.css">
+  <link rel="stylesheet" href="keymap.css">
   <link rel="stylesheet" href="professional.css">
   <link rel="stylesheet" href="readability.css">
-  <link rel="stylesheet" href="keymap.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⌨️</text></svg>">
 </head>
 <body>
-<div class="ref-container">
-  <header class="ref-header">
-    <div>
-      <h1>~ dotfiles</h1>
-      <div class="subtitle">Referência completa de comandos e atalhos</div>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Início">
+      <span class="brand-mark">~</span>
+      <span class="brand-text">dotfiles<span class="brand-sub">atalhos</span></span>
+    </a>
+
+    <nav class="modes" aria-label="Modos">
+      <a class="mode" data-mode="reference" href="#/">Atalhos <kbd>1</kbd></a>
+      <a class="mode" data-mode="learn" href="#/learn">Aprender <kbd>2</kbd></a>
+      <a class="mode" data-mode="train" href="#/train">Treino <kbd>3</kbd></a>
+      <a class="mode" data-mode="keymap" href="#/keys">Teclas globais <kbd>4</kbd></a>
+    </nav>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Buscar atalho, comando ou ação…" autocomplete="off" spellcheck="false" aria-label="Buscar">
+      <kbd class="search-hint">/</kbd>
     </div>
-    <div class="search-wrapper">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-      <input type="text" id="search" placeholder="Buscar ferramenta, comando, atalho..." autofocus>
-      <div class="kbd">/</div>
+
+    <div class="top-actions">
+      <button id="theme-btn" class="icon-btn" title="Tema claro/escuro (t)" aria-label="Alternar tema">☀</button>
+      <button id="help-btn" class="icon-btn" title="Atalhos do site (?)" aria-label="Ajuda">?</button>
+      <button id="menu-btn" class="icon-btn menu-btn" aria-label="Menu">☰</button>
     </div>
   </header>
-  
-  <nav class="tool-nav" id="tool-nav"></nav>
-  <div class="hub-modes">
-    <button class="hub-mode active" data-mode="reference">Referência</button>
-    <button class="hub-mode" data-mode="learn">Aprender</button>
-    <button class="hub-mode" data-mode="keymap">Mapa de teclas</button>
-    <button class="hub-mode" data-mode="global-search">Busca global</button>
-  </div>
-  <div id="content"></div>
-  <footer style="text-align:center;padding:24px 0;color:var(--text-muted);font-size:0.85rem">
-    Referência dotfiles · Patrese Edition
-  </footer>
-</div>
 
-<div class="modal-overlay" id="modal-overlay">
-  <div class="modal" id="modal">
-    <button class="modal-close" id="modal-close" aria-label="Fechar">×</button>
-    <div id="modal-content"></div>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar" aria-label="Ferramentas"></aside>
+    <main id="main" class="main" tabindex="-1"></main>
   </div>
-</div>
 
-<script src="data.js"></script>
+  <div id="help" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <button class="dialog-close" data-close aria-label="Fechar">×</button>
+      <h2 id="help-title">Atalhos deste site</h2>
+      <dl class="help-list">
+        <dt><kbd>/</kbd></dt><dd>Buscar em todas as ferramentas</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Limpar busca / fechar</dd>
+        <dt><kbd>1</kbd>…<kbd>4</kbd></dt><dd>Atalhos · Aprender · Treino · Teclas globais</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Ferramenta anterior / próxima</dd>
+        <dt><kbd>t</kbd></dt><dd>Tema claro/escuro</dd>
+        <dt><kbd>Space</kbd></dt><dd>Treino: revelar a resposta</dd>
+        <dt><kbd>y</kbd> <kbd>n</kbd></dt><dd>Treino: sabia / não sabia</dd>
+        <dt>Clique num comando</dt><dd>Copia para a área de transferência</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
   <script src="learning.js"></script>
   <script src="app.js"></script>
 </body>

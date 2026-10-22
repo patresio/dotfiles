@@ -196,7 +196,7 @@ assert "Hub diferencia origem oficial/custom/plugin" "$(grep -q 'sourceExplanati
 assert "Cheatsheet usa Atuin no Ctrl+R" "$(grep -q "Ctrl+R'.*Busca fuzzy no histórico\|Ctrl+R'.*histórico (Atuin)\|Ctrl+R'.*History picker (Atuin)" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Ghostty documenta novo lider" "$(grep -q 'Ctrl+Alt+Space' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Ghostty nao documenta lider Ctrl+G antigo" "$(! grep -q 'Ctrl+G >\|Ctrl+G →' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
-assert "Tmux documenta project picker Prefix+e" "$(grep -q "Prefix + e'.*Project picker" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
+assert "Tmux documenta project picker Prefix+e" "$(grep -q "Prefix \\(+\\|→\\) e'.*Project picker" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Herdr documenta detach direto" "$(grep -q "Ctrl+Alt+Q'.*Detach direto" "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 assert "Herdr explica detach vs stop" "$(grep -q 'Detach não é stop' "$REPO_DIR/docs/cheatsheet/data.js" && echo true || echo false)"
 
