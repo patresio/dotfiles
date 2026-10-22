@@ -108,6 +108,12 @@ cargo_env_prefix() {
   local cache_dir
   cache_dir=$(installer_cache_dir)
   printf 'CARGO_TARGET_DIR=%q ' "$cache_dir/cargo-target"
+  # No CachyOS o cargo chegou a pedir o linker `x86_64-linux-gnu-gcc` (nome do
+  # Debian), que não existe ali, e todo `cargo install` falhava. Sem esse
+  # binário, usa o `cc` do sistema.
+  if ! command -v x86_64-linux-gnu-gcc >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
+    printf 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=cc '
+  fi
 }
 
 go_env_prefix() {
