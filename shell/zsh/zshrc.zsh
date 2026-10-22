@@ -89,6 +89,9 @@ unset _dotfiles_lscolors_file
 # detectar diretórios de completion com permissão de escrita para terceiros)
 # sem pagá-la a cada shell aberto.
 _df_compinit() {
+  # Completions de CLIs instaladas fora do sistema (ex.: grok) entram no fpath
+  # ANTES do compinit — o instalador do grok anexava um 2º compinit no fim.
+  [[ -d "$HOME/.grok/completions/zsh" ]] && fpath=("$HOME/.grok/completions/zsh" $fpath)
   autoload -Uz compinit
   local zcd="${ZDOTDIR:-$HOME}/.zcompdump"
   # glob qualifier N.mh-24 = existe (N), arquivo comum (.), modificado há menos
@@ -290,7 +293,9 @@ eval "$(starship init zsh)"
 # Syntax highlighting deve ser o último a ser carregado para hookar widgets
 # de edição corretamente e evitar artefatos visuais no prompt.
 # Suprime warnings de widgets não definidos ainda (menu-search, recent-paths do zsh-autocomplete)
-zinit light-mode lucid atinit='zicompinit; zpcdreplay' for zdharma-continuum/fast-syntax-highlighting 2>/dev/null
+# Sem `zicompinit` aqui: o compinit (com cache) já rodou em _df_compinit.
+# Repeti-lo sem -C disparava compaudit a cada shell (medido com zprof).
+zinit light-mode lucid atinit='zpcdreplay' for zdharma-continuum/fast-syntax-highlighting 2>/dev/null
 
 # ------------------------------------------------------------------------------
 # 8) Finalização

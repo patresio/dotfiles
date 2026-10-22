@@ -50,6 +50,7 @@ path=(
   "$HOME/.cargo/bin"
   "$HOME/go/bin"
   "$HOME/.opencode/bin"
+  "$HOME/.grok/bin"
   "$HOME/.npm-global/bin"
   $path
 )
