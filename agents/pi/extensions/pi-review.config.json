@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "provider": "9router",
+  "model": "pi-review",
+  "maxRounds": 2,
+  "runTests": true,
+  "testCommand": null,
+  "testTimeoutMs": 300000,
+  "reviewTimeoutMs": 180000,
+  "maxDiffChars": 60000,
+  "maxDocChars": 12000,
+  "maxTestOutputChars": 6000,
+  "gate": true,
+  "skipMinTaskConfidence": 0.8,
+  "skipMaxComplexity": 1.5
+}

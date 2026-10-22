@@ -717,6 +717,8 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
       return;
     }
 
+    pi.events.emit("laya:route", { promptHash, route: result.route });
+
     const agreement = compareRoutes(official, result.route);
     const identity = projectIdentity(ctx.cwd);
     const sessionId = ctx.sessionManager.getSessionId();
@@ -1062,6 +1064,9 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         usage: result.usage,
         timestamp: new Date().toISOString(),
       };
+
+      // Other extensions (pi-review) gate their own work on this decision.
+      pi.events.emit("jev:route", { promptHash, route: lastRoute });
 
       // Shadow mode is deliberately non-blocking. JEV remains the only
       // authority for routing; Laya/Mongo failures cannot delay or alter it.
