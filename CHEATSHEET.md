@@ -268,21 +268,21 @@
 
 > **Prefix local**: `Ctrl+A` (mais ergonômico que `Ctrl+b`)
 > **Prefix servidor**: `Ctrl+\` (evita conflito nested — ver `docs/tmux-server-profile.md`)
-> **Plugins**: sessionx, floax, thumbs, fzf-url, yank, vim-tmux-navigator
+> **Plugins** (conjunto do omerxx): sensible, sessionx, floax, thumbs, tmux-fzf, fzf-url, yank, resurrect, continuum, vim-tmux-navigator. Visual do catppuccin-tmux reproduzido à mão (Catppuccin Mocha/Latte, `Prefix + T`), barra no topo; a sessão é restaurada sozinha ao abrir. `tmux.reset.conf` volta os atalhos ao padrão a cada reload.
 
 ### Keybindings Principais
 
 | Sequência | Ação |
 |-----------|------|
-| `Prefix + c` | Nova janela |
+| `Prefix + c` | Nova janela (herda o diretório do pane) |
 | `Prefix + ,` | Renomear janela atual |
-| `Prefix + w` | Lista de janelas |
-| `Prefix + s` | Alterna sessão em popup (FZF) |
+| `Prefix + w` | Troca window/session via FZF |
+| `Prefix + s` | sesh: sessões abertas + projetos (sem sesh: popup FZF) |
 | `Prefix + n` / `p` | Próxima / janela anterior |
 | `Prefix + &` | Fechar janela atual |
 | `Prefix + z` | Zoom no painel atual |
 | `Prefix + q` | Mostrar números dos painéis |
-| `Prefix + \|` | Split vertical |
+| `Prefix + v` / `\|` | Split lado a lado |
 | `Prefix + -` | Split horizontal |
 | `Prefix + "` | Split horizontal (herda diretório) |
 | `Prefix + %` | Split vertical (herda diretório) |
@@ -290,16 +290,20 @@
 | `Prefix + H/J/K/L` | Redimensionar painéis (5 células) |
 | `Prefix + a` | Sincronizar painéis (digita em todos) |
 | `Prefix + r` | Recarrega config |
-| `Prefix + D` | Cria layout Dev: nvim + git + codex (3 painéis) |
+| `Prefix + D` | Cria layout Dev: nvim + shell + git status (3 painéis) |
+| `Prefix + O` / `A` | opencode / claude num split (pede confirmação y/n) |
+| `Prefix + T` | Tema Catppuccin Mocha ⇄ Latte (Ghostty, Alacritty, tmux, nvim) |
+| `Prefix + e` | Escolhe projeto de /data (FZF) e abre em nova janela |
+| `Prefix + C-p` | Popup persistente (sessão `_popup`); repetir dentro dele fecha |
+| `Prefix + S` | Cria sessões para cada projeto em /data/pessoais e /data/privados |
 | `Prefix + g` | LazyGit em popup grande (95%) no diretório atual |
 | `Prefix + o` | tmux-sessionx: gerenciador de sessões com FZF + zoxide |
 | `Prefix + p` | tmux-floax: pane flutuante |
-| `Prefix + u` | Extrai URLs do pane via FZF |
+| `Prefix + u` | Abrir URL do pane (tmux-fzf-url) |
+| `Prefix + F` | tmux-fzf: menu FZF para sessões, janelas, panes e comandos |
 | `Prefix + ?` | Histórico do pane em popup com FZF |
 | `Prefix + /` | Busca clássica no histórico do pane |
-| `Prefix + C-l` | Troca window/session via FZF |
-| `Prefix + f` | FZF file picker em nova janela |
-| `Prefix + C-f` | FZF file picker em popup (60%) |
+| `Prefix + f` | FZF file picker em popup (80%) |
 | `Prefix + I` | Instala plugins TPM |
 | `Prefix + U` | Atualiza plugins TPM |
 | `Prefix + [` | Modo cópia (navegue com vim keys) |

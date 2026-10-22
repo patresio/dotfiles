@@ -122,12 +122,12 @@ else
   fail "focus-events = $fe (esperado on)"
 fi
 
-# status-position
+# status-position — barra no topo, como no omerxx/dotfiles (catppuccin-tmux)
 sp=$(tmux -L "$SOCKET" show-options -g status-position 2>/dev/null | awk '{print $2}')
-if [[ "$sp" == "bottom" ]]; then
-  ok "status-position = bottom"
+if [[ "$sp" == "top" ]]; then
+  ok "status-position = top"
 else
-  fail "status-position = $sp (esperado bottom)"
+  fail "status-position = $sp (esperado top)"
 fi
 
 # set-clipboard
@@ -579,8 +579,11 @@ check_color() {
   ' "$TMUX_CONF" "$TMUX_COMMON"
 }
 
-# Cores que DEVEM estar presentes (ayu mirage — iguais as do starship.toml)
-for color in "#1f2430" "#cbccc6" "#707a8c" "#ffd173" "#73d0ff" "#87d96c" "#facc6e" "#f28779"; do
+# Cores que DEVEM estar presentes (ayu mirage — iguais as do starship.toml).
+# No desktop a barra agora é do catppuccin-tmux; a paleta ayu segue no
+# tmux.common.conf (perfil server, copy-mode, popups). #87d96c só existia na
+# status-left ayu do desktop, removida junto com ela.
+for color in "#1f2430" "#cbccc6" "#707a8c" "#ffd173" "#73d0ff" "#facc6e" "#f28779"; do
   if check_color "$color"; then
     ok "Cor ayu mirage $color presente"
   else
