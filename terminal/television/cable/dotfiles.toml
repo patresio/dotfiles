@@ -1,0 +1,19 @@
+[metadata]
+name = "dotfiles"
+description = "Arquivos do repositório ~/dotfiles"
+requirements = ["fd", "bat"]
+
+[source]
+command = "fd -t f -H -E .git -E node_modules -E .opencode -E '*.zwc' . $HOME/dotfiles"
+
+[preview]
+command = "bat -n --color=always '{}'"
+
+[keybindings]
+enter = "actions:edit"
+
+[actions.edit]
+description = "Edit the selected dotfile"
+command = "${EDITOR:-vim} '{}'"
+shell = "bash"
+mode = "execute"
