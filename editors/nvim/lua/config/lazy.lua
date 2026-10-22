@@ -30,11 +30,16 @@ require("lazy").setup({
     version = false, -- always use the latest git commit
     -- version = "*", -- try installing the latest stable version for plugins that support semver
   },
-  install = { colorscheme = { "onedark", "tokyonight", "habamax" } },
+  -- Nenhum plugin desta config usa luarocks; desligar evita o erro do
+  -- hererocks no :checkhealth e o bootstrap dele em máquinas novas.
+  rocks = { enabled = false },
+  install = { colorscheme = { "catppuccin", "tokyonight", "habamax" } },
   checker = {
     enabled = true, -- check for plugin updates periodically
     notify = false, -- notify on update
+    frequency = 86400, -- 1x/dia (default: a cada hora, em background)
   }, -- automatically check for plugin updates
+  change_detection = { notify = false },
   performance = {
     rtp = {
       -- disable some rtp plugins
@@ -42,7 +47,7 @@ require("lazy").setup({
         "gzip",
         -- "matchit",
         -- "matchparen",
-        -- "netrwPlugin",
+        "netrwPlugin", -- oil.nvim é o file explorer padrão
         "tarPlugin",
         "tohtml",
         "tutor",
