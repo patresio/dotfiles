@@ -12,6 +12,9 @@
 
 pane_path="${1:-$PWD}"
 
+# Leitura apenas: não disputar index.lock com git/lazygit rodando no pane.
+export GIT_OPTIONAL_LOCKS=0
+
 # --- Paleta (ayu mirage — igual ao Starship e ao tema do Ghostty) ---
 MUTED='#[fg=#707a8c]'
 BLUE='#[fg=#73d0ff]'

@@ -6,8 +6,8 @@ set -euo pipefail
 project_roots=(
   "$HOME/code"
   "$HOME/projects"
-  "/mnt/data/code"
-  "/mnt/data/projects"
+  "/data/pessoais"
+  "/data/privados"
 )
 
 created=0
