@@ -9,7 +9,8 @@ auto_switch = false
 [theme.custom]
 panel_bg = "reset"
 sidebar_bg = "reset"
-accent = "#ffd173"
+# Cor ANSI (não hex): segue o Catppuccin Mocha/Latte do Ghostty no theme-toggle.
+accent = "yellow"
 
 [terminal]
 shell_mode = "auto"
@@ -25,7 +26,7 @@ directory = "~/.herdr/worktrees"
 manage_ssh_config = true
 
 # ==============================================================================
-# Teclas — Herdr 0.8.0
+# Teclas — Herdr 0.9.x
 # ==============================================================================
 # `Ctrl+B`, solte, `Q` é o detach oficial. Na prática, os logs mostraram muitas
 # tentativas com Esc (`flushing lone escape`) e o Herdr parece "não fechar"
@@ -46,6 +47,20 @@ goto = "prefix+g"
 new_workspace = "prefix+shift+n"
 rename_workspace = "prefix+shift+w"
 close_workspace = "prefix+shift+d"
+previous_workspace = "prefix+shift+k"
+next_workspace = "prefix+shift+j"
+# Ctrl+1..9 pula direto para o workspace (sem prefix). Livre no Ghostty, que
+# usa Alt+1..9 para abas. Ideia do gist do victor-falcon.
+switch_workspace = "ctrl+1..9"
+# Agentes (gist do victor-falcon): Ctrl+Shift+1..9 foca o agente N da lista da
+# sidebar; prefix + , / . anda entre agentes. O Victor usa ctrl+shift+, / . mas
+# no Linux o Ghostty já usa ctrl+shift+, para recarregar a config.
+# prefix + o (padrão) pula para o agente que acabou de notificar.
+focus_agent = "ctrl+shift+1..9"
+previous_agent = "prefix+,"
+next_agent = "prefix+."
+# Worktree: criar é prefix + shift + g (padrão); remover pede confirmação.
+remove_worktree = "prefix+ctrl+g"
 new_tab = "prefix+c"
 rename_tab = "prefix+shift+t"
 previous_tab = "prefix+p"
@@ -53,6 +68,9 @@ next_tab = "prefix+n"
 switch_tab = "prefix+1..9"
 close_tab = "prefix+shift+x"
 edit_scrollback = "prefix+e"
+# Ctrl+L agora navega entre panes (ver vim-herdr-navigation abaixo); limpar a
+# tela fica no mesmo gesto do tmux: prefix + Ctrl+L.
+clear_pane = "prefix+ctrl+l"
 focus_pane_left = "prefix+h"
 focus_pane_down = "prefix+j"
 focus_pane_up = "prefix+k"
@@ -81,6 +99,22 @@ type = "popup"
 command = "btop"
 width = "90%"
 height = "85%"
+
+# Containers do projeto (Docker data-root em /data/docker).
+[[keys.command]]
+key = "prefix+alt+d"
+type = "popup"
+command = "lazydocker"
+width = "92%"
+height = "90%"
+
+# PRs/issues do GitHub (config em terminal/gh-dash/config.yml).
+[[keys.command]]
+key = "prefix+alt+p"
+type = "popup"
+command = "gh dash"
+width = "95%"
+height = "92%"
 
 [[keys.command]]
 key = "prefix+alt+y"
@@ -111,6 +145,51 @@ type = "plugin_action"
 command = "herdr-file-viewer.open-file-viewer"
 description = "arquivos"
 
+# Shell descartável flutuante, sem mexer no layout dos agentes.
+[[keys.command]]
+key = "prefix+alt+s"
+type = "popup"
+command = "zsh"
+width = "90%"
+height = "85%"
+description = "shell flutuante"
+
+# Ctrl+H/J/K/L contínuo entre panes do herdr e splits do nvim, igual ao
+# vim-tmux-navigator no tmux. Plugin: herdr plugin install
+# paulbkim-dev/vim-herdr-navigation. O lado nvim fica em
+# editors/nvim/lua/plugins/smart-splits.lua (at_edge → herdr pane focus).
+# fzf/tv/atuin recebem as teclas via HERDR_NAV_PASSTHROUGH_RE (zshenv.zsh).
+[[keys.command]]
+key = "ctrl+h"
+type = "plugin_action"
+command = "vim-herdr-navigation.left"
+description = "navegar ← (nvim/herdr)"
+
+[[keys.command]]
+key = "ctrl+j"
+type = "plugin_action"
+command = "vim-herdr-navigation.down"
+description = "navegar ↓ (nvim/herdr)"
+
+[[keys.command]]
+key = "ctrl+k"
+type = "plugin_action"
+command = "vim-herdr-navigation.up"
+description = "navegar ↑ (nvim/herdr)"
+
+[[keys.command]]
+key = "ctrl+l"
+type = "plugin_action"
+command = "vim-herdr-navigation.right"
+description = "navegar → (nvim/herdr)"
+
+# nvim numa aba nova e focada (gist do victor-falcon), além do popup alt+n.
+[[keys.command]]
+key = "prefix+ctrl+v"
+type = "shell"
+command = "herdr pane run \"$(herdr tab create --focus --label nvim | jq -r .result.root_pane.pane_id)\" nvim"
+description = "nvim em aba nova"
+
 # reviewr: revisar o diff do agente e devolver comentários por linha.
 [[keys.command]]
 key = "prefix+alt+r"
@@ -131,7 +210,8 @@ mouse_scroll_lines = 3
 confirm_close = true
 prompt_new_tab_name = false
 pane_borders = true
-pane_gaps = true
+# Sem vãos entre panes (gist do victor-falcon): bordas + rótulos já separam.
+pane_gaps = false
 pane_outer_borders = false
 pane_scrollbars = false
 window_title = "{workspace} · {tab}"
@@ -142,25 +222,30 @@ agent_panel_sort = "priority"
 
 status_indicators = "symbols"
 
+# 2ª linha = título que o agente põe no terminal (no Claude Code, a tarefa
+# atual): mostra O QUE cada agente está fazendo, não só qual agente é.
 [ui.sidebar.agents]
-rows = [["state_icon", "workspace", "tab"], ["agent"]]
+rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped"]]
 row_gap = 0
 
+# Uma linha por workspace: estado, nome, branch e git juntos.
 [ui.sidebar.spaces]
-rows = [["state_icon", "workspace"], ["branch", "git_status"]]
+rows = [["state_icon", "workspace", "branch", "git_status"]]
 row_gap = 0
 
 [ui.toast]
 delivery = "system"
 delay_seconds = 1
 
+# Agentes copiam o tempo todo (OSC 52); o aviso de "copiado" virava ruído.
 [ui.toast.clipboard]
-enabled = true
+enabled = false
 position = "bottom-center"
 
 [ui.sound]
-# Evita notificações duplicadas (Herdr toast + desktop/agent).
-enabled = true
+# Desligado: a notificação do sistema (toast) e o sino do Ghostty (borda que
+# pisca) já avisam; o som triplicava o mesmo alerta.
+enabled = false
 
 [advanced]
 scrollback_limit_bytes = 10000000

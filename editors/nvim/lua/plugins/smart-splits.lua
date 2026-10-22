@@ -23,6 +23,16 @@ local function nav(dir)
   end
 end
 
+-- Dentro do herdr (sem tmux) não há multiplexer que o smart-splits conheça;
+-- na borda, entrega o foco ao pane vizinho do herdr. Par do plugin
+-- vim-herdr-navigation configurado em terminal/herdr/config.toml.
+local function at_edge(ctx)
+  local pane = vim.env.HERDR_PANE_ID
+  if pane and pane ~= "" and not vim.env.TMUX and vim.fn.executable("herdr") == 1 then
+    vim.system({ "herdr", "pane", "focus", "--direction", ctx.direction, "--pane", pane })
+  end
+end
+
 local function resize(dir)
   return function()
     require("smart-splits")["resize_" .. dir]()
@@ -52,7 +62,8 @@ return {
       -- nvim dá a volta e o tmux não, gerando comportamentos opostos na mesma
       -- tecla. Valores válidos ('split'|'wrap'|'stop') conferidos em
       -- lua/smart-splits/types.lua do plugin instalado.
-      at_edge = "stop",
+      -- Função = "stop", exceto dentro do herdr (ver at_edge acima).
+      at_edge = at_edge,
       -- A entrega para o pane do tmux acontece ANTES do at_edge, via
       -- multiplexer_integration (autodetectado). Não precisa configurar.
       default_amount = 3,

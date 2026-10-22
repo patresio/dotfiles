@@ -373,6 +373,16 @@
 | `Ctrl+B q` | Detach |
 | `Ctrl+B [` | Copy mode |
 | `Ctrl+B ?` | Help (keybindings) |
+| `Ctrl+H/J/K/L` | Navegar painéis **e** splits do nvim (sem prefix) |
+| `Ctrl+1..9` | Pular direto para o workspace N |
+| `Ctrl+B shift+j/k` | Próximo / anterior workspace |
+| `Ctrl+B Ctrl+L` | Limpar o painel (Ctrl+L sozinho navega) |
+| `Ctrl+B alt+s` | Shell flutuante |
+| `Ctrl+Shift+1..9` | Focar o agente N da sidebar |
+| `Ctrl+B ,` / `Ctrl+B .` | Agente anterior / próximo |
+| `Ctrl+B o` | Ir para o agente que acabou de notificar |
+| `Ctrl+B Ctrl+V` | nvim em aba nova |
+| `Ctrl+B Ctrl+G` | Remover worktree (criar: `Ctrl+B shift+g`) |
 
 ### Comparação com Tmux
 
