@@ -1,0 +1,11 @@
+// Base do markdownlint-cli2 no nvim (plugins/markdown.lua), para projetos sem
+// .markdownlint.* próprio. Um projeto com config própria vence esta base.
+{
+  "config": {
+    "MD013": false, // tamanho de linha
+    "MD033": false, // HTML inline (badges, <details>)
+    "MD041": false, // primeira linha não precisa ser título
+    "MD060": false, // alinhamento dos | de tabela
+    "MD024": { "siblings_only": true } // títulos repetidos só entre irmãos
+  }
+}
