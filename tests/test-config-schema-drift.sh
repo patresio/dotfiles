@@ -66,7 +66,9 @@ else
 
     if grep -q 'ratio = \[1\]' "$YDIR/yazi.toml"; then
       # Yazi precisa de TTY: sem pty ele aborta com ENOTTY antes de ler a config.
-      out=$(YAZI_CONFIG_HOME="$YDIR" script -qec "timeout 5 yazi" /dev/null 2>&1 || true)
+      # -k 2: se a config for aceita, o Yazi abre a TUI e IGNORA o SIGTERM do
+      # timeout — o teste (e a suíte inteira) ficava preso para sempre.
+      out=$(YAZI_CONFIG_HOME="$YDIR" script -qec "timeout -k 2 5 yazi" /dev/null 2>&1 </dev/null || true)
       if printf '%s' "$out" | grep -qiE 'parse error|invalid length'; then
         ok "Yazi ACUSA erro na secao [mgr] — logo, a secao esta sendo lida"
       else
