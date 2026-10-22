@@ -48,6 +48,7 @@ command -v herdr >/dev/null 2>&1 && alias hx="herdr"
 alias meuip="curl -s ifconfig.me"
 alias meuip-all="curl -s ifconfig.me/all.json | jq ."
 command -v xh >/dev/null 2>&1 && alias http="xh"
+command -v workmux >/dev/null 2>&1 && alias wm="workmux"
 
 # --- SSH Agent ---------------------------------------------------------------
 alias agentssh='eval $(ssh-agent -s)'

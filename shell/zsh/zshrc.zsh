@@ -143,6 +143,20 @@ zinit light-mode lucid for Aloxaf/fzf-tab
 # ------------------------------------------------------------------------------
 eval "$(zoxide init zsh)"
 
+# sesh — Alt+s abre o seletor de sessões tmux/projetos (dentro ou fora do tmux).
+# Roda como comando normal (não dentro do widget) para o picker ter o terminal.
+if command -v sesh >/dev/null 2>&1; then
+  _df_sesh_picker() { BUFFER="sesh picker -i -d"; zle accept-line; }
+  zle -N _df_sesh_picker
+  bindkey -M viins '\es' _df_sesh_picker
+  bindkey -M vicmd '\es' _df_sesh_picker
+fi
+
+# worktrunk — função `wt` que consegue mudar o diretório do shell (wt switch).
+# Gerado com `wt config shell init`, não com `install` (este arquivo é symlink do
+# dotfiles e o install escreveria nele).
+command -v wt >/dev/null 2>&1 && eval "$(wt config shell init zsh)"
+
 # ------------------------------------------------------------------------------
 # 5) Atuin (Shell History Aprimorado)
 # ------------------------------------------------------------------------------

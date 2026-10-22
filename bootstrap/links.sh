@@ -62,6 +62,18 @@ should_link_source() {
       component_is_active pi
       return $?
       ;;
+    terminal/sesh/*)
+      component_is_active sesh
+      return $?
+      ;;
+    terminal/worktrunk/*)
+      component_is_active worktrunk
+      return $?
+      ;;
+    terminal/workmux/*)
+      component_is_active workmux
+      return $?
+      ;;
     editors/nvim*)
       component_is_active nvim
       return $?

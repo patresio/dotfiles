@@ -1,0 +1,31 @@
+# ==============================================================================
+# worktrunk (wt) — worktrees git para vários agentes em paralelo
+# https://worktrunk.dev
+# ==============================================================================
+# Fluxo:  wt switch -c feat-x   cria branch + worktree e entra nele
+#         wt switch             seletor fzf-like dos worktrees (Alt-p: preview)
+#         wt list               status de todos (branch, mudanças, CI)
+#         wt merge              squash + rebase + merge na main + remove
+#         wt remove             apaga o worktree (e a branch, se já mergeada)
+# Template completo com todas as opções: `wt config create --config /tmp/x.toml`.
+# ==============================================================================
+
+# Worktrees fora das pastas de projeto: o padrão (pasta irmã "repo.branch")
+# enchia /data/pessoais e a lista do sesh/zoxide de diretórios temporários.
+worktree-path = "~/worktrees/{{ repo }}/{{ branch | sanitize }}"
+
+# Cada worktree novo recebe os arquivos ignorados do principal (.env,
+# node_modules, caches de build): o projeto roda na hora, sem reinstalar.
+post-start = "wt step copy-ignored"
+
+[step.copy-ignored]
+# Caches que só servem para o worktree de origem.
+exclude = [".turbo/", ".next/cache/", ".pytest_cache/", ".ruff_cache/"]
+
+[switch.picker]
+pager = "delta --paging=never"
+preview = true
+
+# Mensagem de commit por IA no `wt merge`: desligado de propósito. Os exemplos
+# oficiais gastam cota do Claude/Codex; para ligar, ver
+# https://worktrunk.dev/llm-commits/ e adicionar [commit.generation].

@@ -820,6 +820,49 @@ install_wrkflw() {
   fi
 }
 
+install_sesh() {
+  if command -v sesh >/dev/null 2>&1; then
+    log_success "OK: sesh já instalado ($(sesh --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v go >/dev/null 2>&1; then
+    log_info "Instalando sesh via go..."
+    run_cmd "$(go_env_prefix)go install github.com/joshmedeski/sesh/v2@latest" || log_warn "Falha ao instalar sesh via go."
+  else
+    log_warn "Go indisponível; instale manualmente: go install github.com/joshmedeski/sesh/v2@latest"
+  fi
+}
+
+# worktrunk (wt) e workmux: worktrees git para agentes em paralelo.
+install_worktrunk() {
+  if command -v wt >/dev/null 2>&1; then
+    log_success "OK: worktrunk já instalado ($(wt --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando worktrunk via cargo..."
+    run_cmd "$(cargo_env_prefix)cargo install worktrunk --locked" || log_warn "Falha ao instalar worktrunk via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install worktrunk --locked"
+  fi
+}
+
+install_workmux() {
+  if command -v workmux >/dev/null 2>&1; then
+    log_success "OK: workmux já instalado ($(workmux --version 2>/dev/null || true))"
+    return
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
+    log_info "Instalando workmux via cargo..."
+    run_cmd "$(cargo_env_prefix)cargo install workmux --locked" || log_warn "Falha ao instalar workmux via cargo."
+  else
+    log_warn "Cargo indisponível; instale manualmente: cargo install workmux --locked"
+  fi
+}
+
 install_ghgrab() {
   if command -v ghgrab >/dev/null 2>&1; then
     log_success "OK: ghgrab já instalado ($(ghgrab --version 2>/dev/null || true))"
