@@ -16,13 +16,13 @@ alias -- -="cd -"
 
 # --- Listagem (eza/exa/ls) ---------------------------------------------------
 if command -v eza >/dev/null 2>&1; then
-  alias ls="eza --icons"
-  alias l="eza -l --icons --git -a"
-  alias lsa="eza -a --icons"
-  alias ll="eza -l --icons"
-  alias lla="eza -la --icons"
-  alias tree="eza --icons --tree"
-  alias lt="eza --icons --tree -L 2"
+  alias ls="eza --icons=auto"
+  alias l="eza -l --icons=auto --git -a"
+  alias lsa="eza -a --icons=auto"
+  alias ll="eza -l --icons=auto"
+  alias lla="eza -la --icons=auto"
+  alias tree="eza --icons=auto --tree"
+  alias lt="eza --icons=auto --tree -L 2"
 elif command -v exa >/dev/null 2>&1; then
   alias ls="exa --icons"
   alias l="exa -l --icons --git -a"
