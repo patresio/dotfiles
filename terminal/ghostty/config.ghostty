@@ -14,19 +14,22 @@ window-padding-y = 8
 window-padding-balance = true
 
 # Aparência
-background-opacity = 0.95
+# 0.88 + blur = efeito acrílico; o nvim (colorscheme.lua) e o tmux deixam o fundo
+# transparente para ele aparecer em tudo. Era 0.95 (quase opaco).
+background-opacity = 0.88
 # Ghostty 1.3 consolidou boolean/radius numa chave: 0 desliga, inteiro ativa.
 # No KDE a intensidade é ignorada e o KWin usa o blur global, mas `20` mantém
 # semântica correta também em plataformas que suportam intensidade individual.
 background-blur = 20
-# Foco legível entre splits: painel inativo mais apagado, divisor na cor do tema.
+# Foco legível entre splits: painel inativo mais apagado. Cor do preenchimento
+# e do divisor ficam com o tema (theme-toggle reescreve no modo claro).
 unfocused-split-opacity = 0.9
-unfocused-split-fill = #1f2430
-split-divider-color = #33415e
-# Ayu: o cinza de comentários (#5c6773) fica fraco sobre o fundo; 1.3 corrige
-# só o que estiver ilegível, sem alterar as demais cores.
+unfocused-split-fill = #181825
+split-divider-color = #45475a
+# Corrige só o que estiver ilegível (ex.: cinza sobre o fundo translúcido),
+# sem alterar as demais cores.
 minimum-contrast = 1.3
-window-theme = dark
+window-theme = ghostty
 resize-overlay = never
 cursor-style = bar
 # font-thicken/font-thicken-strength removidos: docs do 1.3.1 dizem macOS only;
@@ -57,6 +60,21 @@ clipboard-read = ask
 # A alteração afeta somente novos surfaces.
 scrollback-limit = 33554432
 
+# ==============================================================================
+# AGENTES DE IA (Claude Code, Pi, Codex, OpenCode)
+# ==============================================================================
+# Quando um agente para e espera resposta, ele toca o sino (BEL). Além do aviso
+# na janela e do 🔔 no título (padrão), `border` pisca a borda do split certo —
+# útil com vários agentes lado a lado.
+bell-features = attention,title,border
+
+# Limite suave de memória por pane (MemoryHigh do systemd): um agente, servidor
+# MCP ou LSP descontrolado fica contido no próprio pane em vez de travar a
+# máquina. Caso real: um shellcheck órfão do bash-language-server chegou a 51 GB
+# de RAM + 29 GB de swap. 16 GiB por pane, de 62 GB totais. Vale para panes
+# abertos depois do reload.
+linux-cgroup-memory-limit = 17179869184
+
 # Notificar comandos demorados
 notify-on-command-finish = unfocused
 notify-on-command-finish-action = no-bell,notify
@@ -67,13 +85,15 @@ notify-on-command-finish-after = 10s
 # No GNOME, requer a extensão Blur My Shell (instalada via gnome-blur component)
 
 # Splits
+# `performable:` só consome Ctrl+Shift+H/J/K/L quando há split do Ghostty para
+# onde ir; sem split, a tecla segue para o herdr/tmux/nvim (ideia do gist do herdr).
 keybind = ctrl+shift+enter=new_split:auto
 keybind = ctrl+enter=text:\r
 keybind = shift+enter=text:\n
-keybind = ctrl+shift+h=goto_split:left
-keybind = ctrl+shift+j=goto_split:down
-keybind = ctrl+shift+k=goto_split:up
-keybind = ctrl+shift+l=goto_split:right
+keybind = performable:ctrl+shift+h=goto_split:left
+keybind = performable:ctrl+shift+j=goto_split:down
+keybind = performable:ctrl+shift+k=goto_split:up
+keybind = performable:ctrl+shift+l=goto_split:right
 keybind = ctrl+shift+z=toggle_split_zoom
 
 # Navegar entre prompts
@@ -168,7 +188,13 @@ keybind = ctrl+alt+space>w=write_selection_file:copy
 # Tema e fonte
 font-family = JetBrainsMono Nerd Font
 font-size = 12
-theme = ayu
+# Catppuccin Mocha (embutido no Ghostty); o Latte vem do theme-toggle.
+theme = Catppuccin Mocha
+
+# Claro/escuro: `prefix + T` no tmux (ou `theme-toggle`) escreve este arquivo e
+# manda SIGUSR2 para o Ghostty recarregar. Carregado depois deste arquivo, então
+# vence o `theme` acima. O ? ignora a ausência (primeiro uso = escuro).
+config-file = ?~/.local/state/theme/ghostty.conf
 
 # Overrides por máquina (opcional). O prefixo ? suprime erro se ausente.
 # Doc: ghostty +show-config --docs → config-file

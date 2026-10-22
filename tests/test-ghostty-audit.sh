@@ -44,16 +44,18 @@ echo "=== 2. Configurações essenciais (config.ghostty) ==="
 # config.ghostty, e é ele que este teste deve auditar.
 LOCAL_FILE="$REPO_DIR/terminal/ghostty/config.ghostty"
 
-if grep -q "^theme = ayu" "$LOCAL_FILE"; then
-  ok "theme = ayu"
+# Catppuccin Mocha por padrão; o Latte vem do include do theme-toggle.
+if grep -q "^theme = Catppuccin Mocha" "$LOCAL_FILE" && grep -q "^config-file = ?~/.local/state/theme/ghostty.conf" "$LOCAL_FILE"; then
+  ok "theme = Catppuccin Mocha + include do theme-toggle"
 else
-  fail "theme não configurado corretamente (esperado: ayu)"
+  fail "theme não configurado corretamente (esperado: Catppuccin Mocha + include do theme-toggle)"
 fi
 
-if grep -q "^background-opacity = 0.95" "$LOCAL_FILE"; then
-  ok "background-opacity = 0.95"
+# 0.88: efeito acrílico (nvim e tmux com fundo transparente por cima).
+if grep -q "^background-opacity = 0.88" "$LOCAL_FILE"; then
+  ok "background-opacity = 0.88"
 else
-  fail "background-opacity não é 0.95"
+  fail "background-opacity não é 0.88"
 fi
 
 if grep -q "^unfocused-split-opacity = 0.9" "$LOCAL_FILE"; then
