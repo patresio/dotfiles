@@ -87,7 +87,14 @@ case "${DOTFILES_DISTRO_ID}" in
   darwin|macos)                DF_OS_ICON=$'\uf302' ;;
   *)                           DF_OS_ICON=$'\uf17c' ;;   # Tux generico
 esac
-export DF_OS_ICON
+# So em SSH: localmente o icone se repetia em todo prompt sem informar nada.
+# Remoto, diz em que maquina voce esta. Sem a variavel, o Starship omite o
+# modulo [env_var.DF_OS_ICON] sozinho (custo zero).
+if [[ -n "${SSH_CONNECTION-}${SSH_TTY-}" ]]; then
+  export DF_OS_ICON
+else
+  unset DF_OS_ICON
+fi
 
 # --- Helpers ------------------------------------------------------------------
 df_has() { command -v "$1" >/dev/null 2>&1; }

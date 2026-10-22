@@ -290,6 +290,25 @@ bindkey '^T' fzf-file-widget
 # ------------------------------------------------------------------------------
 eval "$(starship init zsh)"
 
+# Prompt transitório: ao apertar Enter, o prompt de 2 linhas do comando enviado
+# vira só `❯ comando`. O scrollback fica limpo (principalmente com agentes) e o
+# prompt completo aparece só na linha atual. O Starship não oferece isso no
+# zsh (só fish/PowerShell/cmd), daí o hook de zle.
+_df_starship_prompt=$PROMPT
+_df_starship_rprompt=$RPROMPT
+_df_transient_prompt() {
+  PROMPT='%F{magenta}❯%f '
+  RPROMPT=''
+  zle .reset-prompt
+}
+_df_restore_prompt() {
+  PROMPT=$_df_starship_prompt
+  RPROMPT=$_df_starship_rprompt
+}
+autoload -Uz add-zle-hook-widget
+add-zle-hook-widget zle-line-finish _df_transient_prompt
+precmd_functions+=(_df_restore_prompt)
+
 # Syntax highlighting deve ser o último a ser carregado para hookar widgets
 # de edição corretamente e evitar artefatos visuais no prompt.
 # Suprime warnings de widgets não definidos ainda (menu-search, recent-paths do zsh-autocomplete)

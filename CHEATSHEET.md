@@ -450,20 +450,18 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 
 ### Starship
 
-> Catppuccin Mocha. Left prompt minimal (diretório + carácter), right prompt com tudo.
+> Cores ANSI do terminal (seguem o Catppuccin Mocha/Latte do `Prefix + T`). Esquerda: onde estou; direita: runtimes e duração. Comandos já enviados viram só `❯ comando` (prompt transitório).
 
 | Componente | Descrição |
 |------------|-----------|
-| `$directory` | Diretório atual (truncado a 3 níveis) |
+| `$directory` | Diretório (a partir da raiz do repo; ícones em dotfiles, Downloads...) |
+| `$git_branch` / `$git_status` | Branch + contadores juntos: `✎` modificado, `☑` staged, `?` novo, `⇡⇣` à frente/atrás |
+| `$git_state` | `(REBASE 2/5)`, `(MERGE)` etc. em andamento |
+| `$sudo` | `󰌾` quando a senha do sudo está em cache |
+| `$jobs` / `$status` | Jobs em background / código de erro do último comando |
 | `$character` | `❯` verde (sucesso) / vermelho (erro) / `❮` (vim mode) |
-| `$git_branch` | Branch git atual |
-| `$git_status` | Status: modificado, staged, conflitos, etc |
-| `$python` | Versão Python + virtualenv |
-| `$nodejs` | Versão Node.js |
-| `$golang` | Versão Go |
-| `$rust` | Versão Rust |
-| `$kubernetes` | Contexto K8s + namespace |
-| `$os` | Ícone do SO (Arch, Ubuntu, etc) |
+| Direita | `$direnv`, Python+venv, Bun, Node, Go, Rust, duração (> 2s) |
+| Só em SSH | `user@host` e o ícone do sistema remoto |
 
 ---
 

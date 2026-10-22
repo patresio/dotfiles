@@ -161,10 +161,13 @@ else
 fi
 
 # Palette
-if grep -q 'palette = "ayu_mirage"' "$STARSHIP_TOML"; then
-  ok "Palette ayu_mirage referenciada"
+# A paleta ativa (hoje "terminal", cores ANSI que seguem o tema do terminal)
+# precisa estar definida em [palettes.<nome>].
+active_palette=$(sed -n 's/^palette = "\(.*\)"$/\1/p' "$STARSHIP_TOML" | head -1)
+if [[ -n "$active_palette" ]] && grep -q "^\[palettes\.${active_palette}\]" "$STARSHIP_TOML"; then
+  ok "Palette $active_palette referenciada e definida"
 else
-  fail "Palette não referenciada"
+  fail "Palette não referenciada ou não definida"
 fi
 
 if grep -q '\[palettes.ayu_mirage\]' "$STARSHIP_TOML"; then
@@ -413,12 +416,13 @@ do
   fi
 done
 
+# Sem espaço no símbolo: o formato do módulo já põe um (antes saía duplo).
 for expected in \
-  "success_symbol = '[❯](bold green) '" \
-  "error_symbol = '[❯](bold red) '" \
-  "vimcmd_symbol = '[❮](bold green) '" \
-  "vimcmd_visual_symbol = '[❮](bold yellow) '" \
-  "vimcmd_replace_symbol = '[❮](bold purple) '"
+  "success_symbol = '[❯](bold green)'" \
+  "error_symbol = '[❯](bold red)'" \
+  "vimcmd_symbol = '[❮](bold green)'" \
+  "vimcmd_visual_symbol = '[❮](bold yellow)'" \
+  "vimcmd_replace_symbol = '[❮](bold purple)'"
 do
   if grep -Fqx "$expected" "$STARSHIP_TOML"; then
     ok "Linha do character preservada: $expected"

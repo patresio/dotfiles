@@ -18,64 +18,78 @@
 #
 # command_timeout = 500 é o padrão; ficou explícito porque, sem nenhum custom
 # com `command`, não há mais o que estourar o limite.
-add_newline = true
+# Sem linha em branco extra: com o prompt de 2 linhas, cada comando ocupava 3.
+# O prompt transitório (zshrc) já separa os comandos antigos com um `❯`.
+add_newline = false
 command_timeout = 500
 scan_timeout = 30
-palette = "ayu_mirage"
+# Cores ANSI do terminal em vez de hex: o prompt segue o tema do Ghostty
+# (Catppuccin Mocha/Latte via theme-toggle) sem nenhuma troca aqui. A paleta
+# ayu_mirage continua definida abaixo para quem quiser voltar.
+palette = "terminal"
 
 # ==============================================================================
 # FORMATO
 # ==============================================================================
-# Linha 1: contexto (onde estou, em que branch, com qual runtime) + duração
-# Linha 2: estado + prompt
+# Esquerda, linha 1: ONDE estou (SSH, diretório, git, docker).
+# Esquerda, linha 2: estado (sudo, jobs, erro) + prompt.
+# Direita: runtimes e duração do último comando, como no omerxx — fora do
+# caminho de leitura. Sem colchetes nem ` | ` entre módulos: espaço basta.
 #
-# `$cmd_duration` é a adição de maior valor prático: mostra quanto tempo o
-# último comando levou, sem custo (o Starship já cronometra internamente).
+# Comandos já executados viram só `❯ comando` (prompt transitório, zshrc).
 format = '''
-$username$hostname[\[ ](bold cyan)$directory$git_branch$git_state$git_status$python$bun$nodejs$golang$rust${custom.docker_project}$kubernetes$cmd_duration[ \]](bold cyan)
-${env_var.DF_OS_ICON} $shell$jobs$status$character'''
+${env_var.DF_OS_ICON}$username$hostname$directory$git_branch$git_state$git_status${custom.docker_project}
+$sudo$jobs$status$character'''
+right_format = '$direnv$python$bun$nodejs$golang$rust$kubernetes$cmd_duration'
 
 [directory]
-truncation_symbol = "/"
+# Vazio: com truncate_to_repo, o Starship trata a raiz do repo como caminho
+# truncado e colava o símbolo na frente ("/dotfiles", depois "…/dotfiles").
+truncation_symbol = ""
 truncation_length = 3
 truncate_to_repo = true
 style = "bold cyan"
-format = "[$path]($style)[$read_only]($read_only_style)"
+format = "[$path]($style)[$read_only]($read_only_style) "
 read_only = " "
 read_only_style = "bold red"
-# Ícones por diretório conhecido — orientação visual instantânea
+# Ícones por diretório conhecido — orientação visual instantânea.
+# Com truncate_to_repo, o caminho já chega aqui como "dotfiles/..." (a raiz do
+# repo), nunca como "~/dotfiles" — por isso a chave antiga nunca casava.
+# Os ícones tinham se perdido numa edição antiga (só sobrava o espaço).
 [directory.substitutions]
-"~/dotfiles" = " dotfiles"
-"Documents" = " "
-"Downloads" = " "
-"Music" = " "
-"Pictures" = " "
-"Developer" = " "
+"dotfiles" = " dotfiles"
+"Documents" = "󰈙 "
+"Downloads" = " "
+"Music" = "󰝚 "
+"Pictures" = " "
+"Developer" = "󰲋 "
 
 [git_branch]
 symbol = " "
 style = "bold yellow"
-format = " | [[$symbol $branch](fg:yellow)]($style)"
+format = "[$symbol$branch]($style) "
 truncation_length = 24
 truncation_symbol = "…"
 
+# Contadores juntos num bloco só ("✎2 ?1 ⇡1"), em vez de " | " entre cada um.
 [git_status]
-format = "$all_status$ahead_behind"
-conflicted = " | [ $count](fg:red)"
-ahead = " | [⇡ $count](fg:orange)"
-behind = " | [⇣ $count](fg:orange)"
-diverged = " | [⇕ $ahead_count/$behind_count](fg:red)"
-untracked = " | [? $count](fg:muted)"
-stashed = " | [* $count](fg:magenta)"
-modified = " | [✎ $count](fg:yellow)"
-staged = " | [☑ $count](fg:green)"
-renamed = " | [» $count](fg:orange)"
-deleted = " | [✘ $count](fg:red)"
+style = "bold yellow"
+format = "([$all_status$ahead_behind]($style) )"
+conflicted = "[$count](red) "
+ahead = "[⇡$count](orange) "
+behind = "[⇣$count](orange) "
+diverged = "[⇕$ahead_count/$behind_count](red) "
+untracked = "[?$count](muted) "
+stashed = "[*$count](magenta) "
+modified = "[✎$count](yellow) "
+staged = "[☑$count](green) "
+renamed = "[»$count](orange) "
+deleted = "[✘$count](red) "
 
 # git_state mostra rebase/merge/cherry-pick em andamento — evita o clássico
 # "por que meu git está estranho?" durante um rebase esquecido.
 [git_state]
-format = ' | [\($state( $progress_current/$progress_total)\)](bold red)'
+format = '[\($state( $progress_current/$progress_total)\)](bold red) '
 rebase = "REBASE"
 merge = "MERGE"
 revert = "REVERT"
@@ -85,28 +99,28 @@ bisect = "BISECT"
 [python]
 symbol = "󰌠 "
 style = "bold yellow"
-format = ' | [[$symbol $version(\($virtualenv\))](fg:yellow)]($style)'
+format = ' [$symbol$version(\($virtualenv\))]($style)'
 detect_env_vars = ["VIRTUAL_ENV"]
 
 [bun]
 symbol = "󰜱 "
 style = "bold orange"
-format = " | [[$symbol $version](fg:orange)]($style)"
+format = " [$symbol$version]($style)"
 
 [nodejs]
 symbol = "󰎙 "
 style = "bold green"
-format = " | [[$symbol $version](fg:green)]($style)"
+format = " [$symbol$version]($style)"
 
 [golang]
 symbol = "󰟓 "
 style = "bold cyan"
-format = " | [[$symbol $version](fg:cyan)]($style)"
+format = " [$symbol$version]($style)"
 
 [rust]
 symbol = "󱘗 "
 style = "bold orange"
-format = " | [[$symbol $version](fg:orange)]($style)"
+format = " [$symbol$version]($style)"
 
 # ------------------------------------------------------------------------------
 # Docker: detecção SEM fork
@@ -125,7 +139,7 @@ detect_files = [
 ]
 command = ""
 style = "bold blue"
-format = " | [](fg:blue)"
+format = "[ ](blue)"
 
 # ------------------------------------------------------------------------------
 # SSH: quem@onde, 100% nativo
@@ -150,13 +164,15 @@ format = "[$user]($style)"
 ssh_only = true
 style = "bold magenta"
 ssh_symbol = " "
-format = "[@$hostname]($style) "
+format = "[@$ssh_symbol$hostname]($style) "
 
+# Desligado: não há kubectl nesta máquina. Religar = `disabled = false`
+# (a detecção por arquivo abaixo continua valendo).
 [kubernetes]
-disabled = false
+disabled = true
 symbol = "☸"
 style = "bold purple"
-format = ' | [[$symbol $context(\($namespace\))](fg:purple)]($style)'
+format = ' [$symbol $context(\($namespace\))]($style)'
 detect_files = [
   "k8s.yaml",
   "k8s.yml",
@@ -182,7 +198,7 @@ show_milliseconds = false
 [jobs]
 symbol = "⚙ "
 style = "bold blue"
-format = " [$symbol$number]($style)"
+format = "[$symbol$number]($style) "
 number_threshold = 1
 symbol_threshold = 1
 
@@ -190,7 +206,7 @@ symbol_threshold = 1
 [status]
 disabled = false
 symbol = "✘"
-format = " [$symbol $status]($style)"
+format = "[$symbol $status]($style) "
 style = "bold red"
 map_symbol = false
 pipestatus = true
@@ -209,14 +225,19 @@ pipestatus = true
 # (o correto e "openSUSE") fazia a tabela [os.symbols] INTEIRA ser descartada em
 # silencio — por isso o icone do OS nunca aparecia no prompt, apesar de estar
 # configurado. A abordagem por env_var elimina essa classe de falha.
+#
+# Só aparece em SSH: platform.zsh exporta DF_OS_ICON apenas em sessão remota
+# (localmente o ícone se repetia em todo prompt sem informar nada).
 [env_var.DF_OS_ICON]
 variable = "DF_OS_ICON"
-default = ""
+# Sem `default`: com a variável ausente o módulo some (com default = "" ele
+# ainda desenhava o espaço do format no começo da linha).
 style = "bold blue"
-format = "[$env_value]($style)"
+format = "[$env_value]($style) "
 
+# Desligado: o ícone era sempre o do zsh — não diferenciava nada.
 [shell]
-disabled = false
+disabled = true
 style = "bold muted"
 format = "[$indicator]($style) "
 bash_indicator = ""
@@ -226,12 +247,33 @@ powershell_indicator = ""
 cmd_indicator = ""
 unknown_indicator = "shell"
 
+# sudo com senha em cache: aviso de que o próximo `sudo` não vai pedir senha.
+# Custo: ~7ms por prompt (roda `sudo -n true`) — o módulo mais caro daqui.
+[sudo]
+disabled = false
+symbol = "󰌾 "
+style = "bold red"
+format = "[$symbol]($style)"
+
+# direnv: mostra quando há .envrc carregado (ou bloqueado, esperando `direnv allow`).
+[direnv]
+disabled = false
+symbol = "󱁿 "
+style = "bold orange"
+format = "[$symbol$loaded/$allowed]($style) "
+loaded_msg = "on"
+unloaded_msg = "off"
+allowed_msg = ""
+not_allowed_msg = "bloqueado"
+denied_msg = "negado"
+
 [character]
-success_symbol = '[❯](bold green) '
-error_symbol = '[❯](bold red) '
-vimcmd_symbol = '[❮](bold green) '
-vimcmd_visual_symbol = '[❮](bold yellow) '
-vimcmd_replace_symbol = '[❮](bold purple) '
+# Sem espaço no símbolo: o formato padrão do módulo já põe um ("$symbol ").
+success_symbol = '[❯](bold green)'
+error_symbol = '[❯](bold red)'
+vimcmd_symbol = '[❮](bold green)'
+vimcmd_visual_symbol = '[❮](bold yellow)'
+vimcmd_replace_symbol = '[❮](bold purple)'
 
 # ==============================================================================
 # MÓDULOS DESLIGADOS
@@ -264,6 +306,17 @@ disabled = true
 disabled = true
 [haskell]
 disabled = true
+
+[palettes.terminal]
+muted = "bright-black"
+red = "red"
+green = "green"
+yellow = "yellow"
+orange = "bright-yellow"
+blue = "blue"
+cyan = "bright-green"
+magenta = "magenta"
+purple = "bright-blue"
 
 [palettes.ayu_mirage]
 muted = "#686868"
