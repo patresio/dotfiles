@@ -600,3 +600,42 @@ gclni() {
     *)           echo "Uso: gclni [-f | -fx]"; return 1 ;;
   esac
 }
+
+# gfd — arquivos alterados no repo, com o diff no preview
+#   ENTER abre no nvim · ctrl-s stage · ctrl-u unstage (a lista se atualiza)
+#   TAB marca vários para abrir de uma vez.
+gfd() {
+  _git_or_die || return 1
+  _has_fzf || { echo "Requer fzf."; return 1; }
+  local -a files
+  files=("${(@f)$(
+    git -c color.status=always status --short --untracked-files=all |
+      fzf --ansi --multi --nth=2.. \
+        --header='ENTER abre · ctrl-s stage · ctrl-u unstage · TAB marca vários' \
+        --preview='f={2..}; if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then git diff --color=always HEAD -- "$f" | delta 2>/dev/null || git diff --color=always HEAD -- "$f"; else bat --color=always --style=numbers "$f" 2>/dev/null || cat "$f"; fi' \
+        --preview-window='right,65%,border-left' \
+        --bind='ctrl-s:execute-silent(git add -- {2..})+reload(git -c color.status=always status --short --untracked-files=all)' \
+        --bind='ctrl-u:execute-silent(git restore --staged -- {2..})+reload(git -c color.status=always status --short --untracked-files=all)' |
+      sed 's/\x1b\[[0-9;]*m//g' | cut -c4- | sed 's/.* -> //'
+  )}")
+  # Renomeados aparecem como "antigo -> novo": abre o nome novo (sed acima).
+  [[ -n "${files[1]}" ]] && nvim -- "${files[@]}"
+}
+
+# gpr — PRs abertos do repo (gh) com descrição + checks no preview
+#   ENTER faz checkout · ctrl-o abre no navegador · ctrl-d mostra o diff
+gpr() {
+  _git_or_die || return 1
+  _has_fzf || { echo "Requer fzf."; return 1; }
+  command -v gh >/dev/null 2>&1 || { echo "Requer gh (GitHub CLI)."; return 1; }
+  local pick
+  pick=$(gh pr list --limit 100 --json number,title,author,headRefName \
+      --template '{{range .}}{{.number}}	{{.title}}	@{{.author.login}}	{{.headRefName}}{{"\n"}}{{end}}' |
+    fzf --delimiter=$'\t' --with-nth=1,2,3 \
+      --header='ENTER checkout · ctrl-o navegador · ctrl-d diff' \
+      --preview='gh pr view {1} --comments=false | head -80; echo; gh pr checks {1} 2>/dev/null' \
+      --preview-window='right,60%,wrap,border-left' \
+      --bind='ctrl-o:execute-silent(gh pr view {1} --web)' \
+      --bind='ctrl-d:execute(gh pr diff {1} | delta)') || return 0
+  gh pr checkout "${pick%%$'\t'*}"
+}

@@ -102,8 +102,11 @@ else
   fail "FZF_ALT_C_COMMAND não definido"
 fi
 
-# Cores devem ser adaptativas (truecolor check)
-if grep -q 'COLORTERM' "$OPTS"; then
+# Cores devem ser adaptativas: nomes ANSI (seguem o tema do terminal, inclusive
+# o theme-toggle claro/escuro) ou checagem de COLORTERM. Hex fixo no --color não.
+if ! grep -E -- '--color=' "$OPTS" | grep -qE '#[0-9a-fA-F]{6}'; then
+  ok "Cores adaptativas (nomes ANSI, sem hex fixo)"
+elif grep -q 'COLORTERM' "$OPTS"; then
   ok "Cores adaptativas (COLORTERM check)"
 else
   fail "Cores hardcoded sem adaptatividade"

@@ -152,17 +152,84 @@ fcd() {
   if (( $+aliases[l] )); then l; else ls -la; fi
 }
 
+# fv — abre arquivo(s) no nvim com preview (TAB marca vários)
 fv() {
   _require fzf || return 1
   _require nvim || return 1
-  local file
-  if command -v fd >/dev/null 2>&1; then
-    file=$(fd --type f --hidden --exclude .git | fzf)
+  local -a files
+  files=("${(@f)$(
+    { command -v fd >/dev/null 2>&1 && fd --type f --hidden --exclude .git --exclude node_modules . "$@"; } ||
+      find "${@:-.}" -type f -not -path '*/.*'
+  ) | fzf --multi --query="${FV_QUERY-}" \
+      --header='ENTER abre · TAB marca vários · ctrl-/ muda o preview' \
+      --preview='bat --color=always --style=numbers --line-range=:300 {} 2>/dev/null || sed -n 1,300p {}' \
+      --preview-window='right,60%,border-left')}")
+  (( ${#files} )) && [[ -n "${files[1]}" ]] && nvim -- "${files[@]}"
+}
+
+# rgf — busca de TEXTO ao vivo no projeto (ripgrep + fzf)
+#   Digite: o rg refaz a busca a cada tecla, preview na linha exata.
+#   ENTER abre o arquivo na linha no nvim · TAB marca vários → quickfix do nvim
+#   ctrl-g: alterna entre "rg busca" e "fzf filtra os resultados atuais"
+#   Uso: rgf [termo inicial]
+rgf() {
+  _require rg || return 1
+  _require fzf || return 1
+  local rg_cmd='rg --column --line-number --no-heading --color=always --smart-case --hidden --glob=!.git'
+  local -a picks
+  picks=("${(@f)$(
+    fzf --ansi --disabled --multi --query="$*" \
+      --prompt='rg> ' --delimiter=: \
+      --header='ENTER abre na linha · TAB marca → quickfix · ctrl-g alterna rg/filtro' \
+      --bind="start,change:reload:sleep 0.1; [ -n {q} ] && $rg_cmd -- {q} || true" \
+      --bind="ctrl-g:transform:[[ \$FZF_PROMPT == 'rg> ' ]] && echo 'unbind(change)+change-prompt(filtro> )+enable-search+clear-query' || echo 'rebind(change)+change-prompt(rg> )+disable-search+reload($rg_cmd -- {q} || true)'" \
+      --preview='bat --color=always --style=numbers --highlight-line={2} {1} 2>/dev/null' \
+      --preview-window='right,60%,border-left,+{2}+3/3,~3'
+  )}")
+  [[ -z "${picks[1]}" ]] && return 0
+  if (( ${#picks} == 1 )); then
+    local file="${${picks[1]}%%:*}" rest="${picks[1]#*:}"
+    nvim "+${rest%%:*}" -- "$file"
   else
-    file=$(find . -type f -not -path '*/.*' | fzf)
+    # Vários: vira a lista de quickfix do nvim (:cnext / :cprev / <leader>xq)
+    nvim -q <(printf '%s\n' "${picks[@]}" | sed 's/\x1b\[[0-9;]*m//g') +copen
   fi
-  [[ -z "$file" ]] && return 0
-  nvim -- "$file"
+}
+
+# frun — roda uma tarefa do projeto escolhida no fzf
+#   Junta scripts do package.json (npm/pnpm/bun/yarn), alvos do Makefile,
+#   receitas do justfile e tarefas do mise. Preview mostra o comando.
+frun() {
+  _require fzf || return 1
+  local -a tasks
+  local pm=npm
+  [[ -f pnpm-lock.yaml ]] && pm=pnpm
+  [[ -f bun.lock || -f bun.lockb ]] && pm=bun
+  [[ -f yarn.lock ]] && pm=yarn
+
+  if [[ -f package.json ]] && command -v jq >/dev/null 2>&1; then
+    tasks+=("${(@f)$(jq -r --arg pm "$pm" '.scripts // {} | to_entries[] | "\($pm) run \(.key)\t\(.value)"' package.json)}")
+  fi
+  if [[ -f Makefile ]]; then
+    tasks+=("${(@f)$(awk -F: '/^[a-zA-Z0-9][a-zA-Z0-9_.-]*:([^=]|$)/ {print "make " $1 "\tMakefile"}' Makefile | sort -u)}")
+  fi
+  if command -v just >/dev/null 2>&1 && [[ -f justfile || -f Justfile ]]; then
+    tasks+=("${(@f)$(just --summary 2>/dev/null | tr ' ' '\n' | sed 's/^/just /; s/$/\tjustfile/')}")
+  fi
+  if command -v mise >/dev/null 2>&1; then
+    tasks+=("${(@f)$(mise tasks ls --no-header 2>/dev/null | awk '{name=$1; $1=""; print "mise run " name "\t" $0}')}")
+  fi
+
+  tasks=(${tasks:#})
+  (( ${#tasks} )) || { logwarn "Nenhuma tarefa encontrada (package.json, Makefile, justfile, mise)."; return 1; }
+
+  local pick
+  pick=$(printf '%s\n' "${tasks[@]}" | fzf --delimiter=$'\t' --with-nth=1 \
+    --header='ENTER roda a tarefa' --preview='echo {2}' --preview-window='down,3,wrap') || return 0
+  local cmd="${pick%%$'\t'*}"
+  print -s -- "$cmd"   # vai para o histórico: ↑ repete
+  loginfo "→ $cmd"
+  eval "$cmd"
 }
 
 # --- HTTP local ---------------------------------------------------------------

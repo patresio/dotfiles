@@ -45,18 +45,14 @@ else
   fi
 fi'
 
-# --- Cores: respeitar fundo do terminal se possible -------------------------
-# Se COLORTERM=truecolor ou 24bit está disponível, usar tema adaptativo.
-# Caso contrário, usar cores seguras de 256 cores.
-if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
-  _fzf_color_opts="--color=fg:-1,bg:-1,hl:#4fd2fd,fg+:-1,bg+:-1,hl+:#57e389
---color=info:#c061cb,prompt:#51a1ff,pointer:#ff5555
---color=marker:#57e389,spinner:#51a1ff,header:#f8e45c,border:#4fd2fd"
-else
-  _fzf_color_opts="--color=fg:252,bg:235,hl:81,fg+:252,bg+:236,hl+:114
---color=info:176,prompt:75,pointer:203
---color=marker:114,spinner:75,header:228,border:81"
-fi
+# --- Cores: nomes ANSI, não hex ----------------------------------------------
+# A paleta vem do terminal (Catppuccin Mocha/Latte, trocado pelo theme-toggle), então
+# o fzf acompanha a troca de tema sem nenhuma configuração extra. -1 = fundo/
+# texto padrão do terminal (mantém a transparência acrílica do Ghostty).
+_fzf_color_opts="--color=fg:-1,bg:-1,hl:yellow:bold,fg+:-1:bold,bg+:-1,hl+:bright-yellow:bold
+--color=info:bright-black,prompt:green,pointer:bright-yellow,marker:green
+--color=spinner:yellow,header:bright-black,border:bright-black,label:yellow
+--color=gutter:-1,separator:bright-black,scrollbar:bright-black,query:-1:regular"
 
 # --- FZF_DEFAULT_OPTS (respeitado por todos os bindings) ---------------------
 # SEM preview aqui — preview só nos pickers de arquivo (Ctrl+T, Alt+C)
@@ -72,7 +68,9 @@ export FZF_DEFAULT_OPTS="
 --marker='✓'
 --cycle
 --scroll-off=3
+--highlight-line
 --bind='ctrl-space:toggle-preview'
+--bind='ctrl-/:change-preview-window(down,50%|hidden|)'
 --bind='alt-up:preview-half-page-up,alt-down:preview-half-page-down'
 --bind='alt-k:preview-up,alt-j:preview-down'
 --bind='alt-a:select-all,alt-t:toggle-all'
