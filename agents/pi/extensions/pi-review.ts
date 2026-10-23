@@ -9,14 +9,18 @@ import { promisify } from "node:util";
 
 // pi-review — independent review before the agent stops.
 //
-// When an agent run is about to settle (agent_before_settle) and the working
-// tree changed during that run, this extension:
+// When an agent run is about to settle (agent_before_settle) and THIS request
+// changed code (files touched since the request started, docs/lockfiles aside),
+// this extension:
 //   1. runs the project's tests (detected or configured);
 //   2. sends the user's request, the project rules (AGENTS.md/CLAUDE.md), the
 //      diff and the test output to a separate reviewer model (9router/pi-review,
 //      Grok first: idle quota);
 //   3. on "fail", appends the findings as a message and returns
 //      `continue: true`, so the same agent reworks them ("back to the queue").
+//      It keeps going until the reviewer passes: an answer that only
+//      describes the fix (no file changed) is sent back again, up to
+//      maxIdleRounds in a row.
 // Bounded by maxRounds per user request; every failure path is fail-open.
 //
 // Gate (JEV + Laya): jev-skill-router.shadow.ts publishes each request's
@@ -43,6 +47,8 @@ type Config = {
   gate: boolean;
   skipMinTaskConfidence: number;
   skipMaxComplexity: number;
+  ignorePaths: string[];
+  maxIdleRounds: number;
 };
 
 type Route = {
@@ -69,7 +75,7 @@ const DEFAULT_CONFIG: Config = {
   enabled: true,
   provider: "9router",
   model: "pi-review",
-  maxRounds: 2,
+  maxRounds: 5,
   runTests: true,
   testCommand: null,
   testTimeoutMs: 300_000,
@@ -80,6 +86,25 @@ const DEFAULT_CONFIG: Config = {
   gate: true,
   skipMinTaskConfidence: 0.8,
   skipMaxComplexity: 1.5,
+  // Changes only in these paths are not a code/feature change: no review.
+  // Globs without "/" match the file name anywhere; "**" crosses directories.
+  ignorePaths: [
+    "*.md",
+    "*.mdx",
+    "*.txt",
+    "docs/**",
+    "CHANGELOG*",
+    "LICENSE*",
+    "*.lock",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+  ],
+  // Rounds in a row where the agent answered a failed review without changing
+  // any file before giving up (it described the fix instead of making it).
+  maxIdleRounds: 2,
 };
 
 const configPath = join(homedir(), ".pi", "agent", "extensions", "pi-review.config.json");
@@ -159,12 +184,45 @@ async function headSha(root: string): Promise<string | null> {
   return code === 0 ? output.trim() : null;
 }
 
-// Everything changed since `base`: commits made by the agent, staged and
-// unstaged edits, plus new untracked files (git diff alone misses those).
-async function changesSince(root: string, base: string | null, maxChars: number): Promise<string> {
-  const range = base ? [base] : ["HEAD"];
-  const diff = (await run(root, "git", ["diff", "--no-color", "--no-ext-diff", ...range])).output;
-  const untracked = (await run(root, "git", ["ls-files", "--others", "--exclude-standard"])).output
+type Snapshot = Map<string, string>;
+
+// Changed/untracked files relative to `base`, with a hash of their current
+// content. Taken when a request starts and again when it settles: only files
+// whose hash differs were touched by THIS request, so edits that were already
+// in the tree (other work in progress) never trigger or pollute a review.
+async function treeSnapshot(root: string, base: string | null): Promise<Snapshot> {
+  const tracked = (await run(root, "git", ["diff", "--name-only", "--no-renames", base ?? "HEAD"])).output;
+  const untracked = (await run(root, "git", ["ls-files", "--others", "--exclude-standard"])).output;
+  const snapshot: Snapshot = new Map();
+
+  for (const file of new Set(`${tracked}\n${untracked}`.split("\n").filter(Boolean))) {
+    let hash = "deleted";
+    try {
+      hash = sha256(readFileSync(join(root, file)));
+    } catch {
+      // deleted or unreadable: keep the marker
+    }
+    snapshot.set(file, hash);
+  }
+
+  return snapshot;
+}
+
+function touchedFiles(start: Snapshot, now: Snapshot): string[] {
+  const touched = new Set<string>();
+  for (const [file, hash] of now) {
+    if (start.get(file) !== hash) touched.add(file);
+  }
+  // Present at start but clean now: the request reverted it.
+  for (const file of start.keys()) {
+    if (!now.has(file)) touched.add(file);
+  }
+  return [...touched].sort();
+}
+
+async function diffFor(root: string, base: string | null, files: string[], maxChars: number): Promise<string> {
+  const diff = (await run(root, "git", ["diff", "--no-color", "--no-ext-diff", base ?? "HEAD", "--", ...files])).output;
+  const untracked = (await run(root, "git", ["ls-files", "--others", "--exclude-standard", "--", ...files])).output
     .split("\n")
     .filter(Boolean)
     .slice(0, 50);
@@ -179,6 +237,30 @@ async function changesSince(root: string, base: string | null, maxChars: number)
   }
 
   return clip(`${diff}${extra}`, maxChars);
+}
+
+function globToRegExp(glob: string): RegExp {
+  let source = "";
+  for (let i = 0; i < glob.length; i++) {
+    const char = glob[i];
+    if (char === "*" && glob[i + 1] === "*") {
+      const crossesDir = glob[i + 2] === "/";
+      source += crossesDir ? "(?:.*/)?" : ".*";
+      i += crossesDir ? 2 : 1;
+    } else if (char === "*") {
+      source += "[^/]*";
+    } else if (char === "?") {
+      source += "[^/]";
+    } else {
+      source += char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+    }
+  }
+  return new RegExp(glob.includes("/") ? `^${source}$` : `(?:^|/)${source}$`);
+}
+
+function codeFiles(files: string[], ignorePaths: string[]): string[] {
+  const ignored = ignorePaths.map(globToRegExp);
+  return files.filter((file) => !ignored.some((pattern) => pattern.test(file)));
 }
 
 function detectTestCommand(root: string): string | null {
@@ -242,7 +324,7 @@ function parseVerdict(text: string): Verdict | null {
   }
 }
 
-function sha256(value: string): string {
+function sha256(value: string | Buffer): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
@@ -285,8 +367,17 @@ function describeRoute(label: string, route: Route | undefined): string {
   return `${label}: task=${route.task?.value ?? "?"} (${(route.task?.confidence ?? 0).toFixed(2)}) complexity=${(route.complexity?.score ?? 0).toFixed(1)}/4 review_probability=${typeof review === "number" ? review.toFixed(2) : "?"}`;
 }
 
-function formatFeedback(verdict: Verdict, round: number, maxRounds: number, lastRound: boolean): string {
+function formatFeedback(
+  verdict: Verdict,
+  round: number,
+  maxRounds: number,
+  lastRound: boolean,
+  idle = false,
+): string {
   const lines = [`[PI-REVIEW] Revisão independente — rodada ${round}/${maxRounds}: REPROVADO`];
+  if (idle) {
+    lines.push("Nenhum arquivo mudou desde a revisão anterior: os problemas abaixo continuam abertos.");
+  }
   if (verdict.summary) {
     lines.push(`Resumo: ${verdict.summary}`);
   }
@@ -306,7 +397,11 @@ function formatFeedback(verdict: Verdict, round: number, maxRounds: number, last
     "",
     lastRound
       ? "Limite de rodadas atingido: NÃO corrija automaticamente. Explique ao usuário o que ficou pendente."
-      : "Corrija cada item acima, rode os testes de novo e só então finalize. Se discordar de algum item, explique por quê em vez de ignorá-lo.",
+      : [
+          "Implemente AGORA as correções acima: edite os arquivos e rode os testes.",
+          "Não responda só descrevendo o que vai fazer — esta revisão só avança quando o código muda.",
+          "Se algum item estiver errado, explique por quê e corrija os demais.",
+        ].join("\n"),
   );
 
   return lines.join("\n");
@@ -340,14 +435,24 @@ export default function piReview(pi: ExtensionAPI) {
   pi.events.on("jev:route", remember(jevRoutes));
   pi.events.on("laya:route", remember(layaRoutes));
   let baseSha: string | null = null;
+  let startSnapshot: Snapshot = new Map();
   let rounds = 0;
+  let idleRounds = 0;
   let lastReviewedHash: string | null = null;
+  let lastFailed: Verdict | null = null;
+
+  const resetCycle = () => {
+    rounds = 0;
+    idleRounds = 0;
+    lastReviewedHash = null;
+    lastFailed = null;
+  };
 
   pi.on("session_start", async () => {
     request = "";
     baseSha = null;
-    rounds = 0;
-    lastReviewedHash = null;
+    startSnapshot = new Map();
+    resetCycle();
   });
 
   // A new user request opens a new review cycle; continuations started by
@@ -359,11 +464,11 @@ export default function piReview(pi: ExtensionAPI) {
 
     request = event.prompt?.trim() ?? "";
     requestHash = sha256(request);
-    rounds = 0;
-    lastReviewedHash = null;
+    resetCycle();
 
     const root = await gitRoot(ctx.cwd);
     baseSha = root ? await headSha(root) : null;
+    startSnapshot = root ? await treeSnapshot(root, baseSha) : new Map();
   });
 
   pi.on("agent_before_settle", async (event, ctx) => {
@@ -382,17 +487,49 @@ export default function piReview(pi: ExtensionAPI) {
         return;
       }
 
-      const diff = await changesSince(root, baseSha, config.maxDiffChars);
-      if (!diff.trim()) {
-        return; // nothing changed in this run: questions, research, etc.
-      }
-
-      // The agent answered the previous review without touching the code
-      // (disagreed or gave up): do not review the same diff again.
-      const diffHash = sha256(diff);
-      if (diffHash === lastReviewedHash) {
+      const touched = touchedFiles(startSnapshot, await treeSnapshot(root, baseSha));
+      const files = codeFiles(touched, config.ignorePaths);
+      if (files.length === 0) {
+        // Questions, research, or only docs/lockfiles: not a code change.
+        if (touched.length > 0 && rounds === 0) {
+          ctx.ui.notify(`pi-review: pulado — só docs/arquivos ignorados (${touched.length})`, "info");
+        }
         return;
       }
+
+      const diff = await diffFor(root, baseSha, files, config.maxDiffChars);
+      const diffHash = sha256(diff);
+
+      // Same diff as the last failed review: the agent answered without
+      // changing code (described the fix instead of making it). Send the
+      // findings back, up to maxIdleRounds in a row, then hand over to the user.
+      if (diffHash === lastReviewedHash) {
+        if (!lastFailed) {
+          return; // already approved or skipped
+        }
+        idleRounds += 1;
+        if (idleRounds >= config.maxIdleRounds) {
+          ctx.ui.notify(
+            `pi-review: o agente respondeu ${idleRounds}x sem alterar arquivos; revisão encerrada com pendências.`,
+            "warning",
+          );
+          lastFailed = null;
+          return;
+        }
+        return {
+          entries: [
+            {
+              type: "custom_message",
+              customType: "pi-review",
+              content: formatFeedback(lastFailed, rounds, config.maxRounds, false, true),
+              display: true,
+              details: { verdict: lastFailed, round: rounds, idle: idleRounds },
+            },
+          ],
+          continue: true,
+        };
+      }
+      idleRounds = 0;
 
       // Only the first review of a request is gated; once findings went back
       // to the agent, its fixes are always checked.
@@ -438,7 +575,7 @@ export default function piReview(pi: ExtensionAPI) {
         "## Test results",
         tests,
         "",
-        "## Changes made by the agent",
+        `## Changes made by the agent in this request (${files.length} file(s))`,
         diff,
       ].join("\n");
 
@@ -467,6 +604,7 @@ export default function piReview(pi: ExtensionAPI) {
       }
 
       lastReviewedHash = diffHash;
+      lastFailed = verdict.verdict === "fail" ? verdict : null;
 
       if (verdict.verdict === "pass") {
         ctx.ui.notify(`pi-review: aprovado${verdict.summary ? ` — ${verdict.summary}` : ""}`, "info");
@@ -480,6 +618,7 @@ export default function piReview(pi: ExtensionAPI) {
 
       if (lastRound) {
         ctx.ui.notify(`pi-review: ainda reprovado após ${rounds} rodada(s); devolvendo a você.`, "warning");
+        lastFailed = null; // the last round only reports; no idle push-back after it
       }
 
       return {
@@ -526,7 +665,8 @@ export default function piReview(pi: ExtensionAPI) {
           `revisor: ${config.provider}/${config.model} · rodadas máx.: ${config.maxRounds}`,
           `testes: ${config.runTests ? (testCommand ?? "nenhum detectado") : "desligados"}`,
           `gate JEV/Laya: ${config.gate ? `ligado (pula mecânica/pesquisa ≥ ${config.skipMinTaskConfidence} e complexidade ≤ ${config.skipMaxComplexity})` : "desligado"}`,
-          `rodadas nesta tarefa: ${rounds}`,
+          `rodadas nesta tarefa: ${rounds} (sem mudança seguidas: ${idleRounds}/${config.maxIdleRounds})`,
+          `ignorados: ${config.ignorePaths.join(" ")}`,
         ].join("\n"),
         "info",
       );

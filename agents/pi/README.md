@@ -48,13 +48,23 @@ ai-memory install-hooks --agent pi --apply         # hooks de memória
 
 ## pi-review
 
-Quando o agente vai finalizar uma tarefa que mudou arquivos (git), a extensão:
+Quando o agente vai finalizar uma tarefa que **mudou código nesta tarefa**, a extensão:
 
 1. roda os testes do projeto (detectados: `package.json`, `tests/run-tests.sh`,
    `make test`, `go test`, `cargo test`, `pytest`, ou `testCommand`);
 2. manda pedido + `AGENTS.md`/`CLAUDE.md` + diff + saída dos testes para o
    revisor `9router/pi-review` (Grok primeiro: cota ociosa);
-3. se reprovar, devolve os problemas ao mesmo agente para corrigir.
+3. se reprovar, devolve os problemas ao mesmo agente, que precisa **implementar**
+   as correções até o revisor aprovar.
+
+**O que conta como mudança:** só arquivos que esta tarefa criou ou alterou
+(retrato da árvore no início do pedido), então mudanças que já estavam na pasta
+não disparam nem entram na revisão. Tarefa que mexeu só em `ignorePaths`
+(`*.md`, `docs/**`, lockfiles, CHANGELOG, LICENSE) não é revisada.
+
+**Insistência:** se o agente responder só descrevendo a correção, sem mudar
+arquivo, a revisão volta cobrando a implementação; após `maxIdleRounds` (2)
+respostas seguidas sem mudança, encerra e avisa você.
 
 **Gate JEV + Laya:** o roteador publica a classificação de cada pedido
 (`pi.events`: `jev:route`, `laya:route`). A revisão só é pulada quando o JEV tem
@@ -63,7 +73,7 @@ e nem JEV nem Laya recomendam revisão (~7% dos pedidos no histórico). O Laya s
 pode acrescentar motivo para revisar, nunca pular. Sem classificação = revisa.
 A classificação também vai para o revisor como contexto. `"gate": false` revisa tudo.
 
-Limite de `maxRounds` (2) por pedido; na última rodada o agente só relata o que
+Limite de `maxRounds` (5) por pedido; na última rodada o agente só relata o que
 ficou pendente. Qualquer falha (sem git, revisor fora, resposta ilegível) deixa
 o agente terminar normalmente. Subagentes (`PI_SUBAGENT_CHILD=1`) não revisam.
 

@@ -2,7 +2,7 @@
   "enabled": true,
   "provider": "9router",
   "model": "pi-review",
-  "maxRounds": 2,
+  "maxRounds": 5,
   "runTests": true,
   "testCommand": null,
   "testTimeoutMs": 300000,
@@ -12,5 +12,20 @@
   "maxTestOutputChars": 6000,
   "gate": true,
   "skipMinTaskConfidence": 0.8,
-  "skipMaxComplexity": 1.5
+  "skipMaxComplexity": 1.5,
+  "maxIdleRounds": 2,
+  "ignorePaths": [
+    "*.md",
+    "*.mdx",
+    "*.txt",
+    "docs/**",
+    "CHANGELOG*",
+    "LICENSE*",
+    "*.lock",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb"
+  ]
 }
