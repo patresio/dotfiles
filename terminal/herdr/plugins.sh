@@ -40,13 +40,3 @@ for entry in "${github_plugins[@]}"; do
     herdr plugin install "$repo" --ref "$ref" --yes
   fi
 done
-
-# pi-workflows vem do pacote npm do pi (settings.json → packages), não do GitHub.
-pi_workflows="$HOME/.pi/agent/npm/node_modules/@osolmaz/pi-workflows"
-if grep -q -- "- osolmaz.pi-workflows " <<<"$installed"; then
-  echo "✔ osolmaz.pi-workflows já instalado"
-elif [[ -d "$pi_workflows" ]]; then
-  herdr plugin link "$pi_workflows"
-else
-  echo "⚠ pi-workflows ausente: rode 'pi update --extensions' antes" >&2
-fi
