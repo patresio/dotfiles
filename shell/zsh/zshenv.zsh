@@ -126,9 +126,10 @@ export OPENCODE_DISABLE_CLAUDE_CODE=1
 export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true
 
 # Herdr (vim-herdr-navigation): Ctrl+H/J/K/L chegam a estes TUIs em vez de
-# mover o foco do pane — fzf/tv/atuin usam Ctrl+J/K para subir/descer na lista.
+# mover o foco do pane — fzf/tv/atuin usam Ctrl+J/K para subir/descer na lista;
+# tmux dentro do herdr navega os próprios panes com elas.
 # Só vale para servidores herdr iniciados depois deste export.
-export HERDR_NAV_PASSTHROUGH_RE='^(fzf|tv|atuin|sk)$'
+export HERDR_NAV_PASSTHROUGH_RE='^(fzf|tv|atuin|sk|tmux)$'
 
 
 

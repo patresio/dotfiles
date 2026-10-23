@@ -198,6 +198,17 @@ type = "plugin_action"
 command = "persiyanov.reviewr.toggle"
 description = "revisar diff"
 
+# herdr-projects: um agente coordenador abre um agente por tarefa, cada um na
+# própria worktree/branch (em /backup/workingtrees, via [worktrees]). prefix+a
+# abre o popup (tarefas, inbox, rotinas); a barra de abas mostra quantas
+# precisam de você e a 3ª linha da sidebar ($hp_sub) o progresso de cada uma.
+# Hooks de progresso do Claude/Codex: `herdr-projects configure --hooks-only`.
+[[keys.command]]
+key = "prefix+a"
+type = "plugin_action"
+command = "herdr-projects.open-popup"
+description = "Projects"
+
 [ui]
 sidebar_width = 32
 sidebar_min_width = 18
@@ -216,7 +227,7 @@ pane_gaps = false
 pane_outer_borders = false
 pane_scrollbars = false
 window_title = "{workspace} · {tab}"
-tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }]
+tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }, { type = "command", command = "herdr-projects --root /home/patrese/.herdr-projects needs-you --line", interval_seconds = 15, timeout_seconds = 5 }]
 show_agent_labels_on_pane_borders = true
 hide_tab_bar_when_single_tab = true
 agent_panel_sort = "priority"
@@ -230,7 +241,7 @@ status_indicators = "symbols"
 # use a lista do Pi (↓ com o editor vazio) e Enter/H, que abre o inspetor
 # num pane do herdr.
 [ui.sidebar.agents]
-rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"]]
+rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"], [{ token = "$hp_sub", dim = true }]]
 row_gap = 0
 
 # Uma linha por workspace: estado, nome, branch e git juntos.
@@ -242,9 +253,10 @@ row_gap = 0
 delivery = "system"
 delay_seconds = 1
 
-# Agentes copiam o tempo todo (OSC 52); o aviso de "copiado" virava ruído.
+# Aviso de "copiado" ligado: sem ele a seleção com o mouse copiava, mas parecia
+# que não tinha copiado. Para linhas: prefix+e abre o histórico do pane no nvim.
 [ui.toast.clipboard]
-enabled = false
+enabled = true
 position = "bottom-center"
 
 [ui.sound]
