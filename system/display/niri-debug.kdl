@@ -1,0 +1,10 @@
+
+// Artefatos no monitor HDMI ao acordar: o HDMI está na NVIDIA (card0) e o niri
+// desenha na Intel (renderD128), copiando cada quadro entre as placas. Esperar o
+// quadro terminar antes de entregá-lo ao DRM evita a cópia pela metade.
+// Próximos passos se persistir: force-disable-connectors-on-resume, ou
+// render-drm-device "/dev/dri/renderD129" (desenhar na NVIDIA; mais consumo).
+// Quando o niri passar da 26.04: testar disable-10bit-output (bug Intel+NVIDIA).
+debug {
+    wait-for-frame-completion-before-queueing
+}
