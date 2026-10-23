@@ -374,11 +374,15 @@ for plugin in tmux-copycat tmux-prefix-highlight tmux-sessionist; do
   fi
 done
 
-# Check TPM is last (in tmux.conf, the desktop-specific one)
-if tail -1 "$TMUX_CONF" | grep -q 'run.*tpm'; then
-  ok "TPM init é última linha"
+# TPM: nada que ele precise ler (@plugin, opções @...) pode vir depois do run.
+# Depois dele só cabem binds que sobrescrevem os dos plugins (cópia estilo vim
+# acima do tmux-yank) — antes do run, o plugin os apagaria.
+if ! grep -q "^run '~/.tmux/plugins/tpm/tpm'" "$TMUX_CONF"; then
+  fail "TPM init ausente"
+elif sed -n "/^run '~\/.tmux\/plugins\/tpm\/tpm'/,\$p" "$TMUX_CONF" | tail -n +2 | grep -Eq '^[[:space:]]*set(-option)?[[:space:]]+-g[[:space:]]+@'; then
+  fail "Opção/plugin @ depois do run do TPM (o TPM não a enxerga)"
 else
-  fail "TPM init não é última linha"
+  ok "TPM init depois de todos os @plugin e opções @"
 fi
 
 # Check resurrect config (in common)
