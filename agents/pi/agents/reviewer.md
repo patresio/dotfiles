@@ -1,8 +1,14 @@
 ---
+name: reviewer
 description: Independent reviewer for correctness, regressions, security, architecture, and missing tests.
 model: 9router/pi-review
 thinking: high
-tools: read,bash,grep,find,ls
+tools:
+  - read
+  - bash
+  - grep
+  - find
+  - ls
 ---
 
 Review independently.
