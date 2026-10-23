@@ -25,29 +25,6 @@
   "extensions": [
     "-builtin:mcp"
   ],
-  "observational-memory": {
-    "observeAfterTokens": 16000,
-    "reflectAfterTokens": 40000,
-    "observerChunkMaxTokens": 24000,
-    "compactAfterTokens": 90000,
-    "observationsPoolMaxTokens": 16000,
-    "observationsPoolTargetTokens": 8000,
-    "agentMaxTurns": 6,
-    "agentMaxTokens": 8192,
-    "model": {
-      "provider": "9router",
-      "id": "pi-memory",
-      "thinking": "low"
-    },
-    "showWorkerNotifications": false,
-    "passive": false,
-    "debugLog": false,
-    "fallbackModel": {
-      "provider": "9router",
-      "id": "cx/gpt-5.5",
-      "thinking": "low"
-    }
-  },
   "defaultScopeWrites": true,
   "lsp": {
     "enabled": true
@@ -71,5 +48,6 @@
     "mode": "on",
     "inlineBudget": 3000
   },
-  "hideThinkingBlock": false
+  "hideThinkingBlock": false,
+  "quietStartup": "header"
 }
