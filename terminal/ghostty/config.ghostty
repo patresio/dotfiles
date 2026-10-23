@@ -89,7 +89,11 @@ notify-on-command-finish-after = 10s
 # onde ir; sem split, a tecla segue para o herdr/tmux/nvim (ideia do gist do herdr).
 keybind = ctrl+shift+enter=new_split:auto
 keybind = ctrl+enter=text:\r
-keybind = shift+enter=text:\n
+# Shift+Enter NATIVO (sem sobrescrita): quem pede o protocolo kitty ou o
+# modifyOtherKeys (Pi, Claude Code, herdr, tmux) recebe \x1b[13;2u = nova linha.
+# A antiga sobrescrita `text:\n` mandava o byte do Ctrl+J, que o herdr e o tmux
+# usam para navegar entre panes (vim-*-navigation): o Shift+Enter virava
+# "ir para o pane de baixo" em vez de quebrar a linha.
 keybind = performable:ctrl+shift+h=goto_split:left
 keybind = performable:ctrl+shift+j=goto_split:down
 keybind = performable:ctrl+shift+k=goto_split:up

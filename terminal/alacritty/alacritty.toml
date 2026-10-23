@@ -100,12 +100,9 @@ key = "K"
 mods = "Control|Shift"
 action = "ClearHistory"
 
-# Shift+Enter = nova linha sem enviar, nos agentes (Claude Code, Pi, OpenCode).
-# Mesmo envio do Ghostty (shift+enter=text:\n).
-[[keyboard.bindings]]
-key = "Return"
-mods = "Shift"
-chars = "\n"
+# Shift+Enter fica nativo (sem binding): o Alacritty fala o protocolo kitty, então
+# Pi/Claude/herdr/tmux recebem \x1b[13;2u = nova linha. Mandar "\n" era o byte do
+# Ctrl+J, que o herdr e o tmux usam para navegar entre panes.
 
 # Scroll rápido
 [[keyboard.bindings]]
