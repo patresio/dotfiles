@@ -9,6 +9,7 @@
 - Commits (Conventional Commits) on work branches are pre-authorized. Push and PRs only when the project's rules allow; never force-push.
 - Prefer CLI tools already available in the environment.
 - Use Conventional Commits when committing.
+- Git worktrees always go in `/backup/workingtrees/<repo>/<branch>` — never inside the project or in `~`. Remove a worktree (`git worktree remove`) once its branch is merged.
 
 ## Autonomia
 

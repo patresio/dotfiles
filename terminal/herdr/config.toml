@@ -20,7 +20,8 @@ new_cwd = "follow"
 resume_agents_on_restore = true
 
 [worktrees]
-directory = "~/.herdr/worktrees"
+# Mesma raiz do worktrunk/workmux: todos os worktrees no SSD /backup.
+directory = "/backup/workingtrees"
 
 [remote]
 manage_ssh_config = true

@@ -12,7 +12,8 @@
 
 # Worktrees fora das pastas de projeto: o padrão (pasta irmã "repo.branch")
 # enchia /data/pessoais e a lista do sesh/zoxide de diretórios temporários.
-worktree-path = "~/worktrees/{{ repo }}/{{ branch | sanitize }}"
+# Todos os worktrees (wt, pi-subagents via worktrunk) no SSD /backup.
+worktree-path = "/backup/workingtrees/{{ repo }}/{{ branch | sanitize }}"
 
 # Cada worktree novo recebe os arquivos ignorados do principal (.env,
 # node_modules, caches de build): o projeto roda na hora, sem reinstalar.

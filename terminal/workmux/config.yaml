@@ -18,7 +18,8 @@ agent: pi
 
 # Mesma raiz do worktrunk (terminal/worktrunk/config.toml): `wt list` e
 # `wm list` enxergam os mesmos worktrees, e /data fica limpo.
-worktree_dir: ~/worktrees/{project}
+# Mesma raiz do worktrunk: todos os worktrees no SSD /backup.
+worktree_dir: /backup/workingtrees/{project}
 window_prefix: wm-
 base_branch: auto
 merge_strategy: rebase
