@@ -224,9 +224,13 @@ agent_panel_sort = "priority"
 status_indicators = "symbols"
 
 # 2ª linha = título que o agente põe no terminal (no Claude Code, a tarefa
-# atual): mostra O QUE cada agente está fazendo, não só qual agente é.
+# atual) + `$summary`: os subagentes do pi-subagents trabalhando agora
+# ("scout · reviewer", ou "N ativos"), publicados no pane do agente pai.
+# Os subagentes rodam em segundo plano, sem pane próprio; para abrir um,
+# use a lista do Pi (↓ com o editor vazio) e Enter/H, que abre o inspetor
+# num pane do herdr.
 [ui.sidebar.agents]
-rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped"]]
+rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"]]
 row_gap = 0
 
 # Uma linha por workspace: estado, nome, branch e git juntos.
