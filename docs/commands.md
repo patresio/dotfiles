@@ -176,7 +176,6 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 |---------|-------------|------|
 | co. | Open current directory in VS Code | safe |
 | agy. | Open current directory in Antigravity | safe |
-| oc | Open OpenCode CLI | safe |
 | lg | Open lazygit TUI | safe |
 
 ## Network Commands
@@ -287,7 +286,6 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | Prefix + a | Toggle pane synchronization |
 | Prefix + D | Dev layout: nvim + git + codex (3 panes) |
 | Prefix + C | Open Codex in horizontal split |
-| Prefix + O | Open OpenCode in horizontal split |
 | Prefix + A | Open Claude in horizontal split |
 | Prefix + I | Install TPM plugins |
 | Prefix + U | Update TPM plugins |
@@ -460,11 +458,6 @@ Source of truth: `docs/cheatsheet/data.json`. This file is a human-readable refe
 | Ctrl+] (insert) | Clear AI suggestion |
 | Ctrl+j (insert) | Accept AI word |
 | Leader + cI | AI fix diagnostic |
-| Leader + ot | Toggle embedded OpenCode |
-| Leader + oa | Ask OpenCode about cursor/selection |
-| Leader + oe | Explain cursor context with OpenCode |
-| Leader + o+ | Add buffer/selection to OpenCode prompt |
-| Leader + on | New OpenCode session |
 
 ### Terminal
 

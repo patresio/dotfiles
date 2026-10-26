@@ -31,10 +31,6 @@
 # Obtenha em: https://openrouter.ai/keys
 # export OPENROUTER_API_KEY="replace-with-your-key"
 
-# --- OpenCode (ajustes funcionais) ---
-# export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
-# export OPENCODE_DISABLE_CLAUDE_CODE=1
-
 # --- Claude/OpenRouter via roteador local (opcional) ---
 # export ANTHROPIC_BASE_URL="http://localhost:20128/v1"
 # export ANTHROPIC_AUTH_TOKEN="replace-with-your-key"

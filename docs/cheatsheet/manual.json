@@ -883,12 +883,6 @@
   },
   {
     "section": "Tmux — Multiplexador de Terminal",
-    "command": "Prefix + O",
-    "description": "Abre OpenCode em split horizontal",
-    "details": "O comando `Prefix + O`: Abre OpenCode em split horizontal. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + O"
-  },
-  {
-    "section": "Tmux — Multiplexador de Terminal",
     "command": "Prefix + A",
     "description": "Abre Claude em split horizontal",
     "details": "O comando `Prefix + A`: Abre Claude em split horizontal. Use dentro do tmux para controlar sessões, janelas, painéis, popups e layouts persistentes.\n\nQuando usar: escolha este atalho quando a intenção bater com a descrição e você quiser reduzir passos manuais.\n\nExemplo:\n  Prefix + A"

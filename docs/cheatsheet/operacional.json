@@ -10803,42 +10803,6 @@
       "category": "Sistema Pessoal"
     }
   ],
-  "installation_guide": {
-    "title": "Instalação do opencode-engineering-harness em computador novo",
-    "category": "Harness",
-    "prerequisites": [
-      "git",
-      "node/npm",
-      "opencode instalado",
-      "acesso ao repositório opencode-engineering-harness",
-      "diretório ~/.config/opencode gravável"
-    ],
-    "steps": [
-      "Clonar ou sincronizar /srv/projects/opencode-engineering-harness.",
-      "Entrar no repositório e revisar README.md, AGENTS.md e docs/usage/installation.",
-      "Copiar global/AGENTS.md para ~/.config/opencode/AGENTS.md se quiser regras globais.",
-      "Copiar global/agents/*.md para ~/.config/opencode/agent/.",
-      "Copiar global/skills/* para ~/.config/opencode/skills/.",
-      "Copiar global/opencode.json ou mesclar com ~/.config/opencode/opencode.json.",
-      "Reabrir opencode para recarregar agents e skills."
-    ],
-    "validation": [
-      "opencode --version",
-      "conferir agentes disponíveis no cliente",
-      "executar skill pequena como engineering-task-plan",
-      "abrir novo terminal e validar ~/.config/opencode"
-    ],
-    "rollback": [
-      "Restaurar backup de ~/.config/opencode.",
-      "Remover agent/skill copiado indevidamente.",
-      "Reabrir opencode após qualquer rollback."
-    ],
-    "examples": [
-      "Peça: use engineering-task-plan para criar ledger.",
-      "Peça: delegate review para code-reviewer.",
-      "Peça: rode workflow backend-safe-change para mudança backend."
-    ]
-  },
   "workflows": [
     {
       "workflow_id": "WF01",

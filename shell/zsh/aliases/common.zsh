@@ -41,7 +41,6 @@ elif command -v batcat >/dev/null 2>&1; then
 fi
 
 # --- AI / Agent TUI ---------------------------------------------------------
-command -v opencode >/dev/null 2>&1 && alias oc="opencode"
 command -v herdr >/dev/null 2>&1 && alias hx="herdr"
 
 # --- Rede --------------------------------------------------------------------

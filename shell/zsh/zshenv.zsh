@@ -49,7 +49,6 @@ path=(
   "$HOME/.bun/bin"
   "$HOME/.cargo/bin"
   "$HOME/go/bin"
-  "$HOME/.opencode/bin"
   "$HOME/.grok/bin"
   "$HOME/.npm-global/bin"
   $path
@@ -115,15 +114,7 @@ export LC_CTYPE=pt_BR.UTF-8
 #   NINE_ROUTER_MODEL           — Modelo padrão do 9Router
 #   NINE_ROUTER_ENABLE_REASONING — Habilita reasoning quando suportado
 #   CONTEXT_SEVEN_API_KEY       — Chave de API do Context7
-#   OPENCODE_DISABLE_CLAUDE_CODE_SKILLS — Desabilitar skills (0 ou 1)
-#   OPENCODE_DISABLE_CLAUDE_CODE        — Desabilitar Claude Code (0 ou 1)
 # ==============================================================================
-
-export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
-export OPENCODE_DISABLE_CLAUDE_CODE=1
-# Subagents em background (movido do zshrc: env var deve valer também em
-# shells não-interativos — scripts, hooks de git, integração com o editor).
-export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true
 
 # Herdr (vim-herdr-navigation): Ctrl+H/J/K/L chegam a estes TUIs em vez de
 # mover o foco do pane — fzf/tv/atuin usam Ctrl+J/K para subir/descer na lista;

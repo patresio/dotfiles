@@ -97,7 +97,6 @@ verify_bootstrap() {
   fi
   if component_is_active ai; then
     log_info "Verificando CLIs de IA..."
-    verify_command_group "opencode" opencode
     verify_command_group "claude" claude
     verify_command_group "crush" crush
     verify_command_group "aider" aider

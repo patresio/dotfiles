@@ -117,54 +117,6 @@ _gct_preview_diff() {
   esac
 }
 
-# --- opencode fallback para commit IA ----------------------------------------
-_gct_ai_commit_opencode() {
-  local diff_stat diff_names diff_content
-  diff_stat=$(git diff --cached --stat)
-  diff_names=$(git diff --cached --name-status)
-  diff_content=$(git diff --cached | head -c "$GCT_AI_MAX_DIFF_BYTES")
-
-  local total_diff_bytes
-  total_diff_bytes=$(git diff --cached | wc -c)
-  local truncated=""
-  if [[ "$total_diff_bytes" -gt "$GCT_AI_MAX_DIFF_BYTES" ]]; then
-    truncated="(truncado — diff total: ${total_diff_bytes} bytes)"
-  fi
-
-  local prompt="Generate exactly one Conventional Commit message for this diff.
-Rules:
-- Format: type(scope): description
-- Valid types only: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
-- Max 72 characters total
-- Single line, no markdown, no explanations, no period
-- English only
-- Output ONLY the commit message, nothing else
-
-Diff stat:
-${diff_stat}
-
-Files changed:
-${diff_names}
-
-Diff content ${truncated}:
-${diff_content}"
-
-  echo "🤖 Gerando mensagem via opencode..."
-  local raw_msg
-  raw_msg=$(opencode run --pure "$prompt" 2>/dev/null) || {
-    echo "⚠️  opencode falhou."
-    return 1
-  }
-
-  local msg
-  msg=$(_gct_normalize_message "$raw_msg") || return 1
-  _gct_validate_message "$msg" || {
-    echo "⚠️  Mensagem inválida. Fluxo manual."
-    return 1
-  }
-  _gct_interact_with_suggestion "$msg"
-}
-
 # Stage all tracked+untracked without literal 'git add' in callers
 _gct_stage_all() {
   command git add --all --
@@ -231,12 +183,6 @@ gct() {
     # 1. Tentar via 9router
     if typeset -f _ai_9router_request >/dev/null 2>&1; then
       _gct_ai_commit
-      [[ $? -eq 0 ]] && ai_done=true
-    fi
-
-    # 2. Fallback: opencode CLI
-    if ! $ai_done && command -v opencode >/dev/null 2>&1; then
-      _gct_ai_commit_opencode
       [[ $? -eq 0 ]] && ai_done=true
     fi
 
