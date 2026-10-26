@@ -274,8 +274,8 @@ enabled = true
 position = "bottom-center"
 
 [ui.sound]
-# Desligado: a notificação do sistema (toast) e o sino do Ghostty (borda que
-# pisca) já avisam; o som triplicava o mesmo alerta.
+# Preferência local do usuário: som ligado, além do toast do sistema e do sino
+# do Ghostty. Para silenciar, troque para false.
 enabled = true
 
 [advanced]
