@@ -94,10 +94,23 @@ keybind = ctrl+enter=text:\r
 # A antiga sobrescrita `text:\n` mandava o byte do Ctrl+J, que o herdr e o tmux
 # usam para navegar entre panes (vim-*-navigation): o Shift+Enter virava
 # "ir para o pane de baixo" em vez de quebrar a linha.
-keybind = performable:ctrl+shift+h=goto_split:left
-keybind = performable:ctrl+shift+j=goto_split:down
-keybind = performable:ctrl+shift+k=goto_split:up
-keybind = performable:ctrl+shift+l=goto_split:right
+# Como no gist do victor-falcon: Ctrl+H/J/K/L (e setas) navegam entre splits só
+# quando há split do Ghostty para onde ir. Nas bordas, ou dentro do herdr (uma
+# superfície só), a tecla segue para o vim-herdr-navigation/nvim.
+keybind = performable:ctrl+h=goto_split:left
+keybind = performable:ctrl+j=goto_split:down
+keybind = performable:ctrl+k=goto_split:up
+keybind = performable:ctrl+l=goto_split:right
+keybind = performable:ctrl+left=goto_split:left
+keybind = performable:ctrl+down=goto_split:down
+keybind = performable:ctrl+up=goto_split:up
+keybind = performable:ctrl+right=goto_split:right
+# Ctrl+Shift+H/J/K/L pertencem ao herdr (aba anterior/próxima e workspace).
+# unbind evita o padrão do Ghostty (ctrl+shift+j = write_screen_file:paste).
+keybind = ctrl+shift+h=unbind
+keybind = ctrl+shift+j=unbind
+keybind = ctrl+shift+k=unbind
+keybind = ctrl+shift+l=unbind
 keybind = ctrl+shift+z=toggle_split_zoom
 
 # Navegar entre prompts

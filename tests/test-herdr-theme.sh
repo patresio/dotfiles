@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Herdr: Catppuccin Mocha/Latte, atalho de tema e workspaces. Não toca em
-# sessões reais: o theme-toggle roda com HOME, config e estado temporários.
+# Herdr no estilo do gist do victor-falcon, adaptado ao Linux/Ghostty:
+# teclas, sidebar, tema que herda o Ghostty e theme-toggle sem efeitos reais.
 set -euo pipefail
 
 PASS=0; FAIL=0
@@ -9,35 +9,68 @@ fail() { echo "  FALHA: $1"; FAIL=$((FAIL + 1)); }
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 CFG="$REPO_DIR/terminal/herdr/config.toml"
+GHOSTTY="$REPO_DIR/terminal/ghostty/config.ghostty"
 TOGGLE="$REPO_DIR/scripts/theme-toggle"
 echo "=== test-herdr-theme ==="
 
-grep -q 'name = "catppuccin" # theme-toggle:name' "$CFG" && ok "tema base Catppuccin Mocha" || fail "tema base"
-grep -q '^auto_switch = false' "$CFG" && ok "auto_switch desligado (Ghostty reporta sempre claro)" || fail "auto_switch"
-grep -q 'theme-toggle:begin' "$CFG" && grep -q 'theme-toggle:end' "$CFG" && ok "marcadores do bloco de cores" || fail "marcadores"
-grep -q 'key = "prefix+t"' "$CFG" && grep -q 'theme-toggle' "$CFG" && ok "atalho prefix+t chama theme-toggle" || fail "atalho prefix+t"
-grep -q 'key = "prefix+a"' "$CFG" && grep -q 'herdr-projects.open-popup' "$CFG" && ok "plugin herdr-projects preservado" || fail "herdr-projects"
-grep -q 'vim-herdr-navigation' "$CFG" && ok "navegação ctrl+hjkl preservada" || fail "navegação"
-grep -q 'switch_workspace = "ctrl+1..9"' "$CFG" && ok "ctrl+1..9 troca workspace" || fail "ctrl+1..9"
-grep -q '^enabled = true' <(sed -n '/^\[ui.sound\]/,/^\[/p' "$CFG") && ok "preferência de som preservada" || fail "som"
+has() { grep -qE "$1" "$2"; }
 
-if ! grep -qiE 'opencode|openstrut|opentrust' "$CFG" "$TOGGLE"; then ok "sem ferramentas descontinuadas"; else fail "ferramenta descontinuada"; fi
+# --- tema: herda o Ghostty, sem arquivo gerado ---------------------------------
+has '^name = "terminal"' "$CFG" && ok "theme.name = terminal (herda o Ghostty)" || fail "theme.name"
+has '^auto_switch = false' "$CFG" && ok "auto_switch desligado" || fail "auto_switch"
+has '^panel_bg = "reset"' "$CFG" && ok "panel_bg reset (opacidade e blur do Ghostty)" || fail "panel_bg"
+if ! has 'theme-toggle:(begin|end|name)' "$CFG"; then ok "config.toml sem marcadores gerados"; else fail "marcadores de tema no arquivo versionado"; fi
 
-# ciclo real do theme-toggle em ambiente isolado
+# --- teclas do gist -----------------------------------------------------------
+has '^previous_workspace = "ctrl\+shift\+k"' "$CFG" && has '^next_workspace = "ctrl\+shift\+j"' "$CFG" && ok "workspace: ctrl+shift+k/j" || fail "workspace"
+has '^previous_tab = "ctrl\+shift\+h"' "$CFG" && has '^next_tab = "ctrl\+shift\+l"' "$CFG" && ok "aba: ctrl+shift+h/l" || fail "aba"
+has '^switch_tab = "prefix\+1\.\.9"' "$CFG" && ok "prefix+1..9 troca de aba" || fail "switch_tab"
+has '^workspaces = "ctrl"' "$CFG" && has '^agents = "ctrl\+shift"' "$CFG" && ok "indexed: ctrl+1..9 e ctrl+shift+1..9" || fail "indexed"
+has '^new_worktree = "prefix\+n"' "$CFG" && has '^remove_worktree = "prefix\+d"' "$CFG" && ok "worktree: prefix+n / prefix+d" || fail "worktree"
+has '^previous_agent = "prefix\+,"' "$CFG" && has '^next_agent = "prefix\+\."' "$CFG" && ok "agente: prefix+, e prefix+." || fail "agente"
+has '^directory = "/backup/workingtrees"' "$CFG" && ok "worktrees em /backup/workingtrees" || fail "worktrees"
+has '^copy_on_select = true' "$CFG" && ok "copy_on_select" || fail "copy_on_select"
+has 'key = "prefix\+ctrl\+g"' "$CFG" && has 'key = "prefix\+shift\+c"' "$CFG" && ok "popups: lazygit e shell" || fail "popups"
+has 'key = "prefix\+t"' "$CFG" && ok "atalho de tema prefix+t" || fail "prefix+t"
+
+# --- sidebar compacta ---------------------------------------------------------
+has 'rows = \[\["state_icon", "workspace"\], \["terminal_title_stripped"' "$CFG" && ok "sidebar de agentes compacta" || fail "agentes"
+has 'rows = \[\["state_icon", "workspace", "branch", "git_status"\]\]' "$CFG" && ok "sidebar de projetos: nome, branch e git" || fail "projetos"
+
+# --- recursos preservados -----------------------------------------------------
+for k in vim-herdr-navigation herdr-projects.open-popup herdr-file-viewer persiyanov.reviewr; do
+  has "$k" "$CFG" && ok "plugin $k preservado" || fail "plugin $k"
+done
+sed -n '/^\[ui.sound\]/,/^\[/p' "$CFG" | grep -q '^enabled = true' && ok "preferência de som preservada" || fail "som"
+if ! grep -qiE 'opencode|openstrut|opentrust' "$CFG" "$TOGGLE" "$GHOSTTY"; then ok "sem ferramentas descontinuadas"; else fail "ferramenta descontinuada"; fi
+
+# --- Ghostty sem conflito com o herdr -----------------------------------------
+for d in h j k l; do has "^keybind = ctrl\+shift\+$d=unbind" "$GHOSTTY" || { fail "ctrl+shift+$d livre no Ghostty"; continue; }; done
+has '^keybind = performable:ctrl\+h=goto_split:left' "$GHOSTTY" && ok "Ghostty: ctrl+hjkl performable" || fail "ctrl+hjkl"
+if command -v ghostty >/dev/null 2>&1; then
+  out=$(ghostty +list-keybinds 2>/dev/null || true)
+  if grep -qE 'ctrl\+shift\+[hjkl]=goto_split' <<<"$out"; then fail "Ghostty ainda usa ctrl+shift+hjkl"; else ok "Ghostty não captura ctrl+shift+hjkl"; fi
+fi
+
+# --- theme-toggle sem efeitos reais -------------------------------------------
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/home/.config/herdr" "$T/state"
-cp "$CFG" "$T/home/.config/herdr/config.toml"
-run() { HOME="$T/home" XDG_STATE_HOME="$T/state" HERDR_CONFIG_PATH="$T/home/.config/herdr/config.toml" PATH="/usr/bin:/bin" bash "$TOGGLE" "$1" >/dev/null 2>&1; }
+mkdir -p "$T/home" "$T/state" "$T/bin"
+# espiões: qualquer pkill/kill/tmux/herdr chamado pelo script fica registrado
+for cmd in pkill kill pgrep tmux herdr; do
+  printf '#!/bin/sh\necho "%s $*" >> "%s/calls.log"\nexit 0\n' "$cmd" "$T" >"$T/bin/$cmd"
+  chmod +x "$T/bin/$cmd"
+done
+before=$(git -C "$REPO_DIR" status --porcelain -- terminal scripts | sort)
+run() { HOME="$T/home" XDG_STATE_HOME="$T/state" THEME_TOGGLE_NO_SIGNALS=1 PATH="$T/bin:/usr/bin:/bin" bash "$TOGGLE" "$1" >/dev/null 2>&1; }
 
 run light
-c="$T/home/.config/herdr/config.toml"
-grep -q 'name = "catppuccin-latte" # theme-toggle:name' "$c" && ok "light: Catppuccin Latte" || fail "light: nome"
-grep -q 'sidebar_bg = "#ccd0da"' "$c" && ok "light: sidebar Latte" || fail "light: sidebar"
+[[ "$(cat "$T/state/theme/mode")" == "light" ]] && ok "light grava o estado" || fail "estado light"
+grep -q 'Catppuccin Latte' "$T/state/theme/ghostty.conf" && ok "light: Ghostty Latte" || fail "ghostty light"
 run dark
-grep -q 'name = "catppuccin" # theme-toggle:name' "$c" && ok "dark: Catppuccin Mocha" || fail "dark: nome"
-grep -q 'sidebar_bg = "#181825"' "$c" && ok "dark: sidebar Mocha" || fail "dark: sidebar"
-[[ "$(grep -c 'theme-toggle:begin' "$c")" -eq 1 ]] && ok "bloco gerado sem duplicar" || fail "bloco duplicado"
-[[ "$(cat "$T/state/theme/mode")" == "dark" ]] && ok "estado salvo em dark" || fail "estado"
+grep -q 'Catppuccin Mocha' "$T/state/theme/ghostty.conf" && ok "dark: Ghostty Mocha" || fail "ghostty dark"
+[[ ! -s "$T/calls.log" ]] && ok "nenhum sinal, tmux ou herdr chamado (NO_SIGNALS)" || { fail "chamadas reais:"; cat "$T/calls.log"; }
+after=$(git -C "$REPO_DIR" status --porcelain -- terminal scripts | sort)
+[[ "$before" == "$after" ]] && ok "alternar o tema não altera arquivos versionados" || fail "Git sujo após alternar"
 
 echo "Total: $((PASS + FAIL)) | Passou: $PASS | Falhou: $FAIL"
 [[ $FAIL -eq 0 ]] && echo "RESULTADO: SUCESSO" || { echo "RESULTADO: FALHA"; exit 1; }
