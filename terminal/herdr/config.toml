@@ -1,16 +1,22 @@
 onboarding = false
 
 [theme]
-# "terminal" herda a paleta ANSI do Ghostty (ayu), igual ao Starship e ao tmux.
-name = "terminal"
+# Catppuccin nativo do Herdr. NÃO usar auto_switch: o Ghostty responde sempre
+# "claro" (CSI ?996n -> ?997;2n), então o Herdr ficaria Latte mesmo no modo
+# escuro. O `theme-toggle` reescreve só a linha `name` abaixo e roda
+# `herdr server reload-config`. Mocha = catppuccin, Latte = catppuccin-latte.
+name = "catppuccin" # theme-toggle:name
 auto_switch = false
 
-# Fundo "reset" deixa a opacidade 0.95 + blur do Ghostty aparecerem no herdr.
+# panel_bg = "reset" mantém a opacidade e o blur do Ghostty nos painéis.
 [theme.custom]
 panel_bg = "reset"
-sidebar_bg = "reset"
-# Cor ANSI (não hex): segue o Catppuccin Mocha/Latte do Ghostty no theme-toggle.
-accent = "yellow"
+# theme-toggle:begin (gerado por scripts/theme-toggle; Mocha por padrão)
+accent = "#cba6f7"
+sidebar_bg = "#181825"
+active_row_bg = "#313244"
+selection_bg = "#45475a"
+# theme-toggle:end
 
 [terminal]
 shell_mode = "auto"
@@ -155,6 +161,14 @@ width = "90%"
 height = "85%"
 description = "shell flutuante"
 
+# Alterna Catppuccin Mocha/Latte em Ghostty, herdr, nvim e tmux, sem tmux.
+# Roda detached: o script avisa o cliente herdr com SIGWINCH.
+[[keys.command]]
+key = "prefix+t"
+type = "shell"
+command = "~/.local/bin/theme-toggle"
+description = "tema claro/escuro"
+
 # Ctrl+H/J/K/L contínuo entre panes do herdr e splits do nvim, igual ao
 # vim-tmux-navigator no tmux. Plugin: herdr plugin install
 # paulbkim-dev/vim-herdr-navigation. O lado nvim fica em
@@ -262,7 +276,7 @@ position = "bottom-center"
 [ui.sound]
 # Desligado: a notificação do sistema (toast) e o sino do Ghostty (borda que
 # pisca) já avisam; o som triplicava o mesmo alerta.
-enabled = false
+enabled = true
 
 [advanced]
 scrollback_limit_bytes = 10000000

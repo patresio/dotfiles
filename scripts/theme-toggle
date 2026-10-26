@@ -15,8 +15,10 @@
 #   - tmux:      tmux.conf carrega themes/catppuccin-<flavour>.conf ao iniciar;
 #                aqui o arquivo é recarregado em todos os servidores abertos;
 #   - nvim:      plugins/colorscheme.lua relê o modo ao receber SIGUSR1;
-#   - Starship e herdr usam cores ANSI do terminal: seguem sozinhos.
-# Atalho: `prefix + T` no tmux.
+#   - herdr:     reescreve theme.name e as cores em config.toml e roda
+#                `herdr server reload-config` em cada sessão em execução;
+#   - Starship usa cores ANSI do terminal: segue sozinho.
+# Atalhos: `prefix + T` no tmux e `prefix + t` no herdr.
 # =============================================================================
 set -euo pipefail
 
@@ -90,7 +92,36 @@ fi
 # --- nvim ---------------------------------------------------------------------
 pkill -USR1 -x nvim 2>/dev/null || true
 
-if [[ -n "${TMUX:-}" ]]; then
+# --- herdr ----------------------------------------------------------------------
+# theme.auto_switch não serve: o Ghostty sempre responde "claro" ao CSI ?996n.
+# Por isso o script reescreve `name` e o bloco de cores em config.toml e manda o
+# servidor de cada sessão reler a config (os panes e agentes seguem rodando).
+herdr_cfg="${HERDR_CONFIG_PATH:-$HOME/.config/herdr/config.toml}"
+if [[ -f "$herdr_cfg" ]] && grep -q 'theme-toggle:begin' "$herdr_cfg"; then
+  if [[ "$next" == "light" ]]; then
+    h_name="catppuccin-latte" h_accent="#8839ef" h_side="#ccd0da" h_row="#bcc0cc" h_sel="#acb0be"
+  else
+    h_name="catppuccin" h_accent="#cba6f7" h_side="#181825" h_row="#313244" h_sel="#45475a"
+  fi
+  tmp="$(mktemp)"
+  awk -v n="$h_name" -v a="$h_accent" -v s="$h_side" -v r="$h_row" -v l="$h_sel" '
+    /theme-toggle:name/ { print "name = \"" n "\" # theme-toggle:name"; next }
+    /theme-toggle:begin/ { print; skip=1
+      print "accent = \"" a "\""; print "sidebar_bg = \"" s "\""
+      print "active_row_bg = \"" r "\""; print "selection_bg = \"" l "\""; next }
+    /theme-toggle:end/ { skip=0 }
+    !skip { print }' "$herdr_cfg" >"$tmp"
+  # cat preserva o symlink de ~/.config/herdr/config.toml
+  cat "$tmp" >"$herdr_cfg" && rm -f "$tmp"
+  if command -v herdr >/dev/null 2>&1; then
+    herdr server reload-config >/dev/null 2>&1 || true
+    while read -r sess; do
+      [[ -n "$sess" ]] && HERDR_SESSION="$sess" herdr server reload-config >/dev/null 2>&1 || true
+    done < <(herdr session list --json 2>/dev/null | jq -r '.sessions[]? | select(.running and (.default|not)) | .name' 2>/dev/null)
+  fi
+fi
+
+if [[ -n "${TMUX:-}" && -z "${HERDR_ENV:-}" ]]; then
   tmux display-message "Tema: Catppuccin ${flavour^}"
 else
   echo "Tema: Catppuccin ${flavour^}"
