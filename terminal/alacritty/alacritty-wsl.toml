@@ -5,13 +5,13 @@
 # ===========================
 
 [window]
-padding = { x = 8, y = 6 }
+padding = { x = 10, y = 8 }
 decorations = "Full"
 opacity = 0.85  # Aumentei um pouco para melhor legibilidade
 startup_mode = "Maximized"
 dynamic_title = true
 # Melhora performance no Windows
-dynamic_padding = false
+dynamic_padding = true
 
 [scrolling]
 history = 10000
