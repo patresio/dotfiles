@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ClassifierQuestion } from "@earendil-works/pi-ai";
 
 import { MongoClient, type Db } from "mongodb";
 
@@ -479,7 +480,7 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     }
   }
 
-  function layaQuestions(): Record<string, any> {
+  function layaQuestions(): Record<string, unknown> {
     return {
       task: {
         type: "choice",
@@ -797,7 +798,9 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
   });
 
   pi.on("before_agent_start", async (event, ctx) => {
-    const request = event.prompt?.trim();
+    // Runs disparados por pi.sendMessage (messageType "custom") não têm prompt.
+    const request =
+      event.messageType === "user" ? event.prompt.trim() : undefined;
 
     // Short follow-ups such as "sim", "pode fazer", etc. keep the
     // previous routing context instead of spending another JEV call.
@@ -849,7 +852,7 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         );
       }
 
-      const questions: Record<string, any> = {
+      const questions: Record<string, ClassifierQuestion> = {
         task: {
           type: "choice",
           instructions:
@@ -1188,12 +1191,8 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         );
       }
 
-      const thinkingLevel =
-        tier === "deep"
-          ? "high"
-          : tier === "fast"
-            ? "low"
-            : "medium";
+      const thinkingLevels: Record<string, "high" | "low"> = { deep: "high", fast: "low" };
+      const thinkingLevel: "high" | "low" | "medium" = thinkingLevels[tier] ?? "medium";
 
       return {
         model,
@@ -1232,10 +1231,8 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         lines.push("", "Laya shadow: no result");
       } else if (lastShadow.status === "pending") {
         lines.push("", "Laya shadow: pending");
-      } else if (lastShadow.status === "error") {
-        lines.push("", `Laya shadow: error (${lastShadow.reason})`);
-      } else if (lastShadow.status === "skipped") {
-        lines.push("", `Laya shadow: skipped (${lastShadow.reason})`);
+      } else if (lastShadow.status !== "ready") {
+        lines.push("", `Laya shadow: ${lastShadow.status} (${lastShadow.reason})`);
       } else {
         lines.push(
           "",

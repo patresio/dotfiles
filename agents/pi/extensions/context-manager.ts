@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { ClassifierQuestion } from "@earendil-works/pi-ai";
 
 import {
   convertToLlm,
@@ -31,6 +32,11 @@ type Config = {
 
   summaryProvider: string;
   summaryModel: string;
+  // Tentados em ordem quando summaryModel falha.
+  summaryFallbacks: {
+    provider: string;
+    model: string;
+  }[];
   summaryMaxTokens: number;
 };
 
@@ -117,9 +123,44 @@ const configPath = join(
   "context-manager.config.json",
 );
 
-const config = JSON.parse(
-  readFileSync(configPath, "utf8"),
-) as Config;
+const defaultConfig: Config = {
+  mongoUri: "",
+  softThreshold: 60,
+  hardThreshold: 85,
+  recentFraction: 0.3,
+  minRecentTurns: 2,
+  minToolChars: 4000,
+  rawTtlHours: 48,
+  jevProvider: "typesafe",
+  jevModel: "jev-latest",
+  summaryProvider: "9router",
+  summaryModel: "gcli/grok-4.6",
+  summaryFallbacks: [
+    { provider: "9router", model: "gcli/grok-4.5" },
+    { provider: "9router", model: "pi-main" },
+  ],
+  summaryMaxTokens: 8192,
+};
+
+// Fail open: config ausente ou inválida não pode impedir o pi de carregar.
+// Sem mongoUri, a persistência fica desligada (getDb cai no catch).
+function loadConfig(): Config {
+  try {
+    const parsed = JSON.parse(
+      readFileSync(configPath, "utf8"),
+    ) as Partial<Config>;
+
+    return { ...defaultConfig, ...parsed };
+  } catch (error) {
+    console.error(
+      `[context-manager] config inválida em ${configPath}, usando defaults:`,
+      error,
+    );
+    return defaultConfig;
+  }
+}
+
+const config = loadConfig();
 
 function shell(
   cwd: string,
@@ -198,8 +239,7 @@ function textContent(
   }
 
   return content
-    .filter((item) => item?.type === "text")
-    .map((item) => item.text ?? "")
+    .flatMap((item) => (item?.type === "text" ? [item.text ?? ""] : []))
     .join("\n");
 }
 
@@ -309,6 +349,14 @@ function toolStub(
   ].join("\n");
 }
 
+function errorText(
+  error: unknown,
+): string {
+  return error instanceof Error
+    ? error.message
+    : String(error);
+}
+
 function assistantText(
   response: any,
 ): string {
@@ -317,8 +365,7 @@ function assistantText(
   }
 
   return response.content
-    .filter((item: any) => item?.type === "text")
-    .map((item: any) => item.text ?? "")
+    .flatMap((item: any) => (item?.type === "text" ? [item.text ?? ""] : []))
     .join("\n")
     .trim();
 }
@@ -990,7 +1037,7 @@ export default function contextManager(
         );
 
       const questions:
-        Record<string, any> = {};
+        Record<string, ClassifierQuestion> = {};
 
       for (
         let i = 0;
@@ -1708,15 +1755,38 @@ export default function contextManager(
       } =
         event.preparation;
 
-      const model =
-        ctx.modelRegistry.find(
-          config.summaryProvider,
-          config.summaryModel,
-        );
+      const summaryTargets = [
+        {
+          provider:
+            config.summaryProvider,
 
-      if (!model) {
-        return;
-      }
+          model:
+            config.summaryModel,
+        },
+
+        ...config.summaryFallbacks,
+      ];
+
+      // Sem resumo próprio o pi cai na compactação nativa; avisa em vez
+      // de falhar calado (pi-memory ficou fora do ar dias sem ninguém ver).
+      const warnSummaryFailed = (
+        failures: string[],
+      ) => {
+        if (event.signal.aborted) {
+          return;
+        }
+
+        ctx.ui.notify(
+          [
+            "Context Manager: resumo próprio falhou, usando compactação nativa do pi.",
+            ...failures.map(
+              (failure) =>
+                `- ${failure}`,
+            ),
+          ].join("\n"),
+          "warning",
+        );
+      };
 
       try {
         const allMessages = [
@@ -1857,47 +1927,116 @@ ${previous}
 ${conversationText}
 `.trim();
 
-        const response =
-          await ctx.modelRegistry.complete(
-            model,
-            {
-              messages: [
+        let response:
+          | Awaited<
+              ReturnType<
+                typeof ctx.modelRegistry.complete
+              >
+            >
+          | undefined;
+
+        let summary = "";
+
+        let summaryLabel = "";
+
+        const failures: string[] = [];
+
+        for (
+          const target of summaryTargets
+        ) {
+          const label =
+            `${target.provider}/${target.model}`;
+
+          const model =
+            ctx.modelRegistry.find(
+              target.provider,
+              target.model,
+            );
+
+          if (!model) {
+            failures.push(
+              `${label}: modelo não encontrado`,
+            );
+
+            continue;
+          }
+
+          try {
+            const attempt =
+              await ctx.modelRegistry.complete(
+                model,
                 {
-                  role: "user",
-                  content: [
+                  messages: [
                     {
-                      type: "text",
-                      text: prompt,
+                      role: "user",
+                      content: [
+                        {
+                          type: "text",
+                          text: prompt,
+                        },
+                      ],
+                      timestamp:
+                        Date.now(),
                     },
                   ],
-                  timestamp:
-                    Date.now(),
                 },
-              ],
-            },
-            {
-              maxTokens:
-                config.summaryMaxTokens,
+                {
+                  maxTokens:
+                    config.summaryMaxTokens,
 
-              signal:
-                event.signal,
-            },
+                  signal:
+                    event.signal,
+                },
+              );
+
+            const text =
+              attempt.stopReason ===
+              "stop"
+                ? assistantText(
+                    attempt,
+                  )
+                : "";
+
+            if (text) {
+              response = attempt;
+              summary = text;
+              summaryLabel = label;
+              break;
+            }
+
+            failures.push(
+              `${label}: ${attempt.errorMessage ?? `stopReason=${attempt.stopReason}`}`,
+            );
+          } catch (error) {
+            failures.push(
+              `${label}: ${errorText(error)}`,
+            );
+          }
+
+          if (event.signal.aborted) {
+            return;
+          }
+        }
+
+        if (!response) {
+          warnSummaryFailed(
+            failures,
           );
 
-        if (
-          response.stopReason !==
-          "stop"
-        ) {
           return;
         }
 
-        const summary =
-          assistantText(
-            response,
+        if (failures.length > 0) {
+          ctx.ui.notify(
+            [
+              `Context Manager: resumo gerado pelo fallback ${summaryLabel}.`,
+              ...failures.map(
+                (failure) =>
+                  `- ${failure}`,
+              ),
+            ].join("\n"),
+            "warning",
           );
-
-        if (!summary) {
-          return;
         }
 
         stats.summaryCalls += 1;
@@ -1999,6 +2138,9 @@ ${conversationText}
                   hostname(),
 
                 summary,
+
+                summaryModel:
+                  summaryLabel,
 
                 tokensBefore,
 
@@ -2154,8 +2296,12 @@ ${conversationText}
             },
           },
         };
-      } catch {
+      } catch (error) {
         // Let Pi native compaction take over.
+        warnSummaryFailed([
+          errorText(error),
+        ]);
+
         return;
       }
     },
