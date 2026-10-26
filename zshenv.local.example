@@ -23,6 +23,3 @@
 # --- Context7 ---
 # export CONTEXT_SEVEN_API_KEY="..."
 
-# --- OpenCode ---
-# export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=0
-# export OPENCODE_DISABLE_CLAUDE_CODE=0

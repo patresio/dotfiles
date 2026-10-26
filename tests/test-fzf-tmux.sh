@@ -397,14 +397,14 @@ echo ""
 echo "=== 15. tmux config ==="
 
 if command -v tmux >/dev/null 2>&1; then
-  if tmux -f "$TMUX_CONF" start-server \; kill-server 2>/dev/null; then
+  if tmux -L "dotfiles-test-$$" -f "$TMUX_CONF" start-server \; kill-server 2>/dev/null; then
     ok "tmux -f .tmux.conf carrega sem erro"
   else
     # tmux start-server + kill-server pode falhar em ambientes sem terminal
     # Mas se tmux -f não dá erro de parse, está ok
-    if tmux -f "$TMUX_CONF" -L testSocket new-session -d 2>/dev/null; then
+    if tmux -L "dotfiles-test-$$" -f "$TMUX_CONF" new-session -d 2>/dev/null; then
       ok "tmux -f .tmux.conf carrega sem erro"
-      tmux -f "$TMUX_CONF" -L testSocket kill-server 2>/dev/null || true
+      tmux -L "dotfiles-test-$$" kill-server 2>/dev/null || true
     else
       fail "tmux -f .tmux.conf falhou"
     fi

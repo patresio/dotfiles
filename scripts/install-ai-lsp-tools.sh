@@ -54,10 +54,3 @@ check_cmd bash-language-server
 echo
 echo "==> Done"
 echo
-
-echo "OpenCode should show:"
-echo "  LSPs will activate as files are read"
-echo
-
-echo "If needed, set in ~/.config/opencode/opencode.json:"
-echo '  "lsp": true'

@@ -9,7 +9,7 @@
 
 | # | Seção |
 |---|-------|
-| 1 | IA — 9Router + OpenCode |
+| 1 | IA — 9Router |
 | 2 | Git — Aliases + Fluxo + Nativos |
 | 3 | Docker |
 | 4 | Pickers — FZF + Television |
@@ -30,7 +30,7 @@
 ---
 
 <a name="ia"></a>
-## IA — 9Router + OpenCode
+## IA — 9Router
 
 > Backend: 9Router (API OpenAI-compatible). Modelo padrão: `combo-cheap` (mude com `export NINE_ROUTER_MODEL=seu_modelo`).
 
@@ -41,11 +41,10 @@
 | `review` | Revisa diff unstaged do repositório Git | `review` |
 | `review --cached` | Revisa diff staged (preparado para commit) | `review --cached` |
 | `ai-health` | Valida configuração da API 9Router | `ai-health` |
-| `oc` | Atalho para `opencode` (TUI + CLI) | `oc run "mensagem"` |
 
 **Fluxo do `ask`**: gera o comando -> mostra -> pergunta se quer executar -> executa.
 
-**gct AI fallback**: se 9router indisponível, tenta `opencode run --pure` para gerar mensagens de commit.
+**gct AI**: se o 9router estiver indisponível, `gct` usa o fluxo manual.
 
 ---
 
@@ -291,7 +290,7 @@
 | `Prefix + a` | Sincronizar painéis (digita em todos) |
 | `Prefix + r` | Recarrega config |
 | `Prefix + D` | Cria layout Dev: nvim + shell + git status (3 painéis) |
-| `Prefix + O` / `A` | opencode / claude num split (pede confirmação y/n) |
+| `Prefix + A` | claude num split (pede confirmação y/n) |
 | `Prefix + T` | Tema Catppuccin Mocha ⇄ Latte (Ghostty, Alacritty, tmux, nvim) |
 | `Prefix + e` | Escolhe projeto de /data (FZF) e abre em nova janela |
 | `Prefix + C-p` | Popup persistente (sessão `_popup`); repetir dentro dele fecha |
@@ -354,7 +353,7 @@
 <a name="hedr"></a>
 ## Hedr — Agent Multiplexer
 
-> Terminal multiplexer built for AI coding agents (Claude Code, Codex, OpenCode, etc). Gerencia workspaces, abas, painéis com visibilidade de estado dos agents.
+> Terminal multiplexer built for AI coding agents (Claude Code, Codex, Pi, etc). Gerencia workspaces, abas, painéis com visibilidade de estado dos agents.
 
 ### Keybindings Principais
 
@@ -499,18 +498,6 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | `Leader + bo` | Deletar outros buffers |
 | `Alt+j` / `Alt+k` | Mover linha para baixo/cima |
 
-### OpenCode no Nvim
-
-| Sequência | Ação |
-|-----------|------|
-| `Leader + ot` | Toggle embedded OpenCode |
-| `Leader + oa` | Ask sobre o cursor |
-| `Leader + oe` | Explain código sob cursor |
-| `Leader + o+` | Nova sessão |
-| `Leader + on` | Selecionar prompt |
-| `Leader + os` | Selecionar prompt específico |
-| `Leader + o/` | Search no OpenCode |
-
 ### Snacks Picker
 
 | Sequência | Ação |
@@ -561,7 +548,6 @@ Trocar: edite `theme = <nome>` em `terminal/ghostty/local.ghostty` e rode `Ctrl+
 | Alias | Comando |
 |-------|---------|
 | `lg` | `lazygit` (TUI) |
-| `oc` | `opencode` (AI coding agent) |
 | `hx` | `herdr` (agent multiplexer) |
 
 ---

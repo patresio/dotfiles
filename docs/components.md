@@ -80,7 +80,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Profiles**: desktop, wsl
 - **Installation**: Symlink to ~/.config/nvim, headless Lazy sync
 - **Key bindings**: `<leader>e` (explorer), `<leader>gg` (lazygit), `<leader>xx` (trouble), `<leader>ca` (code action), `<leader>cI` (AI fix), `K` (hover)
-- **Notes**: 61 plugins locked, 32 LazyVim extras. Includes opencode.nvim, Harpoon2 extra, Helm/YAML support, and custom pyright config.
+- **Notes**: 61 plugins locked, 32 LazyVim extras. Includes Harpoon2 extra, Helm/YAML support, and custom pyright config.
 
 ## mise
 
@@ -133,7 +133,7 @@ Each component is declared in `manifests/components.conf` with a name, descripti
 - **Files**: `shell/zsh/functions/ai.zsh`, `shell/zsh/functions/ai-9router.zsh`
 - **Dependencies**: curl, jq, 9Router API key
 - **Profiles**: desktop, wsl
-- **Installation**: Installs optional AI CLIs supported by this repo (`opencode` today) via npm when available
+- **Installation**: No AI CLI is installed by this step (retired tools were removed)
 - **Key commands**: `ask "question"`, `explain "command"`, `review`, `review --cached`, `ai-health`
 - **Notes**: All AI calls go through `_ai_9router_request`. No direct curl. Keys in `~/.zshenv.local`. Model: `combo-cheap` (configurable via `NINE_ROUTER_MODEL`).
 

@@ -61,7 +61,7 @@ clipboard-read = ask
 scrollback-limit = 33554432
 
 # ==============================================================================
-# AGENTES DE IA (Claude Code, Pi, Codex, OpenCode)
+# AGENTES DE IA (Claude Code, Pi, Codex)
 # ==============================================================================
 # Quando um agente para e espera resposta, ele toca o sino (BEL). Além do aviso
 # na janela e do 🔔 no título (padrão), `border` pisca a borda do split certo —

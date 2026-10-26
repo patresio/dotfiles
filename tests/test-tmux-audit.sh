@@ -164,7 +164,7 @@ ALL_KEYS=$(tmux -L "$SOCKET" list-keys 2>/dev/null)
 
 # Prefix bindings efetivos. C-l e C foram removidos: C-l é do
 # vim-tmux-navigator; C era o Codex morto. w/e são window/project picker.
-for binding in "w" "e" "f" "r" "a" "p" "P" "g" "u" "?" "I" "U" "D" "O" "A" "C-y" "]" "b" "|" "-"; do
+for binding in "w" "e" "f" "r" "a" "p" "P" "g" "u" "?" "I" "U" "D" "A" "C-y" "]" "b" "|" "-"; do
   if tmux -L "$SOCKET" list-keys -T prefix "$binding" >/dev/null 2>&1; then
     ok "Prefix + $binding existe"
   else
@@ -413,7 +413,7 @@ echo ""
 echo "=== 6. Dependências ==="
 
 # Commands used in tmux.conf
-for cmd in fzf lazygit tmux git xdg-open opencode claude; do
+for cmd in fzf lazygit tmux git xdg-open claude; do
   if grep -q "$cmd" "$TMUX_CONF"; then
     if command -v "$cmd" >/dev/null 2>&1; then
       ok "Comando $cmd disponível"

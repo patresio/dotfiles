@@ -349,10 +349,5 @@ true
 # x-cmd é opcional; quando instalado, carrega seus aliases/funções.
 [[ ! -f "$HOME/.x-cmd.root/X" ]] || source "$HOME/.x-cmd.root/X"
 
-# NOTA: OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS foi movido para zshenv.zsh,
-# junto das demais variáveis OPENCODE_*. Variáveis de ambiente não pertencem ao
-# zshrc (que só roda em shell interativo) — assim o opencode também enxerga a
-# flag quando invocado por scripts, hooks de git ou pelo editor.
-
 # PATH do usuário
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac

@@ -52,11 +52,10 @@ local function ai_fix_current_diagnostic()
 
   vim.fn.setreg("+", prompt)
 
-  -- Ordem oficial de agentes instalados neste ambiente. Codex foi removido:
-  -- não está em manifests/packages.conf nem instalado na máquina; mantê-lo
-  -- como fallback só preservava documentação e caminhos mortos.
-  local ai_cli = vim.fn.executable("opencode") == 1 and "opencode"
-    or vim.fn.executable("claude") == 1 and "claude"
+  -- Agentes de IA ativos: Claude Code e Codex. Nenhum outro CLI é assumido
+  -- como substituto direto.
+  local ai_cli = vim.fn.executable("claude") == 1 and "claude"
+    or vim.fn.executable("codex") == 1 and "codex"
     or nil
 
   if ai_cli then

@@ -70,32 +70,12 @@ else
 fi
 
 # ──────────────────────────────────────────────────────────────
-# 7. OpenCode install precedes OpenStrut
+# 7. Retired AI tools are not installed or configured
 # ──────────────────────────────────────────────────────────────
-opencode_line=$(grep -n "npm install -g opencode-ai" "$REPO_DIR/install.sh" 2>/dev/null | head -1 | cut -d: -f1)
-openstrut_line=$(grep -n "openstrut install --force" "$REPO_DIR/install.sh" 2>/dev/null | head -1 | cut -d: -f1)
-if [[ -n "$opencode_line" && -n "$openstrut_line" && "$opencode_line" -lt "$openstrut_line" ]]; then
-  ok "OpenCode install ($opencode_line) precedes OpenStrut ($openstrut_line)"
+if grep -rqiE 'opencode|openstrut|opentrust' "$REPO_DIR/install.sh" "$REPO_DIR/bootstrap/" 2>/dev/null; then
+  fail "installer or bootstrap references retired AI tools"
 else
-  fail "OpenCode/OpenStrut install order incorrect"
-fi
-
-# ──────────────────────────────────────────────────────────────
-# 8. OpenStrut install exists
-# ──────────────────────────────────────────────────────────────
-if grep -q 'npx github:patresio/openstrut install --force' "$REPO_DIR/install.sh" 2>/dev/null; then
-  ok "OpenStrut install command exists"
-else
-  fail "OpenStrut install command missing"
-fi
-
-# ──────────────────────────────────────────────────────────────
-# 9. Dotfiles don't manage ~/.config/opencode post-install
-# ──────────────────────────────────────────────────────────────
-if grep -rqE '~/.config/opencode/|opencode\.json|write.*opencode|cp.*opencode|mkdir.*opencode' "$REPO_DIR/install.sh" "$REPO_DIR/bootstrap/" 2>/dev/null; then
-  fail "dotfiles manage ~/.config/opencode after installation"
-else
-  ok "dotfiles don't manage ~/.config/opencode post-install"
+  ok "installer and bootstrap do not reference retired AI tools"
 fi
 
 # ──────────────────────────────────────────────────────────────
