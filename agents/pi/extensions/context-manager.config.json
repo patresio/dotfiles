@@ -2,13 +2,23 @@
   "mongoUri": "mongodb://100.86.91.30:27017/pi_context?directConnection=true",
   "softThreshold": 60,
   "hardThreshold": 85,
-  "recentFraction": 0.30,
+  "recentFraction": 0.3,
   "minRecentTurns": 2,
   "minToolChars": 4000,
   "rawTtlHours": 48,
   "jevProvider": "typesafe",
   "jevModel": "jev-latest",
   "summaryProvider": "9router",
-  "summaryModel": "pi-memory",
+  "summaryModel": "gcli/grok-4.6",
+  "summaryFallbacks": [
+    {
+      "provider": "9router",
+      "model": "gcli/grok-4.5"
+    },
+    {
+      "provider": "9router",
+      "model": "pi-main"
+    }
+  ],
   "summaryMaxTokens": 8192
 }

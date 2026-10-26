@@ -217,7 +217,7 @@ function touchedFiles(start: Snapshot, now: Snapshot): string[] {
   for (const file of start.keys()) {
     if (!now.has(file)) touched.add(file);
   }
-  return [...touched].sort();
+  return [...touched].sort((a, b) => a.localeCompare(b));
 }
 
 async function diffFor(root: string, base: string | null, files: string[], maxChars: number): Promise<string> {
@@ -302,7 +302,7 @@ function projectRules(root: string, maxChars: number): string {
   return clip(parts.join("\n\n"), maxChars);
 }
 
-function parseVerdict(text: string): Verdict | null {
+export function parseVerdict(text: string): Verdict | null {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) {
@@ -593,8 +593,7 @@ export default function piReview(pi: ExtensionAPI) {
       );
 
       const text = response.content
-        .filter((part: any) => part.type === "text")
-        .map((part: any) => part.text)
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
         .join("");
       const verdict = parseVerdict(text);
 
