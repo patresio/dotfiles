@@ -85,6 +85,8 @@ close_pane = "prefix+x"
 zoom = "prefix+z"
 resize_mode = "prefix+r"
 toggle_sidebar = "prefix+b"
+# Salta ao agente que gerou o toast visível (pediu entrada ou terminou).
+open_notification_target = "prefix+o"
 
 # Ctrl+1..9 vai direto ao workspace e Ctrl+Shift+1..9 ao agente N da sidebar.
 [keys.indexed]
@@ -236,25 +238,27 @@ redraw_on_focus_gained = true
 mouse_scroll_lines = 3
 confirm_close = true
 prompt_new_tab_name = false
-pane_borders = true
-# Sem vãos entre panes (gist do victor-falcon): bordas + rótulos já separam.
-pane_gaps = false
-pane_outer_borders = false
+# Painéis independentes (estilo Zellij): moldura em todos os painéis, inclusive
+# no único, mais um vão entre eles. "always" só vale com pane_outer_borders.
+pane_borders = "always"
+pane_gaps = true
+pane_outer_borders = true
 pane_scrollbars = false
 window_title = "{workspace} · {tab}"
 tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }, { type = "command", command = "herdr-projects --root /home/patrese/.herdr-projects needs-you --line", interval_seconds = 15, timeout_seconds = 5 }]
 show_agent_labels_on_pane_borders = true
-hide_tab_bar_when_single_tab = true
+tab_bar_position = "top"
+hide_tab_bar_when_single_tab = false
 agent_panel_sort = "priority"
 
 status_indicators = "symbols"
 
-# Compacta, como no gist: ícone de estado + projeto, e o título que o agente
+# Compacta, como no gist: estado + agente (Claude/Codex/Pi) + projeto, e o título que o agente
 # põe no terminal (no Claude Code, a tarefa atual). `$summary` mostra os
 # subagentes do pi-subagents trabalhando agora. A contagem do herdr-projects
 # fica na barra de abas (tab_bar_right), não numa 3ª linha.
 [ui.sidebar.agents]
-rows = [["state_icon", "workspace"], ["terminal_title_stripped", "$summary"]]
+rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"]]
 row_gap = 0
 
 # Uma linha por workspace: estado, nome, branch e git juntos.
