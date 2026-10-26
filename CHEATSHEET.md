@@ -404,7 +404,29 @@ Hedr e Tmux rodam juntos sem conflito:
 - **Servidor**: tmux `Ctrl+\`, Hedr `Ctrl+B`
 - **Uso**: Hedr para orquestrar agents, Tmux para shells/dev genérico
 
-Instalado em: `~/.local/bin/herdr`. Iniciar: `herdr` ou `herdr session new <name>`.
+Instalado em: `~/.local/bin/herdr`. Iniciar: `herdr` ou `herdr --session <nome>`.
+
+### Atalhos do Herdr (Linux + Ghostty)
+
+| Atalho | Ação |
+|--------|------|
+| `Ctrl+Shift+J/K` | Workspace seguinte/anterior |
+| `Ctrl+Shift+H/L` | Aba anterior/seguinte |
+| `Ctrl+1..9` | Ir ao workspace N |
+| `Ctrl+Shift+1..9` | Ir ao agente N |
+| `Prefix+1..9` | Ir à aba N |
+| `Prefix+N` / `Prefix+D` | Novo / remover worktree (`/backup/workingtrees`) |
+| `Prefix+O` | Ir ao agente da notificação |
+| `Prefix+, / .` | Agente anterior / seguinte |
+| `Ctrl+H/J/K/L` | Navegar entre panes e Neovim |
+| `Prefix+T` | Alternar tema (`theme-toggle`) |
+| `Prefix+Ctrl+G` | Popup lazygit |
+| `Prefix+Alt+B/D/P/Y/N/T` | Popups btop, lazydocker, gh dash, yazi, nvim, tv |
+| `Prefix+Shift+C` | Popup de shell |
+
+Sessões: `herdr session list`, `herdr --session <nome>` (cria ou conecta),
+`herdr session stop <nome>` (para o servidor). Fechar a janela só desconecta o cliente.
+Remoto: `herdr --remote <alvo-ssh> --session <nome>`. Opcional, não instalado: `pet` (snippets).
 
 ---
 
@@ -418,7 +440,7 @@ Instalado em: `~/.local/bin/herdr`. Iniciar: `herdr` ou `herdr session new <name
 | Atalho | Ação |
 |--------|------|
 | `Ctrl+Shift+Enter` | Novo split (auto) |
-| `Ctrl+Shift+H/J/K/L` | Navegar entre splits |
+| `Ctrl+H/J/K/L` | Navegar entre splits (só se houver split) |
 | `Ctrl+Shift+Z` | Toggle zoom split |
 | `Ctrl+Shift+P` | Paleta de comandos |
 | `Ctrl+Shift+F` | Buscar no terminal |

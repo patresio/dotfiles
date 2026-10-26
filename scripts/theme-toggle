@@ -15,8 +15,12 @@
 #   - tmux:      tmux.conf carrega themes/catppuccin-<flavour>.conf ao iniciar;
 #                aqui o arquivo é recarregado em todos os servidores abertos;
 #   - nvim:      plugins/colorscheme.lua relê o modo ao receber SIGUSR1;
-#   - Starship e herdr usam cores ANSI do terminal: seguem sozinhos.
-# Atalho: `prefix + T` no tmux.
+#   - herdr:     theme.name = "terminal" herda a paleta do Ghostty; o script só
+#                envia SIGWINCH aos clientes herdr (não toca em arquivos);
+#   - Starship usa cores ANSI do terminal: segue sozinho.
+# THEME_TOGGLE_NO_SIGNALS=1 grava só os arquivos de estado e não envia sinais
+# nem fala com servidores tmux (usado pelos testes).
+# Atalhos: `prefix + T` no tmux e `prefix + t` no herdr.
 # =============================================================================
 set -euo pipefail
 
@@ -63,7 +67,7 @@ theme = $ghostty_theme
 unfocused-split-fill = $split_fill
 split-divider-color = $divider
 EOF
-pkill -USR2 -x ghostty 2>/dev/null || true
+[[ -n "${THEME_TOGGLE_NO_SIGNALS:-}" ]] || pkill -USR2 -x ghostty 2>/dev/null || true
 
 # --- Alacritty (recarrega sozinho quando o arquivo importado muda) ------------
 names=(black red green yellow blue magenta cyan white)
@@ -79,7 +83,7 @@ names=(black red green yellow blue magenta cyan white)
 
 # --- tmux (todos os servidores do usuário) ------------------------------------
 theme_conf="$HOME/.config/tmux/themes/catppuccin-$flavour.conf"
-if command -v tmux >/dev/null 2>&1 && [[ -f "$theme_conf" ]]; then
+if [[ -z "${THEME_TOGGLE_NO_SIGNALS:-}" ]] && command -v tmux >/dev/null 2>&1 && [[ -f "$theme_conf" ]]; then
   for socket in "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)"/*; do
     [[ -S "$socket" ]] || continue
     tmux -S "$socket" source-file "$theme_conf" 2>/dev/null &&
@@ -88,9 +92,20 @@ if command -v tmux >/dev/null 2>&1 && [[ -f "$theme_conf" ]]; then
 fi
 
 # --- nvim ---------------------------------------------------------------------
-pkill -USR1 -x nvim 2>/dev/null || true
+[[ -n "${THEME_TOGGLE_NO_SIGNALS:-}" ]] || pkill -USR1 -x nvim 2>/dev/null || true
 
-if [[ -n "${TMUX:-}" ]]; then
+# --- herdr --------------------------------------------------------------------
+# O herdr usa theme.name = "terminal": herda a paleta ANSI do Ghostty, então não
+# há arquivo para reescrever (Git limpo). Ele relê as cores do terminal ao
+# redesenhar; SIGWINCH nos CLIENTES força isso. O servidor não recebe sinal.
+if [[ -z "${THEME_TOGGLE_NO_SIGNALS:-}" ]]; then
+  while read -r pid args; do
+    [[ "$args" == *" server"* || "$args" == *"herdr-projects"* ]] && continue
+    kill -WINCH "$pid" 2>/dev/null || true
+  done < <(pgrep -u "$(id -u)" -x herdr -a 2>/dev/null)
+fi
+
+if [[ -n "${TMUX:-}" && -z "${HERDR_ENV:-}" ]]; then
   tmux display-message "Tema: Catppuccin ${flavour^}"
 else
   echo "Tema: Catppuccin ${flavour^}"

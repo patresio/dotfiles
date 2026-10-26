@@ -14,14 +14,14 @@ import = [
 live_config_reload = true
 
 [window]
-padding = { x = 8, y = 6 }
+padding = { x = 10, y = 8 }
 decorations = "Full"
 # Acrílico: mesma opacidade do Ghostty; blur pede o efeito Blur do KWin.
 opacity = 0.88
 blur = true
 startup_mode = "Maximized"
 dynamic_title = true
-dynamic_padding = false
+dynamic_padding = true
 
 [scrolling]
 # Saída de agentes é longa; 100k linhas (máximo do Alacritty) evita perder o
