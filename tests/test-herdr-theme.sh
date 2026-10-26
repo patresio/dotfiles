@@ -33,8 +33,13 @@ has '^copy_on_select = true' "$CFG" && ok "copy_on_select" || fail "copy_on_sele
 has 'key = "prefix\+ctrl\+g"' "$CFG" && has 'key = "prefix\+shift\+c"' "$CFG" && ok "popups: lazygit e shell" || fail "popups"
 has 'key = "prefix\+t"' "$CFG" && ok "atalho de tema prefix+t" || fail "prefix+t"
 
+# --- aparência: painéis independentes -----------------------------------------
+has '^pane_borders = "always"' "$CFG" && has '^pane_gaps = true' "$CFG" && has '^pane_outer_borders = true' "$CFG" && ok "painéis com moldura e vão" || fail "painéis"
+has '^hide_tab_bar_when_single_tab = false' "$CFG" && has '^tab_bar_position = "top"' "$CFG" && ok "barra de abas sempre visível" || fail "barra de abas"
+has '^open_notification_target = "prefix\+o"' "$CFG" && ok "prefix+o abre o alvo da notificação" || fail "open_notification_target"
+
 # --- sidebar compacta ---------------------------------------------------------
-has 'rows = \[\["state_icon", "workspace"\], \["terminal_title_stripped"' "$CFG" && ok "sidebar de agentes compacta" || fail "agentes"
+has 'rows = \[\["state_icon", "agent", "workspace"\], \["terminal_title_stripped"' "$CFG" && ok "sidebar de agentes compacta" || fail "agentes"
 has 'rows = \[\["state_icon", "workspace", "branch", "git_status"\]\]' "$CFG" && ok "sidebar de projetos: nome, branch e git" || fail "projetos"
 
 # --- recursos preservados -----------------------------------------------------
