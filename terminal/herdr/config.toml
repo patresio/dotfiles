@@ -1,22 +1,18 @@
 onboarding = false
 
 [theme]
-# Catppuccin nativo do Herdr. NÃO usar auto_switch: o Ghostty responde sempre
-# "claro" (CSI ?996n -> ?997;2n), então o Herdr ficaria Latte mesmo no modo
-# escuro. O `theme-toggle` reescreve só a linha `name` abaixo e roda
-# `herdr server reload-config`. Mocha = catppuccin, Latte = catppuccin-latte.
-name = "catppuccin" # theme-toggle:name
+# "terminal" herda a paleta ANSI do Ghostty. O theme-toggle troca Catppuccin
+# Mocha/Latte no Ghostty e o Herdr acompanha SEM reescrever este arquivo
+# (nada de Git sujo ao alternar). theme.auto_switch não serve: o Ghostty
+# responde sempre "claro" ao CSI ?996n.
+name = "terminal"
 auto_switch = false
 
-# panel_bg = "reset" mantém a opacidade e o blur do Ghostty nos painéis.
 [theme.custom]
+# "reset" mantém a opacidade e o blur do Ghostty (como no gist do victor-falcon).
 panel_bg = "reset"
-# theme-toggle:begin (gerado por scripts/theme-toggle; Mocha por padrão)
-accent = "#cba6f7"
-sidebar_bg = "#181825"
-active_row_bg = "#313244"
-selection_bg = "#45475a"
-# theme-toggle:end
+sidebar_bg = "reset"
+accent = "blue"
 
 [terminal]
 shell_mode = "auto"
@@ -54,29 +50,28 @@ goto = "prefix+g"
 new_workspace = "prefix+shift+n"
 rename_workspace = "prefix+shift+w"
 close_workspace = "prefix+shift+d"
-previous_workspace = "prefix+shift+k"
-next_workspace = "prefix+shift+j"
-# Ctrl+1..9 pula direto para o workspace (sem prefix). Livre no Ghostty, que
-# usa Alt+1..9 para abas. Ideia do gist do victor-falcon.
-switch_workspace = "ctrl+1..9"
-# Agentes (gist do victor-falcon): Ctrl+Shift+1..9 foca o agente N da lista da
-# sidebar; prefix + , / . anda entre agentes. O Victor usa ctrl+shift+, / . mas
-# no Linux o Ghostty já usa ctrl+shift+, para recarregar a config.
-# prefix + o (padrão) pula para o agente que acabou de notificar.
-focus_agent = "ctrl+shift+1..9"
+# Gist do victor-falcon: Ctrl+Shift+J/K troca de workspace e Ctrl+Shift+H/L de
+# aba, sem prefix. No Ghostty, ctrl+shift+hjkl não é mais split (ver
+# terminal/ghostty/config.ghostty): os splits usam Ctrl+hjkl "performable".
+previous_workspace = "ctrl+shift+k"
+next_workspace = "ctrl+shift+j"
+previous_tab = "ctrl+shift+h"
+next_tab = "ctrl+shift+l"
+# Agentes: o gist usa ctrl+shift+, e ctrl+shift+., mas no Linux o Ghostty usa
+# ctrl+shift+, para recarregar a config. Por isso ficam no prefix.
 previous_agent = "prefix+,"
 next_agent = "prefix+."
-# Worktree: criar é prefix + shift + g (padrão); remover pede confirmação.
-remove_worktree = "prefix+ctrl+g"
+# Worktrees ficam em /backup/workingtrees (seção [worktrees]).
+new_worktree = "prefix+n"
+remove_worktree = "prefix+d"
 new_tab = "prefix+c"
 rename_tab = "prefix+shift+t"
-previous_tab = "prefix+p"
-next_tab = "prefix+n"
 switch_tab = "prefix+1..9"
 close_tab = "prefix+shift+x"
-edit_scrollback = "prefix+e"
-# Ctrl+L agora navega entre panes (ver vim-herdr-navigation abaixo); limpar a
-# tela fica no mesmo gesto do tmux: prefix + Ctrl+L.
+copy_mode = "prefix+e"
+edit_scrollback = "prefix+shift+e"
+# Ctrl+L navega entre panes (vim-herdr-navigation); limpar a tela fica em
+# prefix + Ctrl+L, como no tmux.
 clear_pane = "prefix+ctrl+l"
 focus_pane_left = "prefix+h"
 focus_pane_down = "prefix+j"
@@ -91,10 +86,15 @@ zoom = "prefix+z"
 resize_mode = "prefix+r"
 toggle_sidebar = "prefix+b"
 
+# Ctrl+1..9 vai direto ao workspace e Ctrl+Shift+1..9 ao agente N da sidebar.
+[keys.indexed]
+workspaces = "ctrl"
+agents = "ctrl+shift"
+
 # Popups preservam o layout e fecham automaticamente quando o comando termina.
 # Todos os binários são componentes do perfil desktop deste repositório.
 [[keys.command]]
-key = "prefix+alt+g"
+key = "prefix+ctrl+g"
 type = "popup"
 command = "lazygit"
 width = "92%"
@@ -154,7 +154,7 @@ description = "arquivos"
 
 # Shell descartável flutuante, sem mexer no layout dos agentes.
 [[keys.command]]
-key = "prefix+alt+s"
+key = "prefix+shift+c"
 type = "popup"
 command = "zsh"
 width = "90%"
@@ -230,6 +230,7 @@ sidebar_max_width = 36
 sidebar_collapsed_mode = "compact"
 mobile_width_threshold = 64
 mouse_capture = true
+copy_on_select = true
 right_click_passthrough_modifier = "ctrl"
 redraw_on_focus_gained = true
 mouse_scroll_lines = 3
@@ -248,14 +249,12 @@ agent_panel_sort = "priority"
 
 status_indicators = "symbols"
 
-# 2ª linha = título que o agente põe no terminal (no Claude Code, a tarefa
-# atual) + `$summary`: os subagentes do pi-subagents trabalhando agora
-# ("scout · reviewer", ou "N ativos"), publicados no pane do agente pai.
-# Os subagentes rodam em segundo plano, sem pane próprio; para abrir um,
-# use a lista do Pi (↓ com o editor vazio) e Enter/H, que abre o inspetor
-# num pane do herdr.
+# Compacta, como no gist: ícone de estado + projeto, e o título que o agente
+# põe no terminal (no Claude Code, a tarefa atual). `$summary` mostra os
+# subagentes do pi-subagents trabalhando agora. A contagem do herdr-projects
+# fica na barra de abas (tab_bar_right), não numa 3ª linha.
 [ui.sidebar.agents]
-rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"], [{ token = "$hp_sub", dim = true }]]
+rows = [["state_icon", "workspace"], ["terminal_title_stripped", "$summary"]]
 row_gap = 0
 
 # Uma linha por workspace: estado, nome, branch e git juntos.
