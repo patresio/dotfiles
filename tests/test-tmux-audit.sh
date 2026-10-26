@@ -17,10 +17,27 @@ ok()  { echo "  OK: $1"; PASS=$((PASS + 1)); }
 fail() { echo "  FALHA: $1"; FAIL=$((FAIL + 1)); }
 warn() { echo "  WARN: $1"; WARN=$((WARN + 1)); }
 
+# tmux.conf faz `source-file ~/.tmux.*.conf`. Para não tocar na configuração
+# real do usuário, o teste NUNCA sobrescreve: cria só os arquivos ausentes
+# (copiados do repo) e remove, no fim, somente os que ele mesmo criou.
+CREATED_FILES=()
+ensure_home_file() {
+  local src="$1" dest="$2"
+  if [[ ! -e "$dest" && ! -L "$dest" ]]; then
+    cp "$src" "$dest" && CREATED_FILES+=("$dest")
+  fi
+}
+
 cleanup() {
   tmux -L "$SOCKET" kill-server 2>/dev/null || true
+  local f
+  for f in "${CREATED_FILES[@]+"${CREATED_FILES[@]}"}"; do rm -f -- "$f"; done
 }
 trap cleanup EXIT
+
+ensure_home_file "$TMUX_COMMON" "$HOME/.tmux.common.conf"
+ensure_home_file "$REPO_DIR/terminal/tmux/tmux.reset.conf" "$HOME/.tmux.reset.conf"
+ensure_home_file "$REPO_DIR/terminal/tmux/sesh.conf" "$HOME/.tmux.sesh.conf"
 
 # --- Create isolated session --------------------------------------------------
 echo ""
@@ -35,6 +52,7 @@ fi
 TMUX_VERSION=$(tmux -V | grep -oE '[0-9]+\.[0-9]+' || echo "0.0")
 if tmux -f "$TMUX_CONF" -L "$SOCKET" new-session -d -s audit 2>/dev/null; then
   ok "Sessão isolada criada (tmux $TMUX_VERSION)"
+  sleep 4  # TPM carrega plugins em background
 else
   fail "Falha ao criar sessão isolada"
   echo "RESULTADO: FALHA"
@@ -46,9 +64,6 @@ fi
 # ==============================================================================
 echo ""
 echo "=== 1. Configuração ==="
-
-# Copy common config to expected location for test
-cp "$TMUX_COMMON" "$HOME/.tmux.common.conf"
 
 # Prefix
 prefix=$(tmux -L "$SOCKET" show-options -g prefix 2>/dev/null | awk '{print $2}')

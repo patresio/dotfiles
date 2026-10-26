@@ -606,29 +606,6 @@
     "subcategory": "Panes · navegação e splits"
   },
   {
-    "id": "tp-O",
-    "name": "Prefix + O",
-    "command": "Prefix + O",
-    "description": "Open OpenCode in horizontal split",
-    "details": "Splits horizontally and opens OpenCode.\nInherits current directory.\n\nPrefix: C-a (default)",
-    "category": "Tmux",
-    "profiles": [
-      "desktop",
-      "server",
-      "wsl"
-    ],
-    "platforms": [
-      "all"
-    ],
-    "risk": "safe",
-    "requires": [
-      "tmux",
-      "opencode"
-    ],
-    "details_pt": "Open OpenCode in horizontal split. Use quando estiver no contexto de Panes · navegação e splits e quiser reduzir passos sem perder controle. Verifique risco e requisitos antes de executar.",
-    "subcategory": "Panes · navegação e splits"
-  },
-  {
     "id": "tp-A",
     "name": "Prefix + A",
     "command": "Prefix + A",
@@ -2258,7 +2235,7 @@
     "name": "Leader + cI",
     "command": "<leader>cI",
     "description": "AI fix diagnostic",
-    "details": "Copies current diagnostic and sends to AI for fix.\nOpens claude/codex/opencode with context.\n\nMode: Normal",
+    "details": "Copies current diagnostic and sends to AI for fix.\nOpens claude/codex with context.\n\nMode: Normal",
     "category": "Neovim",
     "profiles": [
       "desktop",

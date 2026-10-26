@@ -157,7 +157,7 @@ const TOOLS = [
       S('Prefix → ?', 'Histórico do pane no fzf (Enter cola, Ctrl+Y copia)', 'Popups', 'nosso'),
       S('Prefix → Space (thumbs)', 'Dicas para copiar hash/IP/URL/arquivo da tela', 'Popups', 'plugin'),
       S('Prefix → D', 'Layout dev: nvim + shell + git status', 'Layouts', 'nosso'),
-      S('Prefix → O / A', 'Abrir opencode / claude num split (pede confirmação y/n)', 'Layouts', 'nosso'),
+      S('Prefix → A', 'Abrir claude num split (pede confirmação y/n)', 'Layouts', 'nosso'),
       S('Prefix → T', 'Tema Catppuccin Mocha/Latte', 'Layouts', 'nosso'),
       S('Prefix → [', 'Entrar no modo cópia', 'Cópia'),
       S('Shift+PageUp', 'Entrar no modo cópia já rolando', 'Cópia', 'nosso'),

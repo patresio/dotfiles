@@ -149,11 +149,14 @@ else
   fail "Ghostty não configurado"
 fi
 
-# Deve terminar com run tpm
-if tail -1 "$TMUX_CONF" | grep -q 'run.*tpm'; then
-  ok "TPM init é última linha"
+# TPM: exatamente um `run ... tpm`, depois de todas as declarações @plugin
+# de tmux.conf. Overrides de bindings podem vir depois (ex.: cópia estilo vim).
+tpm_lines=$(grep -nE "^run(-shell)?[[:space:]].*tpm/tpm" "$TMUX_CONF" | cut -d: -f1)
+last_plugin=$(grep -nE "^set -g @plugin " "$TMUX_CONF" | tail -1 | cut -d: -f1)
+if [[ $(wc -w <<<"$tpm_lines") -eq 1 && -n "$last_plugin" && "$tpm_lines" -gt "$last_plugin" ]]; then
+  ok "TPM init presente uma vez, depois das declarações de plugin"
 else
-  fail "TPM init não é última linha"
+  fail "TPM init ausente, duplicado ou antes de declarações @plugin"
 fi
 
 # ==============================================================================

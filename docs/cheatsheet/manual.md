@@ -357,7 +357,6 @@ Mapeamento dos wrappers:
 | Alias | Comando |
 |-------|---------|
 | `lg` | `lazygit` |
-| `oc` | `opencode` |
 | `hx` | `herdr` |
 
 ---
@@ -401,7 +400,6 @@ Mapeamento dos wrappers:
 | `Prefix + r` | Recarrega config |
 | `Prefix + D` | Cria layout Dev: nvim + git + codex (3 paineis) |
 | `Prefix + C` | Abre Codex em split horizontal |
-| `Prefix + O` | Abre OpenCode em split horizontal |
 | `Prefix + A` | Abre Claude em split horizontal |
 | `Prefix + p` | Popup de sessoes (FZF) |
 | `Prefix + C-p` | Popup persistente com sessao dedicada |
