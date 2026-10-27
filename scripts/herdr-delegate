@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# =============================================================================
+# herdr-delegate — lança um worker (pi|claude|codex) na worktree certa do herdr
+# =============================================================================
+# O worker ganha pane próprio no workspace da worktree, aparece na sidebar e é
+# acompanhado pelos comandos nativos (`herdr agent list|get|wait|read`). Os
+# estados working/blocked/done/idle vêm dos hooks de `herdr integration`; este
+# script não reporta estado nenhum.
+#
+# Uso:
+#   herdr-delegate --repo /data/pessoais/base11 --branch fix/300-x \
+#                  --kind pi --task "Rode os testes e relate falhas"
+#   herdr-delegate --branch feat/nova --create --base develop --task-file t.md
+#   echo "tarefa" | herdr-delegate --branch fix/300-x --task -
+#
+# Opções:
+#   --repo PATH        checkout do repositório (padrão: $PWD)
+#   --branch NAME      branch da worktree (obrigatório)
+#   --kind KIND        pi | claude | codex (padrão: pi)
+#   --name NAME        nome do worker, [a-z][a-z0-9_-]{0,31}
+#                      (padrão: <kind>-<último trecho da branch>)
+#   --task TEXT|-      tarefa; "-" lê do stdin
+#   --task-file PATH   tarefa lida de arquivo
+#   --create           autoriza criar a worktree se ela não existir
+#   --base REF         base da worktree nova (com --create)
+#   --wait             espera o worker assentar (idle/done/blocked)
+#   --timeout MS       limite do --wait e do start (padrão: 120000)
+#   --prepare-only     só abre a worktree e reserva o pane; não inicia agente
+#   -- ARGS...         argumentos nativos repassados ao agente
+#
+# Garantias:
+#   - reutiliza worktree existente; só cria com --create, em
+#     $HERDR_DELEGATE_ROOT/<repo>/<branch> (padrão: /backup/workingtrees);
+#   - nunca inicia worker com nome já vivo nem ocupa pane com agente ou com
+#     outro processo em primeiro plano: num workspace já aberto, o worker
+#     ganha uma aba nova com o próprio nome;
+#   - tudo com --no-focus; se o foco mudar mesmo assim, é devolvido;
+#   - nunca fecha pane, aba, workspace ou worktree, nem encerra agente.
+#
+# Saída: JSON com workspace_id, pane_id, nome e comandos de acompanhamento.
+# Códigos: 0 ok · 1 erro · 2 uso · 3 conflito (duplicado/ocupado/sem worktree)
+#          · 4 agente iniciou bloqueado (veja `herdr agent read NOME`)
+# =============================================================================
+set -euo pipefail
+
+die() {
+  local code="$1"
+  shift
+  echo "herdr-delegate: $*" >&2
+  exit "$code"
+}
+
+usage() {
+  sed -n '/^# Uso:/,/^# ====/p' "$0" | sed '$d; s/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+repo="$PWD"
+branch=""
+kind="pi"
+name=""
+task=""
+task_set=false
+create=false
+base=""
+wait=false
+timeout=120000
+prepare_only=false
+agent_args=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --repo) repo="${2:?--repo precisa de valor}"; shift 2 ;;
+    --branch) branch="${2:?--branch precisa de valor}"; shift 2 ;;
+    --kind) kind="${2:?--kind precisa de valor}"; shift 2 ;;
+    --name) name="${2:?--name precisa de valor}"; shift 2 ;;
+    --task)
+      task="${2:?--task precisa de valor}"
+      [[ "$task" == "-" ]] && task="$(cat)"
+      task_set=true
+      shift 2
+      ;;
+    --task-file)
+      [[ -r "${2:-}" ]] || die 2 "--task-file ilegível: ${2:-}"
+      task="$(cat "$2")"
+      task_set=true
+      shift 2
+      ;;
+    --create) create=true; shift ;;
+    --base) base="${2:?--base precisa de valor}"; shift 2 ;;
+    --wait) wait=true; shift ;;
+    --timeout) timeout="${2:?--timeout precisa de valor}"; shift 2 ;;
+    --prepare-only) prepare_only=true; shift ;;
+    -h | --help) usage 0 ;;
+    --) shift; agent_args=("$@"); break ;;
+    *) echo "herdr-delegate: opção desconhecida: $1" >&2; usage 2 ;;
+  esac
+done
+
+for bin in herdr jq git; do
+  command -v "$bin" >/dev/null 2>&1 || die 1 "$bin não encontrado"
+done
+[[ -n "$branch" ]] || die 2 "--branch é obrigatório"
+case "$kind" in pi | claude | codex) ;; *) die 2 "--kind deve ser pi, claude ou codex" ;; esac
+[[ "$timeout" =~ ^[0-9]+$ ]] || die 2 "--timeout deve ser em milissegundos"
+if [[ "$prepare_only" == false ]]; then
+  [[ "$task_set" == true && -n "${task//[[:space:]]/}" ]] || die 2 "informe --task ou --task-file"
+fi
+
+# Erros do servidor saem como JSON no stderr; repassa a mensagem legível.
+h() {
+  local out
+  if ! out="$(herdr "$@" 2>&1)"; then
+    die 1 "herdr $1 $2 falhou: $out"
+  fi
+  printf '%s' "$out"
+}
+
+if [[ -z "$name" ]]; then
+  name="$kind-$(tr '[:upper:]' '[:lower:]' <<<"${branch##*/}" | tr -c 'a-z0-9_-' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')"
+  name="${name:0:32}"
+  name="${name%-}"
+fi
+[[ "$name" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die 2 "nome inválido para worker: $name"
+
+# ── Worker duplicado ─────────────────────────────────────────────────────────
+if [[ "$prepare_only" == false ]]; then
+  live="$(h agent list | jq -c --arg n "$name" '.result.agents[] | select(.name == $n)')"
+  if [[ -n "$live" ]]; then
+    die 3 "worker '$name' já está vivo em $(jq -r '.pane_id' <<<"$live") ($(jq -r '.agent_status' <<<"$live")); acompanhe com: herdr agent get $name"
+  fi
+fi
+
+# ── Worktree: reutiliza ou cria ──────────────────────────────────────────────
+wt_list="$(h worktree list --cwd "$repo")"
+repo_root="$(jq -r '.result.source.repo_root' <<<"$wt_list")"
+repo_name="$(jq -r '.result.source.repo_name' <<<"$wt_list")"
+wt_path="$(jq -r --arg b "$branch" '.result.worktrees[] | select(.branch == $b) | .path' <<<"$wt_list" | head -1)"
+
+focused_before="$(h workspace list | jq -r '.result.workspaces[] | select(.focused) | .workspace_id')"
+
+if [[ -n "$wt_path" ]]; then
+  opened="$(h worktree open --cwd "$repo_root" --path "$wt_path" --no-focus)"
+  worktree_action="reused"
+  already_open="$(jq -r '.result.already_open' <<<"$opened")"
+else
+  [[ "$create" == true ]] || die 3 "não há worktree para '$branch' em $repo_root; use --create para autorizar"
+  wt_path="${HERDR_DELEGATE_ROOT:-/backup/workingtrees}/$repo_name/$branch"
+  opened="$(h worktree create --cwd "$repo_root" --branch "$branch" --path "$wt_path" ${base:+--base "$base"} --no-focus)"
+  worktree_action="created"
+  already_open=false
+fi
+workspace_id="$(jq -r '.result.workspace.workspace_id' <<<"$opened")"
+[[ -n "$workspace_id" && "$workspace_id" != null ]] || die 1 "herdr não devolveu workspace_id"
+
+# ── Pane livre: shell em primeiro plano e nenhum agente ──────────────────────
+pane_free() {
+  local info agent
+  agent="$(h pane get "$1" | jq -r '.result.pane.agent // empty')"
+  [[ -z "$agent" ]] || return 1
+  info="$(h pane process-info --pane "$1")"
+  jq -e '.result.process_info | .foreground_process_group_id == .shell_pid' <<<"$info" >/dev/null
+}
+
+pane_id=""
+if [[ "$already_open" != true ]]; then
+  # Workspace recém-aberto: a única pane é a raiz, ainda sem dono.
+  panes="$(h pane list --workspace "$workspace_id" | jq -r '.result.panes[].pane_id')"
+  if [[ "$(wc -l <<<"$panes")" -eq 1 ]] && pane_free "$panes"; then
+    pane_id="$panes"
+  fi
+fi
+if [[ -z "$pane_id" ]]; then
+  # Workspace já em uso: aba nova, sem tocar nas panes de ninguém.
+  pane_id="$(h tab create --workspace "$workspace_id" --cwd "$wt_path" --label "$name" --no-focus |
+    jq -r '.result.root_pane.pane_id')"
+fi
+
+for _ in $(seq 1 50); do
+  pane_free "$pane_id" && break
+  sleep 0.2
+done
+pane_free "$pane_id" || die 3 "pane $pane_id não está livre no prompt do shell"
+pane_cwd="$(h pane get "$pane_id" | jq -r '.result.pane.cwd')"
+[[ "$pane_cwd" == "$wt_path" ]] || die 1 "pane $pane_id está em $pane_cwd, esperado $wt_path"
+
+restore_focus() {
+  local now
+  now="$(h workspace list | jq -r '.result.workspaces[] | select(.focused) | .workspace_id')"
+  if [[ -n "$focused_before" && "$now" != "$focused_before" ]]; then
+    h workspace focus "$focused_before" >/dev/null
+  fi
+}
+
+summary() {
+  jq -n \
+    --arg name "$name" --arg kind "$kind" --arg branch "$branch" \
+    --arg path "$wt_path" --arg ws "$workspace_id" --arg pane "$pane_id" \
+    --arg wt "$worktree_action" --arg status "$1" \
+    '{name: $name, kind: $kind, branch: $branch, worktree_path: $path,
+      worktree: $wt, workspace_id: $ws, pane_id: $pane, status: $status,
+      follow: ["herdr agent get \($name)", "herdr agent wait \($name)",
+               "herdr agent read \($name) --source recent-unwrapped --lines 120",
+               "herdr agent list"]}'
+}
+
+if [[ "$prepare_only" == true ]]; then
+  restore_focus
+  summary prepared
+  exit 0
+fi
+
+# ── Inicia e entrega a tarefa ────────────────────────────────────────────────
+if ! start_out="$(herdr agent start "$name" --kind "$kind" --pane "$pane_id" --timeout "$timeout" \
+  ${agent_args[@]+-- "${agent_args[@]}"} 2>&1)"; then
+  restore_focus
+  if [[ "$(jq -r '.error.code? // empty' <<<"$start_out" 2>/dev/null)" == agent_not_ready ]]; then
+    summary blocked_at_start
+    die 4 "worker '$name' iniciou bloqueado; inspecione com: herdr agent read $name"
+  fi
+  die 1 "herdr agent start falhou: $start_out"
+fi
+
+prompt_args=(agent prompt "$name" "$task")
+[[ "$wait" == true ]] && prompt_args+=(--wait --timeout "$timeout")
+prompt_out="$(h "${prompt_args[@]}")"
+restore_focus
+
+if [[ "$wait" == true ]]; then
+  summary "$(jq -r '.result.agent.agent_status // .result.status // "settled"' <<<"$prompt_out")"
+else
+  summary prompted
+fi

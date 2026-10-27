@@ -1126,6 +1126,10 @@ install_tmux_helpers() {
   run_cmd "cp '$SCRIPT_DIR/scripts/theme-toggle' '$HOME_DIR/.local/bin/theme-toggle'"
   run_cmd "chmod +x '$HOME_DIR/.local/bin/theme-toggle'"
 
+  # herdr-delegate: worker pi/claude/codex em pane próprio da worktree no herdr.
+  run_cmd "cp '$SCRIPT_DIR/scripts/herdr-delegate' '$HOME_DIR/.local/bin/herdr-delegate'"
+  run_cmd "chmod +x '$HOME_DIR/.local/bin/herdr-delegate'"
+
   # fzf-preview requer fzf
   if [[ -f "$SCRIPT_DIR/terminal/fzf/scripts/preview" ]]; then
     if command -v fzf >/dev/null 2>&1; then

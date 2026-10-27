@@ -13,6 +13,7 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `keybindings.json` | `tui.editor.yank` em `ctrl+shift+y` (libera `ctrl+y` para o pi-nolo) |
 | `pi-searxng-suite.json` | Busca web via SearXNG |
 | `agents/worker.md`, `agents/reviewer.md` | Subagents (pi-subagents) |
+| `prompts/delegar.md` | `/delegar`: worker visível na sidebar do herdr via `scripts/herdr-delegate` |
 | `extensions/context-manager.ts` (+ `.config.json`) | Compactação/contexto com MongoDB |
 | `extensions/jev-skill-router.shadow.ts` (+ `.config.json`) | Roteamento JEV + comparação shadow com Laya |
 | `extensions/pi-review.ts` (+ `.config.json`) | Revisão independente ao fim de cada tarefa; reprovado volta para o agente refazer |

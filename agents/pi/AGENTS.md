@@ -18,6 +18,27 @@
 - Autorizado por padrão: criar branch, commit, Issue e card do trabalho em andamento.
 - Nunca use ask_user_question para escolhas reversíveis.
 
+## Delegação visível no herdr
+
+Subagentes internos (pi-herdsman, pi-subagents) rodam headless e não aparecem
+como agentes próprios na sidebar. Quando um trabalho precisar de acompanhamento
+individual, delegue com `herdr-delegate`, que abre a worktree no herdr e inicia
+o worker em pane próprio:
+
+```bash
+herdr-delegate --repo <checkout> --branch <branch> --kind pi|claude|codex \
+  --name <nome-da-tarefa> --task-file <arquivo-com-a-tarefa>
+```
+
+- Reutiliza a worktree da branch. Só passe `--create` (e `--base`) quando a
+  tarefa autorizar uma worktree nova.
+- Dê a cada worker um nome único ligado à tarefa (`[a-z][a-z0-9_-]{0,31}`).
+- Saída 3 = worker com esse nome já vivo, ou sem worktree: não repita nem troque
+  de nome para contornar; acompanhe o existente.
+- Acompanhe com `herdr agent get|wait|read <nome>` e `herdr agent list`. Estado
+  é o que os hooks reportam; silêncio no terminal não é atividade.
+- Ao terminar, deixe workspace, pane, worktree e agente como estão.
+
 <!-- BEGIN JEV EXPLORE POLICY -->
 
 ## Context-efficient Explore
