@@ -18,7 +18,6 @@
   },
   "include": [
     "context-manager.ts",
-    "jev-skill-router.shadow.ts",
-    "pi-review.ts"
+    "jev-skill-router.shadow.ts"
   ]
 }

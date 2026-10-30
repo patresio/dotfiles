@@ -10,7 +10,7 @@
     "npm:pi-lens",
     "npm:@juicesharp/rpiv-ask-user-question",
     "npm:pi-subagents",
-    "npm:pi-searxng-suite",
+    "git:github.com/blazer2k/pi-searxng-suite",
     "npm:agent-ste",
     "npm:pi-herdsman",
     "npm:pi-worktrunk"
