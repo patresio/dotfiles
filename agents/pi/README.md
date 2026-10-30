@@ -47,38 +47,29 @@ ai-memory install-hooks --agent pi --apply         # hooks de memória
 - Duas extensões que registram o mesmo comando (`/jev-last`) entram em conflito.
   Mantenha só uma versão do roteador JEV.
 
-## pi-review
+## Roteador JEV
 
-Quando o agente vai finalizar uma tarefa que **mudou código nesta tarefa**, a extensão:
+A cada prompt do usuário (≥ 16 caracteres, início de turno), o JEV classifica
+tarefa, complexidade, tier, revisão e skill. O `patrese/auto` usa o tier para
+escolher `pi-fast`/`pi-main`/`pi-deep`. Mensagens enviadas com o agente rodando
+reaproveitam a rota do turno.
 
-1. roda os testes do projeto (detectados: `package.json`, `tests/run-tests.sh`,
-   `make test`, `go test`, `cargo test`, `pytest`, ou `testCommand`);
-2. manda pedido + `AGENTS.md`/`CLAUDE.md` + diff + saída dos testes para o
-   revisor `9router/pi-review` (Grok primeiro: cota ociosa);
-3. se reprovar, devolve os problemas ao mesmo agente, que precisa **implementar**
-   as correções até o revisor aprovar.
-
-**O que conta como mudança:** só arquivos que esta tarefa criou ou alterou
-(retrato da árvore no início do pedido), então mudanças que já estavam na pasta
-não disparam nem entram na revisão. Tarefa que mexeu só em `ignorePaths`
-(`*.md`, `docs/**`, lockfiles, CHANGELOG, LICENSE) não é revisada.
-
-**Insistência:** se o agente responder só descrevendo a correção, sem mudar
-arquivo, a revisão volta cobrando a implementação; após `maxIdleRounds` (2)
-respostas seguidas sem mudança, encerra e avisa você.
-
-**Gate JEV + Laya:** o roteador publica a classificação de cada pedido
-(`pi.events`: `jev:route`, `laya:route`). A revisão só é pulada quando o JEV tem
-confiança ≥ 0.8 de que é tarefa `mechanical`/`research` com complexidade ≤ 1.5/4
-e nem JEV nem Laya recomendam revisão (~7% dos pedidos no histórico). O Laya só
-pode acrescentar motivo para revisar, nunca pular. Sem classificação = revisa.
-A classificação também vai para o revisor como contexto. `"gate": false` revisa tudo.
-
-Limite de `maxRounds` (5) por pedido; na última rodada o agente só relata o que
-ficou pendente. Qualquer falha (sem git, revisor fora, resposta ilegível) deixa
-o agente terminar normalmente. Subagentes (`PI_SUBAGENT_CHILD=1`) não revisam.
-
-- `/pi-review` mostra o estado; `/pi-review off|on` desliga/liga nesta sessão.
-- Por projeto: `.pi/review.json` sobrescreve a config (ex.: `{"testCommand": "pnpm test:unit"}`
-  ou `{"enabled": false}`).
-
+- **Versão fixa:** `jevModel` (`jev-1.14.0`). Erro na 1ª chamada → 2ª em `jev-latest`,
+  dentro do mesmo prazo. Ao trocar de versão, refaça o replay dos limiares.
+- **Prazo:** `jevTimeoutMs` (3000; latência normal 0,2–0,6 s), contando as duas tentativas.
+- **Limiares** (fast 0,75/0,70, deep 0,85, skill 0,65/0,90) comparam a **probabilidade da
+  opção escolhida**, não `confidence` (que vem ~0,18 menor). Replay de 300 prompts em
+  30/10: deep 11%→17%, fast 11%→13%, main 78%→70%.
+- **Fallback Laya:** só quando o JEV falha (indisponível, timeout, erro, exceção).
+  `enabled` no `.config.json` liga/desliga. Laya fora também → turno sem rota, em `pi-main`.
+  O Laya não escolhe skill. É o `laya-serve` no pop-os (mesmo protocolo do JEV, só
+  inferência: `/v1/systemone`, `/batch`, `/health`; API em `/docs`). O código e o treino
+  não estão nesta máquina.
+- **Prompt gigante:** acima de 60 mil caracteres vai cortado ao JEV (fim + começo).
+- **Revisão:** com `recommended=true`, o agente faz uma única revisão independente
+  depois de validar; corrige o que for bloqueante e não revisa as correções de novo.
+- **Mongo (`pi_routing`):** toda rota vai para `routing_decisions` (motor, scores
+  `confidence` e `probability`, latência); falhas e o resultado do fallback vão para
+  `routing_failures`. Esc do usuário não conta. `shadow_decisions` é histórico.
+- **`/jev-last`:** última rota, motor, latência e última falha.
+- **Testes:** `node --test agents/pi/tests/jev-skill-router.test.mjs` (na raiz do dotfiles).

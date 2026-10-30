@@ -1,5 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { ClassifierQuestion } from "@earendil-works/pi-ai";
+import type {
+  ClassifierQuestion,
+  ClassifierResult,
+} from "@earendil-works/pi-ai";
 
 import { MongoClient, type Db } from "mongodb";
 
@@ -10,9 +13,16 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 
 type RouteInfo = {
+  engine: "jev" | "laya";
+  model: string | null;
+  // Só no fallback: por que o JEV não respondeu.
+  fallbackReason: string | null;
   task: {
     value: string;
     confidence: number;
+    // Probabilidade da opção escolhida. O JEV devolve os dois números e
+    // `confidence` é sempre menor; guardamos ambos para recalibrar limiares.
+    probability: number | null;
   };
   complexity: {
     score: number;
@@ -21,6 +31,7 @@ type RouteInfo = {
   tier: {
     suggested: string;
     confidence: number;
+    probability: number | null;
     effective: "fast" | "main" | "deep";
   };
   review: {
@@ -30,10 +41,13 @@ type RouteInfo = {
   skill: {
     suggested: string;
     confidence: number;
+    probability: number | null;
     effective: string | null;
     source: "jev" | "task-policy" | "none";
   };
   usage?: unknown;
+  latencyMs: number;
+  clientTruncated: boolean;
   timestamp: string;
 };
 
@@ -46,7 +60,18 @@ type ShadowConfig = {
   maxLen: number;
   headMaxLen: number;
   mongoDatabase: string;
-  mongoCollection: string;
+  decisionCollection: string;
+  failureCollection: string;
+  jevTimeoutMs: number;
+  jevModel: string;
+};
+
+type RouteFailure = {
+  reason: string;
+  at: string;
+  promptHash: string;
+  // "laya", "laya-failed: <motivo>" ou "disabled".
+  fallback: string;
 };
 
 type LayaRouteInfo = {
@@ -75,33 +100,6 @@ type LayaRouteInfo = {
   clientTruncated: boolean;
 };
 
-type ShadowAgreement = {
-  task: boolean;
-  complexity: boolean;
-  tierSuggested: boolean;
-  tierEffective: boolean;
-  review: boolean;
-  all: boolean;
-};
-
-type LastShadow =
-  | {
-      status: "pending";
-      promptHash: string;
-    }
-  | {
-      status: "ready";
-      promptHash: string;
-      route: LayaRouteInfo;
-      agreement: ShadowAgreement;
-      persisted: boolean;
-    }
-  | {
-      status: "error" | "skipped";
-      promptHash: string;
-      reason: string;
-    };
-
 type ProjectIdentity = {
   projectKey: string;
   branch: string;
@@ -117,6 +115,9 @@ const REVIEW_THRESHOLD = 0.80;
 const MAX_SKILLS = 48;
 const MAX_DESCRIPTION = 240;
 const MIN_PROMPT_LENGTH = 16;
+// O JEV aceita 64k tokens; prompt colado maior que isso era rejeitado inteiro.
+// Mantém o fim (intenção e restrições finais) e o começo do pedido.
+const JEV_MAX_STATE_CHARS = 60_000;
 
 const shadowConfigPath = join(
   homedir(),
@@ -143,7 +144,10 @@ const DEFAULT_SHADOW_CONFIG: ShadowConfig = {
   maxLen: 1024,
   headMaxLen: 256,
   mongoDatabase: "pi_routing",
-  mongoCollection: "shadow_decisions",
+  decisionCollection: "routing_decisions",
+  failureCollection: "routing_failures",
+  jevTimeoutMs: 3000,
+  jevModel: "jev-1.14.0",
 };
 
 function clampText(value: string, max: number): string {
@@ -281,7 +285,7 @@ function routingState(
   }
 
   const separator =
-    "\n\n[... middle omitted for shadow routing ...]\n\n";
+    "\n\n[... middle omitted for routing ...]\n\n";
 
   const remaining = Math.max(256, maxChars - separator.length);
   const tailChars = Math.floor(remaining * 0.68);
@@ -319,7 +323,7 @@ function effectiveTierFor(
 
   // pi-fast tem o Grok primeiro (cota ociosa, 97% de cache). Pesquisa e
   // tarefa mecânica são as que mais leem contexto; mandá-las para lá poupa a
-  // cota do Claude. Só a confiança do JEV na TAREFA conta aqui: a do tier
+  // cota do Claude. Só a probabilidade da TAREFA conta aqui: a do tier
   // raramente passava de 0.75 (1% dos prompts iam para fast).
   if (
     lightTask &&
@@ -382,38 +386,125 @@ function layaComplexityBucket(answer: any, score: number): number {
   return complexityBucket(score);
 }
 
-function compareRoutes(
-  jev: RouteInfo,
-  laya: LayaRouteInfo,
-): ShadowAgreement {
-  const task = jev.task.value === laya.task.value;
-  const complexity =
-    complexityBucket(jev.complexity.score) === laya.complexity.bucket;
-  const tierSuggested =
-    jev.tier.suggested === laya.tier.suggested;
-  const tierEffective =
-    jev.tier.effective === laya.tier.effective;
-  const review =
-    jev.review.recommended === laya.review.recommended;
+// JEV e Laya (fallback) recebem as mesmas perguntas, para a rota do Laya
+// significar o mesmo que a do JEV. Só a de revisão muda de tipo.
+const TASK_QUESTION = {
+  type: "choice",
+  instructions:
+    "Classify the predominant software-engineering task requested by the user.",
+  criteria: {
+    mechanical:
+      "Mechanical, repetitive, formatting, rename, simple documentation, or trivial change.",
+    implementation:
+      "Normal implementation of a feature, behavior, API, frontend, backend, or test.",
+    debugging:
+      "Diagnosing and correcting an existing defect, regression, failure, or unexpected behavior.",
+    architecture:
+      "Architecture, broad system design, major refactor strategy, or cross-system technical decision.",
+    review:
+      "Code review, security review, architecture review, or independent verification.",
+    research:
+      "Exploration, investigation, comparison, or gathering information before deciding what to change.",
+  },
+} satisfies ClassifierQuestion;
 
+const COMPLEXITY_QUESTION = {
+  type: "score",
+  instructions:
+    "Estimate the overall technical complexity of completing the request correctly.",
+  criteria: [
+    "Trivial: mechanical and highly localized.",
+    "Simple: small change with obvious implementation.",
+    "Normal: ordinary engineering work involving several related steps.",
+    "Complex: non-trivial debugging, interactions, design trade-offs, or multiple components.",
+    "Very complex: architecture, distributed behavior, broad refactor, subtle correctness, or high uncertainty.",
+  ],
+} satisfies ClassifierQuestion;
+
+const TIER_QUESTION = {
+  type: "choice",
+  instructions:
+    "Choose the minimum model tier that should be sufficient to perform this task reliably.",
+  criteria: {
+    fast:
+      "A lightweight inexpensive model should reliably complete the task.",
+    main:
+      "The normal development model is appropriate.",
+    deep:
+      "A stronger reasoning model is justified by complexity or uncertainty.",
+  },
+} satisfies ClassifierQuestion;
+
+const REVIEW_INSTRUCTIONS =
+  "Would an independent review after implementation materially improve confidence in correctness?";
+
+function jevQuestions(): Record<string, ClassifierQuestion> {
   return {
-    task,
-    complexity,
-    tierSuggested,
-    tierEffective,
-    review,
-    all:
-      task &&
-      complexity &&
-      tierSuggested &&
-      tierEffective &&
-      review,
+    task: TASK_QUESTION,
+    complexity: COMPLEXITY_QUESTION,
+    tier: TIER_QUESTION,
+    needs_review: {
+      type: "bool",
+      instructions: REVIEW_INSTRUCTIONS,
+      criteria: {
+        true:
+          "Independent review would add meaningful value.",
+        false:
+          "Normal automated tests and validation should be sufficient.",
+      },
+    },
   };
+}
+
+// O Laya não tem `bool`; `noul` devolve a probabilidade de "sim".
+function layaQuestions(): Record<string, unknown> {
+  return {
+    task: TASK_QUESTION,
+    complexity: COMPLEXITY_QUESTION,
+    tier: TIER_QUESTION,
+    needs_review: {
+      type: "noul",
+      instructions: REVIEW_INSTRUCTIONS,
+    },
+  };
+}
+
+function chosenProbability(answer: any): number | null {
+  const value = answer?.probabilities?.[answer?.choice];
+  return typeof value === "number" ? value : null;
+}
+
+// Score usado nos limiares: probabilidade da escolha; sem ela, `confidence`.
+function decisionScore(answer: any): number {
+  return chosenProbability(answer) ?? answer?.confidence ?? 0;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// Resolve com null no prazo, mesmo que o provedor ignore o AbortSignal.
+async function withDeadline<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export default function jevSkillRouter(pi: ExtensionAPI) {
   let lastRoute: RouteInfo | null = null;
-  let lastShadow: LastShadow | null = null;
+  let lastFailure: RouteFailure | null = null;
 
   const shadowConfig = loadShadowConfig();
   const mongoUri = loadMongoUri();
@@ -424,7 +515,8 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
   let indexesReady = false;
 
   async function getRoutingDb(): Promise<Db | null> {
-    if (!shadowConfig.enabled || !mongoUri) {
+    // Independe do fallback Laya: decisões e falhas sempre vão para o Mongo.
+    if (!mongoUri) {
       return null;
     }
 
@@ -448,17 +540,17 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
       await routingDb.command({ ping: 1 });
 
       if (!indexesReady) {
-        const collection = routingDb.collection(
-          shadowConfig.mongoCollection,
+        const decisions = routingDb.collection(
+          shadowConfig.decisionCollection,
         );
 
         await Promise.all([
-          collection.createIndex({ createdAt: -1 }),
-          collection.createIndex({ projectKey: 1, createdAt: -1 }),
-          collection.createIndex({
-            "agreement.tierEffective": 1,
-            createdAt: -1,
-          }),
+          decisions.createIndex({ createdAt: -1 }),
+          decisions.createIndex({ projectKey: 1, createdAt: -1 }),
+          decisions.createIndex({ engine: 1, createdAt: -1 }),
+          routingDb
+            .collection(shadowConfig.failureCollection)
+            .createIndex({ createdAt: -1 }),
         ]);
 
         indexesReady = true;
@@ -480,58 +572,73 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     }
   }
 
-  function layaQuestions(): Record<string, unknown> {
-    return {
-      task: {
-        type: "choice",
-        instructions:
-          "Classify the predominant software-engineering task requested by the user.",
-        criteria: {
-          mechanical:
-            "Mechanical, repetitive, formatting, rename, simple documentation, or trivial change.",
-          implementation:
-            "Normal implementation of a feature, behavior, API, frontend, backend, or test.",
-          debugging:
-            "Diagnosing and correcting an existing defect, regression, failure, or unexpected behavior.",
-          architecture:
-            "Architecture, broad system design, major refactor strategy, or cross-system technical decision.",
-          review:
-            "Code review, security review, architecture review, or independent verification.",
-          research:
-            "Exploration, investigation, comparison, or gathering information before deciding what to change.",
-        },
-      },
-      complexity: {
-        type: "score",
-        instructions:
-          "Estimate the overall technical complexity of completing the request correctly.",
-        criteria: [
-          "Trivial: mechanical and highly localized.",
-          "Simple: small change with obvious implementation.",
-          "Normal: ordinary engineering work involving several related steps.",
-          "Complex: non-trivial debugging, interactions, design trade-offs, or multiple components.",
-          "Very complex: architecture, distributed behavior, broad refactor, subtle correctness, or high uncertainty.",
-        ],
-      },
-      tier: {
-        type: "choice",
-        instructions:
-          "Choose the minimum model tier that should be sufficient to perform this task reliably.",
-        criteria: {
-          fast:
-            "A lightweight inexpensive model should reliably complete the task.",
-          main:
-            "The normal development model is appropriate.",
-          deep:
-            "A stronger reasoning model is justified by complexity or uncertainty.",
-        },
-      },
-      needs_review: {
-        type: "noul",
-        instructions:
-          "Would an independent review after implementation materially improve confidence in correctness?",
-      },
+  // Grava fora do caminho do prompt; Mongo fora do ar não atrasa o turno.
+  function persist(
+    collection: string,
+    ctx: any,
+    document: Record<string, unknown>,
+  ): void {
+    void (async () => {
+      const database = await getRoutingDb();
+
+      if (!database) {
+        return;
+      }
+
+      const identity = projectIdentity(ctx.cwd);
+
+      await database.collection(collection).insertOne({
+        createdAt: new Date(),
+        machine: hostname(),
+        projectKey: identity.projectKey,
+        branch: identity.branch,
+        headCommit: identity.headCommit,
+        sessionId: ctx.sessionManager?.getSessionId?.() ?? null,
+        ...document,
+      });
+    })().catch(() => {
+      // fail-open
+    });
+  }
+
+  // Toda rota (JEV ou Laya) fica no Mongo: é a base para recalibrar os
+  // limiares e para ensinar o Laya com os rótulos do JEV.
+  function recordDecision(
+    route: RouteInfo,
+    promptHash: string,
+    promptChars: number,
+    ctx: any,
+  ): void {
+    persist(shadowConfig.decisionCollection, ctx, {
+      schemaVersion: 3,
+      promptHash,
+      promptChars,
+      promptStored: false,
+      ...route,
+    });
+  }
+
+  // Falhas do JEV antes passavam em silêncio; agora ficam no /jev-last e no
+  // Mongo para dar para medir quantos prompts ficaram sem rota e por quê.
+  function recordFailure(
+    reason: string,
+    promptHash: string,
+    fallback: string,
+    ctx: any,
+  ): void {
+    lastFailure = {
+      reason: clampText(reason, 300),
+      at: new Date().toISOString(),
+      promptHash,
+      fallback,
     };
+
+    persist(shadowConfig.failureCollection, ctx, {
+      schemaVersion: 2,
+      promptHash,
+      reason: lastFailure.reason,
+      fallback,
+    });
   }
 
   async function callLaya(
@@ -695,94 +802,99 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     }
   }
 
-  async function finishShadow(
+  function routeFromLaya(
+    laya: LayaRouteInfo,
+    fallbackReason: string,
+  ): RouteInfo {
+    return {
+      engine: "laya",
+      model: laya.model,
+      fallbackReason,
+      task: { ...laya.task, probability: null },
+      complexity: {
+        score: laya.complexity.score,
+        confidence: laya.complexity.confidence,
+      },
+      tier: { ...laya.tier, probability: null },
+      review: laya.review,
+      // O Laya não escolhe skill.
+      skill: {
+        suggested: "none",
+        confidence: 0,
+        probability: null,
+        effective: null,
+        source: "none",
+      },
+      usage: laya.usage ?? undefined,
+      latencyMs: Math.round(laya.latencyMs),
+      clientTruncated: laya.clientTruncated,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // JEV falhou: tenta o Laya para o turno não perder a rota. Sem Laya (ou
+  // com ele fora), o turno segue sem rota, em pi-main.
+  async function fallbackRoute(
+    request: string,
     promptHash: string,
-    requestChars: number,
-    layaPromise: ReturnType<typeof callLaya>,
-    official: RouteInfo,
+    reason: string,
     ctx: any,
-  ): Promise<void> {
-    const result = await layaPromise;
-
-    if (!result.ok) {
-      if (
-        lastShadow?.status === "pending" &&
-        lastShadow.promptHash === promptHash
-      ) {
-        lastShadow = {
-          status: "error",
-          promptHash,
-          reason: result.reason,
-        };
-      }
-      return;
+  ): Promise<RouteInfo | null> {
+    if (!shadowConfig.enabled) {
+      recordFailure(reason, promptHash, "disabled", ctx);
+      return null;
     }
 
-    pi.events.emit("laya:route", { promptHash, route: result.route });
+    const laya = await callLaya(request);
 
-    const agreement = compareRoutes(official, result.route);
-    const identity = projectIdentity(ctx.cwd);
-    const sessionId = ctx.sessionManager.getSessionId();
-
-    let persisted = false;
-    const database = await getRoutingDb();
-
-    if (database) {
-      try {
-        await database
-          .collection(shadowConfig.mongoCollection)
-          .insertOne({
-            schemaVersion: 2,
-            createdAt: new Date(),
-            machine: hostname(),
-            projectKey: identity.projectKey,
-            branch: identity.branch,
-            headCommit: identity.headCommit,
-            sessionId,
-            promptHash,
-            promptChars: requestChars,
-            promptStored: false,
-            official: {
-              engine: "jev",
-              task: official.task,
-              complexity: {
-                ...official.complexity,
-                bucket: complexityBucket(official.complexity.score),
-              },
-              tier: official.tier,
-              review: official.review,
-            },
-            shadow: {
-              engine: "laya",
-              ...result.route,
-            },
-            agreement,
-          });
-
-        persisted = true;
-      } catch {
-        // fail-open: comparison remains visible in /jev-last
-      }
+    if (!laya.ok) {
+      recordFailure(reason, promptHash, `laya-failed: ${laya.reason}`, ctx);
+      return null;
     }
 
-    if (
-      lastShadow?.status === "pending" &&
-      lastShadow.promptHash === promptHash
-    ) {
-      lastShadow = {
-        status: "ready",
-        promptHash,
-        route: result.route,
-        agreement,
-        persisted,
-      };
-    }
+    recordFailure(reason, promptHash, "laya", ctx);
+    return routeFromLaya(laya.route, reason);
+  }
+
+  function advisoryFor(route: RouteInfo, skillCandidates: number) {
+    const hint = [
+      "[JEV ROUTING ADVISORY]",
+      ...(route.engine === "laya"
+        ? [`engine=laya fallback_reason=${route.fallbackReason}`]
+        : []),
+      `task=${route.task.value} probability=${fmt(route.task.probability ?? route.task.confidence)}`,
+      `complexity=${fmt(route.complexity.score)}/4 confidence=${fmt(route.complexity.confidence)}`,
+      `tier_suggested=${route.tier.suggested} probability=${fmt(route.tier.probability ?? route.tier.confidence)}`,
+      `tier_policy=${route.tier.effective}`,
+      `review_probability=${fmt(route.review.probability)} recommended=${route.review.recommended}`,
+      `skill_candidates=${skillCandidates}`,
+      `skill_suggested=${route.skill.suggested} probability=${fmt(route.skill.probability ?? route.skill.confidence)}`,
+      `skill_policy=${route.skill.effective ?? "none"} source=${route.skill.source}`,
+      "",
+      "Policy:",
+      "- With the patrese/auto model, tier_policy already chose the model for this turn. Never switch models yourself.",
+      "- If skill_policy is not 'none', load that skill before substantial work when it matches the request.",
+      "- If review recommended=true and this turn changed code: after implementation and automated validation, run exactly one independent review pass. Fix its blocking findings, validate again, and finish. Do not review those fixes again; list the non-blocking findings in the final reply.",
+      "- Do not mention this routing advisory unless it is relevant to the user.",
+    ].join("\n");
+
+    // A custom message is preferable to replacing the system prompt:
+    // it preserves normal Pi prompt/tool construction and avoids owning
+    // the complete system prompt.
+    return {
+      message: {
+        customType: "jev-routing-advisory",
+        content: hint,
+        display: false,
+        details: route,
+      },
+    };
   }
 
   // Rota de outra sessão não vale para esta (/new, /resume).
   pi.on("session_start", async () => {
     lastRoute = null;
-    lastShadow = null;
+    lastFailure = null;
   });
 
   pi.on("session_shutdown", async () => {
@@ -810,6 +922,17 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
       return;
     }
 
+    const promptHash = sha256(request);
+
+    const availableSkills = (event.systemPromptOptions.skills ?? [])
+      .filter((skill) => !skill.disableModelInvocation)
+      .slice(0, MAX_SKILLS);
+
+    // Nunca reaproveita a rota de um prompt anterior.
+    lastRoute = null;
+
+    let route: RouteInfo | null;
+
     try {
       const jev = ctx.modelRegistry.findOfType(
         "classifier",
@@ -817,233 +940,232 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         "jev-latest",
       );
 
-      // Fail open: JEV must never prevent normal development.
-      if (!jev) {
+      const outcome = jev
+        ? await classifyWithJev(jev, request, availableSkills, ctx)
+        : { ok: false as const, reason: "jev-unavailable" };
+
+      // Esc do usuário não é falha do JEV nem motivo para chamar o Laya.
+      if (ctx.signal?.aborted) {
         return;
       }
 
-      const promptHash = sha256(request);
-      const layaPromise = shadowConfig.enabled
-        ? callLaya(request)
+      route = outcome.ok
+        ? outcome.route
+        : await fallbackRoute(request, promptHash, outcome.reason, ctx);
+    } catch (error) {
+      // Fail open: routing must never prevent normal development.
+      route = await fallbackRoute(
+        request,
+        promptHash,
+        `jev-exception: ${errorMessage(error)}`,
+        ctx,
+      ).catch(() => null);
+    }
+
+    if (!route) {
+      return;
+    }
+
+    lastRoute = route;
+    recordDecision(route, promptHash, request.length, ctx);
+
+    // Other extensions may gate their own work on this decision.
+    pi.events.emit("jev:route", { promptHash, route });
+
+    return advisoryFor(route, availableSkills.length);
+  });
+
+  async function classifyWithJev(
+    jev: any,
+    request: string,
+    availableSkills: Array<{ name: string; description: string }>,
+    ctx: any,
+  ): Promise<{ ok: true; route: RouteInfo } | { ok: false; reason: string }> {
+    const skillCriteria: Record<string, string> = {
+      none:
+        "No specialized skill is clearly useful for this request. Use the normal project instructions.",
+    };
+
+    for (const skill of availableSkills) {
+      skillCriteria[skill.name] = clampText(
+        skill.description,
+        MAX_DESCRIPTION,
+      );
+    }
+
+    const questions = jevQuestions();
+
+    if (availableSkills.length > 0) {
+      questions.primary_skill = {
+        type: "choice",
+        instructions:
+          "Choose the single most useful specialized skill for this request. Choose none when no skill clearly matches.",
+        criteria: skillCriteria,
+      };
+    }
+
+    const sampled = routingState(request, JEV_MAX_STATE_CHARS);
+
+    // Sem prazo, um JEV lento segurava o prompt: o turno só começa depois
+    // desta chamada. Latência normal fica entre 0,2 e 0,6 s.
+    const timeoutMs = Math.max(500, shadowConfig.jevTimeoutMs);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = ctx.signal
+      ? AbortSignal.any([ctx.signal, timeoutSignal])
+      : timeoutSignal;
+
+    const context = {
+      state: {
+        request: sampled.state,
+        cwd: ctx.cwd,
+      },
+      questions,
+    };
+
+    // Versão fixa: `jev-latest` muda sem aviso e desloca os scores que os
+    // limiares assumem. A segunda tentativa (erro da 1ª, dentro do mesmo
+    // prazo) vai em `jev-latest`, que também cobre a versão fixa aposentada.
+    const pinned = shadowConfig.jevModel
+      ? { ...jev, id: shadowConfig.jevModel }
+      : jev;
+    const attempts = pinned === jev ? [jev, jev] : [pinned, jev];
+
+    const startedAt = performance.now();
+    let result: ClassifierResult | null = null;
+
+    for (const model of attempts) {
+      const remainingMs = timeoutMs - (performance.now() - startedAt);
+
+      if (remainingMs <= 0 || signal.aborted) {
+        break;
+      }
+
+      result = await withDeadline(
+        ctx.modelRegistry.classify(model, context, { signal }) as Promise<ClassifierResult>,
+        remainingMs,
+      );
+
+      if (result?.stopReason !== "error") {
+        break;
+      }
+    }
+
+    if (!result || result.stopReason !== "stop") {
+      return {
+        ok: false,
+        reason:
+          !result || timeoutSignal.aborted
+            ? "jev-timeout"
+            : result.stopReason === "error"
+              ? `jev-error: ${result.errorMessage ?? "unknown"}`
+              : `jev-stop-${result.stopReason}`,
+      };
+    }
+
+    const task = result.answers.task as any;
+    const complexity = result.answers.complexity as any;
+    const tier = result.answers.tier as any;
+    const review = result.answers.needs_review as any;
+    const skill = result.answers.primary_skill as any | undefined;
+
+    const suggestedTier =
+      tier?.choice === "fast" ||
+      tier?.choice === "main" ||
+      tier?.choice === "deep"
+        ? tier.choice
+        : "main";
+
+    // Conservative policy:
+    // uncertain routing always falls back to MAIN.
+    // Limiares comparam a probabilidade da opção escolhida, não `confidence`
+    // (~0,18 menor): com `confidence`, 72% das sugestões `deep` do JEV iam
+    // para main (replay de 300 prompts, 30/10).
+    const tierScore = decisionScore(tier);
+    const taskScore = decisionScore(task);
+    const taskChoice = task?.choice ?? "unknown";
+
+    const effectiveTier = effectiveTierFor(
+      suggestedTier,
+      tierScore,
+      taskChoice,
+      taskScore,
+    );
+
+    const suggestedSkill =
+      typeof skill?.choice === "string"
+        ? skill.choice
+        : "none";
+
+    let effectiveSkill: string | null =
+      suggestedSkill !== "none" &&
+      decisionScore(skill) >= SKILL_THRESHOLD
+        ? suggestedSkill
         : null;
 
-      if (layaPromise) {
-        lastShadow = {
-          status: "pending",
-          promptHash,
-        };
-      } else {
-        lastShadow = null;
-      }
+    let skillSource: "jev" | "task-policy" | "none" =
+      effectiveSkill ? "jev" : "none";
 
-      const availableSkills = (event.systemPromptOptions.skills ?? [])
-        .filter((skill) => !skill.disableModelInvocation)
-        .slice(0, MAX_SKILLS);
+    // JEV classifies the task very reliably, but choosing one item
+    // among many skills spreads probability too much.
+    // Use deterministic policy when task confidence is high.
+    if (
+      !effectiveSkill &&
+      taskScore >= TASK_SKILL_THRESHOLD
+    ) {
+      const taskSkillPolicy: Record<string, string[]> = {
+        debugging: [
+          "systematic-debugging"
+        ],
 
-      const skillCriteria: Record<string, string> = {
-        none:
-          "No specialized skill is clearly useful for this request. Use the normal project instructions.",
+        implementation: [
+          "test-driven-development"
+        ],
+
+        architecture: [
+          "brainstorming",
+          "writing-plans"
+        ],
+
+        review: [
+          "requesting-code-review"
+        ],
+
+        mechanical: [],
+        research: []
       };
 
-      for (const skill of availableSkills) {
-        skillCriteria[skill.name] = clampText(
-          skill.description,
-          MAX_DESCRIPTION,
-        );
-      }
+      const candidates =
+        taskSkillPolicy[task?.choice ?? ""] ?? [];
 
-      const questions: Record<string, ClassifierQuestion> = {
-        task: {
-          type: "choice",
-          instructions:
-            "Classify the predominant software-engineering task requested by the user.",
-          criteria: {
-            mechanical:
-              "Mechanical, repetitive, formatting, rename, simple documentation, or trivial change.",
-            implementation:
-              "Normal implementation of a feature, behavior, API, frontend, backend, or test.",
-            debugging:
-              "Diagnosing and correcting an existing defect, regression, failure, or unexpected behavior.",
-            architecture:
-              "Architecture, broad system design, major refactor strategy, or cross-system technical decision.",
-            review:
-              "Code review, security review, architecture review, or independent verification.",
-            research:
-              "Exploration, investigation, comparison, or gathering information before deciding what to change.",
-          },
-        },
-
-        complexity: {
-          type: "score",
-          instructions:
-            "Estimate the overall technical complexity of completing the request correctly.",
-          criteria: [
-            "Trivial: mechanical and highly localized.",
-            "Simple: small change with obvious implementation.",
-            "Normal: ordinary engineering work involving several related steps.",
-            "Complex: non-trivial debugging, interactions, design trade-offs, or multiple components.",
-            "Very complex: architecture, distributed behavior, broad refactor, subtle correctness, or high uncertainty.",
-          ],
-        },
-
-        tier: {
-          type: "choice",
-          instructions:
-            "Choose the minimum model tier that should be sufficient to perform this task reliably.",
-          criteria: {
-            fast:
-              "A lightweight inexpensive model should reliably complete the task.",
-            main:
-              "The normal development model is appropriate.",
-            deep:
-              "A stronger reasoning model is justified by complexity or uncertainty.",
-          },
-        },
-
-        needs_review: {
-          type: "bool",
-          instructions:
-            "Would an independent review after implementation materially improve confidence in correctness?",
-          criteria: {
-            true:
-              "Independent review would add meaningful value.",
-            false:
-              "Normal automated tests and validation should be sufficient.",
-          },
-        },
-      };
-
-      if (availableSkills.length > 0) {
-        questions.primary_skill = {
-          type: "choice",
-          instructions:
-            "Choose the single most useful specialized skill for this request. Choose none when no skill clearly matches.",
-          criteria: skillCriteria,
-        };
-      }
-
-      const result = await ctx.modelRegistry.classify(
-        jev,
-        {
-          state: {
-            request,
-            cwd: ctx.cwd,
-          },
-          questions,
-        },
-        {
-          signal: ctx.signal,
-        },
+      const availableNames = new Set(
+        availableSkills.map((candidate) => candidate.name)
       );
 
-      if (result.stopReason !== "stop") {
-        lastRoute = null;
-
-        if (lastShadow?.status === "pending") {
-          lastShadow = {
-            status: "skipped",
-            promptHash: lastShadow.promptHash,
-            reason: `jev-stop-${result.stopReason}`,
-          };
-        }
-
-        return;
-      }
-
-      const task = result.answers.task as any;
-      const complexity = result.answers.complexity as any;
-      const tier = result.answers.tier as any;
-      const review = result.answers.needs_review as any;
-      const skill = result.answers.primary_skill as any | undefined;
-
-      const suggestedTier =
-        tier?.choice === "fast" ||
-        tier?.choice === "main" ||
-        tier?.choice === "deep"
-          ? tier.choice
-          : "main";
-
-      // Conservative policy:
-      // uncertain routing always falls back to MAIN.
-      const tierConfidence = tier?.confidence ?? 0;
-      const taskChoice = task?.choice ?? "unknown";
-
-      const effectiveTier = effectiveTierFor(
-        suggestedTier,
-        tierConfidence,
-        taskChoice,
-        task?.confidence ?? 0,
+      const mappedSkill = candidates.find(
+        (name) => availableNames.has(name)
       );
 
-      const suggestedSkill =
-        typeof skill?.choice === "string"
-          ? skill.choice
-          : "none";
-
-      let effectiveSkill: string | null =
-        suggestedSkill !== "none" &&
-        (skill?.confidence ?? 0) >= SKILL_THRESHOLD
-          ? suggestedSkill
-          : null;
-
-      let skillSource: "jev" | "task-policy" | "none" =
-        effectiveSkill ? "jev" : "none";
-
-      // JEV classifies the task very reliably, but choosing one item
-      // among many skills spreads probability too much.
-      // Use deterministic policy when task confidence is high.
-      if (
-        !effectiveSkill &&
-        (task?.confidence ?? 0) >= TASK_SKILL_THRESHOLD
-      ) {
-        const taskSkillPolicy: Record<string, string[]> = {
-          debugging: [
-            "systematic-debugging"
-          ],
-
-          implementation: [
-            "test-driven-development"
-          ],
-
-          architecture: [
-            "brainstorming",
-            "writing-plans"
-          ],
-
-          review: [
-            "requesting-code-review"
-          ],
-
-          mechanical: [],
-          research: []
-        };
-
-        const candidates =
-          taskSkillPolicy[task?.choice ?? ""] ?? [];
-
-        const availableNames = new Set(
-          availableSkills.map((candidate) => candidate.name)
-        );
-
-        const mappedSkill = candidates.find(
-          (name) => availableNames.has(name)
-        );
-
-        if (mappedSkill) {
-          effectiveSkill = mappedSkill;
-          skillSource = "task-policy";
-        }
+      if (mappedSkill) {
+        effectiveSkill = mappedSkill;
+        skillSource = "task-policy";
       }
+    }
 
-      const reviewProbability =
-        typeof review?.probability === "number"
-          ? review.probability
-          : 0;
+    const reviewProbability =
+      typeof review?.probability === "number"
+        ? review.probability
+        : 0;
 
-      lastRoute = {
+    return {
+      ok: true,
+      route: {
+        engine: "jev",
+        model: result.model ?? null,
+        fallbackReason: null,
         task: {
-          value: task?.choice ?? "unknown",
+          value: taskChoice,
           confidence: task?.confidence ?? 0,
+          probability: chosenProbability(task),
         },
         complexity: {
           score: complexity?.score ?? 0,
@@ -1052,6 +1174,7 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         tier: {
           suggested: suggestedTier,
           confidence: tier?.confidence ?? 0,
+          probability: chosenProbability(tier),
           effective: effectiveTier,
         },
         review: {
@@ -1061,79 +1184,17 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
         skill: {
           suggested: suggestedSkill,
           confidence: skill?.confidence ?? 0,
+          probability: chosenProbability(skill),
           effective: effectiveSkill,
           source: skillSource,
         },
         usage: result.usage,
+        latencyMs: Math.round(performance.now() - startedAt),
+        clientTruncated: sampled.clientTruncated,
         timestamp: new Date().toISOString(),
-      };
-
-      // Other extensions (pi-review) gate their own work on this decision.
-      pi.events.emit("jev:route", { promptHash, route: lastRoute });
-
-      // Shadow mode is deliberately non-blocking. JEV remains the only
-      // authority for routing; Laya/Mongo failures cannot delay or alter it.
-      if (layaPromise) {
-        const official = lastRoute;
-
-        void finishShadow(
-          promptHash,
-          request.length,
-          layaPromise,
-          official,
-          ctx,
-        ).catch(() => {
-          // fail-open
-        });
-      }
-
-      const hint = [
-        "[JEV ROUTING ADVISORY]",
-        `task=${lastRoute.task.value} confidence=${fmt(lastRoute.task.confidence)}`,
-        `complexity=${fmt(lastRoute.complexity.score)}/4 confidence=${fmt(lastRoute.complexity.confidence)}`,
-        `tier_suggested=${lastRoute.tier.suggested} confidence=${fmt(lastRoute.tier.confidence)}`,
-        `tier_policy=${lastRoute.tier.effective}`,
-        `review_probability=${fmt(lastRoute.review.probability)} recommended=${lastRoute.review.recommended}`,
-        `skill_candidates=${availableSkills.length}`,
-        `skill_suggested=${lastRoute.skill.suggested} confidence=${fmt(lastRoute.skill.confidence)}`,
-        `skill_policy=${lastRoute.skill.effective ?? "none"} source=${lastRoute.skill.source}`,
-        "",
-        "Policy:",
-        "- This advisory does NOT change the active model automatically.",
-        "- Continue on the current model.",
-        "- If skill_policy is not 'none', load that skill before substantial work when it matches the request.",
-        "- Treat tier_policy as a recommendation only.",
-        "- If review recommended=true, perform an independent review only after implementation and automated validation.",
-        "- Do not mention this routing advisory unless it is relevant to the user.",
-      ].join("\n");
-
-      // A custom message is preferable to replacing the system prompt:
-      // it preserves normal Pi prompt/tool construction and avoids owning
-      // the complete system prompt.
-      return {
-        message: {
-          customType: "jev-routing-advisory",
-          content: hint,
-          display: false,
-          details: lastRoute,
-        },
-      };
-    } catch {
-      // Fail open. Never reuse a routing decision from an older prompt.
-      lastRoute = null;
-
-      if (lastShadow?.status === "pending") {
-        lastShadow = {
-          status: "skipped",
-          promptHash: lastShadow.promptHash,
-          reason: "jev-classification-failed",
-        };
-      }
-
-      return;
-    }
-  });
-
+      },
+    };
+  }
 
   // ---------------------------------------------------------------
   // Native Pi virtual model
@@ -1208,45 +1269,39 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
   pi.registerCommand("jev-last", {
     description: "Show the most recent JEV routing decision",
     handler: async (_args, ctx) => {
+      const failureLines = lastFailure
+        ? [
+            `última falha: ${lastFailure.reason} (${lastFailure.at})`,
+            `fallback: ${lastFailure.fallback}`,
+          ]
+        : [];
+
       if (!lastRoute) {
         ctx.ui.notify(
-          "JEV Router: nenhuma classificação disponível nesta sessão.",
+          [
+            "JEV Router: nenhuma classificação disponível nesta sessão.",
+            ...failureLines,
+          ].join("\n"),
           "info",
         );
         return;
       }
 
       const lines = [
-        "JEV (official)",
-        `task: ${lastRoute.task.value} (${fmt(lastRoute.task.confidence)})`,
+        lastRoute.engine === "jev"
+          ? `JEV (${lastRoute.model ?? "?"})`
+          : `Laya (fallback: ${lastRoute.fallbackReason})`,
+        `task: ${lastRoute.task.value} (p=${fmt(lastRoute.task.probability ?? lastRoute.task.confidence)})`,
         `complexity: ${fmt(lastRoute.complexity.score)}/4`,
-        `tier: ${lastRoute.tier.suggested} (${fmt(lastRoute.tier.confidence)}) -> ${lastRoute.tier.effective}`,
-        `skill: ${lastRoute.skill.suggested} (${fmt(lastRoute.skill.confidence)}) -> ${lastRoute.skill.effective ?? "none"} [${lastRoute.skill.source}]`,
+        `tier: ${lastRoute.tier.suggested} (p=${fmt(lastRoute.tier.probability ?? lastRoute.tier.confidence)}) -> ${lastRoute.tier.effective}`,
+        `skill: ${lastRoute.skill.suggested} (p=${fmt(lastRoute.skill.probability ?? lastRoute.skill.confidence)}) -> ${lastRoute.skill.effective ?? "none"} [${lastRoute.skill.source}]`,
         `review: ${fmt(lastRoute.review.probability)} -> ${lastRoute.review.recommended ? "yes" : "no"}`,
+        `latency: ${lastRoute.latencyMs}ms`,
+        `fallback Laya: ${shadowConfig.enabled ? "ligado" : "desligado"}`,
       ];
 
-      if (!shadowConfig.enabled) {
-        lines.push("", "Laya shadow: disabled");
-      } else if (!lastShadow) {
-        lines.push("", "Laya shadow: no result");
-      } else if (lastShadow.status === "pending") {
-        lines.push("", "Laya shadow: pending");
-      } else if (lastShadow.status !== "ready") {
-        lines.push("", `Laya shadow: ${lastShadow.status} (${lastShadow.reason})`);
-      } else {
-        lines.push(
-          "",
-          "Laya (shadow only)",
-          `task: ${lastShadow.route.task.value} (${fmt(lastShadow.route.task.confidence)}) [${lastShadow.agreement.task ? "=" : "!="}]`,
-          `complexity: ${fmt(lastShadow.route.complexity.score)}/4 [${lastShadow.agreement.complexity ? "=" : "!="}]`,
-          `tier: ${lastShadow.route.tier.suggested} (${fmt(lastShadow.route.tier.confidence)}) -> ${lastShadow.route.tier.effective} [${lastShadow.agreement.tierEffective ? "=" : "!="}]`,
-          `review: ${fmt(lastShadow.route.review.probability)} -> ${lastShadow.route.review.recommended ? "yes" : "no"} [${lastShadow.agreement.review ? "=" : "!="}]`,
-          `agreement: ${lastShadow.agreement.all ? "ALL" : "PARTIAL"}`,
-          `latency: ${Math.round(lastShadow.route.latencyMs)}ms server=${lastShadow.route.serverInferenceMs === null ? "?" : `${Math.round(lastShadow.route.serverInferenceMs)}ms`}`,
-          `usage: ${JSON.stringify(lastShadow.route.usage ?? {})}`,
-          `client_truncated: ${lastShadow.route.clientTruncated}`,
-          `mongo: ${lastShadow.persisted ? "persisted" : "not-persisted"}`,
-        );
+      if (failureLines.length > 0) {
+        lines.push("", ...failureLines);
       }
 
       ctx.ui.notify(lines.join("\n"), "info");

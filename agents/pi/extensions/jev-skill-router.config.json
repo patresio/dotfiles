@@ -3,9 +3,12 @@
   "layaBaseUrl": "https://pop-os.tail160cf6.ts.net:8443",
   "apiKeyFile": "~/.pi/agent/laya-shadow.key",
   "timeoutMs": 5000,
+  "jevTimeoutMs": 3000,
   "stateChars": 1500,
   "maxLen": 1024,
   "headMaxLen": 256,
   "mongoDatabase": "pi_routing",
-  "mongoCollection": "shadow_decisions"
+  "decisionCollection": "routing_decisions",
+  "failureCollection": "routing_failures",
+  "jevModel": "jev-1.14.0"
 }
