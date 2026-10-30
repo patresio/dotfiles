@@ -69,7 +69,7 @@ O coordenador executa este fechamento sozinho, sem novo pedido. Ordem: Implement
 
 ## Workers em modo yolo
 
-O `pi` lê `~/.pi/agent/nolo.json` (`defaultYoloMode: "full"`), então todo `pi` novo, inclusive os abertos por `herdr-delegate --kind pi`, já inicia sem pedir confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
+Todo `pi` novo abre em yolo `full`, inclusive os abertos por `herdr-delegate --kind pi`: o pacote local `nolo-default-yolo` aplica o `defaultYoloMode` de `nolo.json` antes do pi-nolo carregar. Sessão retomada mantém o modo escolhido com `/yolo`. Subagentes sem UI nunca pedem confirmação, e o pi-subagents libera sozinho mais lançamentos e painéis do herdr (`extensions/subagent/config.json`). Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
 
 - `herdr-delegate ... --kind claude -- --dangerously-skip-permissions`
 - `herdr-delegate ... --kind codex -- --dangerously-bypass-approvals-and-sandbox`

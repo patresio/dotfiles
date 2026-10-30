@@ -19,6 +19,8 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `extensions/pi-review.ts` (+ `.config.json`) | Revisão independente ao fim de cada tarefa; reprovado volta para o agente refazer |
 | `extensions/pi-rtk-optimizer/config.json` | Compactação da saída de ferramentas |
 | `extensions/package.json` | Dependências das extensões locais (`mongodb`) |
+| `extensions/subagent/config.json` | Política de autoridade do pi-subagents |
+| `packages/nolo-default-yolo.ts` | Abre toda sessão nova em yolo (ver abaixo) |
 
 ## O que fica de fora (de propósito)
 
@@ -47,6 +49,21 @@ ai-memory install-hooks --agent pi --apply         # hooks de memória
 - Duas extensões que registram o mesmo comando (`/jev-last`) entram em conflito.
   Mantenha só uma versão do roteador JEV.
 
+## Yolo por padrão
+
+O pi-nolo 1.5.0 sempre abre em `nolo` (pede confirmação) e não lê nenhum padrão.
+`packages/nolo-default-yolo.ts` grava o modo inicial na sessão nova, com o
+`defaultYoloMode` de `nolo.json` (`.pi/nolo.json` do projeto > `~/.pi/agent/nolo.json`;
+sem nenhum, `full`). Ele é um **pacote** listado antes de `npm:pi-nolo` em
+`settings.json` porque pacotes carregam antes de `extensions/` e o nolo lê o modo no
+`session_start`. Sessão retomada mantém o que você escolheu com `/yolo`.
+
+- Sem UI (subagentes, `pi -p`) o nolo já não pede nada.
+- `extensions/subagent/config.json`: o pi-subagents libera sozinho mais lançamentos
+  (`spawnBudgetGrant`) e painéis do herdr (`projectOpen`). Descartar worktree
+  preservada e limpeza destrutiva continuam pedindo confirmação.
+- Para voltar a ter confirmação: `"defaultYoloMode": "off"` no `nolo.json`, ou `/yolo` na sessão.
+
 ## Roteador JEV
 
 A cada prompt do usuário (≥ 16 caracteres, início de turno), o JEV classifica
@@ -72,4 +89,4 @@ reaproveitam a rota do turno.
   `confidence` e `probability`, latência); falhas e o resultado do fallback vão para
   `routing_failures`. Esc do usuário não conta. `shadow_decisions` é histórico.
 - **`/jev-last`:** última rota, motor, latência e última falha.
-- **Testes:** `node --test agents/pi/tests/jev-skill-router.test.mjs` (na raiz do dotfiles).
+- **Testes:** `tests/test-pi-extensions.sh` (roda os `agents/pi/tests/*.test.mjs` e o `tsc`).

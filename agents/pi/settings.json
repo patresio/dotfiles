@@ -4,6 +4,7 @@
   "packages": [
     "npm:pi-9router-ext",
     "npm:pi-mcp-adapter",
+    "./packages/nolo-default-yolo.ts",
     "npm:pi-nolo",
     "npm:pi-rtk-optimizer",
     "git:github.com/obra/superpowers",

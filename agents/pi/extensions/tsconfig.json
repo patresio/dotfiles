@@ -14,10 +14,14 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "allowImportingTsExtensions": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@earendil-works/*": ["./node_modules/@earendil-works/*"]
+    }
   },
   "include": [
     "context-manager.ts",
-    "jev-skill-router.shadow.ts"
+    "jev-skill-router.shadow.ts",
+    "../packages/nolo-default-yolo.ts"
   ]
 }
