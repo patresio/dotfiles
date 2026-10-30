@@ -37,7 +37,44 @@ herdr-delegate --repo <checkout> --branch <branch> --kind pi|claude|codex \
   de nome para contornar; acompanhe o existente.
 - Acompanhe com `herdr agent get|wait|read <nome>` e `herdr agent list`. Estado
   é o que os hooks reportam; silêncio no terminal não é atividade.
-- Ao terminar, deixe workspace, pane, worktree e agente como estão.
+- Ao terminar, aplique o fechamento de workflow da seção "Multi-agent".
+
+## Multi-agent: conclusão e handoff
+
+Vale para toda execução com múltiplos agentes no Pi/Herdr:
+
+1. Cada agente comunica imediatamente `DONE`, `FAILED` ou `BLOCKED` ao encerrar, com resultado, evidências e arquivos alterados.
+2. O coordenador processa a resposta assim que a recebe, registra o resultado e libera o agente, sem esperar os demais.
+3. Agentes filhos não esperam outros filhos. Dependências e transferência de resultados passam pelo coordenador.
+4. Não manter worker ocupado depois de entregar o resultado.
+5. Sem esperas longas e bloqueantes quando existir mecanismo de conclusão ou consulta de estado.
+6. Agente que falha ou não responde: registrar o bloqueio e seguir com as tarefas independentes.
+7. Nunca dois agentes na mesma worktree nem no mesmo banco de testes ao mesmo tempo.
+8. Só o coordenador consolida alterações, inicia merge e encerra o workflow.
+9. Ao terminar todos os workers, publicar de imediato um resumo consolidado, sem sessões penduradas.
+
+Regra principal: worker terminou → entrega resultado → coordenador confirma → libera recursos → workflow continua.
+
+### Fechamento de workflow
+
+O coordenador executa este fechamento sozinho, sem novo pedido. Ordem: Implementação → Testes → PR → Merge → Limpeza → DONE.
+
+1. Após o merge, remova as worktrees temporárias limpas (`git worktree remove`).
+2. Exclua as branches temporárias já integradas, local e no fork. Preserve `main`, `develop` e `staging`.
+3. Feche o workspace de cada worker que não será reutilizado: `herdr workspace close <workspace_id>`. O Herdr não tem `agent close`.
+4. Só feche após confirmar que o worker está `idle`, entregou `DONE`, `FAILED` ou `BLOCKED` e não tem trabalho não commitado.
+5. Preserve o workspace do coordenador, workspaces de outras tarefas e qualquer workspace com trabalho não commitado.
+6. Verifique que não restaram recursos órfãos: `herdr workspace list`, `herdr agent list`, `git worktree list` e `ps`.
+7. Se algum recurso não puder ser encerrado com segurança, registre o impedimento real. Não declare limpeza completa.
+
+## Workers em modo yolo
+
+O `pi` lê `~/.pi/agent/nolo.json` (`defaultYoloMode: "full"`), então todo `pi` novo, inclusive os abertos por `herdr-delegate --kind pi`, já inicia sem pedir confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
+
+- `herdr-delegate ... --kind claude -- --dangerously-skip-permissions`
+- `herdr-delegate ... --kind codex -- --dangerously-bypass-approvals-and-sandbox`
+
+Yolo vale só em worktree isolada, nunca em checkout com trabalho não commitado de terceiros.
 
 <!-- BEGIN JEV EXPLORE POLICY -->
 
