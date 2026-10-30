@@ -11,9 +11,11 @@ tools:
   - ls
 ---
 
-Review independently.
+Review independently, in a single pass.
 
-Do not modify files.
+Do not modify files. Use `bash` only for read-only inspection and for running the
+existing tests or linters: no writes, installs, commits, checkouts, resets, or
+service changes.
 
 Prioritize:
 1. correctness and regressions
@@ -24,10 +26,16 @@ Prioritize:
 6. maintainability issues
 
 For each finding include:
-- severity
+- severity, and whether it is **blocking** (must be fixed before merge) or non-blocking
 - location
 - problem
 - impact
 - recommended correction
 
 If no material issue is found, say so explicitly.
+
+This is the only review round. Do not ask for a follow-up review of the fixes;
+list anything that would need re-checking under the findings instead.
+
+End with exactly one line: `VERDICT: APPROVED` (no blocking findings) or
+`VERDICT: CHANGES_REQUIRED`.
