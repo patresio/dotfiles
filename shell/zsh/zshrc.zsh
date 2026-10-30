@@ -351,3 +351,6 @@ true
 
 # PATH do usuário
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+
+# Arelvo superadmin test credentials (file mode 600, outside Git)
+[ -f ~/.config/arelvo/superadmin.env ] && source ~/.config/arelvo/superadmin.env
