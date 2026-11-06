@@ -8,6 +8,16 @@
 # Nenhuma chamada de rede ocorre durante startup.
 # ==============================================================================
 
+# --- pi: mensagens de ferramentas em inglês ---
+# O pi-herdsman reconhece pasta sem git pela frase `not a git repository`. Em
+# pt_BR o git responde `não é um repositório git`: o Pi trata isso como erro,
+# sobe só com ferramentas de coordenação e passa a pedir o trabalho para o Pi
+# de outro projeto via message_peer. LANGUAGE vale só para este processo e seus
+# filhos; LANG segue pt_BR no restante do shell.
+pi() {
+    LANGUAGE=en command pi "$@"
+}
+
 # --- ask: Gera comandos a partir de linguagem natural ---
 # Uso: ask "listar arquivos por tamanho"
 #      ask                  (modo interativo)
