@@ -135,6 +135,15 @@ const contextManagerConfigPath = join(
   "context-manager.config.json",
 );
 
+// Mesmo override local do context-manager: o mongoUri com usuário e senha fica
+// fora do repositório e vence o versionado.
+const contextManagerLocalPath = join(
+  homedir(),
+  ".pi",
+  "agent",
+  "context-manager.local.json",
+);
+
 const DEFAULT_SHADOW_CONFIG: ShadowConfig = {
   enabled: false,
   layaBaseUrl: "",
@@ -203,17 +212,21 @@ function loadShadowConfig(): ShadowConfig {
 }
 
 function loadMongoUri(): string | null {
-  try {
-    const raw = JSON.parse(
-      readFileSync(contextManagerConfigPath, "utf8"),
-    ) as { mongoUri?: unknown };
+  for (const path of [contextManagerLocalPath, contextManagerConfigPath]) {
+    try {
+      const raw = JSON.parse(readFileSync(path, "utf8")) as {
+        mongoUri?: unknown;
+      };
 
-    return typeof raw.mongoUri === "string" && raw.mongoUri.length > 0
-      ? raw.mongoUri
-      : null;
-  } catch {
-    return null;
+      if (typeof raw.mongoUri === "string" && raw.mongoUri.length > 0) {
+        return raw.mongoUri;
+      }
+    } catch {
+      // arquivo ausente ou inválido: tenta o próximo
+    }
   }
+
+  return null;
 }
 
 function sha256(value: string): string {
