@@ -21,6 +21,7 @@
   },
   "include": [
     "context-manager.ts",
+    "destructive-guard.ts",
     "jev-skill-router.shadow.ts",
     "../packages/nolo-default-yolo.ts"
   ]

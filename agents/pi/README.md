@@ -17,6 +17,7 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `extensions/context-manager.ts` (+ `.config.json`) | Compactação/contexto com MongoDB |
 | `extensions/jev-skill-router.shadow.ts` (+ `.config.json`) | Roteamento JEV + comparação shadow com Laya |
 | `extensions/pi-review.ts` (+ `.config.json`) | Revisão independente ao fim de cada tarefa; reprovado volta para o agente refazer |
+| `extensions/destructive-guard.ts` | Pede confirmação (ou bloqueia sem UI) para `sudo`, `rm -r` fora do projeto, `git push --delete/--force`, `git branch -D`, `reset --hard`, `clean -f`, `worktree remove --force`, mesmo em yolo. `PI_DESTRUCTIVE_GUARD=off` desliga |
 | `extensions/pi-rtk-optimizer/config.json` | Compactação da saída de ferramentas |
 | `extensions/package.json` | Dependências das extensões locais (`mongodb`) |
 | `extensions/subagent/config.json` | Política de autoridade do pi-subagents |
