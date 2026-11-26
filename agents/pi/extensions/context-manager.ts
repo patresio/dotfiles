@@ -150,7 +150,21 @@ function loadConfig(): Config {
       readFileSync(configPath, "utf8"),
     ) as Partial<Config>;
 
-    return { ...defaultConfig, ...parsed };
+    // Segredos (mongoUri com usuário/senha) ficam fora do repositório, em
+    // ~/.pi/agent/context-manager.local.json (chmod 600). Ausente: usa o versionado.
+    let local: Partial<Config> = {};
+    try {
+      local = JSON.parse(
+        readFileSync(
+          join(homedir(), ".pi", "agent", "context-manager.local.json"),
+          "utf8",
+        ),
+      ) as Partial<Config>;
+    } catch {
+      // sem override local
+    }
+
+    return { ...defaultConfig, ...parsed, ...local };
   } catch (error) {
     console.error(
       `[context-manager] config inválida em ${configPath}, usando defaults:`,

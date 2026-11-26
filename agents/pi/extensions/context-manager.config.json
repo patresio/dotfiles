@@ -1,5 +1,5 @@
 {
-  "mongoUri": "mongodb://100.86.91.30:27017/pi_context?directConnection=true",
+  "mongoUri": "mongodb://100.82.43.45:27017/pi_context?authSource=admin&directConnection=true",
   "softThreshold": 60,
   "hardThreshold": 85,
   "recentFraction": 0.3,
