@@ -574,3 +574,15 @@ test("untracked directory symlinks bind receipts to their actual target", () => 
   symlinkSync("other", join(r, "new-link"));
   assert.notEqual(D.collectChanges(r).diffHash, before);
 });
+
+
+test("excerpt limits never hide a security-sensitive file from the deterministic gate", async () => {
+  const r = repo({"app/a.py":"x = 1\n", "z/permissions.py":"allow = False\n"});
+  put(r,"app/a.py","x = 2\n"); put(r,"z/permissions.py","allow = True\n");
+  const changes = D.collectChanges(r,{maxFiles:1});
+  assert.equal(changes.files.length,2);
+  assert.ok(changes.files.find(f=>f.file==='z/permissions.py').omitted);
+  const s = setup();
+  const result = await D.evaluateDelivery(new L.DecisionLayer(s.config,deps()),input(),changes,ctx(s,r));
+  assert.equal(result.verdict,'review_required');
+});

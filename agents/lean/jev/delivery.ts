@@ -63,9 +63,10 @@ export function collectChanges(root: string, opts: { base?: string; maxFiles?: n
     return { file, added: Number(added) || 0, removed: 0 };
   });
   const all = [...tracked, ...untracked];
-  const files: Change[] = all.slice(0, maxFiles).map((c) => {
+  const files: Change[] = all.map((c, index) => {
     const test = TEST_FILE.test(c.file);
     if (NO_CONTENT.test(c.file)) return { ...c, test, omitted: "conteúdo omitido (segredo, dado ou binário)" };
+    if (index >= maxFiles) return { ...c, test, omitted: "conteúdo omitido (limite de contexto; metadados preservados para o piso determinístico)" };
     let raw = "";
     try {
       raw = untracked.some((u) => u.file === c.file)
