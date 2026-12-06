@@ -20,6 +20,9 @@ type Config = {
 
   softThreshold: number;
   hardThreshold: number;
+  // Teto da janela usada no cálculo dos limiares. 0 = janela real do modelo.
+  // Contexto grande deixa cada chamada mais lenta e cara mesmo com cache.
+  maxContextTokens: number;
 
   recentFraction: number;
   minRecentTurns: number;
@@ -127,6 +130,7 @@ const defaultConfig: Config = {
   mongoUri: "",
   softThreshold: 60,
   hardThreshold: 85,
+  maxContextTokens: 0,
   recentFraction: 0.3,
   minRecentTurns: 2,
   minToolChars: 4000,
@@ -134,13 +138,24 @@ const defaultConfig: Config = {
   jevProvider: "typesafe",
   jevModel: "jev-latest",
   summaryProvider: "9router",
-  summaryModel: "gcli/grok-4.6",
+  summaryModel: "cx/gpt-6-luna",
   summaryFallbacks: [
-    { provider: "9router", model: "gcli/grok-4.5" },
+    { provider: "9router", model: "gcli/grok-4.7-build-fast" },
     { provider: "9router", model: "pi-main" },
   ],
   summaryMaxTokens: 8192,
 };
+
+// Recalcula a porcentagem sobre min(janela do modelo, maxContextTokens), para
+// que soft/hard disparem por tamanho absoluto também em modelos de janela enorme.
+export function cappedUsage(usage: any, maxContextTokens: number): any {
+  if (!usage || !(maxContextTokens > 0) || !usage.contextWindow) return usage;
+  const window = Math.min(usage.contextWindow, maxContextTokens);
+  if (window === usage.contextWindow) return usage;
+  const percent =
+    typeof usage.tokens === "number" ? (usage.tokens / window) * 100 : usage.percent;
+  return { ...usage, contextWindow: window, percent };
+}
 
 // Fail open: config ausente ou inválida não pode impedir o pi de carregar.
 // Sem mongoUri, a persistência fica desligada (getDb cai no catch).
@@ -1460,7 +1475,7 @@ export default function contextManager(
     "context",
     async (event, ctx) => {
       const usage =
-        ctx.getContextUsage();
+        cappedUsage(ctx.getContextUsage(), config.maxContextTokens);
 
       if (!usage) {
         return;
@@ -1692,7 +1707,7 @@ export default function contextManager(
     "turn_end",
     async (_event, ctx) => {
       const usage =
-        ctx.getContextUsage();
+        cappedUsage(ctx.getContextUsage(), config.maxContextTokens);
 
       if (usage) {
         stats.contextPercent =
@@ -1720,7 +1735,7 @@ export default function contextManager(
     "agent_settled",
     async (_event, ctx) => {
       const usage =
-        ctx.getContextUsage();
+        cappedUsage(ctx.getContextUsage(), config.maxContextTokens);
 
       if (
         !usage ||
@@ -2739,7 +2754,7 @@ ${conversationText}
       handler:
         async (_args, ctx) => {
           const usage =
-            ctx.getContextUsage();
+            cappedUsage(ctx.getContextUsage(), config.maxContextTokens);
 
           const identity =
             projectIdentity(

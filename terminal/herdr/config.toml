@@ -214,16 +214,6 @@ type = "plugin_action"
 command = "persiyanov.reviewr.toggle"
 description = "revisar diff"
 
-# herdr-projects: um agente coordenador abre um agente por tarefa, cada um na
-# própria worktree/branch (em /backup/workingtrees, via [worktrees]). prefix+a
-# abre o popup (tarefas, inbox, rotinas); a barra de abas mostra quantas
-# precisam de você e a 3ª linha da sidebar ($hp_sub) o progresso de cada uma.
-# Hooks de progresso do Claude/Codex: `herdr-projects configure --hooks-only`.
-[[keys.command]]
-key = "prefix+a"
-type = "plugin_action"
-command = "herdr-projects.open-popup"
-description = "Projects"
 
 [ui]
 sidebar_width = 32
@@ -245,7 +235,7 @@ pane_gaps = true
 pane_outer_borders = true
 pane_scrollbars = false
 window_title = "{workspace} · {tab}"
-tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }, { type = "command", command = "herdr-projects --root /home/patrese/.herdr-projects needs-you --line", interval_seconds = 15, timeout_seconds = 5 }]
+tab_bar_right = [{ type = "zoom" }, { type = "datetime", format = "%H:%M" }]
 show_agent_labels_on_pane_borders = true
 tab_bar_position = "top"
 hide_tab_bar_when_single_tab = false
@@ -255,8 +245,7 @@ status_indicators = "symbols"
 
 # Compacta, como no gist: estado + agente (Claude/Codex/Pi) + projeto, e o título que o agente
 # põe no terminal (no Claude Code, a tarefa atual). `$summary` mostra os
-# subagentes do pi-subagents trabalhando agora. A contagem do herdr-projects
-# fica na barra de abas (tab_bar_right), não numa 3ª linha.
+# subagentes do pi-subagents trabalhando agora.
 [ui.sidebar.agents]
 rows = [["state_icon", "agent", "workspace"], ["terminal_title_stripped", "$summary"]]
 row_gap = 0

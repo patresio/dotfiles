@@ -240,7 +240,8 @@ tmp_home_sandbox=$(mktemp -d)
 (
   export HOME="$tmp_home_sandbox"
   export XDG_CONFIG_HOME="$tmp_home_sandbox/.config"
-  mkdir -p "$tmp_home_sandbox/.config"
+  mkdir -p "$tmp_home_sandbox/.config" "$tmp_home_sandbox/.local/share/zinit/zinit.git"
+  : > "$tmp_home_sandbox/.local/share/zinit/zinit.git/zinit.zsh" # fixture: symlink audit must not clone dependencies
   bash "$REPO_DIR/install.sh" --profile minimal --yes --skip-packages --skip-cargo 2>/dev/null
 ) || true  # install.sh may exit non-zero in sandbox (SSH, systemd); test assertions below
 
@@ -284,7 +285,8 @@ tmp_home_idemp=$(mktemp -d)
 (
   export HOME="$tmp_home_idemp"
   export XDG_CONFIG_HOME="$tmp_home_idemp/.config"
-  mkdir -p "$tmp_home_idemp/.config"
+  mkdir -p "$tmp_home_idemp/.config" "$tmp_home_idemp/.local/share/zinit/zinit.git"
+  : > "$tmp_home_idemp/.local/share/zinit/zinit.git/zinit.zsh" # fixture: idempotency is local
 
   # Primeira execução
   bash "$REPO_DIR/install.sh" --profile minimal --yes --skip-packages --skip-cargo 2>/dev/null

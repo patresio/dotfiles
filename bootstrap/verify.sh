@@ -45,13 +45,9 @@ verify_bootstrap() {
   component_is_active yazi && verify_command_group "yazi" yazi
   component_is_active wiremix && verify_command_group "wiremix" wiremix
   component_is_active lazyjournal && verify_command_group "lazyjournal" lazyjournal
-  component_is_active lazysql && verify_command_group "lazysql" lazysql
-  component_is_active wrkflw && verify_command_group "wrkflw" wrkflw
   component_is_active ghgrab && verify_command_group "ghgrab" ghgrab
-  component_is_active clin && verify_command_group "clin" clin
   component_is_active pi && verify_command_group "pi" pi
-  component_is_active omp && verify_command_group "omp" omp
-  if component_is_active pi || component_is_active omp; then
+  if component_is_active pi; then
     verify_command_group "bun" bun
   fi
 

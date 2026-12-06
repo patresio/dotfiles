@@ -1,0 +1,41 @@
+{
+  "theme": "dark",
+  "quietStartup": "header",
+  "defaultProvider": "9router",
+  "defaultModel": "cc/claude-sonnet-5-5",
+  "defaultThinkingLevel": "medium",
+  "enabledModels": [
+    "9router/cc/claude-sonnet-5-5",
+    "9router/cx/gpt-6.1-sol"
+  ],
+  "packages": [
+    "~/.pi/agent/npm/node_modules/pi-9router-ext",
+    "~/.pi/agent/npm/node_modules/pi-mcp-adapter",
+    "~/.pi/agent/npm/node_modules/pi-rtk-optimizer",
+    {
+      "source": "~/.pi/agent/npm/node_modules/pi-lens",
+      "skills": []
+    }
+  ],
+  "extensions": [
+    "-builtin:mcp"
+  ],
+  "lsp": {
+    "enabled": true
+  },
+  "format": {
+    "enabled": true
+  },
+  "autofix": {
+    "enabled": false
+  },
+  "compaction": {
+    "enabled": true
+  },
+  "skills": [
+    "!**"
+  ],
+  "prompts": [
+    "!**"
+  ]
+}

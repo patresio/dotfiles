@@ -67,6 +67,15 @@ O coordenador executa este fechamento sozinho, sem novo pedido. Ordem: Implement
 6. Verifique que não restaram recursos órfãos: `herdr workspace list`, `herdr agent list`, `git worktree list` e `ps`.
 7. Se algum recurso não puder ser encerrado com segurança, registre o impedimento real. Não declare limpeza completa.
 
+### CI: não fique esperando
+
+Esperar o GitHub Actions consumiu 41% do tempo dos agentes (nov/2026): `gh run watch`, laços de `sleep N; gh ...` e `gh run rerun` repetido.
+
+- Não acompanhe o CI em laço. Proibido `sleep` + `gh pr checks`/`gh run view` repetido e `gh run watch`.
+- Quando o PR puder ser mergeado pelas regras do projeto (revisão exigida já feita), use `gh pr merge --auto --squash`: o GitHub faz o merge quando o CI passar. Siga para a próxima tarefa e confira o resultado uma vez no fechamento.
+- Se precisar do resultado antes de seguir, consulte uma vez (`gh pr checks <pr>`). Pendente: faça outra coisa útil e volte depois, não fique parado.
+- CI falhou: leia o log uma vez (`gh run view <id> --log-failed`) e corrija a causa. `gh run rerun` só uma vez, e só se o log mostrar falha de infraestrutura ou teste instável. Registre o teste instável no resumo final.
+
 ## Workers em modo yolo
 
 Todo `pi` novo abre em yolo `full`, inclusive os abertos por `herdr-delegate --kind pi`: o pacote local `nolo-default-yolo` aplica o `defaultYoloMode` de `nolo.json` antes do pi-nolo carregar. Sessão retomada mantém o modo escolhido com `/yolo`. Subagentes sem UI nunca pedem confirmação, e o pi-subagents libera sozinho mais lançamentos e painéis do herdr (`extensions/subagent/config.json`). Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:

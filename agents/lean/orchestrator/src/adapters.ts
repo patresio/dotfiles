@@ -1,0 +1,149 @@
+// Adaptadores: o grafo só chama estas interfaces. As implementações reais invocam os componentes EXISTENTES
+// (jev-decide, team-delegate, claude -p) como processos, com timeout rígido (kill do grupo de processos).
+// Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Policy } from "./policy.ts";
+import { turnsFor } from "./policy.ts";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const LEAN = join(here, "..", "..");
+export const JEV_DECIDE = process.env.JEV_RUN_JEV_DECIDE ?? join(LEAN, "bin", "jev-decide");
+export const TEAM_DELEGATE = process.env.JEV_RUN_TEAM_DELEGATE ?? join(LEAN, "bin", "team-delegate");
+const CLAUDE_BIN = process.env.JEV_RUN_CLAUDE_BIN ?? "claude";
+
+export type Proc = { code: number | null; signal: string | null; stdout: string; stderr: string; timedOut: boolean; ms: number };
+
+export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string }): Promise<Proc> {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const child = spawn(cmd, args, { cwd: o.cwd, env: { ...process.env, ...o.env } as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    let timedOut = false;
+    const cap = (s: string, d: Buffer) => (s.length < 4_000_000 ? s + d.toString("utf8") : s);
+    child.stdout!.on("data", (d) => (out = cap(out, d)));
+    child.stderr!.on("data", (d) => (err = cap(err, d)));
+    if (o.input !== undefined) child.stdin!.end(o.input);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        process.kill(-child.pid!, "SIGKILL"); // mata o grupo inteiro (o executor lança subprocessos)
+      } catch {
+        // já terminou
+      }
+    }, o.timeoutMs);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      resolve({ code: 127, signal: null, stdout: out, stderr: `${err}${e.message}`, timedOut, ms: Date.now() - t0 });
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code, signal, stdout: out, stderr: err, timedOut, ms: Date.now() - t0 });
+    });
+  });
+}
+
+export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string };
+export type Verdict = { verdict: "accept" | "incomplete" | "review_required"; exitCode: number; reasons: string[]; advisories: string[]; diffClass: string; review: { required: boolean; satisfied: boolean; by?: string; receipt?: string }; changes: { files: number; added: number; removed: number; diffHash: string; base: string } };
+export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string };
+export type ReviewResult = { ok: boolean; receipt: string | null; exit: number | null; timedOut: boolean; head: string; findings?: string; skipped?: boolean };
+export type Evidence = { command: string; ok: boolean; exit: number | string | null; summary: string };
+
+export type Adapters = {
+  jev: {
+    /** o repositório está habilitado (overlay/perfil) e quais políticas valem */
+    status(repo: string): Promise<{ projectMatched: boolean; requireCriteria: boolean }>;
+    /** jev-decide task: objetivo, critérios e escopo da demanda (sessão = a da execução orquestrada) */
+    register(r: RunInfo): Promise<{ baseSha?: string }>;
+    /** classificação do JEV (advisória) */
+    route(goal: string, repo: string): Promise<{ task: string | null; ok: boolean }>;
+    /** jev-decide evidence: executa a verificação e registra amarrada ao diff */
+    evidence(r: RunInfo, command: string, timeoutSec: number): Promise<Evidence>;
+    /** jev-decide deliver: o veredito do gate existente (também grava/limpa a pendência) */
+    deliver(r: RunInfo, timeoutSec: number): Promise<Verdict | null>;
+    /** o recibo de revisão já cobre o diff atual? */
+    reviewCovers(r: RunInfo): Promise<boolean>;
+  };
+  executor: { run(a: { run: RunInfo; prompt: string; attempt: number; policy: Policy }): Promise<ExecResult> };
+  reviewer: { review(a: { run: RunInfo; headChanged: boolean; timeoutSec: number }): Promise<ReviewResult> };
+  /** publicação/integração (git + GitHub); opcional: sem ele, `--publish` é recusado */
+  forge?: import("./forge.ts").Forge;
+  /** espera do acompanhamento de CI (injetável nos testes) */
+  sleep?: (ms: number) => Promise<void>;
+};
+
+const json = (s: string) => {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+};
+
+export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: import("./forge.ts").Forge): Adapters {
+  const jev = (args: string[], cwd: string, timeoutSec: number) => run(JEV_DECIDE, args, { cwd, env: { PATH: `${join(LEAN, "bin")}:${process.env.PATH ?? ""}` }, timeoutMs: timeoutSec * 1000 });
+  return {
+    ...(forge ? { forge } : {}),
+    jev: {
+      async status(repo) {
+        const p = await jev(["status"], repo, 30);
+        const j = json(p.stdout);
+        return { projectMatched: j?.projectMatched === true, requireCriteria: j?.requireCriteria === true };
+      },
+      async register(r) {
+        const p = await jev(["task", "--session", r.sessionId, "--repo", r.repo, "--goal", r.goal, "--accept", r.accept.join(";"), "--scope", r.scope.join(",")], r.repo, 30);
+        if (p.code !== 0) throw new Error(`jev-decide task falhou: ${p.stderr.trim().slice(0, 200)}`);
+        const h = await run("git", ["-C", r.repo, "rev-parse", "HEAD"], { timeoutMs: 10_000 });
+        return { baseSha: h.code === 0 ? h.stdout.trim() : undefined };
+      },
+      async route(goal, repo) {
+        const p = await run(JEV_DECIDE, ["route"], { cwd: repo, timeoutMs: 60_000, input: goal });
+        const j = json(p.stdout);
+        const t = j?.task;
+        return { ok: p.code === 0, task: t?.answer?.task ?? t?.effective?.task ?? null };
+      },
+      async evidence(r, command, timeoutSec) {
+        const p = await jev(["evidence", "--session", r.sessionId, "--repo", r.repo, "--cmd", command, "--timeout", String(timeoutSec)], r.repo, timeoutSec + 30);
+        const j = json(p.stdout);
+        return { command, ok: p.code === 0 && j?.ok === true, exit: j?.exit ?? p.code, summary: String(j?.summary ?? p.stderr.trim().slice(0, 120)) };
+      },
+      async deliver(r, timeoutSec) {
+        const p = await jev(["deliver", "--session", r.sessionId, "--repo", r.repo], r.repo, timeoutSec);
+        const j = json(p.stdout);
+        return j?.verdict ? ({ ...j, exitCode: p.code ?? j.exitCode } as Verdict) : null;
+      },
+      async reviewCovers(r) {
+        const p = await jev(["review", "--repo", r.repo], r.repo, 60);
+        const j = json(p.stdout);
+        return Array.isArray(j?.receipts) && j.receipts.some((x: any) => x.coversCurrentDiff);
+      },
+    },
+    executor: {
+      // Claude Code não interativo. O prompt vai por stdin (sem limite de argv); só as verificações declaradas e edição de arquivos
+      // são permitidas; commit/push/reset e rede por git ficam negados. Orçamento e turnos vêm da política.
+      async run({ run: r, prompt, attempt, policy }) {
+        const allowed = ["Read", "Edit", "Write", "Glob", "Grep", ...r.verify.map((v) => `Bash(${v}:*)`)];
+        const denied = ["Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git clean:*)", "Bash(rm -rf:*)"];
+        const args = ["-p", "--output-format", "json", "--max-turns", String(turnsFor(policy, attempt)), "--max-budget-usd", String(policy.executor.maxBudgetUsd), "--permission-mode", policy.executor.permissionMode, "--disallowedTools", ...denied, "--allowedTools", ...allowed];
+        const p = await run(CLAUDE_BIN, args, { cwd: r.repo, env: { JEV_ORCHESTRATED: "1" }, timeoutMs: policy.executor.timeoutSec * 1000, input: prompt });
+        const j = json(p.stdout.trim().split("\n").filter(Boolean).at(-1) ?? "");
+        const full = String(j?.result ?? p.stderr);
+        const oq = /^DECISAO_PENDENTE:\s*(.+)$/m.exec(full)?.[1]?.trim();
+        return { ok: !p.timedOut && p.code === 0 && j?.is_error === false, costUsd: Number(j?.total_cost_usd ?? 0), turns: Number(j?.num_turns ?? 0), subtype: p.timedOut ? "timeout" : String(j?.subtype ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
+      },
+    },
+    reviewer: {
+      // Revisão independente = team-delegate (sandbox read-only, recibo emitido por ele). Aqui só se lê o recibo do stderr.
+      async review({ run: r, headChanged, timeoutSec }) {
+        const scope = headChanged && r.baseSha ? ["--base", r.baseSha] : ["--uncommitted"];
+        const task = "Revise o diff por bugs reais, regressões e riscos de segurança/autorização. Responda em no máximo 10 linhas. Termine com uma linha exata REVIEW_RESULT: PASS se não houver achados bloqueantes, ou REVIEW_RESULT: FAIL se houver bugs a corrigir.";
+        const p = await run(TEAM_DELEGATE, [opts.reviewer, "review", ...scope, "--cwd", r.repo, "--task", task], { cwd: r.repo, env: { TEAM_DELEGATE_TIMEOUT: String(timeoutSec) }, timeoutMs: (timeoutSec + 60) * 1000 });
+        const m = /recibo de revisão: (\{.*\})/.exec(p.stderr);
+        const outcome = /^REVIEW_RESULT:\s*(PASS|FAIL)\s*$/m.exec(p.stdout)?.[1];
+        return { ok: p.code === 0 && outcome === "PASS", receipt: outcome === "PASS" && m ? (json(m[1])?.receipt ?? null) : null, exit: p.code, timedOut: p.timedOut, head: p.stdout.split("\n").slice(0, 3).join(" ").slice(0, 200), ...(outcome === "FAIL" ? { findings: p.stdout.slice(-6000) } : {}) };
+      },
+    },
+  };
+}

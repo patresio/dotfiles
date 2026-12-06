@@ -1,0 +1,237 @@
+// Orquestrador LangGraph (jev-run): fluxo, limites, persistência, retomada e integração com o jev-decide real.
+// Run: agents/lean/tests/run-tests.sh   (adaptadores falsos; o teste de integração usa o jev-decide real com JEV desligado)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const { main } = await import("../orchestrator/src/cli.ts");
+const { mergePolicy } = await import("../orchestrator/src/policy.ts");
+const L = await import("../jev/decision-layer.ts");
+const D = await import("../jev/delivery.ts");
+const R = await import("../jev/receipts.ts");
+
+const verdict = (v, o = {}) => ({ verdict: v, exitCode: v === "accept" ? 0 : v === "incomplete" ? 1 : 2, reasons: o.reasons ?? [], advisories: [], diffClass: o.diffClass ?? "routine", review: o.review ?? { required: false, satisfied: true }, changes: { files: o.files ?? 1, added: 1, removed: 0, diffHash: "h", base: "HEAD" } });
+
+// Adaptadores falsos com script de vereditos e contadores.
+function fake({ verdicts = [verdict("accept")], executorCost = 0.1, matched = true, task = "implementation", evidenceOk = true } = {}) {
+  const calls = { register: 0, route: 0, execute: 0, verify: 0, deliver: 0, review: 0, prompts: [] };
+  let i = 0;
+  return {
+    calls,
+    jev: {
+      status: async () => ({ projectMatched: matched, requireCriteria: true }),
+      register: async () => (calls.register++, { baseSha: "abc123" }),
+      route: async () => (calls.route++, { ok: true, task }),
+      evidence: async (_r, c) => (calls.verify++, { command: c, ok: evidenceOk, exit: evidenceOk ? 0 : 1, summary: evidenceOk ? "2 pass" : "1 fail" }),
+      deliver: async () => (calls.deliver++, verdicts[Math.min(i++, verdicts.length - 1)]),
+      reviewCovers: async () => false,
+    },
+    executor: { run: async ({ prompt }) => (calls.execute++, calls.prompts.push(prompt), { ok: true, costUsd: executorCost, turns: 4, subtype: "success", summary: "feito", timedOut: false, ms: 5 }) },
+    reviewer: { review: async () => (calls.review++, { ok: true, receipt: "rcpt1", exit: 0, timedOut: false, head: "ok" }) },
+  };
+}
+const stateDir = () => mkdtempSync(join(tmpdir(), "jev-orch-"));
+const start = (sd, adapters, extra = []) => main(["start", "--repo", "/tmp/x", "--goal", "implementar a função de soma com testes", "--accept", "soma correta;testes passam", "--verify", "node --test t.js", ...extra], { stateDir: sd, adapters });
+const lastJson = async (sd, f) => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (s) => lines.push(s);
+  try {
+    var code = await f();
+  } finally {
+    console.log = orig;
+  }
+  return { code, json: JSON.parse(lines.join("\n")) };
+};
+
+test("demanda aceita: register -> route -> execute -> verify -> judge -> finalize, status accepted, exit 0", async () => {
+  const sd = stateDir(), a = fake();
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 0);
+  assert.equal(json.status, "accepted");
+  assert.deepEqual([a.calls.register, a.calls.route, a.calls.execute, a.calls.verify, a.calls.deliver], [1, 1, 1, 1, 1]);
+  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "finalize"]);
+  assert.match(a.calls.prompts[0], /Critérios de aceite[\s\S]*1\. soma correta[\s\S]*2\. testes passam/);
+  assert.doesNotMatch(a.calls.prompts[0], /RECUSADA/);
+});
+
+test("entrega incompleta volta ao executor com os motivos do gate e é reavaliada", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["critério 2 sem cobertura"] }), verdict("accept")] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 0);
+  assert.equal(json.status, "accepted");
+  assert.equal(a.calls.execute, 2);
+  assert.equal(a.calls.deliver, 2);
+  assert.match(a.calls.prompts[1], /RECUSADA pelo gate/);
+  assert.match(a.calls.prompts[1], /critério 2 sem cobertura/);
+  assert.equal(json.execRuns, 2);
+});
+
+test("falha de verificação entra no prompt de correção", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["a verificação mais recente falhou"] }), verdict("incomplete", { reasons: ["x"] }), verdict("incomplete", { reasons: ["x"] })], evidenceOk: false });
+  await lastJson(sd, () => start(sd, a));
+  assert.match(a.calls.prompts[1], /Verificações que falharam: node --test t\.js -> 1 fail/);
+});
+
+test("alteração crítica vai ao revisor, volta ao gate e só então é aceita", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("review_required", { diffClass: "security_sensitive", reasons: ["exige revisão"] }), verdict("accept", { diffClass: "security_sensitive", review: { required: true, satisfied: true, by: "codex", receipt: "rcpt1" } })] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 0);
+  assert.equal(json.status, "accepted");
+  assert.equal(a.calls.review, 1);
+  assert.equal(a.calls.execute, 1, "revisão não reexecuta o executor");
+  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "review", "judge", "finalize"]);
+});
+
+test("tentativas esgotadas terminam PENDENTES, nunca aceitas (executor limitado pela política)", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["sempre incompleta"] })] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 1);
+  assert.equal(json.status, "pending");
+  assert.equal(json.stopReason, "tentativas do executor esgotadas");
+  assert.equal(a.calls.execute, 3, "maxExecutorRuns padrão = 3");
+  assert.notEqual(json.verdict.verdict, "accept");
+});
+
+test("revisão sem recibo válido: no máximo maxReviewRuns, depois PENDENTE", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("review_required", { reasons: ["sem recibo"] })] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 1);
+  assert.equal(json.status, "pending");
+  assert.equal(a.calls.review, 2, "maxReviewRuns padrão = 2");
+  assert.equal(json.stopReason, "revisão independente sem recibo válido");
+});
+
+test("orçamento acumulado esgotado interrompe as correções e termina pendente", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete")], executorCost: 0.6 });
+  const pf = join(sd, "p.json");
+  writeFileSync(pf, JSON.stringify({ totalBudgetUsd: 1.0 }));
+  const { json } = await lastJson(sd, () => start(sd, a, ["--policy", pf]));
+  assert.equal(json.status, "pending");
+  assert.equal(a.calls.execute, 2, "0,6 + 0,6 >= 1,0: não faz a 3ª tentativa");
+  assert.equal(json.stopReason, "orçamento esgotado");
+  assert.ok(json.costUsd >= 1.0);
+});
+
+test("sem nenhuma alteração numa demanda de código NÃO é aceite nem encerramento: volta ao executor e, esgotado, fica pendente; pesquisa pura é closed", async () => {
+  let sd = stateDir();
+  const a = fake({ verdicts: [verdict("accept", { files: 0 })] });
+  let r = await lastJson(sd, () => start(sd, a));
+  assert.equal(r.json.status, "pending");
+  assert.equal(r.code, 1);
+  assert.equal(a.calls.execute, 3, "o executor é chamado de novo enquanto restar tentativa");
+  assert.match(a.calls.prompts[1], /nenhuma alteração foi produzida/);
+  sd = stateDir();
+  const b = fake({ task: "research" });
+  r = await lastJson(sd, () => start(sd, b));
+  assert.equal(r.json.status, "closed");
+  assert.equal(r.code, 3);
+  assert.equal(b.calls.execute, 0, "pesquisa não aciona o executor");
+});
+
+test("repositório não habilitado ou sem critérios: abortada antes de executar qualquer coisa", async () => {
+  let sd = stateDir();
+  let a = fake({ matched: false });
+  let r = await lastJson(sd, () => start(sd, a));
+  assert.equal(r.json.status, "aborted");
+  assert.match(r.json.stopReason, /não habilitado/);
+  assert.equal(a.calls.execute + a.calls.register, 0);
+  sd = stateDir();
+  a = fake();
+  r = await lastJson(sd, () => main(["start", "--repo", "/tmp/x", "--goal", "implementar algo sem critérios", "--verify", "node --test t.js"], { stateDir: sd, adapters: a }));
+  assert.equal(r.json.status, "aborted");
+  assert.match(r.json.stopReason, /critérios/);
+  assert.equal(a.calls.execute, 0);
+});
+
+test("interrupção e retomada (mesmo processo): nós já concluídos não são repetidos", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["r"] }), verdict("accept")] });
+  const first = await lastJson(sd, () => start(sd, a, ["--run-id", "r1", "--interrupt-after", "execute"]));
+  assert.equal(first.code, 10);
+  assert.equal(first.json.status, "interrupted");
+  assert.deepEqual(first.json.next, ["verify"]);
+  assert.equal(a.calls.execute, 1);
+  assert.equal(a.calls.verify, 0);
+  const second = await lastJson(sd, () => main(["resume", "r1"], { stateDir: sd, adapters: a }));
+  assert.equal(second.json.status, "accepted");
+  assert.equal(a.calls.register, 1, "register não repete");
+  assert.equal(a.calls.route, 1);
+  assert.equal(a.calls.execute, 2, "1ª execução + 1 correção; a 1ª não foi refeita na retomada");
+});
+
+test("queda real (SIGKILL no meio do nó) e retomada em OUTRO processo a partir do checkpoint SQLite", () => {
+  const sd = stateDir();
+  const counters = join(sd, "counters.txt");
+  writeFileSync(counters, "");
+  const helper = join(here, "orchestrator-fake-run.mjs");
+  const run = (env, ...a) => spawnSync("node", ["--no-warnings", helper, sd, counters, "ok", ...a], { encoding: "utf8", env: { ...process.env, ...env } });
+  const crashed = run({ JEV_RUN_CRASH_AT: "verify" }, "start", "--repo", "/tmp/x", "--run-id", "k1", "--goal", "implementar a função de soma com testes", "--accept", "soma correta", "--verify", "node --test t.js");
+  assert.equal(crashed.signal, "SIGKILL", "o processo foi morto ao entrar em verify");
+  const count = (k) => readFileSync(counters, "utf8").split("\n").filter((x) => x === k).length;
+  assert.deepEqual([count("register"), count("route"), count("execute"), count("verify")], [1, 1, 1, 0]);
+  const st = run({}, "status", "k1");
+  assert.equal(st.status, 10, "após a queda o status é interrupted (retomável), não running");
+  assert.equal(JSON.parse(st.stdout).status, "interrupted");
+  const resumed = run({}, "resume", "k1");
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.equal(JSON.parse(resumed.stdout).status, "accepted");
+  assert.deepEqual([count("register"), count("route"), count("execute"), count("verify"), count("deliver")], [1, 1, 1, 1, 1], "nada concluído foi repetido");
+  const events = readFileSync(join(sd, "orchestrator", "events.jsonl"), "utf8");
+  assert.equal(events.split("\n").filter((l) => l.includes('"op":"executor.run"')).length, 1);
+});
+
+test("abort: encerra sem aceitar e avalia para registrar pendência", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["pendente"] })] });
+  await lastJson(sd, () => start(sd, a, ["--run-id", "ab", "--interrupt-after", "execute"]));
+  const r = await lastJson(sd, () => main(["abort", "ab"], { stateDir: sd, adapters: a }));
+  assert.equal(r.json.status, "aborted");
+  assert.equal(r.code, 2);
+  assert.equal(a.calls.verify, 0, "abortada não roda mais nada além da avaliação final");
+  assert.equal(a.calls.deliver, 1);
+});
+
+test("política: valores explícitos e validados; chave desconhecida ou fora de faixa é erro", () => {
+  const p = mergePolicy({});
+  assert.deepEqual([p.maxExecutorRuns, p.maxReviewRuns, p.executor.timeoutSec, p.totalBudgetUsd, p.wallClockSec], [3, 2, 600, 2, 2400]);
+  assert.throws(() => mergePolicy({ maxExecutorRuns: 99 }), /fora de/);
+  assert.throws(() => mergePolicy({ nada: 1 }), /desconhecida/);
+  assert.throws(() => mergePolicy({ executor: { maxTurnsByAttempt: [] } }), /lista de inteiros/);
+  assert.equal(mergePolicy({ executor: { maxTurnsByAttempt: [1, 25] } }).executor.maxTurnsByAttempt[1], 25);
+});
+
+test("integração: jev-decide REAL (task/evidence/deliver/pending/receipts) com executor e revisor simulados", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "jev-orch-repo-"));
+  const sh = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" });
+  sh("init", "-q", "-b", "main"); sh("config", "user.email", "t@e.c"); sh("config", "user.name", "t");
+  mkdirSync(join(repo, "app"), { recursive: true });
+  writeFileSync(join(repo, "app/permissions.js"), "exports.can = () => false;\n");
+  sh("add", "-A"); sh("commit", "-qm", "base");
+  const sd = stateDir();
+  const cfgPath = join(sd, "c.json");
+  writeFileSync(cfgPath, JSON.stringify({ version: 1, allowActive: false, stateDir: sd, guards: { loop: "off", stop: "active" }, points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "off" }])), profiles: { standard: { requireCriteria: true } }, projects: { [repo]: { profile: "standard" } } }));
+  process.env.JEV_DECISIONS_CONFIG = cfgPath;
+  const { realAdapters } = await import("../orchestrator/src/adapters.ts");
+  const real = realAdapters({ reviewer: "codex" });
+  let execs = 0, reviews = 0;
+  const adapters = {
+    ...real,
+    jev: { ...real.jev, route: async () => ({ ok: true, task: "implementation" }) },
+    executor: { run: async () => { execs++; writeFileSync(join(repo, "app/permissions.js"), "exports.can = (r) => ['admin','owner'].includes(r);\n"); writeFileSync(join(repo, "app/permissions.test.js"), "const t=require('node:test');const a=require('node:assert');const {can}=require('./permissions.js');t('admin',()=>a.ok(can('admin')));t('guest',()=>a.ok(!can('guest')));\n"); return { ok: true, costUsd: 0.05, turns: 3, subtype: "success", summary: "ok", timedOut: false, ms: 1 }; } },
+    reviewer: { review: async () => { reviews++; const c = D.collectChanges(repo); const rd = mkdtempSync(join(tmpdir(), "jev-run-")); writeFileSync(join(rd, "result.md"), "Sem achados bloqueantes na revisão do diff (simulado)."); writeFileSync(join(rd, "command.txt"), "codex exec -s read-only\n"); const r = R.issueReceipt(sd, { agent: "codex", repo: D.gitTop(repo), base: c.base, scope: "uncommitted", diffHash: c.diffHash, rc: 0, runDir: rd }); return { ok: r.ok, receipt: r.ok ? r.receipt.id : null, exit: 0, timedOut: false, head: "" }; } },
+  };
+  const r = await lastJson(sd, () => main(["start", "--repo", repo, "--goal", "restringir a permissão a admin e owner", "--accept", "admin e owner podem;visitante não pode", "--scope", "app/", "--verify", "node --test app/permissions.test.js"], { stateDir: sd, adapters }));
+  assert.equal(r.json.status, "accepted", JSON.stringify(r.json.history));
+  assert.equal(execs, 1);
+  assert.equal(reviews, 1, "permissions.js é crítico: exige revisão");
+  assert.deepEqual(r.json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "review", "judge", "finalize"]);
+  assert.match(r.json.history[4].detail, /review_required/);
+  assert.equal(r.json.verdict.review.by, "codex");
+  const pend = JSON.parse(execFileSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "pending", "--repo", repo], { encoding: "utf8", env: process.env }));
+  assert.equal(pend.pending.length, 0, "aceite não deixa pendência");
+  delete process.env.JEV_DECISIONS_CONFIG;
+});

@@ -40,15 +40,8 @@ declare -gA COMPONENT_STEPS=(
   [yazi]="install_yazi"
   [wiremix]="install_wiremix"
   [lazyjournal]="install_lazyjournal"
-  [lazysql]="install_lazysql"
-  [wrkflw]="install_wrkflw"
-  [sesh]="install_sesh"
-  [worktrunk]="install_worktrunk"
-  [workmux]="install_workmux"
   [ghgrab]="install_ghgrab"
-  [clin]="install_clin"
   [pi]="install_pi"
-  [omp]="install_omp install_pi_omp_9router_ext"
 )
 
 # Inicializa arrays de componentes

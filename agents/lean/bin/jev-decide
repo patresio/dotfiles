@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Camada de decisão do JEV (shadow por padrão). Ver agents/lean/jev/decision-layer.ts.
+#   jev-decide status | route | hook | outcome | report | kill | audit-docs | baseline
+set -euo pipefail
+if [ -n "${TEAM_DELEGATE_ACTIVE:-}" ] && [ "${1:-}" = "hook" ]; then exit 0; fi
+export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
+R="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec timeout --kill-after=5s 150s node --no-warnings "$R/jev/jev-decide.ts" "$@"

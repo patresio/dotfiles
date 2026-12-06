@@ -138,3 +138,8 @@ fi
 # ==============================================================================
 # FIM DO ~/.zshenv
 # ==============================================================================
+
+# Pi: configuração enxuta como padrão do comando `pi` (consolidada em 2026-12-03).
+# Diretório nativo do Pi; o antigo ~/.pi/agent segue intacto (auth, histórico, JEV).
+# Histórico compartilhado: ~/.pi/agent-lean/sessions -> ~/.pi/agent/sessions.
+export PI_CODING_AGENT_DIR="$HOME/.pi/agent-lean"
