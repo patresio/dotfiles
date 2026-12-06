@@ -14,8 +14,9 @@ Os commits existentes já forneciam JEV, hooks para os três agentes, skills com
 - Identidade exata do host e remoto de push; origem, número, alvo e SHA do PR conferidos também na reconciliação e confirmação de um merge já realizado.
 - Aprovação obrigatória para alvos de promoção, independente da omissão desse campo no overlay; árvore limpa e HEAD validado antes da publicação.
 - Revisão com achados bloqueantes volta para correção; resultado `FAIL` não emite recibo. Falha ou ausência de resultado comprovado termina pendente.
+- Todos os caminhos continuam visíveis ao piso determinístico quando o conteúdo enviado ao julgador é limitado.
 - Hash de links novos inclui seu destino; revisão não quebra ao encontrar link para diretório.
-- Overlays privados incluídos no backup. Dados históricos foram sanitizados para a cópia publicável; gabaritos originais permanecem privados e os avaliadores aceitam `--spec` local.
+- Backup global funciona a partir de outro checkout, inclusive com destinos relativos, e falha se não conseguir incluir um arquivo. Overlays privados incluídos no backup. Dados históricos foram sanitizados para a cópia publicável; gabaritos originais permanecem privados e os avaliadores aceitam `--spec` local.
 - Testes de instalação sem clone de dependências; testes de integração com projetos sintéticos e HOME isolado. Arquivos gerados localmente são diferenciados de dependências versionadas.
 
 ## Evidências
@@ -49,3 +50,5 @@ A remoção dos dois repositórios descartáveis foi autorizada na demanda origi
 O teste de delegação no Herdr instalado continuou reprovando a preservação do diretório da pane e da identidade do agente simulado, mesmo com fixture isolada. Os demais testes dessa integração preservaram panes, foco e worktree. Não foi alterado o Herdr operacional para contornar isso; as tentativas de ajuste desse teste foram retiradas. O resultado agregado é 60 de 61 suítes do repositório aprovadas, com essa pendência explícita. O lockfile do Neovim é gerado localmente conforme o `.gitignore`; sua ausência em checkout limpo é aviso, e um lockfile presente continua sendo validado.
 
 O núcleo JEV/LangGraph teve 156 testes aprovados na continuação. Esses resultados não equivalem ao aceite final da release, que ainda exige revisão independente do conteúdo publicável e o veredito do gate.
+
+As evidências remotas foram arquivadas antes da remoção autorizada dos dois repositórios descartáveis, concluída nesta continuação. A comparação da restauração corrigida confirmou os 17 arquivos não rastreados com seus conteúdos, o staging, o WIP rastreado e os overlays privados. O teste de regressão inclui origem diferente do diretório corrente e caminhos relativos.
