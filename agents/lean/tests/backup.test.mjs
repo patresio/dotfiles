@@ -30,4 +30,7 @@ test('backup from another checkout restores every untracked file and private ove
   assert.equal(readFileSync(join(target, 'tracked.txt'),'utf8'), 'unstaged\n');
   assert.equal(execFileSync('git',['-C',target,'show',':tracked.txt'],{encoding:'utf8'}),'staged\n');
   assert.equal(readFileSync(join(restore,'home/.config/lean/projects.json'),'utf8'),'{"projects":{}}\n');
+  writeFileSync(join(cwd,'backup/wip/untracked.tgz'),'corrupted archive');
+  assert.throws(()=>run('verify','backup'));
+  assert.throws(()=>run('restore','backup','must-not-restore'));
 });

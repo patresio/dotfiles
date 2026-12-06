@@ -45,7 +45,9 @@ create() {
 }
 
 verify() {
-  local d; d="$(cd "$1" && pwd -P)"; (cd "$d" && sha256sum --quiet -c SHA256SUMS) && echo "sha256 ok"
+  local d; d="$(cd "$1" && pwd -P)"
+  if ! (cd "$d" && sha256sum --quiet -c SHA256SUMS); then echo "checksum inválido" >&2; return 1; fi
+  echo "sha256 ok"
   # A recovery check must work even when cwd and the original checkout are absent.
   local verify_repo bundle_rc=0
   verify_repo="$(mktemp -d "${TMPDIR:-/tmp}/lean-bundle-verify.XXXXXX")"
@@ -63,7 +65,7 @@ restore() {
   d="$(cd "$1" && pwd -P)"
   if [ -n "$(ls -A "$to" 2>/dev/null)" ]; then echo "lean-backup: $to não está vazio" >&2; exit 2; fi
   if [ "$(readlink -f "$to")" = "$(readlink -f "$HOME")" ]; then echo "lean-backup: recusa restaurar sobre o HOME real" >&2; exit 2; fi
-  verify "$d" >/dev/null
+  verify "$d" >/dev/null || return 1
   mkdir -p "$to/home/dotfiles" "$to/home/.claude/state/jev-decisions"
   to="$(cd "$to" && pwd -P)"
   # init + fetch de TODAS as refs do bundle (um clone só traria as branches como remotas e perderia refs/recovery e o stash)

@@ -395,3 +395,17 @@ test("automatic handoff also runs when the CLI generates the run ID", async () =
   await run(w, ["handoff", r.json.runId]);
   assert.deepEqual(w.st.calls, calls);
 });
+
+test('tick recovers a run whose index was left running by a process crash', async () => {
+  const w = world();
+  await start(w,['--interrupt-after','verify']);
+  const index = join(w.stateDir,'orchestrator/runs/r1.json');
+  const record = JSON.parse(import_fs.readFileSync(index,'utf8'));
+  writeFileSync(index,JSON.stringify({...record,status:'running'}));
+  await run(w,['tick']);
+  const result = await run(w,['status','r1']);
+  assert.equal(result.json.status,'merged');
+  assert.equal(w.st.calls.exec,1);
+  assert.equal(w.st.calls.commit,1);
+  assert.equal(w.st.calls.create,1);
+});

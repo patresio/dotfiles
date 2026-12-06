@@ -586,3 +586,18 @@ test("excerpt limits never hide a security-sensitive file from the deterministic
   const result = await D.evaluateDelivery(new L.DecisionLayer(s.config,deps()),input(),changes,ctx(s,r));
   assert.equal(result.verdict,'review_required');
 });
+
+test('large diffs bind evidence to changes beyond the context budget', () => {
+  const r = repo({'a-big.txt':'x'.repeat(2_100_000)+'\n','z-tail.txt':'old\n'});
+  put(r,'a-big.txt','y'.repeat(2_100_000)+'\n'); put(r,'z-tail.txt','one\n');
+  const before = D.collectChanges(r).diffHash;
+  put(r,'z-tail.txt','two\n');
+  assert.notEqual(D.collectChanges(r).diffHash,before);
+});
+test('untracked content beyond the first two hundred files invalidates old evidence', () => {
+  const r = repo();
+  for(let i=0;i<201;i++) put(r,`u${String(i).padStart(3,'0')}.txt`,'a\n');
+  const before = D.collectChanges(r,{maxFiles:0}).diffHash;
+  put(r,'u200.txt','b\n');
+  assert.notEqual(D.collectChanges(r,{maxFiles:0}).diffHash,before);
+});

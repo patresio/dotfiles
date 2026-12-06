@@ -147,7 +147,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     // Retoma só o que pode andar sozinho: CI esperando ou execução interrompida. Aprovação e decisão do proprietário nunca andam sozinhas.
     const max = Number(flag("--max", rest) ?? 5);
     const done: any[] = [];
-    for (const r of allRuns().filter((x) => ["waiting_ci", "interrupted"].includes(x.status)).slice(0, max)) {
+    for (const r of allRuns().filter((x) => ["running", "waiting_ci", "interrupted"].includes(x.status)).slice(0, max)) {
       const code = await main(["resume", r.runId], { ...o, quiet: true });
       done.push({ runId: r.runId, exit: code });
     }

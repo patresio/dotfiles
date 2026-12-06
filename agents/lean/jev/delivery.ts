@@ -78,13 +78,13 @@ export function collectChanges(root: string, opts: { base?: string; maxFiles?: n
     const added = raw.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
     return { ...c, test, excerpt: sanitize(added, excerptChars, "head") };
   });
-  const diffHash = createHash("sha256").update(JSON.stringify(all)).update(git(root, ["diff", rangeBase]).slice(0, 2_000_000)).update(untrackedContent(root, untracked.map((u) => u.file))).digest("hex").slice(0, 16);
+  const diffHash = createHash("sha256").update(JSON.stringify(all)).update(git(root, ["diff", rangeBase])).update(untrackedContent(root, untracked.map((u) => u.file))).digest("hex").slice(0, 16);
   return { files, added: all.reduce((n, c) => n + c.added, 0), removed: all.reduce((n, c) => n + c.removed, 0), diffHash, base };
 }
 
 function untrackedContent(root: string, files: string[]): string {
   const h = createHash("sha1");
-  for (const f of files.slice(0, 200)) {
+  for (const f of files) {
     try {
       if (lstatSync(join(root, f)).isSymbolicLink()) h.update(f).update(readlinkSync(join(root, f)));
       else h.update(f).update(execFileSync("git", ["-C", root, "hash-object", "--", f], { encoding: "utf8", timeout: 2000, stdio: ["ignore", "pipe", "ignore"] }));
