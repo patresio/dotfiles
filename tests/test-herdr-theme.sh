@@ -43,9 +43,10 @@ has 'rows = \[\["state_icon", "agent", "workspace"\], \["terminal_title_stripped
 has 'rows = \[\["state_icon", "workspace", "branch", "git_status"\]\]' "$CFG" && ok "sidebar de projetos: nome, branch e git" || fail "projetos"
 
 # --- recursos preservados -----------------------------------------------------
-for k in vim-herdr-navigation herdr-projects.open-popup herdr-file-viewer persiyanov.reviewr; do
+for k in vim-herdr-navigation herdr-file-viewer persiyanov.reviewr; do
   has "$k" "$CFG" && ok "plugin $k preservado" || fail "plugin $k"
 done
+if ! has "herdr-projects" "$CFG"; then ok "plugin removido sem referência residual"; else fail "herdr-projects residual"; fi
 sed -n '/^\[ui.sound\]/,/^\[/p' "$CFG" | grep -q '^enabled = true' && ok "preferência de som preservada" || fail "som"
 if ! grep -qiE 'opencode|openstrut|opentrust' "$CFG" "$TOGGLE" "$GHOSTTY"; then ok "sem ferramentas descontinuadas"; else fail "ferramenta descontinuada"; fi
 

@@ -1,0 +1,288 @@
+// Estado persistente da tarefa + prevenção de loops.
+//
+// Determinístico: repetição exata de investigação/comando, ciclo de edição no mesmo arquivo,
+// falta de progresso, conclusão sem evidência. O JEV só entra para equivalência SEMÂNTICA
+// de estratégias de correção (contrato fix_equivalence), nunca para decidir permissão.
+//
+// Anti-ciclo de hooks: o hook nunca executa ferramenta, só devolve texto; cada sinal tem
+// cooldown; o total de intervenções por tarefa é limitado; o Stop só barra no máximo
+// MAX_STOP_BLOCKS vezes e nunca quando stop_hook_active=true.
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { sanitize } from "./decision-layer.ts";
+
+export const LIMITS = {
+  repeatInvestigation: 3, // mesma investigação exata N vezes
+  repeatFailure: 3, // mesmo comando falhando N vezes
+  fixLoopEdits: 4, // edições no mesmo arquivo sem evidência verde
+  noProgressCalls: 25, // chamadas sem edição nova nem evidência
+  cooldownCalls: 10, // mesmo sinal só reaparece após N chamadas
+  maxInterventions: 8, // total de textos injetados por tarefa
+  maxStopBlocks: 2, // continuações forçadas por tarefa
+  maxFixAttempts: 5, // tentativas automáticas de correção
+  denyInvestigation: 5, // mesma investigação, no mesmo estado, a partir da N-ésima chamada: negada no PreToolUse
+  denyIdleFailure: 2, // mesmo comando que já falhou N vezes sem edição no intervalo: a próxima tentativa é negada
+  maxReviewRuns: 3, // revisões externas (team-delegate review) por tarefa: no limite, avisa e manda reportar a pendência
+  maxDeliveryDenials: 2, // negações do gate de push/PR por sessão; depois falha aberto e a entrega fica registrada como pendente
+  maxDenials: 3, // teto de negações por tarefa; depois disso o guard falha aberto (nunca prende o agente)
+};
+
+// Override numérico para experimentos controlados (ex.: JEV_LIMITS='{"denyInvestigation":2}'). Ignora o inválido.
+try {
+  for (const [k, v] of Object.entries(JSON.parse(process.env.JEV_LIMITS ?? "{}"))) if (k in LIMITS && Number.isFinite(v as number)) (LIMITS as any)[k] = v;
+} catch {
+  // JSON inválido: mantém os limites padrão
+}
+
+// Pedido explícito do usuário para repetir/insistir: o guard não interfere naquele turno.
+export const EXPLICIT_REPEAT = /\b(repita|repetir|repete|repetindo|de novo|novamente|outra vez|em loop|em la[cç]o|a cada \d+|retente|tente de novo|monitore|acompanhe|poll(ing)?|repeat|again|retry)\b|\b(\d+|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s*(x|vezes?|times)\b|mais (uma|duas|tr[eê]s)\b/i;
+export const wantsRepeat = (prompt: string) => EXPLICIT_REPEAT.test(prompt);
+
+export type Signal = {
+  kind: "repeat_investigation" | "repeat_failure" | "fix_loop" | "no_progress" | "fix_attempt_limit" | "review_loop";
+  message: string;
+  key?: string;
+};
+
+export type TaskState = {
+  sessionId: string;
+  createdAt: string;
+  goal: string;
+  constraints: string[];
+  acceptance: string[];
+  scope: string[];
+  toolCalls: number;
+  editSeq: number;
+  evidenceSeq: number; // editSeq no momento da última evidência verde
+  evidence: Array<{ at: string; command: string; ok: boolean; seq: number; summary?: string; diffHash?: string }>;
+  investigations: Record<string, number>;
+  failures: Record<string, number>;
+  editsByFile: Record<string, { n: number; lastDigest: string[] }>;
+  linesAdded: number;
+  linesRemoved: number;
+  triaged: string[];
+  skillsLoaded: string[];
+  memoryDone: boolean;
+  /** Aviso decidido no UserPromptSubmit e ainda não entregue (runtime que só injeta depois de uma ferramenta). */
+  pendingAdvisory?: string;
+  lastProgressCall: number;
+  lastSignalCall: Record<string, number>;
+  interventions: number;
+  stopBlocks: number;
+  fixAttempts: number;
+  /** O último prompt pediu repetição explícita: sinais e negações de repetição ficam suspensos. */
+  allowRepeat: boolean;
+  denials: number;
+  crgUses?: number;
+  /** Assinatura da árvore git na última chamada de shell: mudança = edição feita por script/CLI. */
+  treeSig?: string;
+  /** Skill selecionada pelo JEV (ACTIVE) e ainda não carregada neste turno; o portão nega UMA chamada de investigação. */
+  pendingSkill?: string;
+  skillGateDenied?: boolean;
+  /** HEAD no início da demanda: o gate de entrega mede o diff desde aqui (inclui o que já foi commitado). */
+  baseSha?: string;
+  deliveryDenials?: number;
+  reviewRuns?: number;
+  lastFailEdit: Record<string, number>;
+  idleFailures: Record<string, number>;
+};
+
+const sha = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
+
+export const newState = (sessionId: string): TaskState => ({
+  sessionId, createdAt: new Date().toISOString(), goal: "", constraints: [], acceptance: [], scope: [],
+  toolCalls: 0, editSeq: 0, evidenceSeq: -1, evidence: [], investigations: {}, failures: {}, editsByFile: {}, linesAdded: 0, linesRemoved: 0, triaged: [], skillsLoaded: [], memoryDone: false,
+  lastProgressCall: 0, lastSignalCall: {}, interventions: 0, stopBlocks: 0, fixAttempts: 0,
+  allowRepeat: false, denials: 0, lastFailEdit: {}, idleFailures: {},
+});
+
+const safeId = (id: string) => id.replace(/[^\w.-]/g, "_").slice(0, 80) || "anon";
+const file = (stateDir: string, id: string) => join(stateDir, "tasks", `${safeId(id)}.json`);
+
+export function loadState(stateDir: string, sessionId: string): TaskState {
+  try {
+    return { ...newState(sessionId), ...JSON.parse(readFileSync(file(stateDir, sessionId), "utf8")) };
+  } catch {
+    return newState(sessionId);
+  }
+}
+
+export function saveState(stateDir: string, s: TaskState): void {
+  try {
+    mkdirSync(join(stateDir, "tasks"), { recursive: true, mode: 0o700 });
+    const f = file(stateDir, s.sessionId);
+    writeFileSync(`${f}.tmp`, JSON.stringify(s, null, 1));
+    renameSync(`${f}.tmp`, f);
+  } catch {
+    // estado nunca derruba o fluxo
+  }
+}
+
+// Normaliza nomes de ferramenta dos três runtimes.
+export type ToolKind = "shell" | "read" | "search" | "edit" | "other";
+export function toolKind(name: string): ToolKind {
+  const n = name.toLowerCase();
+  if (/^(bash|shell|run_terminal_command|exec_command|local_shell)$/.test(n)) return "shell";
+  if (/^(read|read_file|view_file|open_file)$/.test(n)) return "read";
+  if (/^(grep|glob|grep_search|file_search|search|list_dir|ls)$/.test(n)) return "search";
+  if (/^(edit|write|multiedit|notebookedit|edit_file|write_file|apply_patch|str_replace|create_file)$/.test(n)) return "edit";
+  return "other";
+}
+
+const EVIDENCE_CMD = /\b(pytest|vitest|jest|node --test|jev-run docs-check|npm (run )?(test|lint|typecheck|build)|pnpm (run )?(test|lint|typecheck|build)|make (test|lint|build|check)|tsc( |$)|ruff|mypy|eslint|go test|cargo test)\b/;
+const READONLY_CMD = /^(rg|grep|git (log|grep|diff|show|status|blame)|ls|cat|head|tail|find|code-review-graph|wc)\b/;
+
+export const isEvidenceCommand = (c: string) => EVIDENCE_CMD.test(c);
+
+// Resultado curto de um comando de verificação (contagem de testes, última linha útil); nunca a saída inteira.
+export function evidenceSummary(response: unknown): string {
+  const text = typeof response === "string" ? response : JSON.stringify(response ?? "");
+  const lines = text.replace(/\\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+  const hit = lines.filter((l) => /(\d+\s+(passed|failed|pass|fail|tests?)\b|(# |ℹ )(pass|fail) \d+|\bTests?:|\bok\b|\berror\b)/i.test(l)).slice(-3).join(" | ");
+  return sanitize(hit, 120, "tail");
+}
+
+export type Observed = { tool: string; input: any; failed?: boolean; response?: unknown };
+
+export function filePathOf(input: any): string {
+  return String(input?.file_path ?? input?.path ?? input?.filePath ?? input?.target_file ?? input?.targetFile ?? "");
+}
+
+// Resumo curto da alteração (para equivalência semântica); sanitizado e truncado.
+export function editDigest(input: any): string {
+  const body = input?.new_string ?? input?.content ?? input?.newString ?? input?.patch ?? "";
+  return sanitize(String(body), 160, "head");
+}
+
+// Mesma chamada no mesmo estado do código (sem edição entre elas): só então a repetição é ociosa.
+export const investigationKey = (s: TaskState, kind: string, tool: string, input: unknown) => sha(`${kind}|${tool}|${JSON.stringify(input)}|e${s.editSeq}`);
+
+// Resultado do PreToolUse: negar só repetição ociosa, com teto de negações e isenção por pedido do usuário.
+export type PreCheck = { deny: string; kind: "repeat_investigation" | "idle_failure" } | null;
+export function preCheck(s: TaskState, o: { tool: string; input: any }): PreCheck {
+  if (s.allowRepeat || s.denials >= LIMITS.maxDenials) return null;
+  const kind = toolKind(o.tool);
+  const cmd = String(o.input?.command ?? "").trim();
+  const tail = "Alternativas: (1) use o resultado que já está no contexto; (2) mude de método (code-review-graph, outro escopo, outra hipótese); (3) sem caminho novo, encerre reportando o bloqueio e o que foi tentado. Se a repetição for desejada, o usuário precisa pedir.";
+  if (kind === "read" || kind === "search" || (kind === "shell" && READONLY_CMD.test(cmd))) {
+    const n = s.investigations[investigationKey(s, kind, o.tool, o.input)] ?? 0;
+    if (n >= LIMITS.denyInvestigation - 1) return { kind: "repeat_investigation", deny: `Guard de loop: esta investigação idêntica já rodou ${n}x sem nenhuma edição no intervalo; o resultado não muda. ${tail}` };
+  }
+  if (kind === "shell" && isEvidenceCommand(cmd)) {
+    const h = sha(cmd);
+    if ((s.idleFailures[h] ?? 0) >= LIMITS.denyIdleFailure && s.lastFailEdit[h] === s.editSeq) {
+      return { kind: "idle_failure", deny: `Guard de loop: este comando já falhou ${s.idleFailures[h]}x sem nenhuma edição entre as tentativas. Repeti-lo não traz informação nova. Diagnostique a causa (skill diagnosing-bugs) e altere algo antes de rodar de novo. ${tail}` };
+    }
+  }
+  return null;
+}
+
+export function observe(s: TaskState, o: Observed): Signal[] {
+  s.toolCalls += 1;
+  const kind = toolKind(o.tool);
+  const out: Signal[] = [];
+  const emit = (sig: Signal) => {
+    if (s.allowRepeat && (sig.kind === "repeat_investigation" || sig.kind === "repeat_failure")) return;
+    const last = s.lastSignalCall[sig.kind + (sig.key ?? "")] ?? -Infinity;
+    if (s.toolCalls - last < LIMITS.cooldownCalls || s.interventions >= LIMITS.maxInterventions) return;
+    s.lastSignalCall[sig.kind + (sig.key ?? "")] = s.toolCalls;
+    s.interventions += 1;
+    out.push(sig);
+  };
+
+  if (kind === "read" || kind === "search" || (kind === "shell" && READONLY_CMD.test(String(o.input?.command ?? "").trim()))) {
+    const key = investigationKey(s, kind, o.tool, o.input);
+    s.investigations[key] = (s.investigations[key] ?? 0) + 1;
+    if (s.investigations[key] === LIMITS.repeatInvestigation) {
+      emit({ kind: "repeat_investigation", key, message: `Investigação idêntica repetida ${LIMITS.repeatInvestigation}x (${o.tool}). O resultado não mudou: use o que já foi obtido ou mude de método (code-review-graph, outro escopo).` });
+    }
+  }
+
+  if (kind === "shell") {
+    const cmd = String(o.input?.command ?? "").trim();
+    if (/^(?:\S*\/)?team-delegate\s+(codex|grok)\s+review\b/.test(cmd)) {
+      s.reviewRuns = (s.reviewRuns ?? 0) + 1;
+      if (s.reviewRuns === LIMITS.maxReviewRuns) emit({ kind: "review_loop", message: `${LIMITS.maxReviewRuns} revisões externas nesta tarefa. Não abra outra rodada: corrija o que for confirmado ou reporte a entrega como pendente (review_required) com o que a revisão encontrou.` });
+    }
+    if (isEvidenceCommand(cmd)) {
+      if (o.failed) {
+        s.failures[sha(cmd)] = (s.failures[sha(cmd)] ?? 0) + 1;
+        const h = sha(cmd);
+        s.idleFailures[h] = s.lastFailEdit[h] === s.editSeq ? (s.idleFailures[h] ?? 1) + 1 : 1;
+        s.lastFailEdit[h] = s.editSeq;
+        s.fixAttempts += 1;
+        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: false, seq: s.editSeq, summary: evidenceSummary(o.response) });
+        if (s.failures[sha(cmd)] === LIMITS.repeatFailure) {
+          emit({ kind: "repeat_failure", key: sha(cmd), message: `O mesmo comando falhou ${LIMITS.repeatFailure}x. Pare de repetir a mesma correção: diagnostique a causa (skill diagnosing-bugs) antes de nova tentativa.` });
+        }
+        if (s.fixAttempts === LIMITS.maxFixAttempts) {
+          emit({ kind: "fix_attempt_limit", message: `${LIMITS.maxFixAttempts} tentativas de correção sem validação verde. Limite atingido: reporte o bloqueio e as evidências em vez de continuar tentando.` });
+        }
+      } else {
+        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: true, seq: s.editSeq, summary: evidenceSummary(o.response) });
+        s.evidenceSeq = s.editSeq;
+        s.fixAttempts = 0;
+        s.idleFailures[sha(cmd)] = 0;
+        s.lastProgressCall = s.toolCalls;
+        for (const f of Object.values(s.editsByFile)) f.n = 0;
+      }
+    }
+  }
+
+  if (kind === "edit") {
+    const f = filePathOf(o.input);
+    s.editSeq += 1;
+    const e = (s.editsByFile[f] ??= { n: 0, lastDigest: [] });
+    e.n += 1;
+    e.lastDigest = [...e.lastDigest, editDigest(o.input)].slice(-3);
+    const nl = (v: unknown) => (typeof v === "string" && v ? v.split("\n").length : 0);
+    s.linesAdded += nl(o.input?.new_string ?? o.input?.content ?? o.input?.newString);
+    s.linesRemoved += nl(o.input?.old_string ?? o.input?.oldString);
+    s.lastProgressCall = s.toolCalls;
+    if (e.n === LIMITS.fixLoopEdits) {
+      emit({ kind: "fix_loop", key: f, message: `${LIMITS.fixLoopEdits} edições em ${f.split("/").slice(-2).join("/")} sem validação verde no intervalo. Rode a verificação afetada antes de editar de novo.` });
+    }
+  }
+
+  if (s.toolCalls - s.lastProgressCall === LIMITS.noProgressCalls) {
+    emit({ kind: "no_progress", message: `${LIMITS.noProgressCalls} chamadas sem edição nova nem evidência. Declare o que falta ou mude de estratégia.` });
+  }
+  return out;
+}
+
+// Entrada do completion_judge (deriva do estado, sem texto livre).
+export function completionInput(s: TaskState) {
+  return {
+    goal: s.goal,
+    criteria: s.acceptance,
+    evidence: s.evidence.filter((e) => e.ok).slice(-12).map((e) => `${e.command} -> ok${e.summary ? ` (${e.summary})` : ""}`),
+    staleEvidence: s.editSeq > 0 && s.evidenceSeq < s.editSeq,
+    // A verificação mais recente falhou: evidência verde anterior não vale (determinístico).
+    latestFailed: s.evidence.length > 0 && !s.evidence[s.evidence.length - 1].ok,
+  };
+}
+
+export function mayBlockStop(s: TaskState, stopHookActive: boolean): boolean {
+  return !stopHookActive && s.stopBlocks < LIMITS.maxStopBlocks && s.interventions < LIMITS.maxInterventions;
+}
+
+// Sessão ativa por repositório: o hook grava no SessionStart/UserPromptSubmit; `jev-decide task|deliver` usam sem --session.
+const cdir = (stateDir: string) => join(stateDir, "current");
+const cfile = (stateDir: string, repo: string) => join(cdir(stateDir), `${sha(repo)}.json`);
+export function setCurrentSession(stateDir: string, repo: string, sessionId: string, agent: string): void {
+  try {
+    mkdirSync(cdir(stateDir), { recursive: true, mode: 0o700 });
+    writeFileSync(cfile(stateDir, repo), JSON.stringify({ sessionId, agent, repo, at: new Date().toISOString() }));
+  } catch {
+    // ponteiro é conveniência: sem ele, --session explícito
+  }
+}
+export function currentSession(stateDir: string, repo: string): string | null {
+  try {
+    return String(JSON.parse(readFileSync(cfile(stateDir, repo), "utf8")).sessionId) || null;
+  } catch {
+    return null;
+  }
+}

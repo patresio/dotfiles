@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+# team-delegate — envia UMA tarefa a um especialista externo (Codex ou Grok) com
+# contrato fixo, sandbox do próprio CLI, timeout e captura de saída.
+# Usado pelas skills do Claude Code (~/.claude/skills); não é orquestrador: uma chamada, um resultado.
+#
+#   team-delegate <codex|grok> <review|investigate|implement> [--cwd DIR]
+#                 (--task-file F | --task TEXTO | --task -)
+#                 [--uncommitted | --base BRANCH | --commit SHA]   # só review
+#                 [--timeout SEGUNDOS] [--model MODELO]
+#
+# review/investigate: sandbox somente leitura do kernel/CLI (codex read-only,
+#   grok perfil team-review). implement: escrita limitada ao --cwd
+#   (codex workspace-write, grok perfil team-write).
+# Segredos: Codex roda dentro de bwrap com segredos do HOME e .env/chaves do
+#   projeto mascarados; Grok usa os perfis com deny do kernel (~/.grok/sandbox.toml).
+# Saídas: 0 ok · 2 uso · 3 recursão · 4 sem autenticação · 5 CLI/bwrap ausente ·
+#         6 índice do Git alterado · 124 timeout · 130 cancelado · outro = falha do CLI.
+set -euo pipefail
+
+die() { printf 'team-delegate: %s\n' "$1" >&2; exit "${2:-2}"; }
+
+# Delegação nunca é recursiva: um especialista não pode chamar outro.
+if [ -n "${TEAM_DELEGATE_ACTIVE:-}" ]; then
+  die "recusado: já dentro de uma delegação (${TEAM_DELEGATE_ACTIVE}); delegação recursiva é proibida" 3
+fi
+
+[ $# -ge 2 ] || die "uso: team-delegate <codex|grok> <review|investigate|implement> --cwd DIR --task-file F"
+agent="$1"; mode="$2"; shift 2
+case "$agent" in codex|grok) ;; *) die "agente inválido: $agent (codex|grok)";; esac
+case "$mode" in review|investigate|implement) ;; *) die "modo inválido: $mode";; esac
+
+cwd="" task="" task_file="" scope="" scope_arg="" timeout_s="${TEAM_DELEGATE_TIMEOUT:-1200}" model=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --cwd) cwd="${2:?}"; shift 2;;
+    --task) task="${2?}"; shift 2;;
+    --task-file) task_file="${2:?}"; shift 2;;
+    --uncommitted) scope="uncommitted"; shift;;
+    --base) scope="base"; scope_arg="${2:?}"; shift 2;;
+    --commit) scope="commit"; scope_arg="${2:?}"; shift 2;;
+    --timeout) timeout_s="${2:?}"; shift 2;;
+    --model) model="${2:?}"; shift 2;;
+    *) die "opção desconhecida: $1";;
+  esac
+done
+
+[ -n "$cwd" ] || cwd="$PWD"   # padrão: diretório atual
+[ -d "$cwd" ] || die "--cwd não existe: $cwd"
+cwd="$(cd "$cwd" && pwd -P)"
+[[ "$timeout_s" =~ ^[0-9]+$ ]] && [ "$timeout_s" -gt 0 ] || die "--timeout inválido: $timeout_s"
+if [ -n "$scope" ] && [ "$mode" != review ]; then die "--uncommitted/--base/--commit só valem para review"; fi
+
+if [ "$task" = "-" ]; then task="$(cat)"; fi
+if [ -n "$task_file" ]; then [ -r "$task_file" ] || die "--task-file ilegível: $task_file"; task="$(cat -- "$task_file")"; fi
+if [ -z "$task" ] && [ "$mode" != review ]; then die "tarefa vazia: use --task-file, --task ou --task -"; fi
+if [ "$mode" = review ] && [ -z "$scope" ] && [ -z "$task" ]; then die "review precisa de --uncommitted, --base, --commit ou instruções"; fi
+
+CODEX_BIN="${TEAM_CODEX_BIN:-$HOME/.local/bin/codex}"
+GROK_BIN="${TEAM_GROK_BIN:-$HOME/.local/bin/grok}"
+
+# Diretório de trabalho próprio, fora do repositório, removível pelo usuário.
+run_dir="$(mktemp -d "${TMPDIR:-/tmp}/team-delegate.XXXXXXXX")"
+chmod 700 "$run_dir"
+prompt_file="$run_dir/prompt.md"
+out_file="$run_dir/stdout.txt"
+err_file="$run_dir/stderr.txt"
+last_file="$run_dir/result.md"
+
+# Impressão digital da árvore: status, conteúdo do diff e dos não rastreados
+# (pega escrita em arquivo que já estava modificado).
+cache_excl=(':(exclude,glob)**/__pycache__/**' ':(exclude,glob)**/*.pyc' ':(exclude,glob)**/.pytest_cache/**' ':(exclude,glob)**/.mypy_cache/**' ':(exclude,glob)**/.ruff_cache/**')
+tree_state() {
+  {
+    # Caches de bytecode/teste gerados por quem roda testes em paralelo não contam.
+    git -C "$cwd" status --porcelain=v1 --untracked-files=all -- . "${cache_excl[@]}"
+    git -C "$cwd" diff --binary HEAD 2>/dev/null || git -C "$cwd" diff --binary
+    while IFS= read -r -d '' path; do
+      if [ -L "$cwd/$path" ]; then
+        printf '%s -> %s\n' "$path" "$(readlink -- "$cwd/$path")"
+      elif [ -f "$cwd/$path" ]; then
+        sha256sum -- "$cwd/$path"
+      fi
+    done < <(git -C "$cwd" ls-files -z --others --exclude-standard -- . "${cache_excl[@]}")
+  } 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
+# Estado do Git antes (leitura sem locks opcionais: não reescreve o índice).
+export GIT_OPTIONAL_LOCKS=0
+in_git=0 index_path="" index_before="" status_before=""
+if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  in_git=1
+  index_path="$(git -C "$cwd" rev-parse --path-format=absolute --git-path index)"
+  index_before="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  status_before="$(tree_state)"
+fi
+
+# Contrato enviado ao especialista (sem histórico da conversa).
+{
+  printf '# Tarefa delegada (%s / %s)\n\n' "$agent" "$mode"
+  printf 'Diretório de trabalho: %s\n' "$cwd"
+  if [ "$in_git" = 1 ]; then
+    printf 'Branch: %s · HEAD: %s\n' "$(git -C "$cwd" branch --show-current 2>/dev/null || true)" "$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null || echo sem-commits)"
+  fi
+  printf '\n## Regras fixas\n'
+  printf -- '- Não delegue a outros agentes nem crie sub-agentes; trabalhe sozinho.\n'
+  printf -- '- Proibido: git add, commit, reset, checkout, stash, rebase, merge, push, init; deploy; instalar dependências globais.\n'
+  printf -- '- Não leia nem cite credenciais, arquivos de autenticação, .env ou chaves.\n'
+  case "$mode" in
+    review|investigate) printf -- '- Somente leitura: não altere nenhum arquivo.\n';;
+    implement) printf -- '- Altere apenas arquivos dentro do diretório de trabalho e dentro do escopo pedido.\n';;
+  esac
+  printf '\n## Formato da resposta\n'
+  if [ "$mode" = review ]; then
+    printf 'Para cada achado: arquivo:linha · impacto · evidência · classificação (confirmado | hipótese). Estilo não é bug. Sem achados, diga isso explicitamente. Termine com uma linha exata REVIEW_RESULT: PASS se a revisão estiver completa e sem achados bloqueantes, ou REVIEW_RESULT: FAIL caso contrário.\n'
+  else
+    printf 'Resultado · arquivos afetados · testes executados (comando e resultado) · evidências · bloqueios reais.\n'
+  fi
+  printf '\n## Pedido\n%s\n' "${task:-Revise as mudanças indicadas procurando bugs reais, regressões e riscos de segurança.}"
+} > "$prompt_file"
+
+# Both reviewers use the same structured completion contract. Native codex review cannot accept that prompt.
+if [ "$mode" = review ] && [ -n "$scope" ]; then
+  [ "$in_git" = 1 ] || die "review com escopo Git exige repositório Git em --cwd"
+  diff_file="$run_dir/changes.diff"
+  case "$scope" in
+    uncommitted)
+      { git -C "$cwd" diff HEAD 2>/dev/null || git -C "$cwd" diff; } > "$diff_file"
+      git -C "$cwd" ls-files --others --exclude-standard > "$run_dir/untracked.txt";;
+    base) git -C "$cwd" diff "$scope_arg"...HEAD > "$diff_file";;
+    commit) git -C "$cwd" show --format=fuller "$scope_arg" > "$diff_file";;
+  esac
+  printf '\n## Mudanças a revisar\nDiff em %s (gerado sem tocar o índice).' "$diff_file" >> "$prompt_file"
+  [ -s "$run_dir/untracked.txt" ] 2>/dev/null && printf ' Arquivos novos não rastreados listados em %s.' "$run_dir/untracked.txt" >> "$prompt_file"
+  printf '\n' >> "$prompt_file"
+fi
+
+# Montagem do comando nativo.
+cmd=()
+case "$agent" in
+  codex)
+    [ -x "$CODEX_BIN" ] || die "Codex não encontrado em $CODEX_BIN" 5
+    unset OPENAI_BASE_URL OPENAI_API_KEY
+    if ! "$CODEX_BIN" login status >/dev/null 2>"$run_dir/auth.txt"; then
+      die "Codex sem autenticação nativa (rode: ! codex login). Detalhe: $run_dir/auth.txt" 4
+    fi
+    # O sandbox do Codex restringe escrita, não leitura: segredos do HOME e do
+    # projeto ficam mascarados por bwrap (já instalado), por fora do sandbox dele.
+    command -v bwrap >/dev/null 2>&1 || die "bwrap ausente: sem máscara de segredos, delegação ao Codex desativada" 5
+    mask=(bwrap --dev-bind / / --die-with-parent)
+    for d in .ssh .gnupg .aws .kube .docker; do
+      [ -d "$HOME/$d" ] && mask+=(--tmpfs "$HOME/$d")
+    done
+    for f in .zshenv.local .netrc .git-credentials .config/gh/hosts.yml .claude/.credentials.json \
+             .pi/agent/auth.json .pi/agent/laya-shadow.key .grok/auth.json; do
+      [ -f "$HOME/$f" ] && mask+=(--ro-bind /dev/null "$HOME/$f")
+    done
+    while IFS= read -r -d '' f; do
+      mask+=(--ro-bind /dev/null "$f")
+    done < <(find "$cwd" \( -name .git -o -name node_modules \) -prune -o -type f \
+               \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' \
+                  -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'credentials*.json' \) \
+               ! -name '*.example' ! -name '*.sample' -print0 2>/dev/null)
+    mask+=(--)
+    # Sem conectores do ChatGPT (Gmail, Drive...), sem navegador/computador e
+    # um único thread de agente.
+    base=("${mask[@]}" "$CODEX_BIN"
+      --disable apps --disable multi_agent --disable computer_use
+      --disable browser_use --disable browser_use_external --disable in_app_browser
+      -c 'agents.max_threads=1' -c 'approval_policy="never"')
+    [ -n "$model" ] && base+=(-m "$model")
+    case "$mode" in
+      review)
+        cmd=("${base[@]}" exec -s read-only -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
+      investigate)
+        cmd=("${base[@]}" exec -s read-only -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
+      implement)
+        cmd=("${base[@]}" exec -s workspace-write -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
+    esac;;
+  grok)
+    [ -x "$GROK_BIN" ] || die "Grok não encontrado em $GROK_BIN" 5
+    unset XAI_API_KEY GROK_API_KEY
+    if [ ! -s "${GROK_HOME:-$HOME/.grok}/auth.json" ]; then
+      die "Grok sem login nativo (rode: ! grok login)" 4
+    fi
+    # Os perfis read-only/workspace do Grok liberam escrita em /tmp e /var/tmp:
+    # um repositório ali ficaria gravável numa revisão.
+    case "$cwd" in /tmp|/tmp/*|/var/tmp|/var/tmp/*)
+      [ "$mode" != implement ] && die "Grok em modo leitura recusado: $cwd está em /tmp, que o sandbox do Grok deixa gravável" 6;;
+    esac
+    cmd=("$GROK_BIN" --prompt-file "$prompt_file" --cwd "$cwd" --output-format plain
+      --always-approve --no-subagents --no-memory --max-turns 60)
+    [ -n "$model" ] && cmd+=(-m "$model")
+    case "$mode" in
+      review|investigate) cmd+=(--sandbox team-review);;
+      implement)
+        cmd+=(--sandbox team-write)
+        for g in add commit reset checkout stash rebase merge push init restore switch; do
+          cmd+=(--deny "Bash(git $g:*)")
+        done;;
+    esac;;
+esac
+
+printf '%q ' "${cmd[@]}" > "$run_dir/command.txt"; printf '\n' >> "$run_dir/command.txt"
+
+# Execução com timeout e cancelamento repassado ao processo filho.
+export TEAM_DELEGATE_ACTIVE="$agent/$mode"
+child=""
+on_signal() {
+  [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true
+  printf 'team-delegate: cancelado. Saídas parciais em %s\n' "$run_dir" >&2
+  exit 130
+}
+trap on_signal INT TERM
+
+started=$(date +%s)
+set +e
+( cd "$cwd" && exec timeout --kill-after=15s "${timeout_s}s" "${cmd[@]}" ) \
+  < "$prompt_file" > "$out_file" 2> "$err_file" &
+child=$!
+wait "$child"
+rc=$?
+set -e
+trap - INT TERM
+elapsed=$(( $(date +%s) - started ))
+[ -s "$last_file" ] || cp "$out_file" "$last_file"
+
+# Estado do Git depois.
+index_note="não é repositório Git"
+if [ "$in_git" = 1 ]; then
+  index_after="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  status_after="$(tree_state)"
+  if [ "$index_before" != "$index_after" ]; then
+    index_note="ALTERADO (índice do Git modificado pelo especialista)"
+    [ "$rc" = 0 ] && rc=6
+  else
+    index_note="inalterado"
+  fi
+  if [ "$mode" != implement ] && [ "$status_before" != "$status_after" ]; then
+    index_note="$index_note; ÁRVORE ALTERADA em modo somente leitura"
+    [ "$rc" = 0 ] && rc=6
+  fi
+fi
+
+status="ok"
+case "$rc" in
+  0) ;;
+  124|137) status="timeout após ${timeout_s}s";;
+  3) status="recursão recusada";;
+  6) status="violação de isolamento";;
+  *) status="falha (exit $rc)";;
+esac
+case "$rc" in 0|3|6|124|130|137) auth_check=0;; *) auth_check=1;; esac
+if [ "$auth_check" = 1 ] && command grep -qiE 'not logged in|login required|unauthori[sz]ed|\b401\b|please (re-?)?login|auth(entication)? (failed|required|expired)' "$err_file" 2>/dev/null; then
+  status="$status — provável falta de autenticação (rode: ! $agent login)"
+fi
+
+printf '## team-delegate: %s/%s — %s\n' "$agent" "$mode" "$status"
+printf 'cwd: %s · duração: %ss · índice Git: %s\n' "$cwd" "$elapsed" "$index_note"
+printf 'artefatos: %s (prompt.md, command.txt, stdout.txt, stderr.txt, result.md)\n\n' "$run_dir"
+cat "$last_file"
+if [ "$rc" != 0 ] && [ -s "$err_file" ]; then
+  printf '\n--- stderr (últimas 40 linhas) ---\n'
+  tail -n 40 "$err_file"
+fi
+# Recibo de revisão: prova de origem para o gate de entrega (jev-decide deliver / hook Stop). Só para revisão bem-sucedida,
+# com árvore e índice intactos e escopo que identifica o diff (--uncommitted ou --base). Falha em emitir não muda o resultado.
+if [ "$rc" = 0 ] && [ "$mode" = review ] && [ "$in_git" = 1 ] && { [ "$scope" = uncommitted ] || [ "$scope" = base ]; }; then
+  jd="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)/jev-decide"; [ -x "$jd" ] || jd="$(command -v jev-decide || true)"
+  rcpt_args=(receipt --agent "$agent" --cwd "$cwd" --scope "$scope" --run-dir "$run_dir" --rc "$rc")
+  [ "$scope" = base ] && rcpt_args+=(--base "$scope_arg")
+  if rcpt="$("$jd" "${rcpt_args[@]}" 2>"$run_dir/receipt.err")"; then
+    printf '\nrecibo de revisão: %s\n' "$(printf '%s' "$rcpt" | tr -d '\n ')" >&2
+  else
+    printf '\nsem recibo de revisão: %s\n' "$(cat "$run_dir/receipt.err" 2>/dev/null)" >&2
+  fi
+fi
+exit "$rc"

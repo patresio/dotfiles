@@ -2,6 +2,7 @@
   "mongoUri": "mongodb://100.82.43.45:27017/pi_context?authSource=admin&directConnection=true",
   "softThreshold": 60,
   "hardThreshold": 85,
+  "maxContextTokens": 140000,
   "recentFraction": 0.3,
   "minRecentTurns": 2,
   "minToolChars": 4000,
@@ -9,11 +10,11 @@
   "jevProvider": "typesafe",
   "jevModel": "jev-latest",
   "summaryProvider": "9router",
-  "summaryModel": "gcli/grok-4.6",
+  "summaryModel": "cx/gpt-6-luna",
   "summaryFallbacks": [
     {
       "provider": "9router",
-      "model": "gcli/grok-4.5"
+      "model": "gcli/grok-4.7-build-fast"
     },
     {
       "provider": "9router",

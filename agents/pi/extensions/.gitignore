@@ -2,7 +2,6 @@
 node_modules/
 # Gerados por ferramentas externas; reinstale em vez de versionar
 herdr-agent-state.ts
-ai-memory-pi.ts
 # Segredos e backups locais nunca entram no repo
 *.key
 *.bak

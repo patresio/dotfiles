@@ -12,7 +12,8 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `AGENTS.md` | Princípios de engenharia + política JEV de Explore |
 | `keybindings.json` | `tui.editor.yank` em `ctrl+shift+y` (libera `ctrl+y` para o pi-nolo) |
 | `pi-searxng-suite.json` | Busca web via SearXNG |
-| `agents/worker.md`, `agents/reviewer.md` | Subagents (pi-subagents) |
+| `agents/worker.md`, `agents/reviewer.md` | Subagents (pi-subagents); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
+| `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo `9router/*` explícito + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
 | `prompts/delegar.md` | `/delegar`: worker visível na sidebar do herdr via `scripts/herdr-delegate` |
 | `extensions/context-manager.ts` (+ `.config.json`) | Compactação/contexto com MongoDB |
 | `extensions/jev-skill-router.shadow.ts` (+ `.config.json`) | Roteamento JEV + comparação shadow com Laya |
@@ -29,7 +30,6 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 - **Estado/cache:** `sessions/`, `mcp-cache.json`, `run-history.jsonl`, `workflows/state.sqlite`
 - **Gerados por ferramentas** (gitignored em `extensions/`):
   - `herdr-agent-state.ts` → `herdr integration install pi`
-  - `ai-memory-pi.ts` → `ai-memory install-hooks --agent pi --apply`
 
 ## Restaurar numa máquina nova
 
@@ -39,7 +39,6 @@ pi update --extensions                             # reinstala os pacotes de set
 npm install --prefix ~/.pi/agent/extensions        # mongodb das extensões locais
 herdr integration install pi                       # estado do agente na sidebar do herdr
 terminal/herdr/plugins.sh                          # plugins do herdr (versões fixadas)
-ai-memory install-hooks --agent pi --apply         # hooks de memória
 # segredos: copiar auth.json, 9router-config.json e laya-shadow.key para ~/.pi/agent/
 ```
 

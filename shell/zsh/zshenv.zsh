@@ -138,3 +138,9 @@ fi
 # ==============================================================================
 # FIM DO ~/.zshenv
 # ==============================================================================
+
+# Preserve a configuração explícita; selecione o perfil opcional só quando já provisionado.
+# Sem perfil enxuto instalado, o Pi conserva seu diretório nativo ~/.pi/agent.
+if [[ -z "${PI_CODING_AGENT_DIR:-}" && -d "$HOME/.pi/agent-lean" ]]; then
+  export PI_CODING_AGENT_DIR="$HOME/.pi/agent-lean"
+fi

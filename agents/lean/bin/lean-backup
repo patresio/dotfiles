@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Backup e restauração do workspace enxuto (consistente para git e SQLite). Nada é publicado; segredos ficam em 0600.
+#   lean-backup create [DESTINO]        bundle com TODAS as refs, WIP separado, configs de hooks, estado do JEV, checkpoints SQLite
+#   lean-backup verify DIR              confere sha256, bundle, integridade do SQLite
+#   lean-backup restore DIR ALVO        restaura em ALVO (diretório novo): clone do bundle, WIP, estado e configs; nunca sobrescreve o HOME real
+# Padrão de DESTINO: /backup/recovery/lean-AAAAMMDD-HHMMSS
+set -euo pipefail
+repo="${LEAN_REPO:-$HOME/dotfiles}"
+state="${JEV_DECISIONS_STATE_DIR:-$HOME/.claude/state/jev-decisions}"
+cmd="${1:-}"; shift || true
+sums() { (cd "$1" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS); }
+
+create() {
+  local out="${1:-/backup/recovery/lean-$(date +%Y%m%d-%H%M%S)}"
+  if [ -e "$out" ]; then echo "lean-backup: $out já existe" >&2; exit 2; fi
+  mkdir -p "$out"/{git,wip,config,state} && chmod 700 "$out"
+  out="$(cd "$out" && pwd -P)"
+  repo="$(cd "$repo" && pwd -P)"
+  # 1) git: todas as refs (branches, tags, refs/recovery, stash); o bundle é a fonte da restauração
+  git -C "$repo" bundle create "$out/git/dotfiles.bundle" --all >/dev/null 2>&1
+  git -C "$repo" for-each-ref --format='%(objectname) %(refname)' > "$out/git/refs.txt"
+  git -C "$repo" rev-parse HEAD > "$out/git/HEAD"; git -C "$repo" symbolic-ref -q HEAD > "$out/git/HEAD.ref" || true
+  # 2) WIP do usuário, separado do que está commitado: diff (staged+unstaged, binário) e não rastreados
+  git -C "$repo" diff HEAD --binary > "$out/wip/tracked.patch"
+  git -C "$repo" diff --cached --name-status > "$out/wip/staged.txt"
+  git -C "$repo" diff --cached --binary > "$out/wip/staged.patch"
+  git -C "$repo" ls-files --others --exclude-standard -z | tar -C "$repo" --null -T - -czf "$out/wip/untracked.tgz"
+  git -C "$repo" status --short > "$out/wip/status.txt"
+  # 3) configs de hooks fora do repositório (sem segredos: só comandos de hook); config.toml do Codex NÃO é copiado
+  for f in .codex/hooks.json .grok/hooks/jev.json; do if [ -f "$HOME/$f" ]; then install -D -m 600 "$HOME/$f" "$out/config/$f"; fi; done
+  # Private overlays contain the real project identities and publication authorizations.
+  if [ -d "$HOME/.config/lean" ]; then
+    mkdir -p "$out/config/.config"
+    cp -a "$HOME/.config/lean" "$out/config/.config/lean"
+  fi
+  # 4) estado persistente do JEV: cópia consistente; SQLite por .backup (não por cp); receipt.key em 0600
+  if [ -d "$state" ]; then
+    (cd "$state" && find . -type f ! -name '*.sqlite*' -print0 | tar --null -T - -czf "$out/state/jev-decisions.tgz")
+    while IFS= read -r db; do rel="${db#$state/}"; mkdir -p "$out/state/sqlite/$(dirname "$rel")"; sqlite3 "$db" ".backup '$out/state/sqlite/$rel'"; done < <(find "$state" -name '*.sqlite' -type f)
+  fi
+  # 5) MongoDB: só o roteador do Pi o usa (URI com senha em ~/.pi/agent/context-manager.local.json, que NÃO é copiado)
+  if command -v mongodump >/dev/null && [ -n "${LEAN_MONGO_URI:-}" ]; then mongodump --uri "$LEAN_MONGO_URI" --archive="$out/state/mongo.archive.gz" --gzip --quiet; else echo "mongodump ausente ou LEAN_MONGO_URI não definida: MongoDB não incluído" > "$out/state/MONGO-NAO-INCLUIDO.txt"; fi
+  chmod -R go-rwx "$out"; sums "$out"
+  echo "backup: $out"; echo "$out"
+}
+
+verify() {
+  local d; d="$(cd "$1" && pwd -P)"
+  if ! (cd "$d" && sha256sum --quiet -c SHA256SUMS); then echo "checksum inválido" >&2; return 1; fi
+  echo "sha256 ok"
+  # A recovery check must work even when cwd and the original checkout are absent.
+  local verify_repo bundle_rc=0
+  verify_repo="$(mktemp -d "${TMPDIR:-/tmp}/lean-bundle-verify.XXXXXX")"
+  git init --bare -q "$verify_repo"
+  git -C "$verify_repo" bundle verify "$d/git/dotfiles.bundle" >/dev/null 2>&1 || bundle_rc=$?
+  rm -rf -- "$verify_repo"
+  if [ "$bundle_rc" -eq 0 ]; then echo "bundle ok"; else echo "bundle inválido" >&2; exit 1; fi
+  while IFS= read -r db; do
+    if [ "$(sqlite3 "$db" 'PRAGMA integrity_check;')" = ok ]; then echo "sqlite ok: ${db#$d/}"; else echo "sqlite CORROMPIDO: $db" >&2; exit 1; fi
+  done < <(find "$d/state" -name '*.sqlite' -type f)
+}
+
+restore() {
+  local d to="$2"
+  d="$(cd "$1" && pwd -P)"
+  if [ -n "$(ls -A "$to" 2>/dev/null)" ]; then echo "lean-backup: $to não está vazio" >&2; exit 2; fi
+  if [ "$(readlink -f "$to")" = "$(readlink -f "$HOME")" ]; then echo "lean-backup: recusa restaurar sobre o HOME real" >&2; exit 2; fi
+  verify "$d" >/dev/null || return 1
+  mkdir -p "$to/home/dotfiles" "$to/home/.claude/state/jev-decisions"
+  to="$(cd "$to" && pwd -P)"
+  # init + fetch de TODAS as refs do bundle (um clone só traria as branches como remotas e perderia refs/recovery e o stash)
+  git init -q "$to/home/dotfiles"
+  git -C "$to/home/dotfiles" fetch -q --update-head-ok "$d/git/dotfiles.bundle" '+refs/*:refs/*'
+  if [ -s "$d/git/HEAD.ref" ]; then git -C "$to/home/dotfiles" symbolic-ref HEAD "$(cat "$d/git/HEAD.ref")"; else git -C "$to/home/dotfiles" update-ref --no-deref HEAD "$(cat "$d/git/HEAD")"; fi
+  git -C "$to/home/dotfiles" reset -q --hard HEAD
+  if [ -s "$d/wip/tracked.patch" ]; then git -C "$to/home/dotfiles" apply --whitespace=nowarn "$d/wip/tracked.patch"; fi
+  if [ -s "$d/wip/staged.patch" ]; then git -C "$to/home/dotfiles" apply --cached --whitespace=nowarn "$d/wip/staged.patch"; fi
+  if [ -s "$d/wip/untracked.tgz" ]; then tar -xzf "$d/wip/untracked.tgz" -C "$to/home/dotfiles"; fi
+  if [ -f "$d/state/jev-decisions.tgz" ]; then tar -xzf "$d/state/jev-decisions.tgz" -C "$to/home/.claude/state/jev-decisions"; fi
+  if [ -d "$d/state/sqlite" ]; then cp -a "$d/state/sqlite/." "$to/home/.claude/state/jev-decisions/"; fi
+  if [ -d "$d/config" ]; then cp -a "$d/config/." "$to/home/"; fi
+  echo "restaurado em $to/home (HOME de teste: HOME=$to/home)"
+}
+
+case "$cmd" in create) create "$@";; verify) verify "${1:?DIR}";; restore) restore "${1:?DIR}" "${2:?ALVO}";; *) sed -n 2,7p "$0"; exit 64;; esac

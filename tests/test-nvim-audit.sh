@@ -53,7 +53,11 @@ if [[ -f "$NVIM_DIR/lazy-lock.json" ]]; then
     fail "lockfile vazio ou inválido"
   fi
 else
-  fail "lazy-lock.json não encontrado"
+  if git -C "$REPO_DIR" check-ignore -q editors/nvim/lazy-lock.json; then
+    warn "lazy-lock.json é gerado localmente e está ausente neste checkout limpo"
+  else
+    fail "lazy-lock.json não encontrado nem declarado como gerado"
+  fi
 fi
 
 # LazyVim extras
@@ -82,8 +86,8 @@ fi
 # .gitignore
 if [[ -f "$NVIM_DIR/.gitignore" ]]; then
   ok ".gitignore existe"
-  if grep -q 'lazy-lock.json' "$NVIM_DIR/.gitignore"; then
-    warn "lazy-lock.json no .gitignore (deveria ser rastreado)"
+  if git -C "$REPO_DIR" check-ignore -q editors/nvim/lazy-lock.json; then
+    warn "lazy-lock.json gerado localmente conforme .gitignore do repositório"
   else
     ok "lazy-lock.json rastreado"
   fi

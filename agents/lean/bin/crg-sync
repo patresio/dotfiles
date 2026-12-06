@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Sincroniza o grafo do code-review-graph com a árvore de trabalho atual, INCLUINDO arquivos novos
+# ainda não rastreados (o update incremental só enxerga o que o git conhece).
+#   crg-sync [--repo DIR] [--quiet]   (default: raiz git do cwd)
+# Isolamento: o grafo vive em <raiz>/.code-review-graph; cada worktree tem o seu (build completo na 1ª vez).
+# Não deixa marca no índice do git: `add -N` temporário + `reset` dos mesmos caminhos.
+set -uo pipefail
+repo=""; quiet=""
+while [ $# -gt 0 ]; do case "$1" in --repo) repo="$2"; shift 2;; --quiet|-q) quiet="-q"; shift;; *) shift;; esac; done
+root=$(git -C "${repo:-.}" rev-parse --show-toplevel 2>/dev/null) || { echo "crg-sync: fora de repositório git" >&2; exit 2; }
+command -v code-review-graph >/dev/null || { echo "crg-sync: code-review-graph não instalado" >&2; exit 2; }
+lock="$root/.code-review-graph/.sync.lock"; mkdir -p "$root/.code-review-graph"
+exec 9>"$lock"; flock -w 30 9 || { echo "crg-sync: outro sync em andamento" >&2; exit 3; }
+mapfile -d '' new < <(git -C "$root" ls-files --others --exclude-standard -z)
+if [ ${#new[@]} -gt 0 ] && ! git -C "$root" add -N -- "${new[@]}" 2>/dev/null; then
+  echo "crg-sync: AVISO: ${#new[@]} arquivo(s) novo(s) NÃO incluído(s): índice git não gravável neste ambiente (sandbox). Complete com rg pelo nome." >&2; new=()
+fi
+if [ -f "$root/.code-review-graph/graph.db" ]; then
+  code-review-graph update --skip-flows --repo "$root" $quiet
+else
+  code-review-graph build --skip-flows --repo "$root" $quiet 2>/dev/null || code-review-graph update --skip-flows --repo "$root" $quiet
+fi
+rc=$?
+if [ ${#new[@]} -gt 0 ]; then git -C "$root" reset -q -- "${new[@]}" 2>/dev/null; fi
+exit $rc

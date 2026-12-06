@@ -495,7 +495,6 @@ go_install_tool_if_missing() {
 install_go_tools() {
   component_is_active lazygit || return
   go_install_tool_if_missing lazygit github.com/jesseduffield/lazygit@latest
-  go_install_tool_if_missing lazydocker github.com/jesseduffield/lazydocker@latest
 }
 
 ensure_npm() {
@@ -792,76 +791,7 @@ install_lazyjournal() {
   run_cmd "rm -rf '$tmp_extract' '$archive'"
 }
 
-install_lazysql() {
-  if command -v lazysql >/dev/null 2>&1; then
-    log_success "OK: lazysql já instalado ($(lazysql --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v go >/dev/null 2>&1; then
-    log_info "Instalando lazysql via go install..."
-    run_cmd "$(go_env_prefix)go install github.com/jorgerojas26/lazysql@latest" || log_warn "Falha ao instalar lazysql via go."
-  else
-    log_warn "Go não disponível; instale manualmente: go install github.com/jorgerojas26/lazysql@latest"
-  fi
-}
-
-install_wrkflw() {
-  if command -v wrkflw >/dev/null 2>&1; then
-    log_success "OK: wrkflw já instalado ($(wrkflw --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
-    log_info "Instalando wrkflw via cargo..."
-    run_cmd "$(cargo_env_prefix)cargo install wrkflw --locked" || log_warn "Falha ao instalar wrkflw via cargo."
-  else
-    log_warn "Cargo indisponível; instale manualmente: cargo install wrkflw --locked"
-  fi
-}
-
-install_sesh() {
-  if command -v sesh >/dev/null 2>&1; then
-    log_success "OK: sesh já instalado ($(sesh --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v go >/dev/null 2>&1; then
-    log_info "Instalando sesh via go..."
-    run_cmd "$(go_env_prefix)go install github.com/joshmedeski/sesh/v2@latest" || log_warn "Falha ao instalar sesh via go."
-  else
-    log_warn "Go indisponível; instale manualmente: go install github.com/joshmedeski/sesh/v2@latest"
-  fi
-}
-
 # worktrunk (wt) e workmux: worktrees git para agentes em paralelo.
-install_worktrunk() {
-  if command -v wt >/dev/null 2>&1; then
-    log_success "OK: worktrunk já instalado ($(wt --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
-    log_info "Instalando worktrunk via cargo..."
-    run_cmd "$(cargo_env_prefix)cargo install worktrunk --locked" || log_warn "Falha ao instalar worktrunk via cargo."
-  else
-    log_warn "Cargo indisponível; instale manualmente: cargo install worktrunk --locked"
-  fi
-}
-
-install_workmux() {
-  if command -v workmux >/dev/null 2>&1; then
-    log_success "OK: workmux já instalado ($(workmux --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
-    log_info "Instalando workmux via cargo..."
-    run_cmd "$(cargo_env_prefix)cargo install workmux --locked" || log_warn "Falha ao instalar workmux via cargo."
-  else
-    log_warn "Cargo indisponível; instale manualmente: cargo install workmux --locked"
-  fi
-}
 
 install_ghgrab() {
   if command -v ghgrab >/dev/null 2>&1; then
@@ -882,20 +812,6 @@ install_ghgrab() {
   fi
 }
 
-install_clin() {
-  if command -v clin >/dev/null 2>&1; then
-    log_success "OK: clin já instalado ($(clin --version 2>/dev/null || true))"
-    return
-  fi
-
-  if command -v cargo >/dev/null 2>&1 && [[ "$SKIP_CARGO" != true ]]; then
-    log_info "Instalando clin via cargo..."
-    run_cmd "$(cargo_env_prefix)cargo install clin-rs --locked" || log_warn "Falha ao instalar clin via cargo."
-  else
-    log_warn "Cargo indisponível; instale manualmente: cargo install clin-rs --locked"
-  fi
-}
-
 install_pi() {
   if command -v pi >/dev/null 2>&1; then
     log_success "OK: pi já instalado ($(pi --version 2>/dev/null || true))"
@@ -906,34 +822,11 @@ install_pi() {
   run_cmd "curl -fsSL https://pi.dev/install.sh | sh" || log_warn "Falha ao instalar pi."
 }
 
-install_omp() {
-  if command -v omp >/dev/null 2>&1; then
-    log_success "OK: omp já instalado ($(omp --version 2>/dev/null || true))"
-    return
-  fi
-
-  log_info "Instalando omp via script oficial..."
-  run_cmd "curl -fsSL https://omp.sh/install | sh" || log_warn "Falha ao instalar omp."
-}
-
 ensure_bun_via_mise() {
   command -v mise >/dev/null 2>&1 || { log_warn "mise indisponível; não foi possível garantir bun."; return 1; }
   command -v bun >/dev/null 2>&1 && return 0
   log_info "Instalando bun globalmente via mise..."
   run_cmd "mise use -g bun@latest" || return 1
-}
-
-install_pi_omp_9router_ext() {
-  command -v pi >/dev/null 2>&1 || { log_warn "pi indisponível; pulando extensão 9router."; return; }
-  command -v omp >/dev/null 2>&1 || { log_warn "omp indisponível; pulando extensão 9router."; return; }
-
-  ensure_bun_via_mise || { log_warn "bun indisponível; pulando extensão pi-9router-ext."; return; }
-
-  log_info "Instalando extensão pi-9router-ext no omp..."
-  run_cmd "omp install npm:pi-9router-ext" || log_warn "Falha ao instalar pi-9router-ext no omp."
-
-  log_info "Instalando extensão pi-9router-ext no pi..."
-  run_cmd "pi install npm:pi-9router-ext" || log_warn "Falha ao instalar pi-9router-ext no pi."
 }
 
 install_uv() {

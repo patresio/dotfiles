@@ -42,3 +42,6 @@ docs/cheatsheet/mapa_operacional.xlsx
 .opencode/changes/
 .opencode/goals/
 tui.json
+
+# Installed dependency directories may also be symlinks in worktrees.
+node_modules

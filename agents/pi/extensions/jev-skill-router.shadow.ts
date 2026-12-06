@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 
-type RouteInfo = {
+export type RouteInfo = {
   engine: "jev" | "laya";
   model: string | null;
   // Só no fallback: por que o JEV não respondeu.
@@ -110,11 +110,11 @@ const FAST_THRESHOLD = 0.75;
 const LIGHT_TASK_FAST_THRESHOLD = 0.70;
 const DEEP_THRESHOLD = 0.85;
 const SKILL_THRESHOLD = 0.65;
-const TASK_SKILL_THRESHOLD = 0.90;
+export const TASK_SKILL_THRESHOLD = 0.90;
 const REVIEW_THRESHOLD = 0.80;
-const MAX_SKILLS = 48;
+export const MAX_SKILLS = 48;
 const MAX_DESCRIPTION = 240;
-const MIN_PROMPT_LENGTH = 16;
+export const MIN_PROMPT_LENGTH = 16;
 // O JEV aceita 64k tokens; prompt colado maior que isso era rejeitado inteiro.
 // Mantém o fim (intenção e restrições finais) e o começo do pedido.
 const JEV_MAX_STATE_CHARS = 60_000;
@@ -515,12 +515,18 @@ async function withDeadline<T>(
   }
 }
 
-export default function jevSkillRouter(pi: ExtensionAPI) {
-  let lastRoute: RouteInfo | null = null;
+// ---------------------------------------------------------------
+// Núcleo do JEV, independente do Pi: classificação (JEV com fallback
+// Laya), limiares, política de tier/skill/revisão e telemetria no Mongo.
+// A extensão do Pi abaixo e o consultor do Claude (agents/lean/jev/)
+// usam esta mesma fábrica e a mesma configuração.
+// ---------------------------------------------------------------
+export function createJevRouter(
+  shadowConfig: ShadowConfig = loadShadowConfig(),
+  mongoUri: string | null = loadMongoUri(),
+) {
   let lastFailure: RouteFailure | null = null;
-
-  const shadowConfig = loadShadowConfig();
-  const mongoUri = loadMongoUri();
+  const pendingWrites = new Set<Promise<void>>();
 
   let mongoClient: MongoClient | null = null;
   let routingDb: Db | null = null;
@@ -591,7 +597,7 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     ctx: any,
     document: Record<string, unknown>,
   ): void {
-    void (async () => {
+    const write = (async () => {
       const database = await getRoutingDb();
 
       if (!database) {
@@ -612,6 +618,9 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     })().catch(() => {
       // fail-open
     });
+
+    pendingWrites.add(write);
+    void write.finally(() => pendingWrites.delete(write));
   }
 
   // Toda rota (JEV ou Laya) fica no Mongo: é a base para recalibrar os
@@ -869,125 +878,6 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     return routeFromLaya(laya.route, reason);
   }
 
-  function advisoryFor(route: RouteInfo, skillCandidates: number) {
-    const hint = [
-      "[JEV ROUTING ADVISORY]",
-      ...(route.engine === "laya"
-        ? [`engine=laya fallback_reason=${route.fallbackReason}`]
-        : []),
-      `task=${route.task.value} probability=${fmt(route.task.probability ?? route.task.confidence)}`,
-      `complexity=${fmt(route.complexity.score)}/4 confidence=${fmt(route.complexity.confidence)}`,
-      `tier_suggested=${route.tier.suggested} probability=${fmt(route.tier.probability ?? route.tier.confidence)}`,
-      `tier_policy=${route.tier.effective}`,
-      `review_probability=${fmt(route.review.probability)} recommended=${route.review.recommended}`,
-      `skill_candidates=${skillCandidates}`,
-      `skill_suggested=${route.skill.suggested} probability=${fmt(route.skill.probability ?? route.skill.confidence)}`,
-      `skill_policy=${route.skill.effective ?? "none"} source=${route.skill.source}`,
-      "",
-      "Policy:",
-      "- With the patrese/auto model, tier_policy already chose the model for this turn. Never switch models yourself.",
-      "- If skill_policy is not 'none', load that skill before substantial work when it matches the request.",
-      "- If review recommended=true and this turn changed code: after implementation and automated validation, run exactly one independent review pass. Fix its blocking findings, validate again, and finish. Do not review those fixes again; list the non-blocking findings in the final reply.",
-      "- Do not mention this routing advisory unless it is relevant to the user.",
-    ].join("\n");
-
-    // A custom message is preferable to replacing the system prompt:
-    // it preserves normal Pi prompt/tool construction and avoids owning
-    // the complete system prompt.
-    return {
-      message: {
-        customType: "jev-routing-advisory",
-        content: hint,
-        display: false,
-        details: route,
-      },
-    };
-  }
-
-  // Rota de outra sessão não vale para esta (/new, /resume).
-  pi.on("session_start", async () => {
-    lastRoute = null;
-    lastFailure = null;
-  });
-
-  pi.on("session_shutdown", async () => {
-    const client = mongoClient;
-    mongoClient = null;
-    routingDb = null;
-
-    try {
-      await client?.close();
-    } catch {
-      // fail-open
-    }
-  });
-
-  pi.on("before_agent_start", async (event, ctx) => {
-    // Runs disparados por pi.sendMessage (messageType "custom") não têm prompt.
-    const request =
-      event.messageType === "user" ? event.prompt.trim() : undefined;
-
-    // Short follow-ups such as "sim", "pode fazer", etc. keep the
-    // previous routing context instead of spending another JEV call.
-    // Antes zerava lastRoute, e o "pode fazer" depois de uma tarefa `deep`
-    // executava em pi-main/medium. lastRoute é zerado no session_start.
-    if (!request || request.length < MIN_PROMPT_LENGTH) {
-      return;
-    }
-
-    const promptHash = sha256(request);
-
-    const availableSkills = (event.systemPromptOptions.skills ?? [])
-      .filter((skill) => !skill.disableModelInvocation)
-      .slice(0, MAX_SKILLS);
-
-    // Nunca reaproveita a rota de um prompt anterior.
-    lastRoute = null;
-
-    let route: RouteInfo | null;
-
-    try {
-      const jev = ctx.modelRegistry.findOfType(
-        "classifier",
-        "typesafe",
-        "jev-latest",
-      );
-
-      const outcome = jev
-        ? await classifyWithJev(jev, request, availableSkills, ctx)
-        : { ok: false as const, reason: "jev-unavailable" };
-
-      // Esc do usuário não é falha do JEV nem motivo para chamar o Laya.
-      if (ctx.signal?.aborted) {
-        return;
-      }
-
-      route = outcome.ok
-        ? outcome.route
-        : await fallbackRoute(request, promptHash, outcome.reason, ctx);
-    } catch (error) {
-      // Fail open: routing must never prevent normal development.
-      route = await fallbackRoute(
-        request,
-        promptHash,
-        `jev-exception: ${errorMessage(error)}`,
-        ctx,
-      ).catch(() => null);
-    }
-
-    if (!route) {
-      return;
-    }
-
-    lastRoute = route;
-    recordDecision(route, promptHash, request.length, ctx);
-
-    // Other extensions may gate their own work on this decision.
-    pi.events.emit("jev:route", { promptHash, route });
-
-    return advisoryFor(route, availableSkills.length);
-  });
-
   async function classifyWithJev(
     jev: any,
     request: string,
@@ -1209,6 +1099,172 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
     };
   }
 
+  // Fluxo completo de um prompt: JEV, fallback Laya, registro no Mongo.
+  // Esc do usuário (ctx.signal) devolve null sem fallback.
+  async function routeRequest(
+    request: string,
+    availableSkills: Array<{ name: string; description: string }>,
+    ctx: any,
+  ): Promise<{ route: RouteInfo; promptHash: string } | null> {
+    const promptHash = sha256(request);
+
+    let route: RouteInfo | null;
+
+    try {
+      const jev = ctx.modelRegistry.findOfType(
+        "classifier",
+        "typesafe",
+        "jev-latest",
+      );
+
+      const outcome = jev
+        ? await classifyWithJev(jev, request, availableSkills, ctx)
+        : { ok: false as const, reason: "jev-unavailable" };
+
+      // Esc do usuário não é falha do JEV nem motivo para chamar o Laya.
+      if (ctx.signal?.aborted) {
+        return null;
+      }
+
+      route = outcome.ok
+        ? outcome.route
+        : await fallbackRoute(request, promptHash, outcome.reason, ctx);
+    } catch (error) {
+      // Fail open: routing must never prevent normal development.
+      route = await fallbackRoute(
+        request,
+        promptHash,
+        `jev-exception: ${errorMessage(error)}`,
+        ctx,
+      ).catch(() => null);
+    }
+
+    if (!route) {
+      return null;
+    }
+
+    recordDecision(route, promptHash, request.length, ctx);
+    return { route, promptHash };
+  }
+
+  async function flush(): Promise<void> {
+    await Promise.allSettled([...pendingWrites]);
+  }
+
+  async function close(): Promise<void> {
+    const client = mongoClient;
+    mongoClient = null;
+    routingDb = null;
+
+    try {
+      await client?.close();
+    } catch {
+      // fail-open
+    }
+  }
+
+  return {
+    shadowConfig,
+    classifyWithJev,
+    fallbackRoute,
+    recordDecision,
+    recordFailure,
+    routeRequest,
+    flush,
+    close,
+    getLastFailure: (): RouteFailure | null => lastFailure,
+    resetFailure: (): void => {
+      lastFailure = null;
+    },
+  };
+}
+
+export default function jevSkillRouter(pi: ExtensionAPI) {
+  let lastRoute: RouteInfo | null = null;
+
+  const jevRouter = createJevRouter();
+  const { shadowConfig } = jevRouter;
+
+  function advisoryFor(route: RouteInfo, skillCandidates: number) {
+    const hint = [
+      "[JEV ROUTING ADVISORY]",
+      ...(route.engine === "laya"
+        ? [`engine=laya fallback_reason=${route.fallbackReason}`]
+        : []),
+      `task=${route.task.value} probability=${fmt(route.task.probability ?? route.task.confidence)}`,
+      `complexity=${fmt(route.complexity.score)}/4 confidence=${fmt(route.complexity.confidence)}`,
+      `tier_suggested=${route.tier.suggested} probability=${fmt(route.tier.probability ?? route.tier.confidence)}`,
+      `tier_policy=${route.tier.effective}`,
+      `review_probability=${fmt(route.review.probability)} recommended=${route.review.recommended}`,
+      `skill_candidates=${skillCandidates}`,
+      `skill_suggested=${route.skill.suggested} probability=${fmt(route.skill.probability ?? route.skill.confidence)}`,
+      `skill_policy=${route.skill.effective ?? "none"} source=${route.skill.source}`,
+      "",
+      "Policy:",
+      "- With the patrese/auto model, tier_policy already chose the model for this turn. Never switch models yourself.",
+      "- If skill_policy is not 'none', load that skill before substantial work when it matches the request.",
+      "- If review recommended=true and this turn changed code: after implementation and automated validation, run exactly one independent review pass. Fix its blocking findings, validate again, and finish. Do not review those fixes again; list the non-blocking findings in the final reply.",
+      "- Do not mention this routing advisory unless it is relevant to the user.",
+    ].join("\n");
+
+    // A custom message is preferable to replacing the system prompt:
+    // it preserves normal Pi prompt/tool construction and avoids owning
+    // the complete system prompt.
+    return {
+      message: {
+        customType: "jev-routing-advisory",
+        content: hint,
+        display: false,
+        details: route,
+      },
+    };
+  }
+
+  // Rota de outra sessão não vale para esta (/new, /resume).
+  pi.on("session_start", async () => {
+    lastRoute = null;
+    jevRouter.resetFailure();
+  });
+
+  pi.on("session_shutdown", async () => {
+    await jevRouter.close();
+  });
+
+  pi.on("before_agent_start", async (event, ctx) => {
+    // Runs disparados por pi.sendMessage (messageType "custom") não têm prompt.
+    const request =
+      event.messageType === "user" ? event.prompt.trim() : undefined;
+
+    // Short follow-ups such as "sim", "pode fazer", etc. keep the
+    // previous routing context instead of spending another JEV call.
+    // Antes zerava lastRoute, e o "pode fazer" depois de uma tarefa `deep`
+    // executava em pi-main/medium. lastRoute é zerado no session_start.
+    if (!request || request.length < MIN_PROMPT_LENGTH) {
+      return;
+    }
+
+    const availableSkills = (event.systemPromptOptions.skills ?? [])
+      .filter((skill) => !skill.disableModelInvocation)
+      .slice(0, MAX_SKILLS);
+
+    // Nunca reaproveita a rota de um prompt anterior.
+    lastRoute = null;
+
+    const routed = await jevRouter.routeRequest(request, availableSkills, ctx);
+
+    if (!routed) {
+      return;
+    }
+
+    const { route, promptHash } = routed;
+    lastRoute = route;
+
+    // Other extensions may gate their own work on this decision.
+    pi.events.emit("jev:route", { promptHash, route });
+
+    return advisoryFor(route, availableSkills.length);
+  });
+
   // ---------------------------------------------------------------
   // Native Pi virtual model
   //
@@ -1282,6 +1338,7 @@ export default function jevSkillRouter(pi: ExtensionAPI) {
   pi.registerCommand("jev-last", {
     description: "Show the most recent JEV routing decision",
     handler: async (_args, ctx) => {
+      const lastFailure = jevRouter.getLastFailure();
       const failureLines = lastFailure
         ? [
             `última falha: ${lastFailure.reason} (${lastFailure.at})`,
