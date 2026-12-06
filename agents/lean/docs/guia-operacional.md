@@ -72,7 +72,7 @@ jev-run start --repo /caminho/do/repositorio --goal "Objetivo" \
 
 O executor disponível no CLI é Claude Code. Codex e Grok fazem revisão por `team-delegate`. Os limites do executor são 3 tentativas, 25 turnos por chamada, US$ 0,60 por chamada, US$ 2 acumulados e 40 minutos por demanda; `--policy arquivo.json` especifica exceções validadas. Quota semanal do executor impede novas execuções generativas; não há fallback automático para outro provedor.
 
-O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve achados bloqueantes para correção. Sem evidência ou revisão válida, termina pendente. A recuperação documental experimental segue opt-in (`JEV_RETRIEVAL=det|jev`); o benchmark concluído não foi repetido nem justifica ativação automática.
+O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve achados bloqueantes para correção. Sem evidência ou revisão válida, termina pendente. Todos os comandos obrigatórios de verificação precisam de resultado aprovado; uma recusa ou falha bloqueia publicação mesmo quando há evidência verde anterior no julgador. `verifyTimeoutSec` controla cada comando (1 a 1.800 segundos); o wrapper reserva margem para gravar o resultado. A recuperação documental experimental segue opt-in (`JEV_RETRIEVAL=det|jev`); o benchmark concluído não foi repetido nem justifica ativação automática.
 
 ## Skills e contexto
 

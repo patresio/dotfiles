@@ -5,4 +5,7 @@ set -euo pipefail
 if [ -n "${TEAM_DELEGATE_ACTIVE:-}" ] && [ "${1:-}" = "hook" ]; then exit 0; fi
 export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
 R="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-exec timeout --kill-after=5s 150s node --no-warnings "$R/jev/jev-decide.ts" "$@"
+# Evidence has its own configured deadline (1..1800s); leave room to persist its result.
+timeout_s=150
+if [ "${1:-}" = evidence ]; then timeout_s=1830; fi
+exec timeout --kill-after=5s "${timeout_s}s" node --no-warnings "$R/jev/jev-decide.ts" "$@"

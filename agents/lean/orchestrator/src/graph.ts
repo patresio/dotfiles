@@ -166,6 +166,13 @@ export function buildGraph(d: Deps) {
     const v = await A.jev.deliver(info(s), P.judgeTimeoutSec);
     emit(s.runId, "side_effect", { op: "jev.deliver", verdict: v?.verdict ?? null, stage: s.stage });
     if (!v) return { verdict: null, ...h("judge", "deliver sem resposta") };
+    // The local verification plan is mandatory even when deliver still sees an earlier successful command.
+    const failed = s.evidence.filter(e => !e.ok).map(e => e.command);
+    const missing = s.verifyCmds.filter(c => !s.evidence.some(e => e.command === c));
+    if (failed.length || missing.length) {
+      const reason = `verificações obrigatórias sem aprovação: ${[...new Set([...failed, ...missing])].join("; ")}`;
+      return { verdict: { ...v, verdict: "incomplete" as const, exitCode: 1, reasons: [reason, ...v.reasons] }, ...h("judge", `incomplete: ${reason}`) };
+    }
     // Demanda sem nenhuma alteração não é entrega: o gate não tem o que avaliar, mas o grafo não trata isso como aceite.
     if (v.verdict === "accept" && v.changes.files === 0 && s.stage === "exec") {
       const nv = { ...v, verdict: "incomplete" as const, exitCode: 1, reasons: ["nenhuma alteração foi produzida no repositório (nada a entregar para os critérios)", ...v.reasons] };
