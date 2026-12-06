@@ -31,6 +31,8 @@ function key(stateDir: string): Buffer {
 const payload = (r: Omit<Receipt, "mac">) => JSON.stringify([r.v, r.id, r.ts, r.agent, r.mode, r.repo, r.base, r.scope, r.diffHash, r.rc, r.runDir, r.resultSha, r.commandSha]);
 const mac = (stateDir: string, r: Omit<Receipt, "mac">) => createHmac("sha256", key(stateDir)).update(payload(r)).digest("hex");
 
+const reviewPassed = (s: string) => s.trim().split(/\r?\n/).at(-1)?.trim() === "REVIEW_RESULT: PASS" && !/^REVIEW_RESULT:\s*FAIL\s*$/m.test(s);
+
 const read = (f: string) => { try { return readFileSync(f); } catch { return null; } };
 
 // Emite o recibo só se a execução foi uma revisão bem-sucedida e deixou artefatos coerentes.
@@ -42,6 +44,7 @@ export function issueReceipt(stateDir: string, o: { agent: string; repo: string;
   const command = read(join(o.runDir, "command.txt"));
   if (result && /^REVIEW_RESULT:\s*FAIL\s*$/m.test(result.toString())) return { ok: false, reason: "revisão encontrou achados bloqueantes" };
   if (!result || result.toString().trim().length < 20) return { ok: false, reason: "resultado da revisão ausente ou vazio" };
+  if (!reviewPassed(result.toString())) return { ok: false, reason: "revisão inconclusiva: resultado PASS explícito ausente" };
   if (!command || !command.toString().includes(o.agent)) return { ok: false, reason: "command.txt não corresponde ao agente" };
   const body: Omit<Receipt, "mac"> = { v: 1, id: randomBytes(6).toString("hex"), ts: new Date().toISOString(), agent: o.agent, mode: "review", repo: o.repo, base: o.base, scope: o.scope, diffHash: o.diffHash, rc: 0, runDir: o.runDir, resultSha: sha(result), commandSha: sha(command) };
   const receipt: Receipt = { ...body, mac: mac(stateDir, body) };
@@ -59,7 +62,7 @@ export function verifyReceipt(stateDir: string, r: Receipt): boolean {
     if (r.rc !== 0 || r.mode !== "review") return false;
     const result = read(join(r.runDir, "result.md"));
     const command = read(join(r.runDir, "command.txt"));
-    return !!result && !!command && sha(result) === r.resultSha && sha(command) === r.commandSha;
+    return !!result && reviewPassed(result.toString()) && !!command && sha(result) === r.resultSha && sha(command) === r.commandSha;
   } catch {
     return false;
   }

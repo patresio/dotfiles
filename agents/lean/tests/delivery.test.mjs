@@ -18,7 +18,7 @@ const R = await import("../jev/receipts.ts");
 process.env.JEV_CRG_SYNC = "0"; // SessionStart não dispara crg-sync em segundo plano nos testes
 
 // Recibo como o team-delegate o emite (artefatos coerentes + diff do gate); `over` permite fraudes controladas.
-function receipt(s, r, changes, { agent = "codex", scope = "uncommitted", rc = 0, result = "Sem achados bloqueantes na revisão do diff.", over = {} } = {}) {
+function receipt(s, r, changes, { agent = "codex", scope = "uncommitted", rc = 0, result = "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS", over = {} } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
   writeFileSync(join(runDir, "result.md"), result);
   writeFileSync(join(runDir, "command.txt"), `bwrap ... ${agent} exec -s read-only\n`);
@@ -459,7 +459,7 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   assert.equal(cli("deliver").status, 2);
   // `receipt` fora do team-delegate é recusado, mesmo com artefatos
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
-  writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.");
+  writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS");
   writeFileSync(join(runDir, "command.txt"), "codex exec -s read-only\n");
   const rcpt = ["receipt", "--agent", "codex", "--cwd", r, "--scope", "uncommitted", "--run-dir", runDir, "--rc", "0"];
   assert.equal(cli(...rcpt).status, 2);
@@ -485,7 +485,7 @@ test("recibo --base: só com árvore limpa (a revisão cobre commits); o rótulo
   const cfg = join(dir, "c.json");
   writeFileSync(cfg, JSON.stringify({ version: 1, stateDir: join(dir, "state"), guards: { loop: "off", stop: "active" }, points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "off" }])) }));
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
-  writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.");
+  writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS");
   writeFileSync(join(runDir, "command.txt"), "codex review --base x\n");
   const rcpt = () => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "receipt", "--agent", "codex", "--cwd", r, "--scope", "base", "--base", start, "--run-dir", runDir, "--rc", "0"], { env: { ...process.env, JEV_DECISIONS_CONFIG: cfg, TEAM_DELEGATE_ACTIVE: "codex/review" }, encoding: "utf8" });
   put(r, "nota.txt", "alteração não commitada\n");
@@ -600,4 +600,11 @@ test('untracked content beyond the first two hundred files invalidates old evide
   const before = D.collectChanges(r,{maxFiles:0}).diffHash;
   put(r,'u200.txt','b\n');
   assert.notEqual(D.collectChanges(r,{maxFiles:0}).diffHash,before);
+});
+
+test('an inconclusive review never issues an approval receipt', () => {
+  const r = repo(); put(r,'app/a.py','x = 2\n'); const s = setup();
+  const result = receipt(s,r,D.collectChanges(r),{result:'I could not finish reading all relevant files.'});
+  assert.equal(result.ok,false);
+  assert.match(result.reason,/inconclusiva/);
 });

@@ -97,7 +97,7 @@ jev-run approve RUNID
 
 `--fresh` começa de uma branch nova sobre a base remota atualizada; publicação exige árvore limpa. Após aceite: commit com `Lean-Run`, novo julgamento, push sem force, criação/reutilização do PR, CI, gate de merge, confirmação e aprendizado. Aprovação vale para um SHA exato e não autoriza outro conteúdo. Mudanças em repositórios de homologação não autorizam a publicação do workspace.
 
-O gate confere identidade, branches, SHA do PR, revisão do conteúdo atual, checks exigidos, ausência de conflito e autorização. Sem autorização, estaciona em `awaiting_approval`. Achado bloqueante não produz recibo de aprovação.
+O gate confere identidade, branches, SHA do PR, revisão do conteúdo atual, checks exigidos, ausência de conflito e autorização. Sem autorização, estaciona em `awaiting_approval`. Só uma revisão concluída com a linha final `REVIEW_RESULT: PASS` produz recibo de aprovação; resultado inconclusivo ou achado bloqueante não produz. O wrapper usa o mesmo contrato estruturado para Codex e Grok. Recibos antigos sem esse resultado explícito exigem nova revisão.
 
 ## Acompanhamento, CI e retomada
 

@@ -34,7 +34,7 @@ case "${MOCK_BEHAVIOR:-}" in
 esac
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-[ -n "$out" ] && echo "RESULTADO CODEX" > "$out" || echo "RESULTADO CODEX"
+[ -n "$out" ] && printf 'RESULTADO CODEX\nREVIEW_RESULT: PASS\n' > "$out" || printf 'RESULTADO CODEX\nREVIEW_RESULT: PASS\n'
 EOF
 cat > "$W/bin/grok" <<'EOF'
 #!/usr/bin/env bash
@@ -43,7 +43,7 @@ env | grep -E '^(TEAM_DELEGATE_ACTIVE|XAI_API_KEY)=' > "$MOCK_LOG/grok.env" || t
 case "${MOCK_BEHAVIOR:-}" in
   touch) echo x >> tracked.txt;;
 esac
-echo "RESULTADO GROK"
+printf 'RESULTADO GROK\nREVIEW_RESULT: PASS\n'
 EOF
 chmod +x "$W/bin/codex" "$W/bin/grok"
 echo '{}' > "$W/grokhome/auth.json"
@@ -70,8 +70,8 @@ untracked_before="$(git -C "$R" status --porcelain | wc -l)"
 out="$("$TD" codex review --cwd "$R" --uncommitted 2>&1)"; rc=$?
 check "codex review: exit 0" '[ $rc = 0 ]' "$out"
 check "codex: config oficial (sem -p), flags globais antes do subcomando" '! grep -qx -- "-p" "$MOCK_LOG/codex.args" && [ "$(sed -n 1p "$MOCK_LOG/codex.args")" = "--disable" ]'
-check "codex review: sandbox read-only" 'grep -qx "sandbox_mode=\"read-only\"" "$MOCK_LOG/codex.args"'
-check "codex review nativo: --uncommitted sem prompt (incompatível no 0.173)" 'grep -qx -- "--uncommitted" "$MOCK_LOG/codex.args" && ! tail -1 "$MOCK_LOG/codex.args" | grep -qx -- "-"'
+check "codex review: sandbox read-only" 'grep -A1 -x -- "-s" "$MOCK_LOG/codex.args" | grep -qx read-only'
+check "codex review: exec permite contrato estruturado com diff e prompt" 'grep -qx exec "$MOCK_LOG/codex.args" && grep -q "changes.diff" "$MOCK_LOG/codex.stdin" && grep -q "REVIEW_RESULT" "$MOCK_LOG/codex.stdin"'
 "$TD" codex review --cwd "$R" --uncommitted --task "foco em segurança" >/dev/null 2>&1
 check "codex review com instruções: exec read-only sobre o diff" 'grep -qx exec "$MOCK_LOG/codex.args" && grep -A1 -x -- "-s" "$MOCK_LOG/codex.args" | grep -qx read-only && grep -q "changes.diff" "$MOCK_LOG/codex.stdin"'
 check "codex: conectores apps e multi_agent desligados" 'grep -qx apps "$MOCK_LOG/codex.args" && grep -qx multi_agent "$MOCK_LOG/codex.args"'
@@ -90,7 +90,7 @@ check "codex investigate: exec -s read-only -C" 'grep -qx exec "$MOCK_LOG/codex.
 "$TD" codex implement --cwd "$R" --task "implemente o endpoint de saúde" >/dev/null 2>&1
 check "codex implement: -s workspace-write" 'grep -A1 -x -- "-s" "$MOCK_LOG/codex.args" | grep -qx workspace-write'
 "$TD" codex review --cwd "$R" --base main >/dev/null 2>&1
-check "codex review --base" 'grep -A1 -x -- "--base" "$MOCK_LOG/codex.args" | grep -qx main'
+check "codex review --base: diff gerado no prompt" 'grep -qx exec "$MOCK_LOG/codex.args" && grep -q "changes.diff" "$MOCK_LOG/codex.stdin"'
 
 "$TD" grok review --cwd "$R" --uncommitted >/dev/null 2>&1
 check "grok review: --sandbox team-review, sem sub-agentes, prompt-file" 'grep -A1 -x -- "--sandbox" "$MOCK_LOG/grok.args" | grep -qx team-review && grep -qx -- "--no-subagents" "$MOCK_LOG/grok.args" && grep -qx -- "--prompt-file" "$MOCK_LOG/grok.args"'
@@ -140,9 +140,9 @@ echo "== Configuração consolidada e conflitos"
 SK="$L/claude/skills"
 check "~/.claude/settings.json é o settings enxuto (symlink)" '[ "$(readlink -f "$HOME/.claude/settings.json")" = "$(readlink -f "$HOME/dotfiles/agents/lean/claude/settings.json")" ]'
 check "hooks do Claude: somente herdr-agent-state e jev-decide" 'jq -e "[.hooks[][].hooks[].command]|all(test(\"herdr-agent-state.sh|jev-decide\"))" "$L/claude/settings.json" >/dev/null'
-check "hooks do Claude: JEV em todos os eventos de decisão" '[ "$(jq -r "[.hooks|to_entries[]|select(.value[].hooks[].command|test(\"jev-decide hook\"))|.key]|sort|join(\",\")" "$L/claude/settings.json")" = "PostToolUse,PostToolUseFailure,PreToolUse,SessionStart,Stop,UserPromptSubmit" ]'
+check "hooks do Claude: JEV em todos os eventos de decisão" '[ "$(jq -r "[.hooks|to_entries[]|select(.value[].hooks[].command|test(\"jev-decide.*hook\"))|.key]|sort|join(\",\")" "$L/claude/settings.json")" = "PostToolUse,PostToolUseFailure,PreToolUse,SessionStart,Stop,UserPromptSubmit" ]'
 check "skills: fonte única válida (skills-check) e links nos três runtimes" 'skills-check >/dev/null'
-check "Codex: hooks do JEV com trust persistido (hooks.state)" '[ "$(grep -c "trusted_hash" "$HOME/.codex/config.toml")" -ge 5 ] && grep -q "jev-decide hook" "$HOME/.codex/hooks.json"'
+check "Codex: hooks do JEV com trust persistido (hooks.state)" '[ "$(grep -c "trusted_hash" "$HOME/.codex/config.toml")" -ge 5 ] && grep -q "jev-decide.*hook" "$HOME/.codex/hooks.json"'
 check "sem skip-permissions como padrão; conectores claude.ai desligados" '! jq -e ".permissions.defaultMode==\"bypassPermissions\"" "$L/claude/settings.json" >/dev/null && jq -e ".env.ENABLE_CLAUDEAI_MCP_SERVERS==\"false\"" "$L/claude/settings.json" >/dev/null'
 check "catálogo de skills = ~/.claude/skills (exceto synced)" '[ "$(ls "$HOME/.claude/skills" | grep -v "^synced$" | sort | tr "\n" " ")" = "animate codex diagnosing-bugs emil-design-eng graph-investigation grok impeccable jev playwright-cli tdd team " ]'
 check "skills válidas (claude plugin validate)" 'claude plugin validate "$SK" >/dev/null 2>&1'

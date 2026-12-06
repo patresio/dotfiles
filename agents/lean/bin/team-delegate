@@ -111,22 +111,15 @@ fi
   esac
   printf '\n## Formato da resposta\n'
   if [ "$mode" = review ]; then
-    printf 'Para cada achado: arquivo:linha · impacto · evidência · classificação (confirmado | hipótese). Estilo não é bug. Sem achados, diga isso explicitamente.\n'
+    printf 'Para cada achado: arquivo:linha · impacto · evidência · classificação (confirmado | hipótese). Estilo não é bug. Sem achados, diga isso explicitamente. Termine com uma linha exata REVIEW_RESULT: PASS se a revisão estiver completa e sem achados bloqueantes, ou REVIEW_RESULT: FAIL caso contrário.\n'
   else
     printf 'Resultado · arquivos afetados · testes executados (comando e resultado) · evidências · bloqueios reais.\n'
   fi
   printf '\n## Pedido\n%s\n' "${task:-Revise as mudanças indicadas procurando bugs reais, regressões e riscos de segurança.}"
 } > "$prompt_file"
 
-# `codex review` não aceita instruções junto com --uncommitted/--base/--commit
-# (verificado no 0.173.0). Sem instruções extras: review nativo. Com instruções:
-# o especialista lê o diff gerado aqui (Grok sempre; Codex via exec read-only).
-native_review=0
-if [ "$mode" = review ] && [ "$agent" = codex ] && [ -n "$scope" ] && [ -z "$task" ]; then
-  native_review=1
-fi
-
-if [ "$mode" = review ] && [ -n "$scope" ] && [ "$native_review" = 0 ]; then
+# Both reviewers use the same structured completion contract. Native codex review cannot accept that prompt.
+if [ "$mode" = review ] && [ -n "$scope" ]; then
   [ "$in_git" = 1 ] || die "review com escopo Git exige repositório Git em --cwd"
   diff_file="$run_dir/changes.diff"
   case "$scope" in
@@ -177,16 +170,7 @@ case "$agent" in
     [ -n "$model" ] && base+=(-m "$model")
     case "$mode" in
       review)
-        if [ "$native_review" = 1 ]; then
-          cmd=("${base[@]}" -c 'sandbox_mode="read-only"' review)
-          case "$scope" in
-            uncommitted) cmd+=(--uncommitted);;
-            base) cmd+=(--base "$scope_arg");;
-            commit) cmd+=(--commit "$scope_arg");;
-          esac
-        else
-          cmd=("${base[@]}" exec -s read-only -C "$cwd" --skip-git-repo-check -o "$last_file" -)
-        fi;;
+        cmd=("${base[@]}" exec -s read-only -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
       investigate)
         cmd=("${base[@]}" exec -s read-only -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
       implement)

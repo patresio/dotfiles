@@ -409,3 +409,31 @@ test('tick recovers a run whose index was left running by a process crash', asyn
   assert.equal(w.st.calls.commit,1);
   assert.equal(w.st.calls.create,1);
 });
+
+test('repository aliases share the same live execution lock', async () => {
+  const w = world(); const {createHash}=await import('node:crypto');
+  import_fs.mkdirSync(join(w.stateDir,'orchestrator/locks'),{recursive:true});
+  writeFileSync(join(w.stateDir,'orchestrator/locks',createHash('sha1').update(w.repo).digest('hex').slice(0,16)+'.lock'),JSON.stringify({pid:process.pid,runId:'holder',repo:w.repo}));
+  const alias=join(w.stateDir,'repo-alias'); import_fs.symlinkSync(w.repo,alias);
+  const original=console.error; console.error=()=>{};
+  try {
+    for(const path of [w.repo+'/.',alias]) {
+      const result=await run(w,['start','--repo',path,'--run-id','alias-run','--goal','implementar cadastro','--accept','critério','--publish']);
+      assert.equal(result.code,64);
+    }
+  } finally {console.error=original;}
+  assert.equal(w.st.calls.exec,0);
+});
+test('real forge stages and commits a rename with spaces without inventing a path', async () => {
+  const {execFileSync}=await import('node:child_process');
+  const {realForge}=await import('../orchestrator/src/forge.ts');
+  const root=mkdtempSync(join(tmpdir(),'lean-rename-'));
+  const git=(...a)=>execFileSync('git',['-C',root,...a],{stdio:'pipe'});
+  git('init','-q');git('config','user.name','fixture');git('config','user.email','fixture@example.com');
+  writeFileSync(join(root,'old name.txt'),'fixture\n');git('add','old name.txt');git('commit','-qm','base');
+  git('mv','old name.txt','new name.txt');
+  const forge=realForge(); const files=await forge.changed(root);
+  assert.deepEqual(files.sort(),['new name.txt','old name.txt']);
+  const result=await forge.commit(root,{message:'refactor: rename fixture',paths:files});
+  assert.ok(result.sha);assert.deepEqual(await forge.changed(root),[]);
+});

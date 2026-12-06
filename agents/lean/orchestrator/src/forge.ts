@@ -1,6 +1,8 @@
 // Forge: git local + GitHub (gh). Todas as operações de publicação passam por aqui; o grafo só conhece esta interface.
 // Cada operação é consultável e idempotente: o grafo pergunta o estado real antes de agir e reconcilia após interrupções.
 import { run } from "./adapters.ts";
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
 
 export type PrFacts = {
   number: number; url: string; state: "OPEN" | "MERGED" | "CLOSED"; headSha: string; headRef: string; baseRef: string;
@@ -65,7 +67,15 @@ export function realForge(): Forge {
     },
     async changed(repo) {
       const r = await git(repo, ["status", "--porcelain", "-z", "-uall"]);
-      return r.stdout.split("\0").filter(Boolean).map((l) => l.slice(3));
+      if (r.code !== 0) throw new Error("git status falhou: não foi possível confirmar a árvore de trabalho");
+      const records = r.stdout.split("\0").filter(Boolean);
+      const paths: string[] = [];
+      for (let i = 0; i < records.length; i++) {
+        const record = records[i];
+        paths.push(record.slice(3));
+        if (/[RC]/.test(record.slice(0, 2)) && records[i + 1]) paths.push(records[++i]);
+      }
+      return [...new Set(paths)];
     },
     async switchNew(repo, branch) {
       const r = await git(repo, ["switch", "-c", branch]);
@@ -83,8 +93,18 @@ export function realForge(): Forge {
       return { sha: (await git(repo, ["rev-parse", "HEAD"])).stdout.trim() };
     },
     async commit(repo, { message, paths }) {
-      const add = await git(repo, ["add", "-A", "--", ...paths]);
-      if (add.code !== 0) throw new Error(`git add falhou: ${add.stderr.trim().slice(0, 160)}`);
+      const indexed = await git(repo, ["ls-files", "--cached", "-z"]);
+      if (indexed.code !== 0) throw new Error("não foi possível confirmar o índice antes do commit");
+      const known = new Set(indexed.stdout.split("\0"));
+      // A staged rename has already removed its source from the index; it is still checked for scope above.
+      const stage = paths.filter((p) => {
+        try { lstatSync(join(repo, p)); return true; }
+        catch (e: any) { if (e.code === "ENOENT") return known.has(p); throw e; }
+      });
+      if (stage.length) {
+        const add = await git(repo, ["add", "-A", "--", ...stage]);
+        if (add.code !== 0) throw new Error(`git add falhou: ${add.stderr.trim().slice(0, 160)}`);
+      }
       const c = await git(repo, ["commit", "-q", "-m", message], 300_000);
       if (c.code !== 0) throw new Error(`git commit falhou: ${(c.stderr || c.stdout).trim().slice(0, 300)}`);
       return { sha: (await git(repo, ["rev-parse", "HEAD"])).stdout.trim() };

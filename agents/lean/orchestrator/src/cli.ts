@@ -10,9 +10,10 @@
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
 // Saída: JSON. Exit: 0 accepted/merged · 1 pending · 2 aborted · 3 closed · 10 interrupted · 11 waiting_ci · 12 awaiting_approval · 13 awaiting_owner · 64 uso.
 import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { gitTop } from "../../jev/delivery.ts";
 import { loadConfig } from "../../jev/decision-layer.ts";
 import { realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
@@ -27,6 +28,10 @@ const flags = (n: string, a: string[]) => a.flatMap((x, i) => (x === n ? [a[i + 
 export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void };
 
 // Um repositório só tem uma execução ativa por vez (worktree única por tarefa): trava por caminho, com detecção de dono morto.
+function canonicalRepo(repo: string): string {
+  try { return realpathSync(gitTop(repo)); } catch { return resolve(repo); }
+}
+
 function lockRepo(dir: string, repo: string, runId: string): (() => void) | string {
   mkdirSync(join(dir, "locks"), { recursive: true, mode: 0o700 });
   const f = join(dir, "locks", createHash("sha1").update(repo).digest("hex").slice(0, 16) + ".lock");
@@ -230,7 +235,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       console.error(`jev-run: execução ${runId} desconhecida`);
       return 64;
     }
-    const repoForLock = cmd === "start" ? (flag("--repo", rest) ?? process.cwd()) : prev.repo;
+    const repoForLock = canonicalRepo(cmd === "start" ? (flag("--repo", rest) ?? process.cwd()) : prev.repo);
     const lk = lockRepo(dir, repoForLock, runId);
     if (typeof lk === "string") {
       console.error(`jev-run: ${lk}`);
