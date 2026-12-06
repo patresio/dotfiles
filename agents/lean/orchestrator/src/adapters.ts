@@ -2,6 +2,7 @@
 // (jev-decide, team-delegate, claude -p) como processos, com timeout rígido (kill do grupo de processos).
 // Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
 import { spawn } from "node:child_process";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { discoverSkills } from "../../jev/shared.ts";
@@ -18,10 +19,14 @@ const CLAUDE_BIN = process.env.JEV_RUN_CLAUDE_BIN ?? "claude";
 
 export type Proc = { code: number | null; signal: string | null; stdout: string; stderr: string; timedOut: boolean; ms: number };
 
+// Each invocation keeps its own open file description; workers inherit the lock across parent death.
+export const repositoryLock = new AsyncLocalStorage<{ fd?: number }>();
+
 export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string }): Promise<Proc> {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    const child = spawn(cmd, args, { cwd: o.cwd, env: { ...process.env, ...o.env } as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe"] });
+    const lockFd = repositoryLock.getStore()?.fd;
+    const child = spawn(cmd, args, { cwd: o.cwd, env: { ...process.env, ...o.env } as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe", ...(lockFd === undefined ? [] : [lockFd])] });
     let out = "";
     let err = "";
     let timedOut = false;

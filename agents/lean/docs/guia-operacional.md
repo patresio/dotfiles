@@ -14,7 +14,7 @@ agents/lean/bin/skills-check
 agents/lean/tests/run-tests.sh
 ```
 
-Os wrappers resolvem o próprio checkout. O instalador liga os comandos e skills no HOME e instala as dependências travadas dos dois `package-lock.json`. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo.
+Os wrappers resolvem o próprio checkout. O instalador liga os comandos e skills no HOME e instala as dependências travadas dos dois `package-lock.json`. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo. O Pi preserva `PI_CODING_AGENT_DIR` explícito; sem ele, usa o perfil opcional `~/.pi/agent-lean` apenas se já provisionado, ou seu diretório nativo `~/.pi/agent`.
 
 ## Ativar projetos e definir autorizações
 
@@ -145,7 +145,7 @@ O Second Brain é atualizado só após integração confirmada, como demanda fil
 | Eventos do orquestrador | Correlação por runId; sessão JEV `orch-RUNID`, tentativas, custo e efeitos |
 | MongoDB do Pi | Persistência já utilizada pelo roteador; não duplica checkpoints do LangGraph |
 
-Uma trava do kernel (`flock`) por raiz física do repositório impede dois escritores simultâneos; metadados JSON não controlam sua posse. Use uma worktree por tarefa concorrente. Conhecimento de negócio permanece no projeto; procedimento reutilizável vira skill; lição candidata não é promovida automaticamente a decisão ou verdade documental.
+Uma trava do kernel (`flock`) por raiz física do repositório impede dois escritores simultâneos; metadados JSON não controlam sua posse. Os subprocessos dos adaptadores herdam a descrição aberta: após queda do orquestrador, aguarde o escritor anterior terminar antes de retomar. Não apague o arquivo de lock para tentar liberar a execução. Use uma worktree por tarefa concorrente. Conhecimento de negócio permanece no projeto; procedimento reutilizável vira skill; lição candidata não é promovida automaticamente a decisão ou verdade documental.
 
 ## Backup e recuperação
 

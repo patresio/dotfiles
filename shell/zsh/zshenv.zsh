@@ -139,7 +139,8 @@ fi
 # FIM DO ~/.zshenv
 # ==============================================================================
 
-# Pi: configuração enxuta como padrão do comando `pi` (consolidada em 2026-12-03).
-# Diretório nativo do Pi; o antigo ~/.pi/agent segue intacto (auth, histórico, JEV).
-# Histórico compartilhado: ~/.pi/agent-lean/sessions -> ~/.pi/agent/sessions.
-export PI_CODING_AGENT_DIR="$HOME/.pi/agent-lean"
+# Preserve a configuração explícita; selecione o perfil opcional só quando já provisionado.
+# Sem perfil enxuto instalado, o Pi conserva seu diretório nativo ~/.pi/agent.
+if [[ -z "${PI_CODING_AGENT_DIR:-}" && -d "$HOME/.pi/agent-lean" ]]; then
+  export PI_CODING_AGENT_DIR="$HOME/.pi/agent-lean"
+fi

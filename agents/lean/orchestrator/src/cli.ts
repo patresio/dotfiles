@@ -10,13 +10,13 @@
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
 // Saída: JSON. Exit: 0 accepted/merged · 1 pending · 2 aborted · 3 closed · 10 interrupted · 11 waiting_ci · 12 awaiting_approval · 13 awaiting_owner · 64 uso.
 import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { gitTop } from "../../jev/delivery.ts";
 import { loadConfig } from "../../jev/decision-layer.ts";
-import { realAdapters, type Adapters } from "./adapters.ts";
+import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
 import { realForge } from "./forge.ts";
 import { buildGraph, PARKED, sessionOf } from "./graph.ts";
@@ -36,35 +36,22 @@ function canonicalRepo(repo: string): string {
 async function lockRepo(dir: string, repo: string, runId: string): Promise<(() => Promise<void>) | string> {
   mkdirSync(join(dir, "locks"), { recursive: true, mode: 0o700 });
   const f = join(dir, "locks", createHash("sha1").update(repo).digest("hex").slice(0, 16) + ".lock");
-  // The kernel owns exclusivity. Metadata is informational; an empty or stale file cannot release a live lock.
-  // Closing the parent's stdin (also after SIGKILL) terminates the holder and releases flock.
-  return new Promise((resolveLock) => {
-    const child = spawn("flock", ["-w", "1", f, "sh", "-c", "printf 'ready\\n'; cat >/dev/null"], { stdio: ["pipe", "pipe", "ignore"] });
-    const exited = new Promise<void>((resolveExit) => child.once("close", () => resolveExit()));
-    let settled = false;
-    const fail = (message: string) => {
-      if (settled) return;
-      settled = true;
-      child.stdin.end();
-      resolveLock(message);
-    };
-    const timer = setTimeout(() => { child.kill("SIGTERM"); fail("timeout ao adquirir a trava do repositório"); }, 3000);
-    child.once("error", () => { clearTimeout(timer); fail("flock indisponível: instale util-linux para executar demandas"); });
-    child.once("close", () => {
-      clearTimeout(timer);
-      let holder: any = {};
-      try { holder = JSON.parse(readFileSync(f, "utf8")); } catch { /* metadata is optional */ }
-      fail(`repositório ocupado pela execução ${holder.runId ?? "ativa"}`);
-    });
-    child.stdout.once("data", () => {
-      clearTimeout(timer);
-      if (settled) return;
-      try { writeFileSync(f, JSON.stringify({ pid: process.pid, runId, repo }), { mode: 0o600 }); }
-      catch { fail("não foi possível registrar o dono da trava"); return; }
-      settled = true;
-      resolveLock(async () => { child.stdin.end(); await exited; });
-    });
-  });
+  // flock locks the shared open file description. Closing our copy cannot unlock a surviving worker's copy.
+  const fd = openSync(f, "a", 0o600);
+  const p = spawnSync("flock", ["-w", "1", "3"], { stdio: ["ignore", "ignore", "ignore", fd], timeout: 3000 });
+  if (p.error || p.status !== 0) {
+    closeSync(fd);
+    if (p.error) return "flock indisponível ou timeout: instale util-linux para executar demandas";
+    let holder: any = {};
+    try { holder = JSON.parse(readFileSync(f, "utf8")); } catch { /* metadata is optional */ }
+    return `repositório ocupado pela execução ${holder.runId ?? "ativa"}`;
+  }
+  try { writeFileSync(f, JSON.stringify({ pid: process.pid, runId, repo }), { mode: 0o600 }); }
+  catch { closeSync(fd); return "não foi possível registrar o dono da trava"; }
+  const context = repositoryLock.getStore();
+  if (!context) { closeSync(fd); return "contexto da trava ausente"; }
+  context.fd = fd;
+  return async () => { delete context.fd; closeSync(fd); };
 }
 
 // Seguimentos agendados pelo `learn` (ex.: handoff do Second Brain após integração confirmada). Cada um é uma NOVA execução,
@@ -93,6 +80,10 @@ async function followUps(runId: string, o: Opts & { quiet?: boolean }): Promise<
 }
 
 export async function main(argv: string[], o: Opts & { quiet?: boolean }): Promise<number> {
+  return repositoryLock.run({}, () => mainInContext(argv, o));
+}
+
+async function mainInContext(argv: string[], o: Opts & { quiet?: boolean }): Promise<number> {
   let completedId = "";
   const code = await mainInner(argv, { ...o, onSummary: (s) => { completedId = s.runId; o.onSummary?.(s); } });
   const [cmd, ...rest] = argv;
