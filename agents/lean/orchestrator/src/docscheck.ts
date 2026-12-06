@@ -9,7 +9,8 @@ export type DocsReport = { ok: boolean; files: string[]; problems: DocProblem[] 
 
 const ADR_STATUS = ["proposta", "aceita", "rejeitada", "substituída", "substituida", "descontinuada", "proposed", "accepted", "rejected", "superseded", "deprecated"];
 const ADR_SECTIONS: Array<[string, RegExp]> = [["Contexto", /^#{1,4}\s*(?:contexto|context)\b/im], ["Alternativas", /^#{1,4}\s*(?:alternativas|alternatives)\b/im], ["Decisão", /^#{1,4}\s*(?:decis[aã]o|decision)\b/im], ["Consequências", /^#{1,4}\s*(?:consequ[eê]ncias|consequences)\b/im]];
-const PLACEHOLDER = /\b(TBD|TODO|XXX|FIXME)\b|\[PREENCHER[^\]]*\]|<preencher[^>]*>/i;
+const PLACEHOLDER = /\b(TBD|TODO|XXX|FIXME)\b/;
+const FORM_PLACEHOLDER = /\[PREENCHER[^\]]*\]|<preencher[^>]*>/i;
 
 function expand(paths: string[], root: string): string[] {
   const out: string[] = [];
@@ -41,7 +42,7 @@ export function docsCheck(paths: string[], root: string): DocsReport {
         if (!t || /^(https?:|mailto:|tel:)/i.test(t)) continue;
         if (!existsSync(resolve(dirname(f), t))) add(f, "link", `link relativo não resolve: ${m[1]}`, i + 1);
       }
-      if (PLACEHOLDER.test(l)) add(f, "pendência-aberta", `marcador não resolvido: "${l.trim().slice(0, 60)}"`, i + 1);
+      if (PLACEHOLDER.test(l) || FORM_PLACEHOLDER.test(l)) add(f, "pendência-aberta", `marcador não resolvido: "${l.trim().slice(0, 60)}"`, i + 1);
     });
     // ADR: status válido e seções obrigatórias
     if (isAdr) {

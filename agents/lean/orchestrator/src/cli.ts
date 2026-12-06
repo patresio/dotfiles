@@ -10,8 +10,9 @@
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
 // Saída: JSON. Exit: 0 accepted/merged · 1 pending · 2 aborted · 3 closed · 10 interrupted · 11 waiting_ci · 12 awaiting_approval · 13 awaiting_owner · 64 uso.
 import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { gitTop } from "../../jev/delivery.ts";
 import { loadConfig } from "../../jev/decision-layer.ts";
@@ -32,44 +33,38 @@ function canonicalRepo(repo: string): string {
   try { return realpathSync(gitTop(repo)); } catch { return resolve(repo); }
 }
 
-function lockRepo(dir: string, repo: string, runId: string): (() => void) | string {
+async function lockRepo(dir: string, repo: string, runId: string): Promise<(() => Promise<void>) | string> {
   mkdirSync(join(dir, "locks"), { recursive: true, mode: 0o700 });
   const f = join(dir, "locks", createHash("sha1").update(repo).digest("hex").slice(0, 16) + ".lock");
-  for (let i = 0; i < 2; i++) {
-    try {
-      const fd = openSync(f, "wx", 0o600);
-      writeFileSync(fd, JSON.stringify({ pid: process.pid, runId, repo }));
-      closeSync(fd);
-      return () => {
-        try {
-          unlinkSync(f);
-        } catch {
-          // já removido
-        }
-      };
-    } catch {
+  // The kernel owns exclusivity. Metadata is informational; an empty or stale file cannot release a live lock.
+  // Closing the parent's stdin (also after SIGKILL) terminates the holder and releases flock.
+  return new Promise((resolveLock) => {
+    const child = spawn("flock", ["-w", "1", f, "sh", "-c", "printf 'ready\\n'; cat >/dev/null"], { stdio: ["pipe", "pipe", "ignore"] });
+    const exited = new Promise<void>((resolveExit) => child.once("close", () => resolveExit()));
+    let settled = false;
+    const fail = (message: string) => {
+      if (settled) return;
+      settled = true;
+      child.stdin.end();
+      resolveLock(message);
+    };
+    const timer = setTimeout(() => { child.kill("SIGTERM"); fail("timeout ao adquirir a trava do repositório"); }, 3000);
+    child.once("error", () => { clearTimeout(timer); fail("flock indisponível: instale util-linux para executar demandas"); });
+    child.once("close", () => {
+      clearTimeout(timer);
       let holder: any = {};
-      try {
-        holder = JSON.parse(readFileSync(f, "utf8"));
-      } catch {
-        // lock ilegível: trata como morto
-      }
-      let alive = false;
-      try {
-        if (holder.pid) process.kill(holder.pid, 0), (alive = true);
-      } catch {
-        alive = false;
-      }
-      if (alive && holder.runId !== runId) return `repositório ocupado pela execução ${holder.runId} (pid ${holder.pid})`;
-      if (alive) return `execução ${runId} já está em andamento (pid ${holder.pid})`;
-      try {
-        unlinkSync(f);
-      } catch {
-        // concorrência benigna
-      }
-    }
-  }
-  return "não foi possível obter o lock do repositório";
+      try { holder = JSON.parse(readFileSync(f, "utf8")); } catch { /* metadata is optional */ }
+      fail(`repositório ocupado pela execução ${holder.runId ?? "ativa"}`);
+    });
+    child.stdout.once("data", () => {
+      clearTimeout(timer);
+      if (settled) return;
+      try { writeFileSync(f, JSON.stringify({ pid: process.pid, runId, repo }), { mode: 0o600 }); }
+      catch { fail("não foi possível registrar o dono da trava"); return; }
+      settled = true;
+      resolveLock(async () => { child.stdin.end(); await exited; });
+    });
+  });
 }
 
 // Seguimentos agendados pelo `learn` (ex.: handoff do Second Brain após integração confirmada). Cada um é uma NOVA execução,
@@ -161,7 +156,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
   }
 
   const checkpointer = SqliteSaver.fromConnString(join(dir, "checkpoints.sqlite"));
-  let unlock: (() => void) | null = null;
+  let unlock: (() => Promise<void>) | null = null;
   try {
     const runId = cmd === "start" ? (flag("--run-id", rest) ?? `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`) : rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
     if (cmd === "status" && !runId) {
@@ -236,7 +231,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       return 64;
     }
     const repoForLock = canonicalRepo(cmd === "start" ? (flag("--repo", rest) ?? process.cwd()) : prev.repo);
-    const lk = lockRepo(dir, repoForLock, runId);
+    const lk = await lockRepo(dir, repoForLock, runId);
     if (typeof lk === "string") {
       console.error(`jev-run: ${lk}`);
       return 64;
@@ -294,7 +289,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     out(s);
     return EXIT[s.status] ?? 64;
   } finally {
-    unlock?.();
+    await unlock?.();
     (checkpointer as any).db?.close?.();
   }
 }

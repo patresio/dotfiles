@@ -4,7 +4,7 @@ Candidata em preparação: **v0.14.0-rc.2**. A candidata anterior permanece no b
 
 ## Instalação e atualização
 
-Pré-requisitos: Linux, Git, Node ≥ 24, npm, sqlite3, `gh` autenticado para publicar e os CLIs dos agentes utilizados. A biblioteca do Pi (`@earendil-works/pi-coding-agent`, ou `JEV_PI_PKG`) fornece o núcleo do JEV; sem ela, vale o piso determinístico e não há julgamento semântico. Nunca configure credenciais em arquivos versionados.
+Pré-requisitos: Linux, Git, Node ≥ 24, npm, sqlite3, `flock` (util-linux), `gh` autenticado para publicar e os CLIs dos agentes utilizados. A biblioteca do Pi (`@earendil-works/pi-coding-agent`, ou `JEV_PI_PKG`) fornece o núcleo do JEV; sem ela, vale o piso determinístico e não há julgamento semântico. Nunca configure credenciais em arquivos versionados.
 
 No checkout ou worktree escolhido:
 
@@ -129,7 +129,7 @@ O Second Brain é atualizado só após integração confirmada, como demanda fil
 | Eventos do orquestrador | Correlação por runId; sessão JEV `orch-RUNID`, tentativas, custo e efeitos |
 | MongoDB do Pi | Persistência já utilizada pelo roteador; não duplica checkpoints do LangGraph |
 
-Uma trava por repositório impede dois escritores simultâneos. Use uma worktree por tarefa concorrente. Conhecimento de negócio permanece no projeto; procedimento reutilizável vira skill; lição candidata não é promovida automaticamente a decisão ou verdade documental.
+Uma trava do kernel (`flock`) por raiz física do repositório impede dois escritores simultâneos; metadados JSON não controlam sua posse. Use uma worktree por tarefa concorrente. Conhecimento de negócio permanece no projeto; procedimento reutilizável vira skill; lição candidata não é promovida automaticamente a decisão ou verdade documental.
 
 ## Backup e recuperação
 

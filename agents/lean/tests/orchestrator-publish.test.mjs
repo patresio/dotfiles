@@ -61,6 +61,17 @@ test("stagingCheck, branchFor e commitMessage", () => {
   assert.match(commitMessage("fazer algo", "RUN1", "implementation"), /^feat: fazer algo\n\nLean-Run: RUN1/);
 });
 
+async function holdRepoLock(w, name) {
+  const {spawn}=await import('node:child_process'); const {createHash}=await import('node:crypto');
+  import_fs.mkdirSync(join(w.stateDir,'orchestrator/locks'),{recursive:true});
+  const file=join(w.stateDir,'orchestrator/locks',createHash('sha1').update(w.repo).digest('hex').slice(0,16)+'.lock');
+  const child=spawn('flock',['-n',file,'sh','-c',"printf 'ready\\n'; cat >/dev/null"],{stdio:['pipe','pipe','ignore']});
+  const closed=new Promise(resolve=>child.once('close',resolve));
+  await new Promise((resolve,reject)=>{child.stdout.once('data',resolve);child.once('error',reject);child.once('exit',code=>{if(code)reject(new Error('fixture lock failed'));});});
+  writeFileSync(file,JSON.stringify({pid:child.pid,runId:name,repo:w.repo}));
+  return async()=>{child.stdin.end();await closed;};
+}
+
 // ---------- grafo com GitHub simulado ----------
 function world({ sb = null, ci = [[{ name: "CI", state: "success" }]], verdicts = [verdict("accept")], pol = POL, slug = "o/r", branch = "feature-wt", task = "implementation", execHook } = {}) {
   const st = { branch, head: "sha0", dirty: [], commits: [], remote: {}, prs: [], calls: { commit: 0, push: 0, create: 0, merge: 0, exec: 0, deliver: 0, review: 0 }, ci: [...ci] };
@@ -219,16 +230,12 @@ test("idempotência após queda: commit/push já feitos não se repetem; PR já 
   assert.equal(w.st.prs[0].state, "MERGED");
 });
 test("lock por repositório: segunda execução no mesmo repositório é recusada enquanto a primeira vive", async () => {
-  const w = world();
-  const { mkdirSync, writeFileSync: wf } = await import("node:fs");
-  const { createHash } = await import("node:crypto");
-  mkdirSync(join(w.stateDir, "orchestrator", "locks"), { recursive: true });
-  wf(join(w.stateDir, "orchestrator", "locks", createHash("sha1").update(w.repo).digest("hex").slice(0, 16) + ".lock"), JSON.stringify({ pid: process.pid, runId: "outra", repo: w.repo }));
-  const errs = []; const oe = console.error; console.error = (s) => errs.push(s);
-  const code = await main(["start", "--repo", w.repo, "--run-id", "r9", "--goal", "outra demanda qualquer", "--accept", "a", "--publish"], { stateDir: w.stateDir, adapters: w.adapters });
-  console.error = oe;
-  assert.equal(code, 64);
-  assert.match(errs.join(" "), /ocupado pela execução outra/);
+  const w=world(); const release=await holdRepoLock(w,'outra');
+  const errs=[];const original=console.error;console.error=s=>errs.push(s);
+  try {
+    const result=await run(w,['start','--repo',w.repo,'--run-id','r9','--goal','outra demanda qualquer','--accept','a','--publish']);
+    assert.equal(result.code,64);assert.match(errs.join(' '),/ocupado pela execução outra/);
+  } finally {console.error=original;await release();}
 });
 test("revisão independente exigida: entra antes do commit e, após o commit, o gate é reavaliado com a revisão por --base", async () => {
   const w = world({ verdicts: [verdict("review_required", { diffClass: "security_sensitive" }), verdict("accept", { diffClass: "security_sensitive", review: { required: true, satisfied: true, by: "codex" } })] });
@@ -411,17 +418,15 @@ test('tick recovers a run whose index was left running by a process crash', asyn
 });
 
 test('repository aliases share the same live execution lock', async () => {
-  const w = world(); const {createHash}=await import('node:crypto');
-  import_fs.mkdirSync(join(w.stateDir,'orchestrator/locks'),{recursive:true});
-  writeFileSync(join(w.stateDir,'orchestrator/locks',createHash('sha1').update(w.repo).digest('hex').slice(0,16)+'.lock'),JSON.stringify({pid:process.pid,runId:'holder',repo:w.repo}));
-  const alias=join(w.stateDir,'repo-alias'); import_fs.symlinkSync(w.repo,alias);
-  const original=console.error; console.error=()=>{};
+  const w=world(); const release=await holdRepoLock(w,'holder');
+  const alias=join(w.stateDir,'repo-alias');import_fs.symlinkSync(w.repo,alias);
+  const original=console.error;console.error=()=>{};
   try {
     for(const path of [w.repo+'/.',alias]) {
       const result=await run(w,['start','--repo',path,'--run-id','alias-run','--goal','implementar cadastro','--accept','critério','--publish']);
       assert.equal(result.code,64);
     }
-  } finally {console.error=original;}
+  } finally {console.error=original;await release();}
   assert.equal(w.st.calls.exec,0);
 });
 test('real forge stages and commits a rename with spaces without inventing a path', async () => {
@@ -436,4 +441,13 @@ test('real forge stages and commits a rename with spaces without inventing a pat
   assert.deepEqual(files.sort(),['new name.txt','old name.txt']);
   const result=await forge.commit(root,{message:'refactor: rename fixture',paths:files});
   assert.ok(result.sha);assert.deepEqual(await forge.changed(root),[]);
+});
+
+
+test('Portuguese prose using todo is not an unresolved TODO marker', () => {
+  const root=mkdtempSync(join(tmpdir(),'lean-doc-prose-'));
+  writeFileSync(join(root,'guide.md'),'# Fluxo\nO plano cobre todo o fluxo.\n');
+  assert.equal(docsCheck(['guide.md'],root).ok,true);
+  writeFileSync(join(root,'guide.md'),'# Fluxo\nTODO: completar a evidência.\n');
+  assert.equal(docsCheck(['guide.md'],root).ok,false);
 });
