@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const {issueReceipt,verifyReceipt}=await import('../jev/receipts.ts');
 const script = join(dirname(fileURLToPath(import.meta.url)), '../bin/lean-backup');
 test('backup from another checkout restores every untracked file and private overlay', () => {
   const root = mkdtempSync(join(tmpdir(), 'lean-backup-cwd-'));
@@ -23,6 +24,11 @@ test('backup from another checkout restores every untracked file and private ove
   writeFileSync(join(home, '.config/lean/projects.json'), '{"projects":{}}\n');
   const env = {...process.env, HOME:home, LEAN_REPO:repo, JEV_DECISIONS_STATE_DIR:join(root,'state'), LEAN_MONGO_URI:''};
   const run = (...args) => execFileSync('bash', [script, ...args], {cwd, env, stdio:'pipe'});
+  const review=join(root,'review-source');mkdirSync(review);
+  writeFileSync(join(review,'result.md'),'Completed independent fixture review.\nREVIEW_RESULT: PASS\n');
+  writeFileSync(join(review,'command.txt'),'codex exec -s read-only\n');
+  const issued=issueReceipt(join(root,'state'),{agent:'codex',repo,base:'HEAD',scope:'uncommitted',diffHash:'fixture',rc:0,runDir:review});
+  assert.equal(issued.ok,true);
   const restore = join(cwd, 'restored');
   run('create', 'backup'); run('verify', 'backup'); run('restore', 'backup', 'restored');
   const target = join(restore, 'home/dotfiles');
@@ -30,6 +36,11 @@ test('backup from another checkout restores every untracked file and private ove
   assert.equal(readFileSync(join(target, 'tracked.txt'),'utf8'), 'unstaged\n');
   assert.equal(execFileSync('git',['-C',target,'show',':tracked.txt'],{encoding:'utf8'}),'staged\n');
   assert.equal(readFileSync(join(restore,'home/.config/lean/projects.json'),'utf8'),'{"projects":{}}\n');
+  unlinkSync(join(review,'result.md'));unlinkSync(join(review,'command.txt'));rmdirSync(review);
+  const recoveredState=join(restore,'home/.claude/state/jev-decisions');
+  assert.equal(verifyReceipt(recoveredState,issued.receipt),true,'signed evidence survives losing the original temporary directory');
+  writeFileSync(join(recoveredState,'review-artifacts',issued.receipt.id,'result.md'),'altered result');
+  assert.equal(verifyReceipt(recoveredState,issued.receipt),false,'archived evidence must still match the signed hashes');
   writeFileSync(join(cwd,'backup/wip/untracked.tgz'),'corrupted archive');
   assert.throws(()=>run('verify','backup'));
   assert.throws(()=>run('restore','backup','must-not-restore'));

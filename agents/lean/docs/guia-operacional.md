@@ -1,6 +1,6 @@
 # Workspace global: guia operacional
 
-Candidata em preparação: **v0.14.0-rc.2**. A candidata anterior permanece no backup privado. Publicação e merge do workspace dependem de autorização específica após o aceite técnico e a auditoria do histórico publicável. Consulte [estado da consolidação](consolidation-status.md) para as evidências e pendências desta versão.
+Versão candidata: **v0.14.0-rc.2**. A candidata anterior permanece no backup privado. Publicação e merge do workspace dependem de autorização específica após o aceite técnico e a auditoria do histórico publicável. Consulte [estado da consolidação](consolidation-status.md) para as evidências e pendências desta versão.
 
 ## Instalação e atualização
 
@@ -74,6 +74,22 @@ O executor disponível no CLI é Claude Code. Codex e Grok fazem revisão por `t
 
 O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve achados bloqueantes para correção. Sem evidência ou revisão válida, termina pendente. A recuperação documental experimental segue opt-in (`JEV_RETRIEVAL=det|jev`); o benchmark concluído não foi repetido nem justifica ativação automática.
 
+## Skills e contexto
+
+Os catálogos são descobertos pelos próprios agentes. O Codex mantém divulgação progressiva nativa e suas opções de skills habilitadas; o Grok elimina cópias redundantes com `[skills].ignore` por caminho, conservando a fonte preferida e os arquivos. Não desative por nome uma capacidade que deseja preservar.
+
+No executor Claude do LangGraph, a seleção JEV só vale quando ACTIVE e aplicada. Ela persiste na retomada e gera um perfil nativo efêmero `skillOverrides`: skill escolhida disponível, demais descrições globais em `name-only`, restrições manuais preservadas. O corpo é carregado pela ferramenta `Skill`. Sem seleção válida não se aplica perfil. `jev-run status RUNID` apresenta a seleção e a decisão; eventos distinguem seleção de aplicação da visibilidade. Isso não comprova execução integral do procedimento da skill.
+
+Para conferir sem benchmark generativo:
+
+```sh
+claude -p '/skill-doctor' --output-format json
+codex debug prompt-input 'Report ready only; do not run tools.'
+grok inspect --json
+```
+
+Inspecione essas saídas localmente: podem conter instruções privadas. Compare nomes efetivos e metadados, sem publicar prompts integrais. Referências nativas: [Claude skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills) e [Grok skills](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/08-skills.md). A medição pequena desta release está no estado da consolidação.
+
 ## Documentação e decisões
 
 A skill compartilhada `sdd` cobre Product Brief, HLD, LLD, ADR, glossário, PRD, specs, tarefas, Design System, roadmap e Second Brain. Atualize só o que a demanda exige. Fatos citam código, testes, configuração ou CRG; decisões aprovadas citam sua autoridade; propostas e pendências ficam explícitas.
@@ -139,7 +155,7 @@ lean-backup verify DIRETORIO
 lean-backup restore DIRETORIO /caminho/vazio/de/recuperacao
 ```
 
-O backup privado contém todas as refs, WIP staged/unstaged e não rastreado, hooks, overlay privado, estado JEV e SQLite via `.backup`. `receipt.key` é um segredo necessário para verificar recibos antigos: o diretório usa 0700 e não deve ser publicado. A candidata anterior permanece preservada. Para mais de uma worktree com WIP, faça um backup por worktree com `LEAN_REPO` apontando para cada uma.
+O backup privado contém todas as refs, WIP staged/unstaged e não rastreado, hooks, overlay privado, estado JEV e SQLite via `.backup`. Novos recibos incluem cópias dos artefatos assinados no estado, permitindo verificar a revisão após desaparecerem os arquivos temporários originais. `receipt.key` é um segredo necessário para verificar recibos antigos: o diretório usa 0700 e não deve ser publicado. A candidata anterior permanece preservada. Para mais de uma worktree com WIP, faça um backup por worktree com `LEAN_REPO` apontando para cada uma.
 
 MongoDB entra somente com `mongodump` e `LEAN_MONGO_URI`; a ausência é registrada explicitamente. Credenciais de login dos agentes não são copiadas: autentique novamente após recuperação. Dependências npm são reinstaladas pelos lockfiles. Um backup externo deve ser criptografado antes do envio; por exemplo, transmita um tar do diretório para `age -r CHAVE_PUBLICA -o backup.tar.age`, confira a descriptografia local e só então copie o arquivo criptografado ao destino autorizado.
 

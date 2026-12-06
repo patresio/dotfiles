@@ -33,6 +33,7 @@ export function readSkill(file: string): (Skill & { modelInvocable: boolean }) |
 // Catálogo = skills que o Claude Code realmente carrega (~/.claude/skills).
 export function discoverSkills(dirs: string[], max: number): Skill[] {
   const skills: Skill[] = [];
+  const names = new Set<string>();
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;
     for (const entry of readdirSync(dir).sort()) {
@@ -40,7 +41,8 @@ export function discoverSkills(dirs: string[], max: number): Skill[] {
       try {
         if (!statSync(realpathSync(file)).isFile()) continue;
         const skill = readSkill(file);
-        if (skill?.modelInvocable && skill.name !== "jev") {
+        if (skill?.modelInvocable && skill.name !== "jev" && !names.has(skill.name)) {
+          names.add(skill.name);
           skills.push({ name: skill.name, description: skill.description });
         }
       } catch {

@@ -18,20 +18,20 @@ const R = await import("../jev/receipts.ts");
 const verdict = (v, o = {}) => ({ verdict: v, exitCode: v === "accept" ? 0 : v === "incomplete" ? 1 : 2, reasons: o.reasons ?? [], advisories: [], diffClass: o.diffClass ?? "routine", review: o.review ?? { required: false, satisfied: true }, changes: { files: o.files ?? 1, added: 1, removed: 0, diffHash: "h", base: "HEAD" } });
 
 // Adaptadores falsos com script de vereditos e contadores.
-function fake({ verdicts = [verdict("accept")], executorCost = 0.1, matched = true, task = "implementation", evidenceOk = true } = {}) {
-  const calls = { register: 0, route: 0, execute: 0, verify: 0, deliver: 0, review: 0, prompts: [] };
+function fake({ verdicts = [verdict("accept")], executorCost = 0.1, matched = true, task = "implementation", skillRoute = {}, evidenceOk = true } = {}) {
+  const calls = { register: 0, route: 0, execute: 0, verify: 0, deliver: 0, review: 0, prompts: [], selectedSkills: [] };
   let i = 0;
   return {
     calls,
     jev: {
       status: async () => ({ projectMatched: matched, requireCriteria: true }),
       register: async () => (calls.register++, { baseSha: "abc123" }),
-      route: async () => (calls.route++, { ok: true, task }),
+      route: async () => (calls.route++, { ok: true, task, ...skillRoute }),
       evidence: async (_r, c) => (calls.verify++, { command: c, ok: evidenceOk, exit: evidenceOk ? 0 : 1, summary: evidenceOk ? "2 pass" : "1 fail" }),
       deliver: async () => (calls.deliver++, verdicts[Math.min(i++, verdicts.length - 1)]),
       reviewCovers: async () => false,
     },
-    executor: { run: async ({ prompt }) => (calls.execute++, calls.prompts.push(prompt), { ok: true, costUsd: executorCost, turns: 4, subtype: "success", summary: "feito", timedOut: false, ms: 5 }) },
+    executor: { run: async ({ prompt, run }) => (calls.execute++, calls.selectedSkills.push(run.selectedSkill), calls.prompts.push(prompt), { ok: true, costUsd: executorCost, turns: 4, subtype: "success", summary: "feito", timedOut: false, ms: 5 }) },
     reviewer: { review: async () => (calls.review++, { ok: true, receipt: "rcpt1", exit: 0, timedOut: false, head: "ok" }) },
   };
 }
@@ -234,4 +234,18 @@ test("integração: jev-decide REAL (task/evidence/deliver/pending/receipts) com
   const pend = JSON.parse(execFileSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "pending", "--repo", repo], { encoding: "utf8", env: process.env }));
   assert.equal(pend.pending.length, 0, "aceite não deixa pendência");
   delete process.env.JEV_DECISIONS_CONFIG;
+});
+
+
+test("LangGraph persists an applied skill and passes it to the executor; shadow does not change native context", async () => {
+  for (const applied of [true,false]) {
+    const sd=stateDir(),a=fake({skillRoute:{skill:'tdd',skillApplied:applied,skillDecisionId:'decision-fixture'}});
+    const result=await lastJson(sd,()=>start(sd,a,['--run-id',`skills-${applied}`,'--interrupt-after','route']));
+    assert.equal(result.json.status,'interrupted');
+    assert.equal(result.json.selectedSkill,applied?'tdd':undefined);
+    const resumed=await lastJson(sd,()=>main(['resume',`skills-${applied}`],{stateDir:sd,adapters:a}));
+    assert.equal(resumed.json.status,'accepted');
+    assert.equal(a.calls.route,1);
+    assert.deepEqual(a.calls.selectedSkills,[applied?'tdd':undefined]);
+  }
 });

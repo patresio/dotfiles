@@ -22,7 +22,7 @@ export const State = Annotation.Root({
   verifyCmds: ch<string[]>(() => []), baseSha: ch(() => ""), startedAt: ch(() => 0),
   kind: ch<"code" | "docs">(() => "code"), publish: ch(() => false), fresh: ch(() => false), phase: ch(() => ""),
   // controle
-  status: ch<Status>(() => "running"), stopReason: ch(() => ""), abortRequested: ch(() => false), routedTask: ch(() => ""),
+  status: ch<Status>(() => "running"), stopReason: ch(() => ""), abortRequested: ch(() => false), routedTask: ch(() => ""), selectedSkill: ch(() => ""), skillDecisionId: ch(() => ""),
   execRuns: ch(() => 0), reviewRuns: ch(() => 0), costUsd: ch(() => 0), reverifyRuns: ch(() => 0),
   // ciclo de entrega
   reviewFindings: ch(() => ""), evidence: ch<Evidence[]>(() => []), verdict: ch<Verdict | null>(() => null), receipt: ch(() => ""),
@@ -38,7 +38,7 @@ export const State = Annotation.Root({
 export type S = typeof State.State;
 
 export const sessionOf = (runId: string) => `orch-${runId}`;
-const info = (s: S): RunInfo => ({ runId: s.runId, sessionId: sessionOf(s.runId), repo: s.repo, goal: s.goal, accept: s.accept, scope: s.scope, verify: s.verifyCmds, baseSha: s.baseSha || undefined });
+const info = (s: S): RunInfo => ({ runId: s.runId, sessionId: sessionOf(s.runId), repo: s.repo, goal: s.goal, accept: s.accept, scope: s.scope, verify: s.verifyCmds, baseSha: s.baseSha || undefined, selectedSkill: s.selectedSkill || undefined });
 const now = () => new Date().toISOString();
 const h = (step: string, detail: string) => ({ history: [{ step, at: now(), detail }] });
 const fin = (status: Status, stopReason: string, step: string) => ({ status, stopReason, ...h(step, `${status}: ${stopReason}`) });
@@ -111,10 +111,11 @@ export function buildGraph(d: Deps) {
   const route = async (s: S) => {
     guardCrash("route");
     const r = await A.jev.route(s.goal, s.repo);
-    emit(s.runId, "side_effect", { op: "jev.route", task: r.task });
+    const selectedSkill = r.ok && r.skillApplied === true ? (r.skill ?? "") : "";
+    emit(s.runId, "side_effect", { op: "jev.route", task: r.task, skill: selectedSkill || null, skillDecisionId: r.skillDecisionId ?? null });
     // Pesquisa/revisão pura não produz entrega de código. Documentação (kind docs) é entrega e nunca é encerrada aqui.
     if (s.kind === "code" && (r.task === "research" || r.task === "review")) return { routedTask: r.task, ...fin("closed", `JEV classificou como ${r.task}: não há entrega de código a avaliar`, "route") };
-    return { routedTask: s.kind === "docs" ? "docs" : (r.task ?? ""), ...h("route", `JEV: ${r.task ?? "sem classificação"} -> executor claude`) };
+    return { selectedSkill, skillDecisionId: selectedSkill ? (r.skillDecisionId ?? "") : "", routedTask: s.kind === "docs" ? "docs" : (r.task ?? ""), ...h("route", `JEV: ${r.task ?? "sem classificação"} -> executor claude`) };
   };
   const afterRoute = (s: S) => (s.status === "running" ? "execute" : "finalize");
 
@@ -140,7 +141,7 @@ export function buildGraph(d: Deps) {
       s.ciFailure ? `\nO CI do PR FALHOU. Log resumido do que falhou (corrija a causa, sem mexer em testes para forçar passagem):\n${s.ciFailure}` : "",
     ].filter(Boolean).join("\n\n");
     const r = await A.executor.run({ run: info(s), prompt, attempt, policy: P });
-    emit(s.runId, "side_effect", { op: "executor.run", attempt, ok: r.ok, costUsd: r.costUsd, turns: r.turns, subtype: r.subtype, ms: r.ms });
+    emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, turns: r.turns, subtype: r.subtype, ms: r.ms });
     const base = { execRuns: s.execRuns + 1, costUsd: +(s.costUsd + r.costUsd).toFixed(4), stage: "exec" as const, ciFailure: "", reviewFindings: "", ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, US$ ${r.costUsd.toFixed(3)}${fix ? " (correção)" : ""}`) };
     if (r.ownerQuestion && !s.ownerAnswer) return { ...base, ownerQuestion: r.ownerQuestion, status: "awaiting_owner" as Status, phase: "execute", stopReason: r.ownerQuestion };
     return base;

@@ -13,7 +13,15 @@ if ! command -v herdr >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
 fi
 
 SESSION="dotfiles-ws-test-$$"
+INHERITED_HERDR_SOCKET="${HERDR_SOCKET_PATH:-}"
 export HERDR_SESSION="$SESSION"
+# Inherited socket context takes precedence over HERDR_SESSION in the installed CLI.
+# Every call, including the child delegate script, must target the isolated server explicitly.
+herdr() { command herdr --session "$SESSION" "$@"; }
+export SESSION
+export -f herdr
+unset HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID
+
 cleanup() { herdr session stop "$SESSION" >/dev/null 2>&1 || true; herdr session delete "$SESSION" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
@@ -35,6 +43,14 @@ mkdir -p "$A" "$H"
 (herdr server >/dev/null 2>&1 &) ; sleep 3
 if ! herdr workspace list >/dev/null 2>&1; then
   echo "  servidor de teste não iniciou — teste ignorado."; exit 0
+fi
+
+context=$(herdr status server --json)
+if [[ "$(jq -r '.session' <<<"$context")" == "$SESSION" && ( -z "$INHERITED_HERDR_SOCKET" || "$(jq -r '.socket' <<<"$context")" != "$INHERITED_HERDR_SOCKET" ) ]]; then
+  ok "servidor isolado confirmado pelo socket nativo"
+else
+  fail "fixture não isolou o servidor operacional"
+  exit 1
 fi
 
 wa=$(herdr workspace create --cwd "$A" --label project-a --no-focus | jq -r '.result.workspace.workspace_id')

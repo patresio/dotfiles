@@ -2,6 +2,9 @@
 // (jev-decide, team-delegate, claude -p) como processos, com timeout rígido (kill do grupo de processos).
 // Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
 import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { discoverSkills } from "../../jev/shared.ts";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Policy } from "./policy.ts";
@@ -45,9 +48,9 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
   });
 }
 
-export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string };
+export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string; selectedSkill?: string };
 export type Verdict = { verdict: "accept" | "incomplete" | "review_required"; exitCode: number; reasons: string[]; advisories: string[]; diffClass: string; review: { required: boolean; satisfied: boolean; by?: string; receipt?: string }; changes: { files: number; added: number; removed: number; diffHash: string; base: string } };
-export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string };
+export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
 export type ReviewResult = { ok: boolean; receipt: string | null; exit: number | null; timedOut: boolean; head: string; findings?: string; skipped?: boolean };
 export type Evidence = { command: string; ok: boolean; exit: number | string | null; summary: string };
 
@@ -58,7 +61,7 @@ export type Adapters = {
     /** jev-decide task: objetivo, critérios e escopo da demanda (sessão = a da execução orquestrada) */
     register(r: RunInfo): Promise<{ baseSha?: string }>;
     /** classificação do JEV (advisória) */
-    route(goal: string, repo: string): Promise<{ task: string | null; ok: boolean }>;
+    route(goal: string, repo: string): Promise<{ task: string | null; ok: boolean; skill?: string | null; skillApplied?: boolean; skillDecisionId?: string }>;
     /** jev-decide evidence: executa a verificação e registra amarrada ao diff */
     evidence(r: RunInfo, command: string, timeoutSec: number): Promise<Evidence>;
     /** jev-decide deliver: o veredito do gate existente (também grava/limpa a pendência) */
@@ -82,6 +85,25 @@ const json = (s: string) => {
   }
 };
 
+// Native metadata visibility only: preserve explicit restrictions and leave full skill bodies to Skill.
+export function claudeSkillVisibility(selected: string | undefined, repo: string, catalog?: Array<{name: string}>, home = homedir()): {skillOverrides: Record<string, string>} | null {
+  const skills = catalog ?? discoverSkills((process.env.JEV_CONSULT_SKILL_DIRS ?? join(home, ".claude/skills")).split(":"), 48);
+  if (!selected || !skills.some(s => s.name === selected)) return null;
+  const current: Record<string, string> = {};
+  for (const path of [join(home, ".claude/settings.json"), join(repo, ".claude/settings.json"), join(repo, ".claude/settings.local.json")]) {
+    if (!existsSync(path)) continue;
+    try { Object.assign(current, JSON.parse(readFileSync(path, "utf8")).skillOverrides ?? {}); }
+    catch { return null; } // Do not override a policy we could not interpret.
+  }
+  if (["off", "user-invocable-only"].includes(current[selected])) return null;
+  const overrides = { ...current };
+  for (const name of new Set(["jev", ...skills.map(s => s.name)])) {
+    const value = current[name] ?? "on";
+    if (!["off", "user-invocable-only"].includes(value)) overrides[name] = name === selected ? value : "name-only";
+  }
+  return {skillOverrides: overrides};
+}
+
 export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: import("./forge.ts").Forge): Adapters {
   const jev = (args: string[], cwd: string, timeoutSec: number) => run(JEV_DECIDE, args, { cwd, env: { PATH: `${join(LEAN, "bin")}:${process.env.PATH ?? ""}` }, timeoutMs: timeoutSec * 1000 });
   return {
@@ -102,7 +124,9 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         const p = await run(JEV_DECIDE, ["route"], { cwd: repo, timeoutMs: 60_000, input: goal });
         const j = json(p.stdout);
         const t = j?.task;
-        return { ok: p.code === 0, task: t?.answer?.task ?? t?.effective?.task ?? null };
+        const selected = j?.skill;
+        const skillApplied = p.code === 0 && selected?.appliedFromJev === true && selected?.mode === "active" && selected?.status === "ok" && typeof selected?.effective?.skill === "string";
+        return { ok: p.code === 0, task: t?.effective?.task ?? null, skill: skillApplied ? selected.effective.skill : null, skillApplied, ...(skillApplied ? {skillDecisionId: selected.decisionId} : {}) };
       },
       async evidence(r, command, timeoutSec) {
         const p = await jev(["evidence", "--session", r.sessionId, "--repo", r.repo, "--cmd", command, "--timeout", String(timeoutSec)], r.repo, timeoutSec + 30);
@@ -124,14 +148,18 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
       // Claude Code não interativo. O prompt vai por stdin (sem limite de argv); só as verificações declaradas e edição de arquivos
       // são permitidas; commit/push/reset e rede por git ficam negados. Orçamento e turnos vêm da política.
       async run({ run: r, prompt, attempt, policy }) {
-        const allowed = ["Read", "Edit", "Write", "Glob", "Grep", ...r.verify.map((v) => `Bash(${v}:*)`)];
-        const denied = ["Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git clean:*)", "Bash(rm -rf:*)"];
+        const allowed = ["Skill", "Read", "Edit", "Write", "Glob", "Grep", ...r.verify.map((v) => `Bash(${v}:*)`)];
+        const denied = ["Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git clean:*)", "Bash(gh pr merge:*)", "Bash(gh pr create:*)", "Bash(rm -rf:*)"];
         const args = ["-p", "--output-format", "json", "--max-turns", String(turnsFor(policy, attempt)), "--max-budget-usd", String(policy.executor.maxBudgetUsd), "--permission-mode", policy.executor.permissionMode, "--disallowedTools", ...denied, "--allowedTools", ...allowed];
-        const p = await run(CLAUDE_BIN, args, { cwd: r.repo, env: { JEV_ORCHESTRATED: "1" }, timeoutMs: policy.executor.timeoutSec * 1000, input: prompt });
+        const visibility = claudeSkillVisibility(r.selectedSkill, r.repo);
+        if (visibility) args.push("--settings", JSON.stringify(visibility));
+        const input = visibility && !prompt.trimStart().startsWith("/")
+          ? `Carregue a skill "${r.selectedSkill}" pela ferramenta Skill antes de executar o procedimento. As demais continuam disponíveis por nome; seus conteúdos são carregados apenas quando usados.\n\n${prompt}` : prompt;
+        const p = await run(CLAUDE_BIN, args, { cwd: r.repo, env: { JEV_ORCHESTRATED: "1" }, timeoutMs: policy.executor.timeoutSec * 1000, input });
         const j = json(p.stdout.trim().split("\n").filter(Boolean).at(-1) ?? "");
         const full = String(j?.result ?? p.stderr);
         const oq = /^DECISAO_PENDENTE:\s*(.+)$/m.exec(full)?.[1]?.trim();
-        return { ok: !p.timedOut && p.code === 0 && j?.is_error === false, costUsd: Number(j?.total_cost_usd ?? 0), turns: Number(j?.num_turns ?? 0), subtype: p.timedOut ? "timeout" : String(j?.subtype ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
+        return { ok: !p.timedOut && p.code === 0 && j?.is_error === false, skillVisibilityApplied: !!visibility && p.code === 0 && j?.is_error === false, costUsd: Number(j?.total_cost_usd ?? 0), turns: Number(j?.num_turns ?? 0), subtype: p.timedOut ? "timeout" : String(j?.subtype ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
       },
     },
     reviewer: {

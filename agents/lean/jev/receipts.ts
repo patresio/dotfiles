@@ -48,6 +48,11 @@ export function issueReceipt(stateDir: string, o: { agent: string; repo: string;
   if (!command || !command.toString().includes(o.agent)) return { ok: false, reason: "command.txt não corresponde ao agente" };
   const body: Omit<Receipt, "mac"> = { v: 1, id: randomBytes(6).toString("hex"), ts: new Date().toISOString(), agent: o.agent, mode: "review", repo: o.repo, base: o.base, scope: o.scope, diffHash: o.diffHash, rc: 0, runDir: o.runDir, resultSha: sha(result), commandSha: sha(command) };
   const receipt: Receipt = { ...body, mac: mac(stateDir, body) };
+  // Keep the signed evidence inside the backed-up state; /tmp artifacts may disappear after recovery.
+  const archive = join(stateDir, "review-artifacts", receipt.id);
+  mkdirSync(archive, { recursive: true, mode: 0o700 });
+  writeFileSync(join(archive, "result.md"), result, { mode: 0o600 });
+  writeFileSync(join(archive, "command.txt"), command, { mode: 0o600 });
   mkdirSync(dir(stateDir), { recursive: true, mode: 0o700 });
   writeFileSync(join(dir(stateDir), `${receipt.id}.json`), JSON.stringify(receipt, null, 1), { mode: 0o600 });
   return { ok: true, receipt };
@@ -60,8 +65,13 @@ export function verifyReceipt(stateDir: string, r: Receipt): boolean {
     const got = Buffer.from(String(m));
     if (want.length !== got.length || !timingSafeEqual(want, got)) return false;
     if (r.rc !== 0 || r.mode !== "review") return false;
-    const result = read(join(r.runDir, "result.md"));
-    const command = read(join(r.runDir, "command.txt"));
+    let result = read(join(r.runDir, "result.md"));
+    let command = read(join(r.runDir, "command.txt"));
+    // Missing origin after a restore is supported; an existing but altered origin still fails closed.
+    if (!existsSync(r.runDir)) {
+      result = read(join(stateDir, "review-artifacts", r.id, "result.md"));
+      command = read(join(stateDir, "review-artifacts", r.id, "command.txt"));
+    }
     return !!result && reviewPassed(result.toString()) && !!command && sha(result) === r.resultSha && sha(command) === r.commandSha;
   } catch {
     return false;

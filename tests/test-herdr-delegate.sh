@@ -16,8 +16,18 @@ fi
 
 DELEGATE="$(cd "$(dirname "$0")/.." && pwd)/scripts/herdr-delegate"
 SESSION="dotfiles-delegate-test-$$"
+INHERITED_HERDR_SOCKET="${HERDR_SOCKET_PATH:-}"
 export HERDR_SESSION="$SESSION"
+# Inherited socket context takes precedence over HERDR_SESSION in the installed CLI.
+# Every call, including the child delegate script, must target the isolated server explicitly.
+herdr() { command herdr --session "$SESSION" "$@"; }
+export SESSION
+export -f herdr
+unset HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID
+
 TMPD="$(mktemp -d)"
+export HERDR_CONFIG_PATH="$TMPD/herdr.toml"
+printf '[terminal]\ndefault_shell = "/bin/sh"\nshell_mode = "non_login"\n' > "$HERDR_CONFIG_PATH"
 export HERDR_DELEGATE_ROOT="$TMPD/wt"
 cleanup() {
   herdr session stop "$SESSION" >/dev/null 2>&1 || true
@@ -34,6 +44,14 @@ git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 if ! herdr workspace list >/dev/null 2>&1; then
   echo "  servidor de teste não iniciou — teste ignorado."; exit 0
 fi
+context=$(herdr status server --json)
+if [[ "$(jq -r '.session' <<<"$context")" == "$SESSION" && ( -z "$INHERITED_HERDR_SOCKET" || "$(jq -r '.socket' <<<"$context")" != "$INHERITED_HERDR_SOCKET" ) ]]; then
+  ok "servidor isolado confirmado pelo socket nativo"
+else
+  fail "fixture não isolou o servidor operacional"
+  exit 1
+fi
+
 home_ws=$(herdr workspace create --cwd "$REPO" --label demo --focus | jq -r '.result.workspace.workspace_id')
 
 # 1. Sem --create, branch inexistente é recusada
