@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = join(dirname(fileURLToPath(import.meta.url)), '../bin/lean-backup');
+test('backup from another checkout restores every untracked file and private overlay', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lean-backup-cwd-'));
+  const repo = join(root, 'source'), home = join(root, 'home'), cwd = join(root, 'other');
+  for (const p of [repo, home, cwd]) mkdirSync(p);
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(repo, 'tracked.txt'), 'base\n');
+  git('add', 'tracked.txt');
+  git('-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qm', 'base');
+  writeFileSync(join(repo, 'tracked.txt'), 'staged\n'); git('add', 'tracked.txt');
+  writeFileSync(join(repo, 'tracked.txt'), 'unstaged\n');
+  mkdirSync(join(repo, 'new')); writeFileSync(join(repo, 'new/result.json'), '{"fixture":true}\n');
+  mkdirSync(join(home, '.config/lean'), {recursive:true});
+  writeFileSync(join(home, '.config/lean/projects.json'), '{"projects":{}}\n');
+  const env = {...process.env, HOME:home, LEAN_REPO:repo, JEV_DECISIONS_STATE_DIR:join(root,'state'), LEAN_MONGO_URI:''};
+  const run = (...args) => execFileSync('bash', [script, ...args], {cwd, env, stdio:'pipe'});
+  const restore = join(cwd, 'restored');
+  run('create', 'backup'); run('verify', 'backup'); run('restore', 'backup', 'restored');
+  const target = join(restore, 'home/dotfiles');
+  assert.equal(readFileSync(join(target, 'new/result.json'),'utf8'), '{"fixture":true}\n');
+  assert.equal(readFileSync(join(target, 'tracked.txt'),'utf8'), 'unstaged\n');
+  assert.equal(execFileSync('git',['-C',target,'show',':tracked.txt'],{encoding:'utf8'}),'staged\n');
+  assert.equal(readFileSync(join(restore,'home/.config/lean/projects.json'),'utf8'),'{"projects":{}}\n');
+});

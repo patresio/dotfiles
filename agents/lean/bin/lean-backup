@@ -14,6 +14,8 @@ create() {
   local out="${1:-/backup/recovery/lean-$(date +%Y%m%d-%H%M%S)}"
   if [ -e "$out" ]; then echo "lean-backup: $out já existe" >&2; exit 2; fi
   mkdir -p "$out"/{git,wip,config,state} && chmod 700 "$out"
+  out="$(cd "$out" && pwd -P)"
+  repo="$(cd "$repo" && pwd -P)"
   # 1) git: todas as refs (branches, tags, refs/recovery, stash); o bundle é a fonte da restauração
   git -C "$repo" bundle create "$out/git/dotfiles.bundle" --all >/dev/null 2>&1
   git -C "$repo" for-each-ref --format='%(objectname) %(refname)' > "$out/git/refs.txt"
@@ -22,7 +24,7 @@ create() {
   git -C "$repo" diff HEAD --binary > "$out/wip/tracked.patch"
   git -C "$repo" diff --cached --name-status > "$out/wip/staged.txt"
   git -C "$repo" diff --cached --binary > "$out/wip/staged.patch"
-  git -C "$repo" ls-files --others --exclude-standard -z | tar --null -T - -C "$repo" -czf "$out/wip/untracked.tgz" 2>/dev/null || true
+  git -C "$repo" ls-files --others --exclude-standard -z | tar -C "$repo" --null -T - -czf "$out/wip/untracked.tgz"
   git -C "$repo" status --short > "$out/wip/status.txt"
   # 3) configs de hooks fora do repositório (sem segredos: só comandos de hook); config.toml do Codex NÃO é copiado
   for f in .codex/hooks.json .grok/hooks/jev.json; do if [ -f "$HOME/$f" ]; then install -D -m 600 "$HOME/$f" "$out/config/$f"; fi; done
@@ -43,19 +45,27 @@ create() {
 }
 
 verify() {
-  local d="$1"; (cd "$d" && sha256sum --quiet -c SHA256SUMS) && echo "sha256 ok"
-  git bundle verify "$d/git/dotfiles.bundle" >/dev/null 2>&1 && echo "bundle ok" || { echo "bundle inválido" >&2; exit 1; }
+  local d; d="$(cd "$1" && pwd -P)"; (cd "$d" && sha256sum --quiet -c SHA256SUMS) && echo "sha256 ok"
+  # A recovery check must work even when cwd and the original checkout are absent.
+  local verify_repo bundle_rc=0
+  verify_repo="$(mktemp -d "${TMPDIR:-/tmp}/lean-bundle-verify.XXXXXX")"
+  git init --bare -q "$verify_repo"
+  git -C "$verify_repo" bundle verify "$d/git/dotfiles.bundle" >/dev/null 2>&1 || bundle_rc=$?
+  rm -rf -- "$verify_repo"
+  if [ "$bundle_rc" -eq 0 ]; then echo "bundle ok"; else echo "bundle inválido" >&2; exit 1; fi
   while IFS= read -r db; do
     if [ "$(sqlite3 "$db" 'PRAGMA integrity_check;')" = ok ]; then echo "sqlite ok: ${db#$d/}"; else echo "sqlite CORROMPIDO: $db" >&2; exit 1; fi
   done < <(find "$d/state" -name '*.sqlite' -type f)
 }
 
 restore() {
-  local d="$1" to="$2"
+  local d to="$2"
+  d="$(cd "$1" && pwd -P)"
   if [ -n "$(ls -A "$to" 2>/dev/null)" ]; then echo "lean-backup: $to não está vazio" >&2; exit 2; fi
   if [ "$(readlink -f "$to")" = "$(readlink -f "$HOME")" ]; then echo "lean-backup: recusa restaurar sobre o HOME real" >&2; exit 2; fi
   verify "$d" >/dev/null
   mkdir -p "$to/home/dotfiles" "$to/home/.claude/state/jev-decisions"
+  to="$(cd "$to" && pwd -P)"
   # init + fetch de TODAS as refs do bundle (um clone só traria as branches como remotas e perderia refs/recovery e o stash)
   git init -q "$to/home/dotfiles"
   git -C "$to/home/dotfiles" fetch -q --update-head-ok "$d/git/dotfiles.bundle" '+refs/*:refs/*'
