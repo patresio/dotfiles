@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { gitTop } from "../../jev/delivery.ts";
 import { loadConfig } from "../../jev/decision-layer.ts";
+import { loadState } from "../../jev/taskstate.ts";
 import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
 import { realForge } from "./forge.ts";
@@ -211,8 +212,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       const sid = sessionOf(runId);
       const jev = lines(join(o.stateDir, "events.jsonl")).filter((e) => e.sessionId === sid || e.session === sid);
       const count = (arr: any[], k: string) => Object.fromEntries([...new Set(arr.map((e) => e[k]))].filter(Boolean).map((v) => [v, arr.filter((e) => e[k] === v).length]));
-      let task: any = null;
-      try { task = JSON.parse(readFileSync(join(o.stateDir, "tasks", `${sid}.json`), "utf8")); } catch { /* sem estado de tarefa */ }
+      const task = loadState(o.stateDir, sid, gitTop(prev.repo));
       out({ runId, sessionId: sid, status: s.status, custo: { executorUsd: s.costUsd, tentativas: s.execRuns, revisoes: s.reviewRuns, correcoesDeCi: s.ciFixRuns }, efeitos: count(orch.filter((e) => e.kind === "side_effect"), "op"), eventosJev: count(jev, "event"), evidencias: task?.evidence?.map((e: any) => ({ ok: e.ok, summary: e.summary })) ?? [], veredito: s.verdict, pr: s.prUrl ?? null, integrado: s.mergedSha ?? null });
       return 0;
     }
