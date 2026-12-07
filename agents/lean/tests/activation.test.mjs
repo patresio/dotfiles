@@ -85,3 +85,16 @@ test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
   for (const entry of result.entries.filter((e) => e.mode === "link")) assert.ok(existsSync(entry.source), entry.source);
 });
+
+
+test("rollback recupera destino movido se o processo cair antes de instalar o link", () => {
+  const f = fixture();
+  const target = join(f.home, ".codex/AGENTS.md"), prior = join(f.backup, "before/0");
+  mkdirSync(dirname(target), { recursive: true }); mkdirSync(dirname(prior), { recursive: true });
+  writeFileSync(prior, "configuração anterior\n");
+  const manifest = { snapshot: { home: f.home }, applied: [{ target, slot: 0, before: "absent", after: "link:/missing/replacement", phase: "prepared" }] };
+  mkdirSync(f.backup, { recursive: true }); writeFileSync(join(f.backup, "manifest.json"), JSON.stringify(manifest));
+  const restored = f.run("--rollback", f.backup, "--sessions-closed");
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.equal(readFileSync(target, "utf8"), "configuração anterior\n");
+});

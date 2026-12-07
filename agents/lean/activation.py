@@ -68,18 +68,49 @@ def plan(root, home):
             "preserved": ["auth", "sessions", "models", ".codex/config.toml", ".codex/hooks.json", ".claude/settings.json", "plugins do host"]}
 
 
+def write_manifest(backup, manifest):
+    temporary = backup / f"manifest.{uuid.uuid4().hex}.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2) + "\n")
+    temporary.chmod(0o600)
+    os.replace(temporary, backup / "manifest.json")
+
+
 def restore(manifest, backup, validate=True):
     for e in reversed(manifest["applied"]):
         target = Path(e["target"])
-        if validate and fingerprint(target) != e["after"]:
+        prior = backup / "before" / str(e["slot"])
+        if e["phase"] == "prepared":
+            # A crash may occur before/after moving the old target or installing
+            # the replacement. Fingerprints distinguish each recoverable state.
+            if prior.exists() or prior.is_symlink():
+                if target.exists() or target.is_symlink():
+                    if fingerprint(target) != e["after"]:
+                        raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+            elif target.exists() or target.is_symlink():
+                if fingerprint(target) not in (e["before"], e["after"]):
+                    raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+        if validate and e["phase"] == "applied" and fingerprint(target) != e["after"]:
             raise RuntimeError(f"edição posterior preservada; rollback manual necessário: {target}")
     for e in reversed(manifest["applied"]):
         target = Path(e["target"])
+        prior = backup / "before" / str(e["slot"])
+        if e["phase"] == "prepared":
+            has_prior = prior.exists() or prior.is_symlink()
+            if target.exists() or target.is_symlink():
+                current = fingerprint(target)
+                if current == e["after"]:
+                    quarantine = backup / "deactivated" / str(e["slot"])
+                    quarantine.parent.mkdir(parents=True, exist_ok=True)
+                    target.rename(quarantine)
+                elif current != e["before"]:
+                    raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+            if has_prior:
+                prior.rename(target)
+            continue
         if target.exists() or target.is_symlink():
             quarantine = backup / "deactivated" / str(e["slot"])
             quarantine.parent.mkdir(parents=True, exist_ok=True)
             target.rename(quarantine)
-        prior = backup / "before" / str(e["slot"])
         if prior.exists() or prior.is_symlink():
             prior.rename(target)
 
@@ -111,16 +142,14 @@ def activate(snapshot, backup):
                 temporary.write_text(e["content"])
                 temporary.chmod(0o600)
             prior = backup / "before" / str(slot)
+            operation = {"target": str(target), "slot": slot, "before": e["before"], "after": fingerprint(temporary), "phase": "prepared"}
+            manifest["applied"].append(operation)
+            write_manifest(backup, manifest)
             if target.exists() or target.is_symlink():
                 target.rename(prior)
-            try:
-                os.replace(temporary, target)
-            except Exception:
-                if prior.exists() or prior.is_symlink():
-                    prior.rename(target)
-                raise
-            manifest["applied"].append({"target": str(target), "slot": slot, "after": fingerprint(target)})
-            (backup / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+            os.replace(temporary, target)
+            operation["phase"] = "applied"
+            write_manifest(backup, manifest)
     except Exception:
         restore(manifest, backup, validate=False)
         raise
