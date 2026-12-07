@@ -1,5 +1,9 @@
 # Pi agent — configuração versionada
 
+O comando `pi` cotidiano usa `PI_CODING_AGENT_DIR=~/.pi/agent-lean`.
+Este diretório descreve o perfil anterior, preservado para recuperação e uso explícito.
+A configuração vigente e o fluxo diário estão no [guia do Pi enxuto](../lean/docs/pi-cotidiano.md).
+
 Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 (`~/.pi/agent`). O instalador cria os symlinks listados em
 `manifests/links.conf` (componente `pi`).

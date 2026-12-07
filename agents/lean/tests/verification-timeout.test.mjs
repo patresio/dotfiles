@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {loadState} from '../jev/taskstate.ts';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -19,5 +20,5 @@ test('native evidence deadline records a failed verification before the wrapper 
  const task=spawnSync('bash',[wrapper,'task','--session','timeout-fixture','--goal','Check a configured verification deadline','--accept','failure recorded'],{env,encoding:'utf8'});assert.equal(task.status,0,task.stderr);
  const p=spawnSync('bash',[wrapper,'evidence','--session','timeout-fixture','--timeout','1','--cmd',`node --test ${fixture}`],{env,encoding:'utf8',timeout:6000});
  assert.equal(p.status,1,p.stderr);const result=JSON.parse(p.stdout);assert.equal(result.ok,false);assert.equal(result.exit,'timeout');
- const recorded=JSON.parse(readFileSync(join(state,'tasks/timeout-fixture.json'),'utf8')).evidence.at(-1);assert.equal(recorded.ok,false);
+ const recorded=loadState(state,'timeout-fixture',process.cwd()).evidence.at(-1);assert.equal(recorded.ok,false);
 });

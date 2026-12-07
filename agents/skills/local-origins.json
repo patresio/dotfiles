@@ -1,0 +1,32 @@
+[
+  {
+    "name": "design-taste-frontend",
+    "origin": "local previamente instalado",
+    "version": "n\u00e3o declarada",
+    "initial_sha256": "aa194351b246b8b4799099d4ed7b033d29eab6e6e3d58d8d2172978be7b3ec89"
+  },
+  {
+    "name": "mobile-native",
+    "origin": "local previamente instalado",
+    "version": "n\u00e3o declarada",
+    "initial_sha256": "888b7651d66d66dbac4e72b7c554638eb19bd971d686d6cbdf030a5ef3788f55"
+  },
+  {
+    "name": "pick-ui-library",
+    "origin": "local previamente instalado",
+    "version": "n\u00e3o declarada",
+    "initial_sha256": "675fdce308683256ed617351a9b74d23457a5fbd0a562d9831b9c764b8c5e682"
+  },
+  {
+    "name": "review-animations",
+    "origin": "local previamente instalado",
+    "version": "n\u00e3o declarada",
+    "initial_sha256": "6ff590d29e436766135aa3d137be1fac2a867165c7257fc315b189361f1873af"
+  },
+  {
+    "name": "typesafe-ai",
+    "origin": "local previamente instalado",
+    "version": "n\u00e3o declarada",
+    "initial_sha256": "71ea90d7906c6554c4f4c460ef7361b2d26f59116ccdae986dc6d997b9389f52"
+  }
+]

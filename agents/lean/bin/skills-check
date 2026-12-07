@@ -4,6 +4,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { readSkill } from "../jev/shared.ts";
 const home = homedir();
 const AUTH = join(dirname(realpathSync(process.argv[1])), "../../skills");
 const targets = { claude: join(home, ".claude/skills"), "codex+grok": join(home, ".agents/skills") };
@@ -16,7 +17,9 @@ for (const name of readdirSync(AUTH).sort()) {
   if (!existsSync(f)) { problems.push(`${name}: sem SKILL.md`); continue; }
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(f, "utf8"));
   if (!m) { problems.push(`${name}: sem frontmatter`); continue; }
-  const fm = Object.fromEntries(m[1].split(/\r?\n/).map((l) => /^([A-Za-z][\w-]*):\s*(.*)$/.exec(l)).filter(Boolean).map((x) => [x[1], x[2].trim().replace(/^(["'])(.*)\1$/, "$2")]));
+  let fm;
+  try { fm = readSkill(f); } catch { problems.push(`${name}: YAML inválido`); continue; }
+  if (!fm) { problems.push(`${name}: frontmatter inválido`); continue; }
   if (fm.name !== name) problems.push(`${name}: name="${fm.name}" difere do diretório`);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64) problems.push(`${name}: nome fora da especificação`);
   if (!fm.description || fm.description.length > 1024) problems.push(`${name}: description ausente ou > 1024`);
@@ -26,11 +29,11 @@ for (const name of readdirSync(AUTH).sort()) {
     const p = join(base, name);
     try { where[rt] = realpathSync(p) === realpathSync(dir); } catch { where[rt] = false; }
   }
-  report.push({ name, ...where, lines: readFileSync(f, "utf8").split("\n").length });
+  report.push({ name, automatic: fm.modelInvocable, ...where, lines: readFileSync(f, "utf8").split("\n").length });
 }
 // nomes duplicados com outras origens visíveis (concorrência)
 for (const [rt, base] of Object.entries(targets)) {
-  for (const e of readdirSync(base)) {
+  for (const e of existsSync(base) ? readdirSync(base) : []) {
     if (e === "synced" || e.startsWith(".")) continue;
     try { if (existsSync(join(AUTH, e)) && realpathSync(join(base, e)) !== realpathSync(join(AUTH, e))) problems.push(`${rt}: ${e} é cópia concorrente da fonte única`); } catch { problems.push(`${rt}: ${e} quebrado`); }
     if (!existsSync(join(base, e, "SKILL.md")) && existsSync(join(base, e))) problems.push(`${rt}: ${e} sem SKILL.md`);

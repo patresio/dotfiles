@@ -1,19 +1,6 @@
 {
-  "theme": "dark",
-  "skipDangerousModePermissionPrompt": true,
   "env": {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
-  },
-  "enabledPlugins": {
-    "vercel@claude-plugins-official": false
-  },
-  "extraKnownMarketplaces": {
-    "claude-plugins-official": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-official"
-      }
-    }
   },
   "permissions": {
     "allow": [
@@ -23,6 +10,7 @@
       "Bash(playwright-cli:*)"
     ]
   },
+  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -100,5 +88,26 @@
         ]
       }
     ]
-  }
+  },
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "typesafe@typesafe-ai": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "typesafe-ai": {
+      "source": {
+        "source": "github",
+        "repo": "typesafe-ai/skills"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark"
 }

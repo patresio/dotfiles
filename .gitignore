@@ -45,3 +45,9 @@ tui.json
 
 # Installed dependency directories may also be symlinks in worktrees.
 node_modules
+
+# Artefatos de validação e estado local do workspace
+__pycache__/
+*.pyc
+.pi-lens.json
+agents/lean/jev/evals/results/

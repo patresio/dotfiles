@@ -103,7 +103,7 @@ elif [[ ! -f "$STARSHIP_CONF" ]]; then
 else
   # O starship escreve avisos em stderr e continua com defaults. Um aviso aqui
   # significa que algum bloco da nossa config foi descartado.
-  warnings=$(STARSHIP_CONFIG="$STARSHIP_CONF" starship prompt 2>&1 >/dev/null || true)
+  warnings=$(TERM=xterm-256color STARSHIP_CONFIG="$STARSHIP_CONF" starship prompt 2>&1 >/dev/null || true)
 
   if [[ -z "$warnings" ]]; then
     ok "starship.toml carrega sem nenhum aviso"

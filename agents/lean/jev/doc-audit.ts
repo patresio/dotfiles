@@ -46,6 +46,7 @@ function equivalent(headerTok: string, registry: string): boolean {
 
 export function findCandidates(repo: string): { rows: RegistryRow[]; candidates: Candidate[]; scanned: number } {
   const deliveryPath = join(repo, "docs/engineering/DELIVERY.md");
+  if (!existsSync(deliveryPath)) return { rows: [], candidates: [], scanned: 0 };
   const rows = parseRegistry(readFileSync(deliveryPath, "utf8"));
   const candidates: Candidate[] = [];
   let scanned = 0;
@@ -129,6 +130,7 @@ export async function auditInconsistencies(layer: DecisionLayer, repo: string, l
 
 // ---------- Relevância: candidatos determinísticos por sobreposição lexical ----------
 function walk(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out;
   for (const e of readdirSync(dir)) {
     if (e.startsWith(".") || e === "node_modules") continue;
     const p = join(dir, e);

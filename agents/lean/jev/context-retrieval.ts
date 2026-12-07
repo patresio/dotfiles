@@ -31,8 +31,8 @@ export const DEFAULTS = {
 const TABLE_CHUNK = 700;
 
 // Pastas que não são fonte vigente (histórico, evidências, exemplos): fora da busca.
-const EXCLUDE = ["docs/history/", "docs/engineering/evidence/", "docs/superpowers/", "docs/example/", "docs/audits/"];
-const SOURCES = ["docs", "second-brain"];
+const EXCLUDE = ["docs/history/", "docs/engineering/evidence/", "docs/superpowers/", "docs/example/", "docs/audits/", "agents/lean/docs/workspace-status.md", "agents/lean/docs/ws-001.md", "agents/lean/docs/orchestration-poc-run.md"];
+const SOURCES = ["docs", "second-brain", "agents/lean/docs"];
 
 // ---------- Tokenização (pt/en, sem dependências) ----------
 const STOP = new Set(
@@ -59,9 +59,13 @@ export function chunkMarkdown(path: string, text: string, chunkMax = DEFAULTS.ch
   const stack: string[] = [];
   const raw: Array<{ heading: string; start: number; end: number }> = [];
   let cur = { heading: path, start: 1, end: 0 };
-  let fence = false;
+  let fence: { marker: string; length: number } | null = null;
   lines.forEach((ln, idx) => {
-    if (/^```/.test(ln)) fence = !fence;
+    const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(ln);
+    if (delimiter) {
+      if (!fence) fence = { marker: delimiter[1][0], length: delimiter[1].length };
+      else if (delimiter[1][0] === fence.marker && delimiter[1].length >= fence.length && !delimiter[2].trim()) fence = null;
+    }
     const h = !fence && /^(#{1,4})\s+(.*)$/.exec(ln);
     if (h) {
       if (cur.end >= cur.start) raw.push(cur);
@@ -208,7 +212,7 @@ export function writeLedger(stateDir: string, sid: string, l: Ledger) {
 export function commitDelivered(stateDir: string, sid: string, r: Pick<Retrieval, "delivered">) {
   if (!r.delivered.length) return;
   const l = readLedger(stateDir, sid);
-  for (const d of r.delivered) l.delivered[d.id] = d.hash;
+  for (const d of r.delivered) l.delivered[d.projectKey ? `${d.projectKey}:${d.id}` : d.id] = d.hash;
   l.deliveries += 1;
   writeLedger(stateDir, sid, l);
 }
@@ -217,7 +221,7 @@ export function resetLedger(stateDir: string, sid: string) {
 }
 
 // ---------- Recuperação ----------
-export type Delivered = { id: string; hash: string; path: string; heading: string; lines: string; chars: number; label: string; score: number; legacy: boolean };
+export type Delivered = { id: string; hash: string; path: string; heading: string; lines: string; chars: number; label: string; score: number; legacy: boolean; projectKey?: string };
 export type Retrieval = {
   strategy: Strategy;
   block: string; // texto pronto para entregar ao agente ("" se nada)
@@ -248,6 +252,7 @@ export async function retrieve(
   const L = { ...DEFAULTS, ...o.limits };
   const t0 = performance.now();
   const config = layer.config;
+  const projectKey = createHash("sha256").update(realpathSync(o.repo)).digest("hex").slice(0, 32);
   const index = indexRepo(o.repo);
   // Fontes obrigatórias já fazem parte do fluxo do agente: nem são enviadas ao JEV, nem entregues de novo.
   const pool = index.filter((c) => !isMandatory(config, c.path));
@@ -291,17 +296,19 @@ export async function retrieve(
   const parts: string[] = [];
   let chars = 0;
   for (const c of ranked) {
-    if (ledger.delivered[c.id] === c.hash) {
+    if (ledger.delivered[`${projectKey}:${c.id}`] === c.hash) {
       skipped.push(c.id);
       continue;
     }
     if (delivered.length >= L.maxChunks) break;
     const text = original(o.repo, c);
+    // A classificação pode ter aguardado I/O. Nunca associe texto novo a uma decisão antiga.
+    if (text !== c.text) continue;
     if (chars + text.length > L.maxChars) continue; // orçamento vale também para o primeiro trecho
     const i = info.get(c.id)!;
     const lines = `L${c.start}-${c.end}`;
     parts.push(`--- ${c.path}:${lines} · ${c.heading}${c.legacy ? " · [LEGADO: documento substituído/rejeitado; não é regra vigente]" : ""} [${i.label} ${i.score}]\n${text}`);
-    delivered.push({ id: c.id, hash: c.hash, path: c.path, heading: c.heading, lines, chars: text.length, label: i.label, score: i.score, legacy: c.legacy });
+    delivered.push({ id: c.id, hash: c.hash, path: c.path, heading: c.heading, lines, chars: text.length, label: i.label, score: i.score, legacy: c.legacy, projectKey });
     chars += text.length;
   }
   const deliveredIds = new Set(delivered.map((d) => d.id));

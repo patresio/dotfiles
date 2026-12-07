@@ -5,13 +5,13 @@ description: Cria, revisa, atualiza e valida documentação de engenharia (Produ
 
 # Documentação em Spec-Driven Development
 
-Documento é entrega: tem objetivo, critérios de aceite, validação e PR, como o código. Vale para projeto novo e existente; nunca reconstrua o que já existe, atualize só o que a mudança tornou falso.
+Documento é entrega: tem objetivo, critérios de aceite e validação. PR somente quando autorizado. Vale para projeto novo e existente; nunca reconstrua o que já existe, atualize só o que a mudança tornou falso.
 
 ## Antes de escrever
 
 1. Leia o que já existe (`docs/`, `README`, ADRs, glossário, `CLAUDE.md`/`AGENTS.md` do projeto). Cada informação tem um único dono: se já está num documento, referencie, não copie.
 2. Ancore em evidência: arquivo, teste, configuração ou grafo de código (`graph-investigation`). Sem fonte, a afirmação não entra como fato.
-3. Pergunte ao JEV só para classificar e priorizar (`jev-decide audit-docs` aponta documentos relevantes, desatualizados ou conflitantes). O julgamento semântico é dele; a validação final é regra determinística (`jev-run docs-check`).
+3. Pergunte ao JEV só para classificar e priorizar (`jev-decide audit-docs` aponta documentos relevantes, desatualizados ou conflitantes). Consulte a classificação semântica somente quando ela acrescentar informação. A validação final é determinística: `jev-run docs-check <caminhos>` na origem consolidada. Esse comando não inicia inferência nem exige `jev-run start`. Se o wrapper ativo for antigo, use `agents/lean/bin/jev-run docs-check <caminhos>` a partir da origem consolidada e registre a divergência.
 
 ## Tipos e conteúdo mínimo
 
@@ -42,5 +42,6 @@ O `jev-run` estaciona a demanda (`awaiting_owner`) com o estado preservado e a r
 ## Entrega
 
 - Critérios de aceite verificáveis; `jev-run docs-check <caminhos>` precisa passar (links, ADR, fatos com fonte, sem marcadores abertos).
-- Demanda inteira: `jev-run start --kind docs --goal ... --accept ... --scope docs/ [--publish]`. Documentação atualizada junto da mudança que a motivou vai no mesmo PR.
+- Sessão interativa: `jev-decide task` com identidade própria, `jev-decide evidence --cmd "jev-run docs-check <caminhos>"` e `jev-decide deliver` com o mesmo ID. No Pi use `$PI_WORKSPACE_TASK_ID`; nos demais use a identidade nativa ou `--session ID`.
+- Execução headless é opcional: `jev-run start --kind docs --goal ... --accept ... --scope docs/`. Acrescente `--publish` somente com autorização explícita. A disponibilidade de `answer` e de docs-check não autoriza publicação nem exige LangGraph para uma correção simples.
 - Segredo, dado pessoal e nome interno de cliente nunca entram em documento versionado; vão para o overlay privado.

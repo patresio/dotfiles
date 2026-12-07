@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Valida que nenhum arquivo rastreado contém credenciais reais.
-# Não modifica nenhum arquivo. Usa apenas git ls-files + grep.
+# Não imprime conteúdo correspondente; somente nomes dos arquivos.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,13 +20,13 @@ PATTERNS=(
 )
 
 # Lista TODOS os arquivos rastreados (sem filtro de extensão)
-TRACKED=$(git ls-files)
+mapfile -d '' -t TRACKED < <(git ls-files -z)
 
 FOUND_ANY=0
 
 for pattern in "${PATTERNS[@]}"; do
-  # grep -rnI: recursivo, com número de linha, ignora binários
-  MATCHES=$(echo "$TRACKED" | xargs grep -rnIE "$pattern" 2>/dev/null || true)
+  # Nomes com espaços são preservados; conteúdo sensível nunca vai ao log.
+  MATCHES=$(printf '%s\0' "${TRACKED[@]}" | xargs -0 -r grep -lIE -- "$pattern" 2>/dev/null || true)
   if [[ -n "$MATCHES" ]]; then
     echo "FALHA: Padrão '$pattern' encontrado em:"
     echo "$MATCHES"

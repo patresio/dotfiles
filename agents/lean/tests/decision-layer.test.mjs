@@ -261,7 +261,7 @@ test("kill switch por ambiente e por arquivo", async () => {
 });
 
 test("redação: credenciais e dados pessoais não saem, e a telemetria não guarda texto", async () => {
-  const secrets = ["joao.silva@example.com", "123.456.789-09", ["ghp", "abcdefghijklmnopqrstuvwxyz0123"].join("_"), "mongodb://admin:Sup3rS3nha@host:27017/db", "password=hunter2hunter2", "(11) 98888-7777"];
+  const secrets = ["joao.silva@example.com", "123.456.789-09", "ghp_" + "abcdefghijklmnopqrstuvwxyz0123", "mongodb://admin:Sup3rS3nha@host:27017/db", "password=hunter2hunter2", "(11) 98888-7777"];
   const red = L.redact(`contato ${secrets.join(" ; ")}`);
   for (const s of secrets) assert.ok(!red.includes(s.replace(/^password=/, "")) || s.startsWith("password="), `vazou: ${s}`);
   assert.ok(!red.includes("hunter2hunter2") && !red.includes("Sup3rS3nha") && !red.includes("joao.silva"));

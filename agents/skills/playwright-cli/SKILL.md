@@ -1,6 +1,6 @@
 ---
 name: playwright-cli
-description: Use when you need to drive a real browser from the shell: open pages, click, fill forms, take screenshots, validate a local UI change, or run and debug Playwright tests. Not for static code questions or when no browser interaction is needed.
+description: "Use when you need to drive a real browser from the shell: open pages, click, fill forms, take screenshots, validate a local UI change, or run and debug Playwright tests. Not for static code questions or when no browser interaction is needed."
 allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
 ---
 

@@ -8,8 +8,8 @@
 //  - escopo é só aviso (bloquear é permissão, não decisão probabilística).
 // Consumo: o hook Stop barra a conclusão (decision:block) e `jev-decide deliver` devolve o veredito como código de saída.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { decideContract, diffFloor } from "./contracts.ts";
@@ -208,29 +208,36 @@ export function blockMessage(r: DeliveryResult, sessionId: string, n: number, ma
 // ---------- Entrega pendente: encerrar a sessão sem aceite não é aceitar ----------
 export type Pending = { sessionId: string; repo: string; verdict: Verdict; reasons: string[]; at: string; diffHash: string; goal: string; via: string };
 const pdir = (stateDir: string) => join(stateDir, "pending");
-const pfile = (stateDir: string, repo: string, sessionId: string) => join(pdir(stateDir), `${createHash("sha256").update(`${repo}|${sessionId}`).digest("hex").slice(0, 20)}.json`);
+const pfile = (stateDir: string, repo: string, sessionId: string) => join(pdir(stateDir), `${createHash("sha256").update(JSON.stringify([repo, sessionId])).digest("hex")}.json`);
 
 export function recordPending(stateDir: string, p: Pending): void {
   try {
-    mkdirSync(pdir(stateDir), { recursive: true, mode: 0o700 });
-    writeFileSync(pfile(stateDir, p.repo, p.sessionId), JSON.stringify(p, null, 1));
-  } catch {
-    // o registro de pendência nunca derruba o fluxo
-  }
+  mkdirSync(pdir(stateDir), { recursive: true, mode: 0o700 });
+  const dest = pfile(stateDir, p.repo, p.sessionId);
+  const tmp = `${dest}.${randomUUID()}.tmp`;
+  writeFileSync(tmp, JSON.stringify(p, null, 1), { mode: 0o600 });
+  renameSync(tmp, dest);
+  } catch { /* a falha do registro não suprime o veredito incompleto do gate */ }
 }
 
-export function listPending(stateDir: string, repo?: string): Pending[] {
+function pendingEntries(stateDir: string): Array<{ path: string; value: Pending }> {
   try {
-    return readdirSync(pdir(stateDir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(pdir(stateDir), f), "utf8")) as Pending).filter((p) => !repo || p.repo === repo);
-  } catch {
-    return [];
-  }
+    return readdirSync(pdir(stateDir)).filter((f) => f.endsWith(".json")).flatMap((f) => {
+      const path = join(pdir(stateDir), f);
+      try { return [{ path, value: JSON.parse(readFileSync(path, "utf8")) as Pending }]; }
+      catch { return []; } // um arquivo incompleto não esconde as demais pendências
+    });
+  } catch { return []; }
+}
+export function listPending(stateDir: string, repo?: string): Pending[] {
+  return pendingEntries(stateDir).map((entry) => entry.value).filter((p) => !repo || p.repo === repo);
 }
 
-// Aceite limpa a pendência da sessão e qualquer outra do mesmo repositório que trate do mesmo diff.
-export function clearPending(stateDir: string, repo: string, sessionId: string, diffHash: string): void {
-  for (const p of listPending(stateDir, repo)) {
-    if (p.sessionId === sessionId || p.diffHash === diffHash) rmSync(pfile(stateDir, p.repo, p.sessionId), { force: true });
+// Aceite de uma tarefa não aceita outra, mesmo que ambas observem o mesmo diff.
+// O nome real do arquivo preserva compatibilidade com pendências legadas.
+export function clearPending(stateDir: string, repo: string, sessionId: string, _diffHash: string): void {
+  for (const { path, value: p } of pendingEntries(stateDir)) {
+    if (p.repo === repo && p.sessionId === sessionId) rmSync(path, { force: true });
   }
 }
 
