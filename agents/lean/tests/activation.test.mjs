@@ -79,3 +79,9 @@ test("configuração privada RTK sai da worktree antiga sem ser versionada", () 
   assert.equal(realpathSync(dest), dest);
   assert.equal(readFileSync(join(dest, "config.json"), "utf8"), "{\"enabled\":true}\n");
 });
+
+test("todas as fontes gerenciadas do plano real existem no checkout", () => {
+  const home = mkdtempSync(join(tmpdir(), "ws002-real-plan-"));
+  const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+  for (const entry of result.entries.filter((e) => e.mode === "link")) assert.ok(existsSync(entry.source), entry.source);
+});

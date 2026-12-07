@@ -50,16 +50,17 @@ def plan(root, home):
         ("agents/lean/pi/lens.json", ".pi/agent-lean/extensions/pi-lens.json"),
         ("agents/lean/pi/extensions/workspace.ts", ".pi/agent-lean/extensions/workspace.ts"),
         ("agents/pi/extensions/destructive-guard.ts", ".pi/agent-lean/extensions/destructive-guard.ts"),
-        ("agents/pi/extensions/herdr-agent-state.ts", ".pi/agent-lean/extensions/herdr-agent-state.ts"),
         ("agents/pi/keybindings.json", ".pi/agent-lean/keybindings.json"),
         ("agents/pi/prompts/delegar.md", ".pi/agent-lean/prompts/delegar.md"),
     ]:
         link(source, target)
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/lean/AGENTS.md\n@{root}/agents/lean/claude/INSTRUCOES.md\n"})
-    private = home / ".pi/agent-lean/extensions/pi-rtk-optimizer"
-    if private.is_symlink() and private.exists():
-        entries.append({"target": str(private), "source": str(private.resolve()), "mode": "private-copy"})
+    # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
+    for relative in [".pi/agent-lean/extensions/pi-rtk-optimizer", ".pi/agent-lean/extensions/herdr-agent-state.ts"]:
+        private = home / relative
+        if private.is_symlink() and private.exists():
+            entries.append({"target": str(private), "source": str(private.resolve()), "mode": "private-copy"})
     for e in entries:
         e["before"] = fingerprint(Path(e["target"]))
     return {"version": 1, "sourceRoot": str(root), "sourceHead": git(root, "rev-parse", "HEAD"),
@@ -102,7 +103,10 @@ def activate(snapshot, backup):
             if e["mode"] == "link":
                 temporary.symlink_to(e["source"])
             elif e["mode"] == "private-copy":
-                shutil.copytree(e["source"], temporary, symlinks=True)
+                if Path(e["source"]).is_dir():
+                    shutil.copytree(e["source"], temporary, symlinks=True)
+                else:
+                    shutil.copy2(e["source"], temporary)
             else:
                 temporary.write_text(e["content"])
                 temporary.chmod(0o600)

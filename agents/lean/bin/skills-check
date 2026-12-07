@@ -5,6 +5,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { readSkill } from "../jev/shared.ts";
+const sourceOnly = process.argv.includes("--source-only");
 const home = homedir();
 const AUTH = join(dirname(realpathSync(process.argv[1])), "../../skills");
 const targets = { claude: join(home, ".claude/skills"), "codex+grok": join(home, ".agents/skills") };
@@ -28,11 +29,12 @@ for (const name of readdirSync(AUTH).sort()) {
   for (const [rt, base] of Object.entries(targets)) {
     const p = join(base, name);
     try { where[rt] = realpathSync(p) === realpathSync(dir); } catch { where[rt] = false; }
+    if (!where[rt] && !sourceOnly) problems.push(`${rt}: ${name} sem link para a origem canônica`);
   }
   report.push({ name, automatic: fm.modelInvocable, ...where, lines: readFileSync(f, "utf8").split("\n").length });
 }
 // nomes duplicados com outras origens visíveis (concorrência)
-for (const [rt, base] of Object.entries(targets)) {
+for (const [rt, base] of sourceOnly ? [] : Object.entries(targets)) {
   for (const e of existsSync(base) ? readdirSync(base) : []) {
     if (e === "synced" || e.startsWith(".")) continue;
     try { if (existsSync(join(AUTH, e)) && realpathSync(join(base, e)) !== realpathSync(join(AUTH, e))) problems.push(`${rt}: ${e} é cópia concorrente da fonte única`); } catch { problems.push(`${rt}: ${e} quebrado`); }
