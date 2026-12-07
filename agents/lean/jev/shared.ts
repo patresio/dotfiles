@@ -1,9 +1,12 @@
+import { createRequire } from "node:module";
 // Peças comuns ao jev-consult e à camada de decisão (decision-layer.ts):
 // catálogo de skills do Claude Code, registro do classificador JEV e prazo.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+
+const { parse: parseYaml } = createRequire(new URL("../../pi/extensions/package.json", import.meta.url))("yaml");
 
 export type Skill = { name: string; description: string };
 
@@ -17,16 +20,13 @@ export function readSkill(file: string): (Skill & { modelInvocable: boolean }) |
   const text = readFileSync(file, "utf8");
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!match) return null;
-  const fields: Record<string, string> = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (kv) fields[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
-  }
-  if (!fields.name || !fields.description) return null;
+  const fields = parseYaml(match[1]);
+  if (!fields || typeof fields !== "object") return null;
+  if (typeof fields.name !== "string" || typeof fields.description !== "string" || !fields.name || !fields.description) return null;
   return {
     name: fields.name,
     description: fields.description,
-    modelInvocable: fields["disable-model-invocation"] !== "true",
+    modelInvocable: fields["disable-model-invocation"] !== true && fields["disable-model-invocation"] !== "true",
   };
 }
 

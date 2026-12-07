@@ -1,0 +1,294 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import workspace, { effectivePiConfig, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
+import { loadConfig, POINTS } from "../jev/decision-layer.ts";
+import { loadState } from "../jev/taskstate.ts";
+import { normalize } from "../jev/hook.ts";
+import { summarize } from "../pi/usage.mjs";
+
+const roots = [];
+after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "pi-workspace-")); roots.push(root);
+  const repo = join(root, "repo"); mkdirSync(repo);
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  git("init", "-q"); git("config", "user.email", "test@example.invalid"); git("config", "user.name", "Test");
+  writeFileSync(join(repo, "app.js"), "export const a = 1;\n");
+  git("add", "."); git("commit", "-qm", "initial");
+  const configPath = join(root, "policy.json");
+  writeFileSync(configPath, JSON.stringify({ version: 1, allowActive: true, stateDir: join(root, "jev"),
+    guards: { loop: "active", stop: "active" }, requireCriteria: true,
+    points: Object.fromEntries(POINTS.map((id) => [id, { mode: "off" }])), projects: { [repo]: {} } }));
+  process.env.JEV_DECISIONS_CONFIG = configPath;
+  process.env.JEV_CRG_SYNC = "0";
+  process.env.XDG_STATE_HOME = join(root, "telemetry");
+  const handlers = {}, commands = {}, entries = [], messages = [], notices = [];
+  const pi = {
+    on(name, fn) { handlers[name] = fn; },
+    registerCommand(name, command) { commands[name] = command; },
+    appendEntry(customType, data) { entries.push({ type: "custom", customType, data }); },
+    sendMessage(message, options) { assert.equal(options?.triggerTurn, false); messages.push(message); },
+    async exec(command, args, options) {
+      try { return { code: 0, stdout: execFileSync(command, args, { cwd: options.cwd, encoding: "utf8", timeout: options.timeout, stdio: ["ignore", "pipe", "pipe"] }), stderr: "", killed: false }; }
+      catch (error) { return { code: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "", killed: error.signal === "SIGTERM" }; }
+    },
+  };
+  const ctx = { cwd: repo, waitForIdle: async () => {}, sessionManager: { getSessionId: () => "native-session", getBranch: () => entries },
+    ui: { setStatus() {}, notify(text) { notices.push(text); } }, getContextUsage: () => ({ tokens: 62000, percent: 62, contextWindow: 100000 }) };
+  workspace(pi);
+  const telemetryFile = join(root, "telemetry/pi/demands.jsonl");
+  return { root, repo, configPath, handlers, commands, entries, messages, notices, ctx, pi, telemetryFile };
+}
+
+test("Pi runtime is explicit; shadow classifications are removed without weakening guards", () => {
+  assert.equal(normalize({ runtime: "pi", hook_event_name: "PreToolUse" }).agent, "pi");
+  const f = fixture(); const cfg = loadConfig(f.configPath, f.repo);
+  cfg.points.task_classification.mode = "shadow";
+  const result = effectivePiConfig(cfg);
+  assert.equal(result.points.task_classification.mode, "off");
+  assert.equal(cfg.points.task_classification.mode, "shadow");
+  assert.deepEqual(result.guards, cfg.guards);
+});
+
+test("profiles require validated mappings, discovered limits and supported reasoning", () => {
+  const registry = { find: (_provider, id) => id === "fixture" ? { id, contextWindow: 64000, maxTokens: 8000, reasoning: false } : undefined };
+  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" } } };
+  for (const profile of PROFILES) assert.throws(() => profileTarget({}, profile, registry), /catálogo validado/);
+  assert.equal(profileTarget(catalog, "DEV", registry).thinking, "off");
+  catalog.profiles.DEV.authorized = false;
+  assert.throws(() => profileTarget(catalog, "DEV", registry), /autorização efetiva/);
+  delete catalog.profiles.DEV.authorized;
+  catalog.profiles.DEV.validated = false;
+  assert.throws(() => profileTarget(catalog, "DEV", registry), /homologação/);
+  delete catalog.profiles.DEV.validated;
+  catalog.profiles.DEV.thinking = "high";
+  assert.throws(() => profileTarget(catalog, "DEV", registry), /Thinking/);
+  catalog.profiles.DEV.model = "missing";
+  assert.throws(() => profileTarget(catalog, "DEV", registry), /não descoberto/);
+});
+
+test("telemetry records usage and missing cache as unknown, never message text", () => {
+  const record = usageRecord({ role: "assistant", provider: "9router", model: "fixture", content: "PRIVATE", usage: { input: 12, output: 3 }, stopReason: "stop" });
+  assert.equal(record.cacheRead, null);
+  assert.equal(record.input, 12);
+  assert.ok(!JSON.stringify(record).includes("PRIVATE"));
+});
+
+test("real task CLI, serialized hooks, bounded gate continuations and task correlation", async () => {
+  const f = fixture();
+  await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Improve value | test passes | app.js", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.ok(loadState(cfg.stateDir, id).acceptance.length);
+  await assert.rejects(f.commands.demand.handler("Another task | passes | app.js", f.ctx), /ainda aberta/);
+  const call = { toolCallId: "edit-1", toolName: "write", input: { path: "app.js", content: "export const a = 2;\n" } };
+  await f.handlers.tool_call(call, f.ctx);
+  writeFileSync(join(f.repo, "app.js"), call.input.content);
+  await f.handlers.tool_execution_end({ ...call, isError: false, result: { content: [{ type: "text", text: "PRIVATE_CONTENT" }] } }, f.ctx);
+  const boundary = { outcome: "completed", entries: [] };
+  assert.equal((await f.handlers.agent_before_settle(boundary, f.ctx))?.continue, true);
+  assert.equal((await f.handlers.agent_before_settle(boundary, f.ctx))?.continue, true);
+  assert.equal(await f.handlers.agent_before_settle(boundary, f.ctx), undefined);
+  assert.equal(loadState(cfg.stateDir, id).stopBlocks, 2);
+  assert.ok(f.notices.some((text) => /PENDENTE/.test(text)));
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "fixture", usage: { input: 40, output: 5, cacheRead: 30, cacheWrite: 0 }, stopReason: "stop" } }, f.ctx);
+  await f.handlers.turn_end({}, f.ctx);
+  await f.handlers.turn_end({}, f.ctx);
+  assert.equal(f.messages.filter((x) => x.customType === "workspace-context").length, 1);
+  await f.handlers.session_start({}, f.ctx); // restore same demand
+  await f.handlers.session_shutdown({}, f.ctx);
+  const text = readFileSync(f.telemetryFile, "utf8");
+  assert.ok(!text.includes("PRIVATE_CONTENT") && !text.includes("Improve value"));
+  assert.equal(statSync(f.telemetryFile).mode & 0o777, 0o600);
+  const report = summarize(text.trim().split("\n").map(JSON.parse), id)[0];
+  assert.equal(report.requests, 1); assert.equal(report.tools, 1); assert.equal(report.accepted, false);
+  assert.equal(report.maxContextTokens, 62000); assert.equal(report.cacheRead, 30);
+  assert.deepEqual(report.sessions, ["native-session"]);
+});
+
+test("Pi denies repeated failed tools using the existing deterministic guard", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix app | test passes | app.js", f.ctx);
+  for (let i = 0; i < 2; i++) {
+    const event = { toolName: "bash", toolCallId: `failure-${i}`, input: { command: "node --test missing.mjs" } };
+    await f.handlers.tool_call(event, f.ctx);
+    await f.handlers.tool_execution_end({ ...event, isError: true, result: "failed" }, f.ctx);
+  }
+  const result = await f.handlers.tool_call({ toolName: "bash", toolCallId: "third", input: { command: "node --test missing.mjs" } }, f.ctx);
+  assert.equal(result?.block, true);
+  f.handlers.input({ text: "repita novamente o comando" }, f.ctx);
+  assert.equal(await f.handlers.tool_call({ toolName: "bash", toolCallId: "explicit-repeat", input: { command: "node --test missing.mjs" } }, f.ctx), undefined);
+});
+
+test("switching after an aborted run records pending delivery without starting another turn", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix app | test passes | app.js", f.ctx);
+  const call = { toolName: "write", toolCallId: "aborted-edit", input: { path: "app.js", content: "export const a = 4;\n" } };
+  await f.handlers.tool_call(call, f.ctx); writeFileSync(join(f.repo, "app.js"), call.input.content);
+  await f.handlers.tool_execution_end({ ...call, result: "done", isError: false }, f.ctx);
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "aborted", entries: [] }, f.ctx), undefined);
+  await f.handlers.session_before_switch({}, f.ctx);
+  await f.handlers.session_shutdown({}, f.ctx);
+  const records = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse);
+  const deliveries = records.filter((row) => row.event === "delivery");
+  assert.equal(deliveries.length, 1); assert.equal(deliveries[0].verdict, "incomplete");
+});
+
+test("aborting after the first blocked Stop persists pending instead of trusting a cached hash", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix app | tests pass | app.js", f.ctx);
+  const event = { toolName: "write", toolCallId: "blocked-edit", input: { path: "app.js", content: "export const a = 5;\n" } };
+  await f.handlers.tool_call(event, f.ctx); writeFileSync(join(f.repo, "app.js"), event.input.content);
+  await f.handlers.tool_execution_end({ ...event, result: "ok", isError: false }, f.ctx);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
+  await f.handlers.session_before_switch({}, f.ctx);
+  const records = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(records.filter((row) => row.event === "delivery" && row.via === "session_close").length, 1);
+});
+
+test("knowledge command reuses deterministic docs and Second Brain retrieval", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  mkdirSync(join(f.repo, "second-brain"));
+  writeFileSync(join(f.repo, "second-brain/continuity.md"), "# Pagination decision\n\nPagination uses cursor offsets and preserves ordering between requests.\n");
+  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
+  assert.ok(f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
+  f.messages.length = 0;
+  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
+  assert.ok(!f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
+  await f.handlers.session_compact({}, f.ctx);
+  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
+  assert.ok(f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
+});
+
+test("successful evidence and deliver allow the next demand without reopening a session", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix value | test passes | app.js", f.ctx);
+  writeFileSync(join(f.repo, "app.js"), "export const a = 2;\n");
+  const id = f.entries.at(-1).data.taskId;
+  // Use a real passing test rather than treating an arbitrary command as evidence.
+  writeFileSync(join(f.repo, "check.test.mjs"), "import { test } from 'node:test'; test('ok', () => {});\n");
+  await f.pi.exec("node", ["--no-warnings", new URL("../jev/jev-decide.ts", import.meta.url).pathname, "evidence", "--repo", f.repo, "--session", id, "--cmd", "node --test check.test.mjs"], { cwd: f.repo, timeout: 15000 });
+  await f.commands.deliver.handler("", f.ctx);
+  assert.ok(f.entries.some((entry) => entry.customType === "workspace-delivery" && entry.data.accepted));
+  await f.commands.demand.handler("Next improvement | passes | app.js", f.ctx);
+  assert.notEqual(f.entries.at(-1).data.taskId, id);
+});
+
+test("failed evidence and rejected deliver invalidate an earlier acceptance for the same diff", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix value | tests pass | app.js", f.ctx);
+  const edit = { toolName: "write", toolCallId: "initial-edit", input: { path: "app.js", content: "export const a = 8;\n" } };
+  await f.handlers.tool_call(edit, f.ctx); writeFileSync(join(f.repo, "app.js"), edit.input.content);
+  await f.handlers.tool_execution_end({ ...edit, result: "ok", isError: false }, f.ctx);
+  writeFileSync(join(f.repo, "check.test.mjs"), "import { test } from 'node:test'; test('ok', () => {});\n");
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cliPath = new URL("../jev/jev-decide.ts", import.meta.url).pathname;
+  await f.pi.exec("node", ["--no-warnings", cliPath, "evidence", "--repo", f.repo, "--session", id, "--cmd", "node --test check.test.mjs"], { cwd: f.repo, timeout: 15000 });
+  await f.commands.deliver.handler("", f.ctx);
+  assert.ok(f.entries.at(-1).data.accepted);
+  const call = { toolName: "bash", toolCallId: "failed-after-accept", input: { command: "node --test check.test.mjs" } };
+  await f.handlers.tool_call(call, f.ctx);
+  await f.handlers.tool_execution_end({ ...call, isError: true, result: "failure without diff change" }, f.ctx);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
+  await f.commands.deliver.handler("", f.ctx);
+  assert.equal(f.entries.at(-1).data.accepted, false);
+  await assert.rejects(f.commands.demand.handler("New task | pass | app.js", f.ctx), /ainda aberta/);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
+});
+
+test("fork or resume in another worktree never reuses the original demand", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix app | pass | app.js", f.ctx);
+  const id = f.entries.at(-1).data.taskId;
+  const other = join(f.root, "other-worktree"); mkdirSync(other);
+  execFileSync("git", ["init", "-q"], { cwd: other });
+  f.ctx.cwd = other;
+  await f.handlers.session_start({}, f.ctx);
+  assert.notEqual(f.entries.at(-1).data.taskId, id);
+  assert.equal(f.entries.at(-1).data.worktree, other);
+});
+
+test("automatic Stop acceptance remains accepted on close and next boundary", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Fix app | tests pass | app.js", f.ctx);
+  const id = f.entries.at(-1).data.taskId;
+  const edit = { toolName: "write", toolCallId: "auto-accept", input: { path: "app.js", content: "export const a = 9;\n" } };
+  await f.handlers.tool_call(edit, f.ctx); writeFileSync(join(f.repo, "app.js"), edit.input.content);
+  await f.handlers.tool_execution_end({ ...edit, result: "ok", isError: false }, f.ctx);
+  writeFileSync(join(f.repo, "check.test.mjs"), "import { test } from 'node:test'; test('ok', () => {});\n");
+  await f.pi.exec("node", ["--no-warnings", new URL("../jev/jev-decide.ts", import.meta.url).pathname, "evidence", "--repo", f.repo, "--session", id, "--cmd", "node --test check.test.mjs"], { cwd: f.repo, timeout: 15000 });
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  f.handlers.agent_settled({}, f.ctx);
+  await f.handlers.session_start({ reason: "resume" }, f.ctx);
+  await f.handlers.session_before_switch({}, f.ctx);
+  await f.handlers.session_shutdown({}, f.ctx);
+  const records = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(records.filter((row) => row.event === "delivery").length, 1);
+  assert.equal(records.find((row) => row.event === "delivery").verdict, "accept");
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.ok(loadState(cfg.stateDir, id).acceptance.length);
+});
+
+test("first bash tool detects same-size edits to existing WIP and cannot bypass the gate", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  writeFileSync(join(f.repo, "app.js"), "export const a = 2;\n"); // pre-existing WIP
+  await f.commands.demand.handler("Fix app | tests pass | app.js", f.ctx);
+  const id = f.entries.at(-1).data.taskId;
+  const event = { toolName: "bash", toolCallId: "first-shell-edit", input: { command: "node -e 'editFile()'" } };
+  await f.handlers.tool_call(event, f.ctx);
+  writeFileSync(join(f.repo, "app.js"), "export const a = 3;\n"); // same status and line counts
+  await f.handlers.tool_execution_end({ ...event, result: "ok", isError: false }, f.ctx);
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.ok(loadState(cfg.stateDir, id).editSeq > 0);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
+  await f.handlers.session_before_switch({}, f.ctx);
+  assert.ok(f.notices.some((notice) => /pendente/.test(notice)));
+});
+
+test("startup and demand registration also work before the first git commit", async () => {
+  const f = fixture();
+  const fresh = join(f.root, "fresh"); mkdirSync(fresh); execFileSync("git", ["init", "-q"], { cwd: fresh });
+  const policy = JSON.parse(readFileSync(f.configPath, "utf8")); policy.projects[fresh] = {};
+  writeFileSync(f.configPath, JSON.stringify(policy)); f.ctx.cwd = fresh;
+  await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Start project | tests pass | app.js", f.ctx);
+  assert.ok(f.entries.at(-1).data.taskId.startsWith("pi-"));
+});
+
+test("tree navigation restores the active branch's demand and command attribution", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Task A | tests pass | app.js", f.ctx);
+  const branchA = [...f.entries], idA = branchA.at(-1).data.taskId;
+  const idB = "pi-branch-b";
+  f.entries.push({ type: "custom", customType: "workspace-demand", data: { taskId: idB, worktree: f.repo, piSessionId: "native-session" } });
+  await f.handlers.session_tree({}, f.ctx);
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, idB);
+  await f.handlers.session_before_tree({}, f.ctx);
+  f.entries.splice(0, f.entries.length, ...branchA);
+  await f.handlers.session_tree({}, f.ctx);
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, idA);
+  await f.commands.demand.handler("", f.ctx);
+  assert.ok(f.notices.at(-1).includes(idA));
+});
+
+test("fork in the same worktree gets isolated task state and keeps that binding on resume", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Original task | tests pass | app.js", f.ctx);
+  const originalId = f.entries.at(-1).data.taskId;
+  f.ctx.sessionManager.getSessionId = () => "fork-session";
+  await f.handlers.session_start({ reason: "fork" }, f.ctx);
+  const forkId = f.entries.at(-1).data.taskId;
+  assert.notEqual(forkId, originalId);
+  assert.equal(f.entries.at(-1).data.piSessionId, "fork-session");
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.equal(loadState(cfg.stateDir, forkId).acceptance.length, 0);
+  assert.ok(loadState(cfg.stateDir, originalId).acceptance.length);
+  await f.handlers.session_start({ reason: "resume" }, f.ctx);
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, forkId);
+});

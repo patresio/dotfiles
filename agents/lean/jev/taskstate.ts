@@ -7,9 +7,9 @@
 // Anti-ciclo de hooks: o hook nunca executa ferramenta, só devolve texto; cada sinal tem
 // cooldown; o total de intervenções por tarefa é limitado; o Stop só barra no máximo
 // MAX_STOP_BLOCKS vezes e nunca quando stop_hook_active=true.
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { sanitize } from "./decision-layer.ts";
 
@@ -48,6 +48,8 @@ export type Signal = {
 
 export type TaskState = {
   sessionId: string;
+  repository?: string;
+  registeredAt?: string;
   createdAt: string;
   goal: string;
   constraints: string[];
@@ -98,26 +100,40 @@ export const newState = (sessionId: string): TaskState => ({
   allowRepeat: false, denials: 0, lastFailEdit: {}, idleFailures: {},
 });
 
-const safeId = (id: string) => id.replace(/[^\w.-]/g, "_").slice(0, 80) || "anon";
-const file = (stateDir: string, id: string) => join(stateDir, "tasks", `${safeId(id)}.json`);
+const canonical = (repo: string) => { try { return realpathSync(repo); } catch { return resolve(repo); } };
+const identityHash = (id: string, repo?: string) => createHash("sha256").update(JSON.stringify([repo ? canonical(repo) : null, id])).digest("hex");
+const file = (stateDir: string, id: string, repo?: string) => join(stateDir, "tasks", `${identityHash(id, repo)}.json`);
 
-export function loadState(stateDir: string, sessionId: string): TaskState {
+// O argumento opcional mantém leitura de ferramentas antigas. Produção sempre passa a worktree.
+// Estado legado sem dono nunca é importado automaticamente para uma worktree.
+export function loadState(stateDir: string, sessionId: string, repo?: string): TaskState {
+  const repository = repo ? canonical(repo) : undefined;
+  const empty = () => ({ ...newState(sessionId), ...(repository ? { repository } : {}) });
   try {
-    return { ...newState(sessionId), ...JSON.parse(readFileSync(file(stateDir, sessionId), "utf8")) };
-  } catch {
-    return newState(sessionId);
-  }
+    const value = JSON.parse(readFileSync(file(stateDir, sessionId, repository), "utf8"));
+    if (value.sessionId === sessionId && value.repository === repository) return { ...empty(), ...value };
+  } catch { /* arquivo novo ou inválido */ }
+  if (repository) return empty();
+  // Compatibilidade de inspeção: só um resultado inequívoco pode ser retornado.
+  try {
+    const values = readdirSync(join(stateDir, "tasks")).filter((f) => f.endsWith(".json")).flatMap((f) => {
+      try { const v = JSON.parse(readFileSync(join(stateDir, "tasks", f), "utf8")); return v.sessionId === sessionId ? [v] : []; }
+      catch { return []; }
+    });
+    if (values.length === 1) return { ...newState(sessionId), ...values[0] };
+  } catch { /* nenhum estado */ }
+  return empty();
 }
 
-export function saveState(stateDir: string, s: TaskState): void {
+export function saveState(stateDir: string, s: TaskState): boolean {
   try {
     mkdirSync(join(stateDir, "tasks"), { recursive: true, mode: 0o700 });
-    const f = file(stateDir, s.sessionId);
-    writeFileSync(`${f}.tmp`, JSON.stringify(s, null, 1));
-    renameSync(`${f}.tmp`, f);
-  } catch {
-    // estado nunca derruba o fluxo
-  }
+    const f = file(stateDir, s.sessionId, s.repository);
+    const tmp = `${f}.${process.pid}.${randomUUID()}.tmp`;
+    writeFileSync(tmp, JSON.stringify(s, null, 1), { mode: 0o600 });
+    renameSync(tmp, f);
+    return true;
+  } catch { return false; } // falha de persistência não suprime uma negação já decidida pelo hook
 }
 
 // Normaliza nomes de ferramenta dos três runtimes.
@@ -131,7 +147,7 @@ export function toolKind(name: string): ToolKind {
   return "other";
 }
 
-const EVIDENCE_CMD = /\b(pytest|vitest|jest|node --test|jev-run docs-check|npm (run )?(test|lint|typecheck|build)|pnpm (run )?(test|lint|typecheck|build)|make (test|lint|build|check)|tsc( |$)|ruff|mypy|eslint|go test|cargo test)\b/;
+const EVIDENCE_CMD = /\b(pytest|vitest|jest|node --test|jev-run docs-check|npm (run )?(test|lint|typecheck|build)|pnpm (run )?(test|lint|typecheck|build)|make (test|lint|build|check)|tsc|ruff|mypy|eslint|go test|cargo test)\b/;
 const READONLY_CMD = /^(rg|grep|git (log|grep|diff|show|status|blame)|ls|cat|head|tail|find|code-review-graph|wc)\b/;
 
 export const isEvidenceCommand = (c: string) => EVIDENCE_CMD.test(c);
@@ -268,21 +284,23 @@ export function mayBlockStop(s: TaskState, stopHookActive: boolean): boolean {
   return !stopHookActive && s.stopBlocks < LIMITS.maxStopBlocks && s.interventions < LIMITS.maxInterventions;
 }
 
-// Sessão ativa por repositório: o hook grava no SessionStart/UserPromptSubmit; `jev-decide task|deliver` usam sem --session.
-const cdir = (stateDir: string) => join(stateDir, "current");
-const cfile = (stateDir: string, repo: string) => join(cdir(stateDir), `${sha(repo)}.json`);
+// Sem identidade explícita, só uma sessão inequívoca pode ser escolhida.
+// Marcadores antigos de "última sessão" não são reutilizados silenciosamente.
+const currentDir = (stateDir: string, repo: string) => join(stateDir, "current", identityHash("worktree", repo));
 export function setCurrentSession(stateDir: string, repo: string, sessionId: string, agent: string): void {
   try {
-    mkdirSync(cdir(stateDir), { recursive: true, mode: 0o700 });
-    writeFileSync(cfile(stateDir, repo), JSON.stringify({ sessionId, agent, repo, at: new Date().toISOString() }));
-  } catch {
-    // ponteiro é conveniência: sem ele, --session explícito
-  }
+  const dir = currentDir(stateDir, repo);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const f = join(dir, `${identityHash(sessionId)}.json`);
+  const tmp = `${f}.${randomUUID()}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ sessionId, agent, repo: canonical(repo), at: new Date().toISOString() }), { mode: 0o600 });
+  renameSync(tmp, f);
+  } catch { /* ponteiro é conveniência; identidade explícita continua disponível */ }
 }
 export function currentSession(stateDir: string, repo: string): string | null {
   try {
-    return String(JSON.parse(readFileSync(cfile(stateDir, repo), "utf8")).sessionId) || null;
-  } catch {
-    return null;
-  }
+    const dir = currentDir(stateDir, repo);
+    const ids = new Set(readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")).sessionId));
+    return ids.size === 1 ? [...ids][0] as string : null;
+  } catch { return null; }
 }

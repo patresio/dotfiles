@@ -1,6 +1,6 @@
 ---
 name: emil-design-eng
-description: Use when polishing UI details, designing component interactions, or deciding how an animation or transition should feel; encodes Emil Kowalski's philosophy on UI polish, component design and the invisible details that make software feel great. Not for backend work or plain layout questions.
+description: Use when refining an existing component interaction or microinteraction; for broad frontend design use impeccable and for a new standalone animation use animate. encodes Emil Kowalski's philosophy on UI polish, component design and the invisible details that make software feel great. Not for backend work or plain layout questions.
 ---
 
 # Design Engineering

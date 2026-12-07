@@ -16,6 +16,7 @@
 //   jev-decide retrieve --task TEXTO [--repo DIR] [--strategy det|jev] [--session ID] [--json]
 //   jev-decide retrieve --path docs/x.md [--repo DIR]          documento inteiro (recuperação integral)
 //   jev-decide retrieve --task TEXTO --full                    todos os candidatos, sem seleção
+import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -54,6 +55,12 @@ const out = (v: unknown) => console.log(JSON.stringify(v, null, 2));
 function skillsCatalog() {
   const dirs = (process.env.JEV_CONSULT_SKILL_DIRS ?? join(homedir(), ".claude/skills")).split(":");
   return discoverSkills(dirs, MAX_SKILLS);
+}
+
+function sessionId(rest: string[], stateDir: string, repo: string): string {
+  const id = arg("--session", rest) ?? (process.env.PI_WORKSPACE_TASK_ID || process.env.JEV_TASK_ID || process.env.CODEX_THREAD_ID || currentSession(stateDir, gitTop(repo)));
+  if (!id) { const error = new Error("Sessão ausente ou ambígua: informe --session ID (ou JEV_TASK_ID); para nova demanda use task --new."); error.name = "SessionIdentityError"; throw error; }
+  return id;
 }
 
 async function main(): Promise<number> {
@@ -140,12 +147,13 @@ async function main(): Promise<number> {
   if (cmd === "task") {
     // jev-decide task --session ID --goal "..." --accept "a;b" --scope "p1,p2"
     const cfg0 = loadConfig(undefined, process.cwd());
-    const sid = arg("--session", rest) ?? currentSession(cfg0.stateDir, gitTop(arg("--repo", rest) ?? process.cwd())) ?? "";
+    const sid = rest.includes("--new") ? `task-${randomUUID()}` : sessionId(rest, cfg0.stateDir, arg("--repo", rest) ?? process.cwd());
     if (!sid) {
       console.error("jev-decide task: nenhuma sessão ativa neste repositório (o hook registra no 1º prompt); use --session ID");
       return 2;
     }
-    const st = loadState(cfg0.stateDir, sid);
+    const st = loadState(cfg0.stateDir, sid, gitTop(arg("--repo", rest) ?? process.cwd()));
+    if (st.registeredAt && st.goal && arg("--goal", rest) && st.goal !== arg("--goal", rest)) throw new Error("Esta sessão já tem uma demanda; use task --new e preserve o ID retornado.");
     // HEAD de partida da demanda (o gate mede o diff desde aqui, inclusive o que for commitado depois).
     if (!st.baseSha) {
       try {
@@ -154,6 +162,13 @@ async function main(): Promise<number> {
         // sem git: sem base
       }
     }
+    if (st.registeredAt && [
+      ["--accept", st.acceptance, ";"], ["--scope", st.scope, ","], ["--constraints", st.constraints, ";"],
+    ].some(([flag, values, separator]) => {
+      const supplied = arg(flag as string, rest);
+      return supplied !== undefined && JSON.stringify(supplied.split(separator as string).map((v) => v.trim()).filter(Boolean)) !== JSON.stringify(values);
+    })) st.editSeq += 1; // novos critérios/escopo invalidam evidência anterior sem apagá-la
+    st.registeredAt ??= new Date().toISOString();
     const g = arg("--goal", rest);
     if (g) st.goal = g;
     const acc = arg("--accept", rest);
@@ -162,7 +177,7 @@ async function main(): Promise<number> {
     if (sc) st.scope = sc.split(",").map((x) => x.trim()).filter(Boolean);
     const cons = arg("--constraints", rest);
     if (cons) st.constraints = cons.split(";").map((x) => x.trim()).filter(Boolean);
-    saveState(cfg0.stateDir, st);
+    if (!saveState(cfg0.stateDir, st)) throw new Error("Não foi possível persistir a demanda; entrega pendente.");
     out({ sessionId: sid, goal: st.goal, acceptance: st.acceptance, scope: st.scope, constraints: st.constraints, evidence: st.evidence.length, interventions: st.interventions });
     return 0;
   }
@@ -171,8 +186,8 @@ async function main(): Promise<number> {
     // Veredito da entrega a partir do estado da sessão (critérios, escopo, evidências, revisões) e do diff atual.
     const repo = arg("--repo", rest) ?? process.cwd();
     const cfg = loadConfig(undefined, repo);
-    const sid = arg("--session", rest) ?? currentSession(cfg.stateDir, gitTop(repo)) ?? "anon";
-    const st = loadState(cfg.stateDir, sid);
+    const sid = sessionId(rest, cfg.stateDir, repo);
+    const st = loadState(cfg.stateDir, sid, gitTop(repo));
     const layer = new DecisionLayer(cfg, await realDeps());
     layer.sessionId = sid;
     layer.agent = "cli";
@@ -232,7 +247,7 @@ async function main(): Promise<number> {
     // Quem executa é o jev-decide: o agente não "declara" que testou.
     const repo = arg("--repo", rest) ?? process.cwd();
     const cfg = loadConfig(undefined, repo);
-    const sid = arg("--session", rest) ?? currentSession(cfg.stateDir, gitTop(repo)) ?? "";
+    const sid = sessionId(rest, cfg.stateDir, repo);
     const command = arg("--cmd", rest) ?? "";
     if (!sid || !command) {
       console.error('uso: jev-decide evidence [--session ID] --cmd "<comando de teste/lint/build>" [--repo DIR] [--timeout SEGUNDOS]');
@@ -247,7 +262,7 @@ async function main(): Promise<number> {
     const t = spawnSync("timeout", ["--kill-after=3", String(timeoutS), "bash", "-c", command], { cwd: repo, encoding: "utf8", maxBuffer: 8_000_000 });
     const timedOut = t.status === 124 || t.status === 137;
     const failed = timedOut || t.status !== 0;
-    const st = loadState(cfg.stateDir, sid);
+    const st = loadState(cfg.stateDir, sid, gitTop(repo));
     observe(st, { tool: "Bash", input: { command }, failed, response: timedOut ? `timeout após ${timeoutS}s` : `${t.stdout ?? ""}\n${t.stderr ?? ""}` });
     const last = st.evidence[st.evidence.length - 1];
     try {
@@ -255,7 +270,7 @@ async function main(): Promise<number> {
     } catch {
       // sem git: vale a contagem de edições
     }
-    saveState(cfg.stateDir, st);
+    if (!saveState(cfg.stateDir, st)) throw new Error("Não foi possível persistir a evidência; entrega pendente.");
     out({ ok: !failed, exit: timedOut ? "timeout" : t.status, summary: last?.summary ?? "", diffHash: last?.diffHash ?? null });
     return failed ? 1 : 0;
   }
@@ -317,12 +332,14 @@ async function main(): Promise<number> {
       console.error('uso: jev-decide retrieve --task "<pergunta>" [--session ID] [--strategy det|jev] [--json]');
       return 1;
     }
-    const sessionId = arg("--session", rest) ?? process.env.CLAUDE_SESSION_ID ?? "cli";
+    const boundSession = arg("--session", rest) || process.env.PI_WORKSPACE_TASK_ID || process.env.JEV_TASK_ID || process.env.CODEX_THREAD_ID || process.env.CLAUDE_SESSION_ID || currentSession(config.stateDir, gitTop(repo));
+    const retrievalSession = boundSession || `query-${randomUUID()}`;
+    const record = !!boundSession && !rest.includes("--no-record");
     const strategy = (arg("--strategy", rest) ?? (process.env.JEV_RETRIEVAL === "jev" ? "jev" : "det")) as Strategy;
     const layer = new DecisionLayer(config, await realDeps());
-    layer.sessionId = sessionId;
-    const r = await retrieve(layer, { repo, task, sessionId, strategy: strategy === "jev" ? "jev" : "det", record: !rest.includes("--no-record") });
-    if (r.block && !rest.includes("--no-record")) commitDelivered(config.stateDir, sessionId, r);
+    layer.sessionId = retrievalSession;
+    const r = await retrieve(layer, { repo, task, sessionId: retrievalSession, strategy: strategy === "jev" ? "jev" : "det", record });
+    if (r.block && record) commitDelivered(config.stateDir, retrievalSession, r);
     if (rest.includes("--json")) out(r);
     else console.log(r.block || "(nenhum trecho novo relevante; use --path para ler o documento inteiro)");
     return 0;
@@ -349,6 +366,6 @@ main().then(
   (error) => {
     // Fail-open: o fluxo do agente nunca depende desta camada.
     console.error(`jev-decide: ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(process.argv[2] === "hook" ? 0 : 1);
+    process.exit(process.argv[2] === "hook" ? 0 : error instanceof Error && error.name === "SessionIdentityError" ? 2 : 1);
   },
 );

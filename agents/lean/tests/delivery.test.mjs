@@ -66,14 +66,15 @@ const input = (over = {}) => ({ goal: "g", acceptance: ["testes passam"], scope:
 
 test("collectChanges: caminhos e linhas adicionadas, mas nunca conteúdo de segredo/dado, e redige o que sai", () => {
   const r = repo({ "app/a.py": "x = 1\n", "data/alunos.csv": "nome,cpf\n", ".env": "A=1\n" });
-  put(r, "app/a.py", "x = 1\nowner = 'dono@example.com'\ntoken = '" + ["ghp", "abcdefghijklmnopqrstuvwxyz0123"].join("_") + "'\n");
+  const fakeToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123";
+  put(r, "app/a.py", `x = 1\nowner = 'dono@example.com'\ntoken = '${fakeToken}'\n`);
   put(r, "data/alunos.csv", "nome,cpf\nMaria,123.456.789-09\n");
   put(r, ".env", "SECRET=abc\n");
   put(r, "tests/test_a.py", "def test_a(): assert 1\n");
   const c = D.collectChanges(r);
   const byFile = Object.fromEntries(c.files.map((f) => [f.file, f]));
   assert.ok(byFile["app/a.py"].excerpt.includes("[email]") && /\[(token|redigido)\]/.test(byFile["app/a.py"].excerpt));
-  assert.ok(!JSON.stringify(c).includes(["ghp", "abcdefghijklmnopqrstuvwxyz0123"].join("_")));
+  assert.ok(!JSON.stringify(c).includes(fakeToken));
   assert.ok(!JSON.stringify(c).includes("dono@example.com") && !JSON.stringify(c).includes("123.456.789-09") && !JSON.stringify(c).includes("SECRET=abc"));
   assert.ok(byFile["data/alunos.csv"].omitted && !byFile["data/alunos.csv"].excerpt);
   assert.ok(byFile[".env"].omitted);
@@ -356,16 +357,16 @@ test("registro da demanda: ponteiro de sessão por repositório, aviso `registre
   assert.ok(!again || !/registre_demanda/.test(again.hookSpecificOutput?.additionalContext ?? ""));
   // CLI sem --session usa a sessão ativa do repositório
   const cfg = JSON.parse(readFileSync(s.cfgPath, "utf8"));
-  const out = spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "task", "--goal", "exportar CSV", "--accept", "gera CSV;tem teste", "--scope", "app/"], { cwd: r, env: { ...process.env, JEV_DECISIONS_CONFIG: s.cfgPath }, encoding: "utf8" });
+  const out = spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "task", "--goal", "exportar CSV", "--accept", "gera CSV;tem teste", "--scope", "app/"], { cwd: r, env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: s.cfgPath }, encoding: "utf8" });
   assert.equal(out.status, 0, out.stderr);
   const got = T.loadState(cfg.stateDir, "d1");
   assert.deepEqual(got.acceptance, ["gera CSV", "tem teste"]);
   assert.deepEqual(got.scope, ["app/"]);
   // sem sessão ativa: erro claro, nada é inventado
   const other = repo();
-  const bad = spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "task", "--goal", "x"], { cwd: other, env: { ...process.env, JEV_DECISIONS_CONFIG: s.cfgPath }, encoding: "utf8" });
+  const bad = spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "task", "--goal", "x"], { cwd: other, env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: s.cfgPath }, encoding: "utf8" });
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /nenhuma sessão ativa/);
+  assert.match(bad.stderr, /Sessão ausente ou ambígua/);
 });
 
 test("limite de revisões externas: a 3ª revisão da tarefa dispara o aviso de pendência (mecanismo de sinais existente)", () => {
@@ -432,7 +433,7 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
     version: 1, allowActive: false, stateDir, guards: { loop: "off", stop: "active" }, requireCriteria: true,
     points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "off" }])), profiles: { standard: {} }, projects: {},
   }));
-  const run = (extraEnv, ...a) => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), ...a], { cwd: r, env: { ...process.env, JEV_DECISIONS_CONFIG: cfg, ...extraEnv }, encoding: "utf8" });
+  const run = (extraEnv, ...a) => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), ...a], { cwd: r, env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: cfg, ...extraEnv }, encoding: "utf8" });
   const cli = (...a) => run({}, ...a);
   const en = cli("enroll", r, "--profile", "standard");
   assert.equal(en.status, 0, en.stderr);
@@ -487,7 +488,7 @@ test("recibo --base: só com árvore limpa (a revisão cobre commits); o rótulo
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
   writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS");
   writeFileSync(join(runDir, "command.txt"), "codex review --base x\n");
-  const rcpt = () => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "receipt", "--agent", "codex", "--cwd", r, "--scope", "base", "--base", start, "--run-dir", runDir, "--rc", "0"], { env: { ...process.env, JEV_DECISIONS_CONFIG: cfg, TEAM_DELEGATE_ACTIVE: "codex/review" }, encoding: "utf8" });
+  const rcpt = () => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "receipt", "--agent", "codex", "--cwd", r, "--scope", "base", "--base", start, "--run-dir", runDir, "--rc", "0"], { env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: cfg, TEAM_DELEGATE_ACTIVE: "codex/review" }, encoding: "utf8" });
   put(r, "nota.txt", "alteração não commitada\n");
   assert.equal(rcpt().status, 1, "árvore suja: a revisão --base não cobre o diff do gate");
   sh(r, "clean", "-fdq");

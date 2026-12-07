@@ -177,7 +177,11 @@ if [[ -z "$pane_id" ]]; then
 fi
 
 for _ in $(seq 1 50); do
-  pane_free "$pane_id" && break
+  # O shell pode estar em primeiro plano enquanto inicializa plugins e muda de cwd.
+  if pane_free "$pane_id"; then
+    pane_cwd="$(h pane get "$pane_id" | jq -r '.result.pane.cwd')"
+    [[ "$pane_cwd" == "$wt_path" ]] && break
+  fi
   sleep 0.2
 done
 pane_free "$pane_id" || die 3 "pane $pane_id não está livre no prompt do shell"

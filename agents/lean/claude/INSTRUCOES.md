@@ -10,7 +10,7 @@
   - validação no navegador: `playwright-cli`.
 - Consulte o `jev` quando classificar a tarefa ou decidir sobre delegação fizer diferença: tarefa grande, ambígua ou arriscada. Não consulte em toda mensagem.
 - Delegue ao Codex ou ao Grok (skills `codex`, `grok` e `team`) só quando houver benefício concreto: segunda opinião, revisão independente ou partes independentes em paralelo. Você continua responsável e valida o que voltar.
-- Use paralelismo quando as responsabilidades forem independentes: uma worktree por escritor e execução em background, sem polling.
+- Delegação depende de pedido explícito, skill aplicável ou revisão independente exigida pela política. Uma worktree por escritor; não inicie workers automaticamente.
 - Ao mudar uma interface que roda localmente, valide no navegador (`playwright-cli`).
 - Siga o CLAUDE.md e o AGENTS.md do projeto, as regras de segurança e os testes. Não troque de modelo nem altere configurações por conta própria.
 - Entregue resultado funcionando e um resumo curto. Não escreva relatórios que ninguém pediu.

@@ -14,7 +14,7 @@ terminal/               Tmux, FZF, Starship, Alacritty configs
 editors/nvim/           LazyVim config (symlinked to ~/.config/nvim)
 manifests/              Declarative installer data (profiles, components, packages, links)
 bootstrap/              Installer modules (detect, cli, profiles, components, packages, plan, ui)
-tests/                  46 test suites (bash-based, no framework)
+tests/                  Bash test suites discovered by tests/run-tests.sh
 ```
 
 **Key distinction:** Files like `starship.toml` and `.tmux.conf` are NOT at the repo root. They are at `terminal/starship/starship.toml` and `terminal/tmux/tmux.conf`. The symlinks in `manifests/links.conf` map them to `$HOME`. Alacritty has platform-specific configs: `terminal/alacritty/alacritty.toml` (Linux native) and `terminal/alacritty/alacritty-wsl.toml` (WSL with `wsl.exe`).
@@ -36,7 +36,7 @@ tests/                  46 test suites (bash-based, no framework)
 
 **Validation (run in this order):**
 ```bash
-bash tests/run-tests.sh                                                    # All 46 test suites
+bash tests/run-tests.sh                                                    # All Bash test suites
 zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh shell/zsh/aliases/common.zsh shell/zsh/functions/common.zsh shell/zsh/functions/ssh.zsh  # Syntax check changed files
 ./install.sh --profile desktop --dry-run --yes                              # Installer dry run
 ```
@@ -131,3 +131,5 @@ The loading order matters — plugins must load before functions that depend on 
 - `README.md` — user-facing docs, profiles, quick-start
 - `CHEATSHEET.md` — command reference (106 commands)
 - `COMPATIBILIDADE_DISTROS.md` — per-distro compatibility matrix
+
+Workspace operacional: consulte `agents/lean/docs/guia-operacional.md` e o índice `docs/README.md`; evidências da consolidação local em `agents/lean/docs/ws-002.md`.

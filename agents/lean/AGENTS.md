@@ -24,10 +24,11 @@ Valem para Claude Code, Codex e Pi no perfil enxuto. Regras do repositório (`AG
 
 ## Demanda e entrega (gate global)
 
-- Demanda de código em projeto com o hook ativo: registre uma vez, antes de editar, `jev-decide task --goal "..." --accept "critério 1;critério 2" --scope "caminhos"` (sem `--session`: vale a sessão do repositório; o hook avisa com `registre_demanda`). Critérios verificáveis; nova demanda, novo registro.
+- Demanda de código em projeto com o hook ativo: registre uma vez, antes de editar, `jev-decide task --goal "..." --accept "critério 1;critério 2" --scope "caminhos"` (a identidade nativa ou `$PI_WORKSPACE_TASK_ID`/`$JEV_TASK_ID` tem precedência; sem identidade e com sessões concorrentes, informe `--session ID`; o hook avisa com `registre_demanda`). Critérios verificáveis; nova demanda, novo registro.
 - Antes de declarar pronto, abrir PR ou dar push: rode `jev-decide deliver` (0 = accept, 1 = incomplete, 2 = review_required). O gate também roda no encerramento da sessão e em `git push`/`gh pr create`.
 - Mudança de segurança/autorização/tenant/schema exige revisão independente com origem comprovada: `team-delegate <codex|grok> review --uncommitted` (ou `--base SHA` com tudo commitado). O recibo é emitido pelo `team-delegate`; declarar que revisou não vale, e qualquer edição depois da revisão exige nova revisão.
-- Demanda inteira, sem um prompt por etapa: `jev-run start --repo DIR --goal "..." --accept "a;b" --verify "<teste>" [--publish] [--kind docs]`. É o mecanismo ÚNICO de execução, validação, publicação e integração; o modo interativo e o headless usam o mesmo código (`jev-decide`, `team-delegate`, `mergeGate`). `/ship` e `/steward` são só atalhos de conveniência no modo interativo: não têm lógica própria e não mudam estas regras. Ver `orchestrator/README.md`.
+- Pi é o executor cotidiano preferencial no perfil `agent-lean`. Sessões interativas Pi/Codex usam `jev-decide task`, evidências e `jev-decide deliver`, com os hooks disponíveis no runtime. `jev-run` e LangGraph são opcionais para workflows extensos/headless; não são requisito para executar, validar ou entregar uma demanda interativa. Claude Code, Codex e Grok continuam disponíveis como agentes independentes.
+- Execução headless opcional: `jev-run start --repo DIR --goal "..." --accept "a;b" --verify "<teste>"`. Publicação e integração continuam sujeitas à autorização explícita, política privada do projeto, checks e recibo de revisão quando exigido. O fluxo interativo não contorna esses gates.
 - Sem aceite do gate, a entrega fica **pendente**: diga isso no resumo final. Encerrar a sessão não aceita a entrega.
 
 ## Testes e validação

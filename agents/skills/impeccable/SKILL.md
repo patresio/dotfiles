@@ -1,6 +1,6 @@
 ---
 name: impeccable
-description: "Use to design, redesign, critique, audit, polish or animate a frontend: websites, landing pages, dashboards, app UI, components, native iOS/Android screens, or a design system (DESIGN.md)."
+description: "Use to design, redesign, critique, audit or polish a frontend: websites, landing pages, dashboards, app UI, components, native iOS/Android screens, or a design system (DESIGN.md). For a standalone new animation use animate; for tuning an existing microinteraction use emil-design-eng. Do not load all frontend skills together."
 version: 4.13.1
 user-invocable: true
 argument-hint: "[shape · audit|critique · animate|bolder|colorize|delight|layout|overdrive|quieter|typeset · adapt|clarify|distill · harden|onboard|optimize|polish · init|document|extract|live|generate] [target]"

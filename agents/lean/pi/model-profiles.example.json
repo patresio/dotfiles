@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "validated": false,
+  "contractVersion": null,
+  "activation": "Await INFRA-002; no endpoint, credential or model changed automatically",
+  "profiles": {
+    "FAST": null,
+    "FREE": null,
+    "DEV": null,
+    "DOCS": null,
+    "REASON": null,
+    "REVIEW": null
+  },
+  "requirements": {
+    "FAST": {
+      "reasoning": "low",
+      "contextBudgetTokens": 16000,
+      "toolCalling": true,
+      "structuredOutput": true,
+      "latencyTargetMs": 15000
+    },
+    "FREE": {
+      "contextBudgetTokens": 16000,
+      "toolCalling": true,
+      "freeConfirmed": true
+    },
+    "DEV": {
+      "contextBudgetTokens": 64000,
+      "toolCalling": true,
+      "toolRoundtrip": true
+    },
+    "DOCS": {
+      "contextBudgetTokens": 32000,
+      "structuredOutput": true
+    },
+    "REASON": {
+      "contextBudgetTokens": 64000,
+      "reasoning": "high"
+    },
+    "REVIEW": {
+      "contextBudgetTokens": 64000,
+      "independentExecutor": true,
+      "structuredFindings": true
+    }
+  },
+  "validationRequired": [
+    "exact provider/model ID",
+    "authorized for client key",
+    "observed input/output limits",
+    "reasoning controls tested",
+    "required tools and roundtrip",
+    "latency and bounded fallback",
+    "cost/quota provenance"
+  ]
+}

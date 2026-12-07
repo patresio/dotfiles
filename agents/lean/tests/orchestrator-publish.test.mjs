@@ -462,3 +462,20 @@ test("failed mandatory verification cannot publish even if deliver accepts an ea
   assert.deepEqual([w.st.calls.commit,w.st.calls.push,w.st.calls.create,w.st.calls.merge],[0,0,0,0]);
   assert.equal(w.st.calls.exec,3,'failed checks consume only the configured correction budget');
 });
+
+test("report usa evidência da worktree atual e ignora estado legado/estrangeiro", async () => {
+  const { loadState, saveState } = await import("../jev/taskstate.ts");
+  const { sessionOf } = await import("../orchestrator/src/graph.ts");
+  const w = world(); await start(w, [], "scoped-report");
+  const sid = sessionOf("scoped-report");
+  const own = loadState(w.stateDir, sid, w.repo);
+  own.evidence.push({ at: "t", command: "node --test", ok: true, seq: 0, summary: "evidência atual" });
+  saveState(w.stateDir, own);
+  const other = loadState(w.stateDir, sid, "/another-worktree");
+  other.evidence.push({ at: "t", command: "node --test", ok: true, seq: 0, summary: "estrangeira" });
+  saveState(w.stateDir, other);
+  writeFileSync(join(w.stateDir, "tasks", sid + ".json"), JSON.stringify({ sessionId: sid, evidence: [{ ok: true, summary: "legada" }] }));
+  const result = await run(w, ["report", "scoped-report"]);
+  assert.equal(result.code, 0);
+  assert.deepEqual(result.json.evidencias, [{ ok: true, summary: "evidência atual" }]);
+});

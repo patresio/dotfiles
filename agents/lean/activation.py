@@ -1,0 +1,200 @@
+"""Plano e ativação reversível dos links do instalador existente, sem credenciais ou rede."""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.DEVNULL, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).decode().strip()
+
+
+def fingerprint(path):
+    if path.is_symlink():
+        return "link:" + os.readlink(path)
+    if path.is_file():
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    if path.is_dir():
+        digest = hashlib.sha256()
+        for p in sorted(path.rglob("*")):
+            if p.is_file():
+                digest.update(str(p.relative_to(path)).encode())
+                digest.update(p.read_bytes())
+        return digest.hexdigest()
+    return "absent"
+
+
+def plan(root, home):
+    entries = []
+
+    def link(source, target):
+        entries.append({"source": str(root / source), "target": str(home / target), "mode": "link"})
+
+    for p in sorted((root / "agents/skills").glob("*/SKILL.md")):
+        for target in [".agents/skills", ".claude/skills"]:
+            link(str(p.parent.relative_to(root)), f"{target}/{p.parent.name}")
+    for name in ["codex", "grok", "jev", "team"]:
+        link(f"agents/lean/claude/skills/{name}", f".claude/skills/{name}")
+    for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "lean-install", "lean-backup"]:
+        link(f"agents/lean/bin/{name}", f".local/bin/{name}")
+    for source, target in [
+        ("agents/lean/AGENTS.md", ".codex/AGENTS.md"),
+        ("agents/lean/AGENTS.md", ".pi/agent-lean/AGENTS.md"),
+        ("agents/lean/pi/APPEND_SYSTEM.md", ".pi/agent-lean/APPEND_SYSTEM.md"),
+        ("agents/lean/pi/settings.json", ".pi/agent-lean/settings.json"),
+        ("agents/lean/pi/lens.json", ".pi/agent-lean/extensions/pi-lens.json"),
+        ("agents/lean/pi/extensions/workspace.ts", ".pi/agent-lean/extensions/workspace.ts"),
+        ("agents/pi/extensions/destructive-guard.ts", ".pi/agent-lean/extensions/destructive-guard.ts"),
+        ("agents/pi/keybindings.json", ".pi/agent-lean/keybindings.json"),
+        ("agents/pi/prompts/delegar.md", ".pi/agent-lean/prompts/delegar.md"),
+    ]:
+        link(source, target)
+    entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
+                    f"# Preferências globais\n\n@{root}/agents/lean/AGENTS.md\n@{root}/agents/lean/claude/INSTRUCOES.md\n"})
+    # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
+    for relative in [".pi/agent-lean/extensions/pi-rtk-optimizer", ".pi/agent-lean/extensions/herdr-agent-state.ts"]:
+        private = home / relative
+        if private.is_symlink() and private.exists():
+            entries.append({"target": str(private), "source": str(private.resolve()), "mode": "private-copy"})
+    for e in entries:
+        e["before"] = fingerprint(Path(e["target"]))
+    return {"version": 1, "sourceRoot": str(root), "sourceHead": git(root, "rev-parse", "HEAD"),
+            "dirty": bool(git(root, "status", "--porcelain")), "home": str(home), "entries": entries,
+            "preserved": ["auth", "sessions", "models", ".codex/config.toml", ".codex/hooks.json", ".claude/settings.json", "plugins do host"]}
+
+
+def write_manifest(backup, manifest):
+    temporary = backup / f"manifest.{uuid.uuid4().hex}.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2) + "\n")
+    temporary.chmod(0o600)
+    os.replace(temporary, backup / "manifest.json")
+
+
+def restore(manifest, backup, validate=True):
+    for e in reversed(manifest["applied"]):
+        target = Path(e["target"])
+        prior = backup / "before" / str(e["slot"])
+        if e["phase"] == "prepared":
+            # A crash may occur before/after moving the old target or installing
+            # the replacement. Fingerprints distinguish each recoverable state.
+            if prior.exists() or prior.is_symlink():
+                if target.exists() or target.is_symlink():
+                    if fingerprint(target) != e["after"]:
+                        raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+            elif target.exists() or target.is_symlink():
+                if fingerprint(target) not in (e["before"], e["after"]):
+                    raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+        if validate and e["phase"] == "applied" and fingerprint(target) != e["after"]:
+            raise RuntimeError(f"edição posterior preservada; rollback manual necessário: {target}")
+    for e in reversed(manifest["applied"]):
+        target = Path(e["target"])
+        prior = backup / "before" / str(e["slot"])
+        if e["phase"] == "prepared":
+            has_prior = prior.exists() or prior.is_symlink()
+            if target.exists() or target.is_symlink():
+                current = fingerprint(target)
+                if current == e["after"]:
+                    quarantine = backup / "deactivated" / str(e["slot"])
+                    quarantine.parent.mkdir(parents=True, exist_ok=True)
+                    target.rename(quarantine)
+                elif current != e["before"]:
+                    raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
+            if has_prior:
+                prior.rename(target)
+            continue
+        if target.exists() or target.is_symlink():
+            quarantine = backup / "deactivated" / str(e["slot"])
+            quarantine.parent.mkdir(parents=True, exist_ok=True)
+            target.rename(quarantine)
+        if prior.exists() or prior.is_symlink():
+            prior.rename(target)
+
+
+def activate(snapshot, backup):
+    if snapshot["dirty"]:
+        raise RuntimeError("origem tem WIP: valide e faça commit na branch de trabalho antes de ativar")
+    for e in snapshot["entries"]:
+        if e["mode"] == "link" and not Path(e["source"]).exists():
+            raise RuntimeError(f"fonte ausente: {e['source']}")
+    backup.mkdir(parents=True, mode=0o700, exist_ok=False)
+    (backup / "before").mkdir(mode=0o700)
+    manifest = {"snapshot": snapshot, "applied": []}
+    try:
+        for slot, e in enumerate(snapshot["entries"]):
+            target = Path(e["target"])
+            if fingerprint(target) != e["before"]:
+                raise RuntimeError(f"destino mudou durante o plano: {target}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(target.name + ".activate-" + uuid.uuid4().hex)
+            if e["mode"] == "link":
+                temporary.symlink_to(e["source"])
+            elif e["mode"] == "private-copy":
+                if Path(e["source"]).is_dir():
+                    shutil.copytree(e["source"], temporary, symlinks=True)
+                else:
+                    shutil.copy2(e["source"], temporary)
+            else:
+                temporary.write_text(e["content"])
+                temporary.chmod(0o600)
+            prior = backup / "before" / str(slot)
+            operation = {"target": str(target), "slot": slot, "before": e["before"], "after": fingerprint(temporary), "phase": "prepared"}
+            manifest["applied"].append(operation)
+            write_manifest(backup, manifest)
+            if target.exists() or target.is_symlink():
+                target.rename(prior)
+            os.replace(temporary, target)
+            operation["phase"] = "applied"
+            write_manifest(backup, manifest)
+    except Exception:
+        restore(manifest, backup, validate=False)
+        raise
+    return {"activated": snapshot["sourceRoot"], "head": snapshot["sourceHead"], "backup": str(backup), "linksAndFiles": len(manifest["applied"])}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--pi-only", action="store_true")
+    parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--activate", action="store_true")
+    parser.add_argument("--rollback", type=Path)
+    parser.add_argument("--sessions-closed", action="store_true")
+    parser.add_argument("--backup-dir", type=Path)
+    args = parser.parse_args()
+    root, home = args.repo.resolve(), Path.home().resolve()
+    def selected_plan():
+        snapshot = plan(root, home)
+        if args.pi_only:
+            snapshot["entries"] = [e for e in snapshot["entries"] if e["target"].startswith(str(home / ".pi/agent-lean") + "/")]
+        return snapshot
+
+    if args.plan:
+        result = selected_plan()
+    else:
+        if not args.sessions_closed:
+            raise RuntimeError("encerre as sessões antigas e informe --sessions-closed em um terminal independente")
+        if args.rollback:
+            manifest = json.loads((args.rollback / "manifest.json").read_text())
+            if manifest["snapshot"]["home"] != str(home):
+                raise RuntimeError("backup pertence a outro HOME")
+            restore(manifest, args.rollback)
+            result = {"restored": str(args.rollback)}
+        elif args.activate:
+            stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
+            backup = args.backup_dir or home / ".local/state/agent-workspace/activation" / stamp
+            result = activate(selected_plan(), backup)
+        else:
+            raise RuntimeError("informe --plan, --activate ou --rollback")
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        raise SystemExit(f"lean-install: {exc}")

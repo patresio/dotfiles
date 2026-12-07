@@ -20,7 +20,7 @@ import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluate
 import { discoverSkills } from "./shared.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
 
-export type Agent = "claude" | "codex" | "grok";
+export type Agent = "claude" | "codex" | "grok" | "pi";
 export type Normalized = {
   agent: Agent;
   event: "SessionStart" | "UserPromptSubmit" | "PreToolUse" | "PostToolUse" | "PostToolUseFailure" | "Stop" | "Other";
@@ -47,7 +47,7 @@ const json = (v: unknown) => {
 };
 
 export function normalize(raw: any): Normalized {
-  const agent: Agent = process.env.GROK_HOOK_EVENT || raw?.hookEventName ? "grok" : raw?.turn_id !== undefined ? "codex" : "claude";
+  const agent: Agent = raw?.runtime === "pi" ? "pi" : process.env.GROK_HOOK_EVENT || raw?.hookEventName ? "grok" : raw?.turn_id !== undefined ? "codex" : "claude";
   const ev = String(raw?.hook_event_name ?? "");
   const event = (["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"].includes(ev) ? ev : "Other") as Normalized["event"];
   return {
@@ -92,6 +92,7 @@ function seenRecently(stateDir: string, key: string, ttlMs = 30_000): boolean {
 //          PostToolUse entrega hookSpecificOutput.additionalContext; Stop pode bloquear.
 // notice: o runtime documenta `systemMessage` na saída do Stop (aviso ao usuário); só o Claude foi confirmado.
 export const CAPS: Record<Agent, { injectPrompt: boolean; injectTool: boolean; stopBlock: boolean; preDeny: boolean; notice: boolean; verified: string }> = {
+  pi: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: true, verified: "extensão agent-lean; testes de contrato e RPC sem inferência" },
   claude: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: true, verified: "execução real" },
   codex: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: false, verified: "execução real (aviso entregue no prompt)" },
   grok: { injectPrompt: false, injectTool: true, stopBlock: true, preDeny: true, notice: false, verified: "doc oficial; entrega adiada ao 1º PostToolUse" },
@@ -156,16 +157,26 @@ function treeSignature(root: string): string {
   }
 }
 
+function piTreeSignature(root: string, base?: string): string {
+  try {
+    return collectChanges(root, { base }).diffHash;
+  } catch {
+    return treeSignature(root); // new repository without HEAD, or no git
+  }
+}
+
 export async function handleHook(raw: any, config: Config, getLayer: () => Promise<DecisionLayer>): Promise<object | null> {
   const n = normalize(raw);
+  if (process.env.JEV_TASK_ID && n.agent !== "pi" && !ORCHESTRATED) n.sessionId = process.env.JEV_TASK_ID; // demanda manual herdada pelo executor
   if (n.event === "Other" || killed(config)) return null;
-  if (n.event !== "UserPromptSubmit" || n.prompt) {
-    const key = `${n.agent}|${n.sessionId}|${n.event}|${n.toolUseId || sha256(n.prompt + n.lastMessage + JSON.stringify(n.toolInput)).slice(0, 16)}`;
-    // O mesmo evento vindo de dois runtimes/configs (ex.: Grok lendo .claude) vale uma vez só.
-    if (seenRecently(config.stateDir, key.replace(/^[a-z]+\|/, ""))) return null;
-  }
   const root = repoRoot(n.cwd);
-  const state = loadState(config.stateDir, n.sessionId);
+  const repoKey = gitTop(root);
+  if (n.event !== "UserPromptSubmit" || n.prompt) {
+    const key = `${sha256(repoKey)}|${n.agent}|${n.sessionId}|${n.event}|${n.toolUseId || sha256(n.prompt + n.lastMessage + JSON.stringify(n.toolInput)).slice(0, 16)}`;
+    // O mesmo evento vindo de dois runtimes/configs (ex.: Grok lendo .claude) vale uma vez só.
+    if (seenRecently(config.stateDir, key)) return null;
+  }
+  const state = loadState(config.stateDir, n.sessionId, repoKey);
   const layerFor = async () => {
     const l = await getLayer();
     l.sessionId = n.sessionId;
@@ -181,7 +192,6 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
   };
   const anyOn = (ids: string[]) => ids.some((id) => resolvePoint(config, id as any).mode !== "off");
 
-  const repoKey = gitTop(root);
   const touch = () => {
     // Sessão ativa do repositório (jev-decide task/deliver sem --session) e HEAD de partida da demanda.
     setCurrentSession(config.stateDir, repoKey, n.sessionId, n.agent);
@@ -190,6 +200,9 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
 
   if (n.event === "SessionStart") {
     touch();
+    // Pi can start with bash (including a same-size edit of existing WIP).
+    // Capture the real diff before tools, not just status/line counts afterwards.
+    if (n.agent === "pi") state.treeSig = piTreeSignature(root, state.baseSha);
     saveState(config.stateDir, state);
     // Compactação ou /clear removem do contexto o que já foi entregue: os trechos voltam a ser elegíveis.
     if (n.source === "compact" || n.source === "clear") resetLedger(config.stateDir, n.sessionId);
@@ -385,7 +398,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
 
     // Alteração feita por shell (python, sed, patch...) não passa por ferramenta de edição: detecta pela árvore git.
     if (kind === "shell") {
-      const sig = treeSignature(root);
+      const sig = n.agent === "pi" ? piTreeSignature(root, state.baseSha) : treeSignature(root);
       if (sig && state.treeSig !== undefined && sig !== state.treeSig) {
         state.editSeq += 1;
         state.lastProgressCall = state.toolCalls + 1;
@@ -501,11 +514,15 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     if (delivery) {
       // Aceita: limpa pendências do mesmo diff e abre a próxima demanda (objetivo, critérios e escopo novos).
       clearPending(config.stateDir, repoKey, n.sessionId, delivery.changes.diffHash);
-      state.goal = "";
-      state.acceptance = [];
-      state.scope = [];
+      // Pi rotates demand IDs explicitly. Keep its accepted task immutable for
+      // resume/close checks; clearing criteria here would invalidate that receipt.
+      if (n.agent !== "pi") {
+        state.goal = "";
+        state.acceptance = [];
+        state.scope = [];
+        state.baseSha = headSha(root) || undefined;
+      }
       state.stopBlocks = 0;
-      state.baseSha = headSha(root) || undefined;
     }
     saveState(config.stateDir, state);
     return null;

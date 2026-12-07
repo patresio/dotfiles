@@ -26,9 +26,19 @@ export -f herdr
 unset HERDR_SOCKET_PATH HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID
 
 TMPD="$(mktemp -d)"
-export HERDR_CONFIG_PATH="$TMPD/herdr.toml"
-printf '[terminal]\ndefault_shell = "/bin/sh"\nshell_mode = "non_login"\n' > "$HERDR_CONFIG_PATH"
 export HERDR_DELEGATE_ROOT="$TMPD/wt"
+# A integração testa worktrees/panes, sem carregar plugins, segredos ou rede do shell pessoal.
+cat > "$TMPD/test-shell" <<'EOF'
+#!/bin/sh
+exec /bin/bash --noprofile --norc -i
+EOF
+chmod +x "$TMPD/test-shell"
+export HERDR_CONFIG_PATH="$TMPD/herdr.toml"
+cat > "$HERDR_CONFIG_PATH" <<EOF
+[terminal]
+default_shell = "$TMPD/test-shell"
+shell_mode = "non_login"
+EOF
 cleanup() {
   herdr session stop "$SESSION" >/dev/null 2>&1 || true
   herdr session delete "$SESSION" >/dev/null 2>&1 || true

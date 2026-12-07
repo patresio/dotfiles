@@ -1,6 +1,6 @@
 # Workspace global: guia operacional
 
-Versão candidata: **v0.14.0-rc.2**. A candidata anterior permanece no backup privado. Publicação e merge do workspace dependem de autorização específica após o aceite técnico e a auditoria do histórico publicável. Consulte [estado da consolidação](consolidation-status.md) para as evidências e pendências desta versão.
+Origem candidata **WS-002**, baseada no main da release rc.2 e reconciliada com Pi/WS-001. Consulte [WS-002](ws-002.md) para evidências, Git e ativação coordenada. [consolidation-status.md](consolidation-status.md) permanece como registro histórico da rc.2; não autoriza publicação da nova candidata.
 
 ## Instalação e atualização
 
@@ -9,12 +9,14 @@ Pré-requisitos: Linux, Git, Node ≥ 24, npm, sqlite3, `flock` (util-linux), `g
 No checkout ou worktree escolhido:
 
 ```sh
-agents/lean/bin/lean-install
+agents/lean/bin/lean-install --plan
+# Após encerrar sessões antigas, em terminal independente:
+agents/lean/bin/lean-install --activate --sessions-closed
 agents/lean/bin/skills-check
 agents/lean/tests/run-tests.sh
 ```
 
-Os wrappers resolvem o próprio checkout. O instalador liga os comandos e skills no HOME e instala as dependências travadas dos dois `package-lock.json`. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo. O Pi preserva `PI_CODING_AGENT_DIR` explícito; sem ele, usa o perfil opcional `~/.pi/agent-lean` apenas se já provisionado, ou seu diretório nativo `~/.pi/agent`.
+Os wrappers resolvem o próprio checkout. Por padrão o instalador só prepara o plano, sem trocar configurações ou acessar rede. `--activate --sessions-closed` aplica links/políticas a partir da origem limpa e commitada, com backup reversível; execute depois de encerrar as sessões antigas, incluindo a que preparou a mudança. `--pi-only` prepara só o plano Pi; não ativa parcialmente. Dependências travadas são provisionadas separadamente por `--deps` quando faltarem. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo. O Pi preserva `PI_CODING_AGENT_DIR` explícito; sem ele, usa o perfil opcional `~/.pi/agent-lean` apenas se já provisionado, ou seu diretório nativo `~/.pi/agent`.
 
 ## Ativar projetos e definir autorizações
 
@@ -52,7 +54,7 @@ Sem `publish` no overlay, não há publicação. Exemplo sintético de política
 
 ## Desenvolvimento interativo
 
-O AGENTS.md global define o processo; regras locais especificam o domínio e podem restringir as autorizações. Registre a demanda uma vez quando o hook pedir:
+O AGENTS.md global define o processo; regras locais especificam o domínio e podem restringir as autorizações. Pi é o executor cotidiano preferencial; veja [pi-cotidiano.md](pi-cotidiano.md). LangGraph é opcional. Registre a demanda uma vez quando o hook pedir, usando a identidade nativa/correlacionada:
 
 ```sh
 jev-decide task --goal "Objetivo verificável" --accept "critério um;critério dois" --scope "src/,tests/"
@@ -60,9 +62,13 @@ jev-decide evidence --cmd "npm test"
 jev-decide deliver
 ```
 
+Em concorrência, use `--session ID` em task/evidence/retrieve/deliver. O Pi expõe `PI_WORKSPACE_TASK_ID`; o Codex pode expor `CODEX_THREAD_ID`. O fallback sem identidade só funciona com uma sessão inequívoca na worktree. Não altere o objetivo de uma demanda registrada para reutilizar suas evidências.
+
+Para execução manual, fora de uma sessão nativa, `jev-decide task --new --goal "..." --accept "..." --scope "..."` devolve um ID novo. Passe esse ID explicitamente em todos os comandos, ou exporte `JEV_TASK_ID` no terminal que lançará o executor. Os hooks de Codex/Claude respeitam esse vínculo explícito. O Pi mantém o vínculo próprio de `PI_WORKSPACE_TASK_ID`; um executor headless mantém a identidade do orquestrador. Retome com o mesmo ID e worktree; uma nova demanda usa outro ID. Estado legado sem worktree não transfere evidência para uma nova demanda.
+
 `deliver`: 0 aceito, 1 incompleto, 2 revisão exigida. O gate usa objetivo, critérios, escopo, conteúdo sanitizado, evidências e recibos do diff atual. Encerrar a sessão ou esgotar intervenções não aceita a demanda. `/ship` e `/steward` são interfaces do mesmo processo e não podem dispensar o gate.
 
-## Execução headless
+## Execução headless opcional
 
 ```sh
 jev-run start --repo /caminho/do/repositorio --goal "Objetivo" \
@@ -75,6 +81,10 @@ O executor disponível no CLI é Claude Code. Codex e Grok fazem revisão por `t
 O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve achados bloqueantes para correção. Sem evidência ou revisão válida, termina pendente. Todos os comandos obrigatórios de verificação precisam de resultado aprovado; uma recusa ou falha bloqueia publicação mesmo quando há evidência verde anterior no julgador. `verifyTimeoutSec` controla cada comando (1 a 1.800 segundos); o wrapper reserva margem para gravar o resultado. A recuperação documental experimental segue opt-in (`JEV_RETRIEVAL=det|jev`); o benchmark concluído não foi repetido nem justifica ativação automática.
 
 ## Skills e contexto
+
+`agents/skills` é a fonte das 13 skills compartilhadas. Impeccable é a entrada de frontend amplo; animate cobre animação nova; emil-design-eng refina interação existente. Design-taste, pick-ui-library e review-animations são alternativas de invocação explícita. SDD cobre documentação proporcional, TDD o pedido test-first e graph-investigation somente relações entre símbolos com grafo. Não carregue essas famílias juntas por hábito.
+
+O [índice](../../../docs/README.md) define fontes vigentes. `jev-decide retrieve --strategy det --task "pergunta" --session ID` reutiliza BM25 e chunking em docs/, second-brain/ e agents/lean/docs; não há novo banco. Fontes obrigatórias não dependem de similaridade. Consultas CLI sem identidade inequívoca são independentes e não compartilham deduplicação. Histórico de auditoria não é regra vigente.
 
 Os catálogos são descobertos pelos próprios agentes. O Codex mantém divulgação progressiva nativa e suas opções de skills habilitadas; o Grok elimina cópias redundantes com `[skills].ignore` por caminho, conservando a fonte preferida e os arquivos. Não desative por nome uma capacidade que deseja preservar.
 
@@ -166,3 +176,13 @@ Restaurar nunca sobrescreve o HOME operacional. Confira refs, staging, arquivos 
 `jev-decide kill on` desativa os hooks reversivelmente; `kill off` reativa. Remover o projeto do overlay desativa sua política. `jev-run abort RUNID` cancela uma demanda sem aceitá-la.
 
 Hooks de Stop no Codex/Grok e economia de tokens continuam com as limitações históricas documentadas. CRG não resolve todos os aliases: complete com `rg`. O recibo protege contra erro e reuso de outro diff, não contra falsificação deliberada por um processo com o mesmo usuário do sistema. O executor Claude continua sujeito à quota do serviço. A existência de testes simulados não substitui as homologações remotas indicadas no estado da consolidação.
+
+## Ativação, rollback e encerramento
+
+Antes de trocar os links globais, encerre Pi, Claude e as sessões Codex que usam as fontes anteriores. Revise `lean-install --plan` na origem candidata commitada. Aplique `lean-install --activate --sessions-closed` em um terminal independente e guarde o diretório de backup impresso. Nenhuma sessão em andamento é reiniciada automaticamente. Para desfazer, encerre as novas sessões e use `lean-install --rollback DIRETORIO --sessions-closed`; edições posteriores são preservadas por recusa de sobrescrita.
+
+Codex config.toml/hooks, Claude settings, auth, sessões e modelos privados ficam preservados. Os comandos e as fontes de política passam a ter uma origem. Skills do host continuam sob seu mecanismo nativo. A configuração privada RTK sai da dependência de uma worktree antiga por cópia local, sem entrar no Git.
+
+Encerre quando os critérios e o gate passarem, ou registre uma pendência concreta com próximo passo. Handoff curto: objetivo/ID, arquivos, teste, veredito e próxima ação. Não copie transcrições ou todo o Second Brain. Depois de duas verificações equivalentes sem informação nova, mude a hipótese ou registre o bloqueio. Uma worktree por escritor continua obrigatória.
+
+Os seis perfis FAST/FREE/DEV/DOCS/REASON/REVIEW estão preparados em [model-profiles.example.json](../pi/model-profiles.example.json), inicialmente sem alvos ativos. Aguarde contrato final e autorização efetiva da INFRA-002; não infira capacidades, limites ou gratuidade do nome do combo ou de custos zerados. A preparação não altera endpoints, IDs ativos ou credenciais.

@@ -359,7 +359,7 @@ test("loop: hook PreToolUse nega em ACTIVE, só registra em SHADOW e nada em OFF
   for (const [mode, expect] of [["active", "deny"], ["shadow", "shadow"], ["off", null]]) {
     const dir = mkdtempSync(join(tmpdir(), "jev-pre-"));
     const cfg = { version: 1, projectMatched: true, killSwitch: false, allowActive: true, stateDir: dir, dedupeTtlSeconds: 0, jevModel: "x", mandatoryContext: [], guards: { loop: mode, stop: "off" }, points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "off", timeoutMs: 1000, minConfidence: 0.8, maxInputChars: 1500 }])) };
-    const s = T.newState("hp");
+    const s = { ...T.newState("hp"), repository: dir };
     for (let i = 0; i < 4; i++) T.observe(s, { tool: "Read", input: { file_path: "/r/a.py" } });
     T.saveState(dir, s);
     const layer = new L.DecisionLayer(cfg, null);
@@ -402,7 +402,7 @@ function gateSetup(mode) {
   const cfg = { version: 1, projectMatched: true, killSwitch: false, allowActive: true, stateDir: dir, dedupeTtlSeconds: 0, jevModel: "x", mandatoryContext: [], guards: { loop: "off", stop: "off" }, points };
   const evals = { skill_selection: { questionVersion: L.QUESTION_VERSIONS.skill_selection, n: 12, accuracy: 1, coverage: 1, pass: true, at: new Date().toISOString(), catalog: L.catalogHash() } };
   writeFileSync(join(dir, "evaluations.json"), JSON.stringify(evals));
-  const s = T.newState("gate"); s.pendingSkill = "graph-investigation"; T.saveState(dir, s);
+  const s = { ...T.newState("gate"), repository: dir }; s.pendingSkill = "graph-investigation"; T.saveState(dir, s);
   const layer = new L.DecisionLayer(cfg, null);
   const pre = (tool, input, id) => H.handleHook({ hook_event_name: "PreToolUse", session_id: "gate", cwd: dir, tool_name: tool, tool_input: input, tool_use_id: id }, cfg, async () => layer);
   const post = (tool, input, id) => H.handleHook({ hook_event_name: "PostToolUse", session_id: "gate", cwd: dir, tool_name: tool, tool_input: input, tool_response: "", tool_use_id: id }, cfg, async () => layer);
