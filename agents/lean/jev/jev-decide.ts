@@ -67,7 +67,7 @@ function validateOptions(args: string[], valueOptions: string[], flagOptions: st
   const flags = new Set(flagOptions);
   for (let i = 0; i < args.length; i += 1) {
     const option = args[i];
-    if (!option.startsWith("-")) continue;
+    if (!option.startsWith("-")) return `argumento posicional inesperado: ${option}`;
     if (flags.has(option)) continue;
     if (!values.has(option)) return `argumento inválido: ${option}`;
     if (!args[i + 1] || args[i + 1].startsWith("-")) return `falta valor para ${option}`;

@@ -620,7 +620,7 @@ test("CLI: ajuda, argumentos inválidos e identidade ausente nunca executam entr
   }
   assert.equal(existsSync(stateDir), false, "ajuda não cria nem altera o estado");
 
-  for (const args of [["deliver", "--unknown"], ["deliver", "--repo"], ["evidence", "--cmd"]]) {
+  for (const args of [["deliver", "--unknown"], ["deliver", "--repo"], ["evidence", "--cmd"], ["diagnose", "unexpected"], ["deliver", "unexpected"], ["evidence", "unexpected"]]) {
     assert.equal(run(r, ...args).status, 2, args.join(" "));
   }
   for (const args of [["diagnose", "--session", "--help"], ["diagnose", "--bogus", "--help"], ["deliver", "--repo", "--help"]]) {
