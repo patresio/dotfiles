@@ -8,7 +8,7 @@ import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "
 import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop } from "../../jev/delivery.ts";
-import { resetLedger } from "../../jev/context-retrieval.ts";
+import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FREE", "FAST", "DEV", "REASON", "REVIEW", "DOCS"];
@@ -177,7 +177,7 @@ export default function workspace(pi: ExtensionAPI) {
   pi.on("session_start", async (event, ctx) => { await bindSession(ctx, event.reason === "fork"); });
   pi.on("session_tree", async (_event, ctx) => {
     await bindSession(ctx);
-    if (taskId) resetLedger(config.stateDir, taskId);
+    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
   });
 
   pi.registerCommand("demand", {
@@ -296,7 +296,7 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("session_compact", (_event, ctx) => {
     contextWarned = false;
-    if (taskId) resetLedger(config.stateDir, taskId);
+    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
     telemetry(ctx, "compaction");
   });
   pi.on("agent_before_settle", async (event, ctx) => {

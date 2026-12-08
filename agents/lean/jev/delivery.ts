@@ -39,6 +39,13 @@ export function gitTop(dir: string): string {
 const git = (root: string, args: string[], max = 8_000_000) =>
   execFileSync("git", ["-C", root, ...args], { timeout: 8000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: max });
 
+function spreadIndexes(length: number, limit: number): Set<number> {
+  if (length === 0 || limit <= 0) return new Set();
+  if (length <= limit) return new Set(Array.from({ length }, (_, i) => i));
+  if (limit <= 1) return new Set([length - 1]);
+  return new Set(Array.from({ length: limit }, (_, i) => Math.round(i * (length - 1) / (limit - 1))));
+}
+
 // Diff da árvore de trabalho contra `base` (padrão HEAD; use a branch base para entregas já commitadas).
 export function collectChanges(root: string, opts: { base?: string; maxFiles?: number; excerptChars?: number } = {}): Changes {
   const maxFiles = opts.maxFiles ?? 20;
@@ -63,10 +70,13 @@ export function collectChanges(root: string, opts: { base?: string; maxFiles?: n
     return { file, added: Number(added) || 0, removed: 0 };
   });
   const all = [...tracked, ...untracked];
+  // Metadados de todos os arquivos alimentam o piso determinístico. Trechos são amostrados
+  // ao longo do diff (incluindo o fim), para não favorecer alfabeticamente os primeiros 20.
+  const excerptIndexes = spreadIndexes(all.length, maxFiles);
   const files: Change[] = all.map((c, index) => {
     const test = TEST_FILE.test(c.file);
     if (NO_CONTENT.test(c.file)) return { ...c, test, omitted: "conteúdo omitido (segredo, dado ou binário)" };
-    if (index >= maxFiles) return { ...c, test, omitted: "conteúdo omitido (limite de contexto; metadados preservados para o piso determinístico)" };
+    if (!excerptIndexes.has(index)) return { ...c, test, omitted: "conteúdo omitido (amostra distribuída; metadados preservados)" };
     let raw = "";
     try {
       raw = untracked.some((u) => u.file === c.file)
@@ -98,7 +108,7 @@ function untrackedContent(root: string, files: string[]): string {
 // Sem git (ou git indisponível): usa os arquivos das edições registradas no estado da sessão, sem trechos do diff.
 // Mantém o gate de evidência e a classe de risco por caminho; só perde o conteúdo que iria ao JEV.
 export function changesFromState(s: TaskState, root: string): Changes {
-  const files = Object.keys(s.editsByFile).map((f) => (f.startsWith(root + "/") ? f.slice(root.length + 1) : f)).slice(0, 20);
+  const files = Object.keys(s.editsByFile).map((f) => (f.startsWith(root + "/") ? f.slice(root.length + 1) : f));
   const list: Change[] = files.map((file) => ({ file, added: 0, removed: 0, test: TEST_FILE.test(file) }));
   return { files: list, added: s.linesAdded, removed: s.linesRemoved, diffHash: createHash("sha256").update(files.sort().join("|") + `|${s.editSeq}`).digest("hex").slice(0, 16), base: "state" };
 }

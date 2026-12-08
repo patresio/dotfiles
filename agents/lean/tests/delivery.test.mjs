@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ const D = await import("../jev/delivery.ts");
 const T = await import("../jev/taskstate.ts");
 const H = await import("../jev/hook.ts");
 const R = await import("../jev/receipts.ts");
+const C = await import("../jev/contracts.ts");
 process.env.JEV_CRG_SYNC = "0"; // SessionStart não dispara crg-sync em segundo plano nos testes
 
 // Recibo como o team-delegate o emite (artefatos coerentes + diff do gate); `over` permite fraudes controladas.
@@ -86,6 +87,48 @@ test("collectChanges: caminhos e linhas adicionadas, mas nunca conteúdo de segr
   assert.notEqual(D.collectChanges(r).diffHash, h1);
 });
 
+test("completion judge: limita o payload, registra omissões e não julga um diff incompleto como gap", async () => {
+  const files = Object.fromEntries(Array.from({ length: 76 }, (_, i) => [`docs/decision-${String(i + 1).padStart(3, "0")}.md`, `versao antiga ${i + 1}\n`]));
+  const r = repo(files);
+  for (let i = 0; i < 76; i++) put(r, `docs/decision-${String(i + 1).padStart(3, "0")}.md`, `versao atual ${i + 1}\n`);
+
+  const changes = D.collectChanges(r);
+  assert.equal(changes.files.length, 76, "metadados não são truncados na coleta");
+  assert.ok(changes.files[0].excerpt);
+  assert.ok(changes.files.at(-1).excerpt, "a amostra alcança o fim do diff");
+  assert.ok(changes.files.filter((f) => f.excerpt).length <= 20);
+
+  const state = C.CONTRACTS.completion_judge.state({
+    goal: "consolidar decisões", criteria: ["todas as decisões ficam cobertas"], evidence: ["docs-check -> ok"], changes: changes.files,
+  }, 4000);
+  assert.equal(state.changedFileCount, 76);
+  assert.ok(state.files.length < 76, "o contexto semântico é limitado independentemente do piso determinístico");
+  assert.ok(state.files.length <= 20);
+  assert.equal(state.files[0].file, "docs/decision-001.md");
+  assert.equal(state.files.at(-1).file, "docs/decision-076.md", "a amostra de metadados alcança o fim do diff");
+  assert.ok(state.context.omitted.files > 0);
+  assert.ok(JSON.stringify(state).length <= 4000, "o payload respeita o limite do classificador");
+  assert.equal(state.context.complete, false);
+  assert.ok(state.representativeDiff.some((f) => f.file === "docs/decision-076.md"), "o conteúdo representativo não fica preso aos primeiros arquivos");
+  assert.ok(state.representativeDiff.length <= 20);
+
+  const s = setup({ mode: "active" });
+  let calls = 0;
+  const layer = new L.DecisionLayer(s.config, { classifyDirect: async () => { calls += 1; return ans("complete"); }, classifyRoute: async () => null });
+  const decision = await C.decideContract(layer, "completion_judge", {
+    goal: "consolidar decisões", criteria: ["todas as decisões ficam cobertas"], evidence: ["docs-check -> ok"], staleEvidence: false, changes: changes.files,
+  });
+  assert.equal(decision.effective, "unverified");
+  assert.equal(decision.status, "mandatory");
+  assert.equal(calls, 0, "o avaliador não recebe uma entrada que excedeu seu orçamento");
+
+  const tinyBudget = C.CONTRACTS.completion_judge.state({
+    goal: "g", criteria: Array.from({ length: 30 }, (_, i) => `criterion ${i}`.padEnd(200, "x")), evidence: [], changes: [],
+  }, 200);
+  assert.ok(JSON.stringify(tinyBudget).length <= 200);
+  assert.equal(tinyBudget.context.complete, false);
+});
+
 test("entrega aderente: critério + evidência verde + JEV complete => accept; o JEV recebe o diff sanitizado", async () => {
   const r = repo();
   put(r, "app/a.py", "x = 2\n");
@@ -98,7 +141,7 @@ test("entrega aderente: critério + evidência verde + JEV complete => accept; o
   assert.equal(res.exitCode, 0);
   const sent = seen.find((x) => x.state.criteria);
   assert.deepEqual(sent.state.criteria, ["testes passam"]);
-  assert.ok(sent.state.changes.some((c) => c.file === "tests/test_a.py" && /assert True/.test(c.addedLines)));
+  assert.ok(sent.state.representativeDiff.some((c) => c.file === "tests/test_a.py" && /assert True/.test(c.addedLines)));
   assert.equal(res.decisions.completion_judge.appliedFromJev, true);
 });
 
@@ -440,11 +483,12 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   assert.equal(cli("enroll", r, "--profile", "nao-existe").status, 2);
   // sem critérios (política exige) e sem evidência: incomplete; a pendência fica registrada
   T.setCurrentSession(stateDir, D.gitTop(r), "c1", "claude");
+  assert.equal(cli("task", "--session", "c1", "--goal", "exportar CSV").status, 0);
   const d0 = cli("deliver", "--repo", r);
   assert.equal(d0.status, 1, d0.stdout);
   assert.match(JSON.parse(d0.stdout).reasons.join(" "), /sem critérios de aceite/);
   assert.equal(JSON.parse(cli("pending", "--repo", r).stdout).pending.length, 1);
-  assert.equal(cli("task", "--goal", "g", "--accept", "testes passam").status, 0);
+  assert.equal(cli("task", "--goal", "exportar CSV", "--accept", "testes passam").status, 0);
   const d1 = cli("deliver");
   assert.equal(d1.status, 1, "sem evidência: incomplete");
   const st = T.loadState(stateDir, "c1");
@@ -544,6 +588,43 @@ test("execução orquestrada (JEV_ORCHESTRATED=1): o Stop do executor não barra
   assert.match(run({ JEV_ORCHESTRATED: "0" }).stdout, /"decision":"block"/, "fora do modo orquestrado o gate continua barrando");
 });
 
+test("CLI: ajuda, argumentos inválidos e identidade ausente nunca executam entrega nem registram evidência", () => {
+  const r = repo();
+  const second = mkdtempSync(join(tmpdir(), "jev-cli-other-worktree-"));
+  execFileSync("git", ["-C", r, "worktree", "add", "-q", "-b", "other", second, "HEAD"]);
+  const dir = mkdtempSync(join(tmpdir(), "jev-cli-safe-"));
+  const cfg = join(dir, "c.json");
+  const stateDir = join(dir, "state");
+  writeFileSync(cfg, JSON.stringify({
+    version: 1, allowActive: false, stateDir, guards: { loop: "off", stop: "active" },
+    points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "off" }])), projects: {},
+  }));
+  const run = (cwd, ...a) => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), ...a], {
+    cwd, env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: cfg }, encoding: "utf8",
+  });
+
+  for (const args of [["--help"], ["-h"], ["deliver", "--help"], ["deliver", "-h"], ["evidence", "--help"]]) {
+    const result = run(r, ...args);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /jev-decide/);
+  }
+  assert.equal(existsSync(stateDir), false, "ajuda não cria nem altera o estado");
+
+  for (const args of [["deliver", "--unknown"], ["deliver", "--repo"], ["evidence", "--cmd"]]) {
+    assert.equal(run(r, ...args).status, 2, args.join(" "));
+  }
+  assert.equal(run(r, "deliver", "--session", "missing").status, 2, "sessão inexistente é recusada");
+  assert.equal(existsSync(stateDir), false, "argumentos/sessões inválidos não gravam estado");
+
+  assert.equal(run(r, "task", "--session", "bound", "--goal", "demanda correta", "--accept", "critério").status, 0);
+  const wrongTreeDelivery = run(second, "deliver", "--session", "bound", "--repo", second);
+  assert.equal(wrongTreeDelivery.status, 2, wrongTreeDelivery.stderr);
+  const wrongTreeEvidence = run(second, "evidence", "--session", "bound", "--cmd", "node --test", "--repo", second);
+  assert.equal(wrongTreeEvidence.status, 2, wrongTreeEvidence.stderr);
+  assert.equal(T.loadState(stateDir, "bound", D.gitTop(second)).registeredAt, undefined, "a demanda não atravessa a worktree");
+  assert.equal(T.loadState(stateDir, "bound", D.gitTop(r)).evidence.length, 0, "nenhuma evidência foi transferida ou registrada");
+});
+
 test("sem a biblioteca do Pi (JEV indisponível), `jev-decide deliver` não quebra: vale o piso determinístico e nunca aceita sem evidência", () => {
   const r = repo({ "app/a.py": "x = 1\n" });
   put(r, "app/a.py", "x = 2\n");
@@ -578,11 +659,11 @@ test("untracked directory symlinks bind receipts to their actual target", () => 
 
 
 test("excerpt limits never hide a security-sensitive file from the deterministic gate", async () => {
-  const r = repo({"app/a.py":"x = 1\n", "z/permissions.py":"allow = False\n"});
-  put(r,"app/a.py","x = 2\n"); put(r,"z/permissions.py","allow = True\n");
+  const r = repo({"app/a.py":"x = 1\n", "b/permissions.py":"allow = False\n", "z/ordinary.py":"x = 1\n"});
+  put(r,"app/a.py","x = 2\n"); put(r,"b/permissions.py","allow = True\n"); put(r,"z/ordinary.py","x = 2\n");
   const changes = D.collectChanges(r,{maxFiles:1});
-  assert.equal(changes.files.length,2);
-  assert.ok(changes.files.find(f=>f.file==='z/permissions.py').omitted);
+  assert.equal(changes.files.length,3);
+  assert.ok(changes.files.find(f=>f.file==='b/permissions.py').omitted);
   const s = setup();
   const result = await D.evaluateDelivery(new L.DecisionLayer(s.config,deps()),input(),changes,ctx(s,r));
   assert.equal(result.verdict,'review_required');
