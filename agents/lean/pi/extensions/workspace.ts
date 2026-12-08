@@ -11,8 +11,15 @@ import { collectChanges, gitTop } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const PROFILES = ["FREE", "FAST", "DEV", "REASON", "REVIEW", "DOCS"];
+export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const CONTEXT_WARNING_RATIO = 0.75;
+const CONTEXT_WARNING_FALLBACK = 80_000;
+
+export function contextWarningThreshold(contextWindow?: number): number {
+  if (typeof contextWindow !== "number" || !Number.isFinite(contextWindow) || contextWindow <= 0) return CONTEXT_WARNING_FALLBACK;
+  return Math.floor(contextWindow * CONTEXT_WARNING_RATIO);
+}
 
 // No model aliases or inferred capabilities: the validated catalog owns the mapping.
 export function profileTarget(catalog: any, name: string, registry: any) {
@@ -136,7 +143,8 @@ export default function workspace(pi: ExtensionAPI) {
     worktree = gitTop(ctx.cwd);
     layerPromise = undefined;
     inputs.clear();
-    taskId = `pi-${ctx.sessionManager.getSessionId()}`;
+    const orchestrated = process.env.JEV_ORCHESTRATED === "1";
+    taskId = orchestrated && process.env.PI_WORKSPACE_TASK_ID ? process.env.PI_WORKSPACE_TASK_ID : `pi-${ctx.sessionManager.getSessionId()}`;
     acceptedHash = undefined;
     acceptedVersion = undefined;
     lastGateHash = undefined;
@@ -146,7 +154,7 @@ export default function workspace(pi: ExtensionAPI) {
     let restored = false;
     let foreignDemand = false;
     const piSessionId = ctx.sessionManager.getSessionId();
-    for (const entry of ctx.sessionManager.getBranch()) {
+    for (const entry of orchestrated ? [] : ctx.sessionManager.getBranch()) {
       if (entry.type === "custom" && entry.customType === "workspace-demand"
         && ((entry.data as any)?.worktree !== worktree || (entry.data as any)?.piSessionId !== piSessionId)) foreignDemand = true;
       if (!fork && entry.type === "custom" && entry.customType === "workspace-demand"
@@ -160,7 +168,7 @@ export default function workspace(pi: ExtensionAPI) {
         persistedVersion = (entry.data as any)?.stateVersion;
       }
     }
-    if (!restored) {
+    if (!restored && !orchestrated) {
       if (foreignDemand) taskId = `pi-${randomUUID()}`;
       pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId });
       if (foreignDemand || fork) pi.sendMessage({ customType: "workspace-new-demand", content:
@@ -169,7 +177,7 @@ export default function workspace(pi: ExtensionAPI) {
     if (taskId) {
       process.env.PI_WORKSPACE_TASK_ID = taskId;
       setCurrentSession(config.stateDir, gitTop(ctx.cwd), taskId, "pi");
-      advisory(await hook(ctx, "SessionStart", { source: "resume" }));
+      if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
     telemetry(ctx, "session_start", { gatesEnabled: config.projectMatched });
@@ -238,13 +246,13 @@ export default function workspace(pi: ExtensionAPI) {
       if (args.trim().length < 8) throw new Error("Use /knowledge pergunta com pelo menos 8 caracteres.");
       const result = await cli(ctx, ["retrieve", "--strategy", "det", "--task", args]);
       if (result.code !== 0) throw new Error("Recuperação indisponível; consulte docs/ e second-brain/ com rg.");
-      pi.sendMessage({ customType: "workspace-knowledge", content: result.stdout.slice(0, 9000), display: true }, { triggerTurn: false });
+      pi.sendMessage({ customType: "workspace-knowledge", content: result.stdout.slice(0, 6000), display: true }, { triggerTurn: false });
       telemetry(ctx, "knowledge", { chars: result.stdout.length });
     },
   });
 
   pi.registerCommand("profile", {
-    description: "Selecionar FREE, FAST, DEV, REASON, REVIEW ou DOCS pelo catálogo privado validado",
+    description: "Selecionar um perfil 9Router pelo catálogo privado validado",
     handler: async (args, ctx) => {
       const name = args.trim().toUpperCase();
       if (!name) { ctx.ui.notify(`Perfis: ${PROFILES.join(", ")}. Requer model-profiles.json validado em agent-lean.`, "info"); return; }
@@ -288,10 +296,12 @@ export default function workspace(pi: ExtensionAPI) {
   pi.on("turn_end", (_event, ctx) => {
     const usage = ctx.getContextUsage();
     telemetry(ctx, "context", { tokens: usage?.tokens, percent: usage?.percent, contextWindow: usage?.contextWindow });
-    // A large advertised model window is not a daily consumption budget.
-    if (!contextWarned && (usage?.tokens ?? 0) >= 60000) {
+    const warningThreshold = contextWarningThreshold(usage?.contextWindow);
+    if (!contextWarned && (usage?.tokens ?? 0) >= warningThreshold) {
       contextWarned = true;
-      pi.sendMessage({ customType: "workspace-context", content: "Contexto acima de 60k tokens: finalize a demanda, faça /compact ou abra /new com handoff curto.", display: true }, { triggerTurn: false });
+      const percent = usage?.contextWindow ? Math.round((usage.tokens ?? 0) / usage.contextWindow * 100) : null;
+      const level = percent === null ? `${warningThreshold} tokens` : `${percent}% da janela`;
+      pi.sendMessage({ customType: "workspace-context", content: `Contexto em ${usage?.tokens ?? 0} tokens (${level}): finalize a demanda, faça /compact ou abra /new com handoff curto.`, display: true }, { triggerTurn: false });
     }
   });
   pi.on("session_compact", (_event, ctx) => {

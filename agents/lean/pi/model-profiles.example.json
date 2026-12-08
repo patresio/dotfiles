@@ -1,55 +1,21 @@
 {
   "version": 1,
   "validated": false,
-  "contractVersion": null,
-  "activation": "Await INFRA-002; no endpoint, credential or model changed automatically",
+  "contractVersion": "9router-2026-12-08-memory",
+  "activation": "Exemplo não validado: confira as composições/cotas no 9Router e registre sua evidência antes de copiar para o catálogo ativo e marcar validated como true.",
   "profiles": {
-    "FAST": null,
-    "FREE": null,
-    "DEV": null,
-    "DOCS": null,
-    "REASON": null,
-    "REVIEW": null
+    "FAST": {"provider": "9router", "model": "FAST", "thinking": "off"},
+    "DEV": {"provider": "9router", "model": "DEV", "thinking": "low"},
+    "REASON": {"provider": "9router", "model": "REASON", "thinking": "low"},
+    "REVIEW": {"provider": "9router", "model": "REVIEW", "thinking": "off"},
+    "PI-MEMORY": {"provider": "9router", "model": "pi-memory", "thinking": "off"}
   },
   "requirements": {
-    "FAST": {
-      "reasoning": "low",
-      "contextBudgetTokens": 16000,
-      "toolCalling": true,
-      "structuredOutput": true,
-      "latencyTargetMs": 15000
-    },
-    "FREE": {
-      "contextBudgetTokens": 16000,
-      "toolCalling": true,
-      "freeConfirmed": true
-    },
-    "DEV": {
-      "contextBudgetTokens": 64000,
-      "toolCalling": true,
-      "toolRoundtrip": true
-    },
-    "DOCS": {
-      "contextBudgetTokens": 32000,
-      "structuredOutput": true
-    },
-    "REASON": {
-      "contextBudgetTokens": 64000,
-      "reasoning": "high"
-    },
-    "REVIEW": {
-      "contextBudgetTokens": 64000,
-      "independentExecutor": true,
-      "structuredFindings": true
-    }
+    "FAST": {"contextBudgetTokens": 16000, "toolCalling": true, "latencyTargetMs": 15000},
+    "DEV": {"contextBudgetTokens": 64000, "toolCalling": true, "toolRoundtrip": true},
+    "REASON": {"contextBudgetTokens": 64000, "reasoning": true},
+    "REVIEW": {"contextBudgetTokens": 64000, "structuredFindings": true, "independentExecutor": false},
+    "PI-MEMORY": {"contextBudgetTokens": 4096, "toolCalling": false, "maximumCostUsd": 0}
   },
-  "validationRequired": [
-    "exact provider/model ID",
-    "authorized for client key",
-    "observed input/output limits",
-    "reasoning controls tested",
-    "required tools and roundtrip",
-    "latency and bounded fallback",
-    "cost/quota provenance"
-  ]
+  "validationRequired": ["effective combo composition", "client-key authorization", "observed context and output limits", "fallback policy", "provider quota and credential state", "no pay-as-you-go providers"]
 }

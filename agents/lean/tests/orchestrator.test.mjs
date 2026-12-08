@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -248,4 +248,23 @@ test("LangGraph persists an applied skill and passes it to the executor; shadow 
     assert.equal(a.calls.route,1);
     assert.deepEqual(a.calls.selectedSkills,[applied?'tdd':undefined]);
   }
+});
+
+test("executor Pi headless lê eventos JSON, usage e usa agent-lean sem persistir sessão", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "fake-pi-"));
+  const pi = join(bin, "pi");
+  writeFileSync(pi, `#!/bin/sh\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
+  chmodSync(pi, 0o755);
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath ?? ""}`;
+  try {
+    const { realAdapters } = await import("../orchestrator/src/adapters.ts");
+    const a = realAdapters({ reviewer: "codex" });
+    const result = await a.executor.run({ run: { runId: "r", sessionId: "orch-r", repo: bin, goal: "test executor", accept: [], scope: [], verify: [] }, prompt: "teste", attempt: 0, policy: mergePolicy({}) });
+    assert.equal(result.ok, true);
+    assert.equal(result.turns, 1);
+    assert.equal(result.costUsd, 0.001);
+    assert.deepEqual(result.tokenUsage, { input: 12, output: 3, cacheRead: 2, cacheWrite: 0, totalTokens: 15, cost: 0.001 });
+    assert.equal(result.summary, "feito");
+  } finally { process.env.PATH = oldPath; }
 });

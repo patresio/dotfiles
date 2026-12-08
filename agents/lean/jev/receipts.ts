@@ -7,7 +7,7 @@
 // Limite honesto: protege contra autodeclaração, erro e reuso em outro diff; NÃO contra um agente que, com o mesmo
 // usuário do sistema, forje artefatos e assinatura de propósito.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type Receipt = {
@@ -42,7 +42,14 @@ export function issueReceipt(stateDir: string, o: { agent: string; repo: string;
   if (o.scope !== "uncommitted" && o.scope !== "base") return { ok: false, reason: `escopo ${o.scope || "(nenhum)"} não identifica o diff do gate` };
   const result = read(join(o.runDir, "result.md"));
   const command = read(join(o.runDir, "command.txt"));
-  if (result && /^REVIEW_RESULT:\s*FAIL\s*$/m.test(result.toString())) return { ok: false, reason: "revisão encontrou achados bloqueantes" };
+  if (result && command?.toString().includes(o.agent) && /^REVIEW_RESULT:\s*FAIL\s*$/m.test(result.toString())) {
+    // A later blocking review must not leave an older approval usable for this exact diff.
+    // Preserve archived artifacts; revoke only matching approval records.
+    for (const prior of findReceipts(stateDir, o)) {
+      unlinkSync(join(dir(stateDir), `${prior.id}.json`));
+    }
+    return { ok: false, reason: "revisão encontrou achados bloqueantes; aprovações anteriores deste diff revogadas" };
+  }
   if (!result || result.toString().trim().length < 20) return { ok: false, reason: "resultado da revisão ausente ou vazio" };
   if (!reviewPassed(result.toString())) return { ok: false, reason: "revisão inconclusiva: resultado PASS explícito ausente" };
   if (!command || !command.toString().includes(o.agent)) return { ok: false, reason: "command.txt não corresponde ao agente" };

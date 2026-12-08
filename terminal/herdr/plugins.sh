@@ -18,11 +18,10 @@ latest=false
 [[ "${1:-}" == "--latest" ]] && latest=true
 
 # id-do-plugin  repo-github  commit
-# (agent-tree saiu: ele só desenha árvores do pi-agency; os subagentes do
-#  pi-subagents aparecem pelo $summary na sidebar — ver config.toml.)
+# Plugins removidos não devem voltar pela restauração; manter esta lista
+# alinhada aos plugins habilitados em config.toml e usados neste setup.
 github_plugins=(
   "herdr-file-viewer     smarzban/herdr-file-viewer           11de5a123d0efd718e7237de0796de634842b768"
-  "herdr-projects        eliasstravik/herdr-projects          4e4548c3c43888e6be1c96906215998f07dc63f0"
   "persiyanov.reviewr    persiyanov/herdr-reviewr             859dd5b11a5280fe282de56b52378b20a54fa10a"
   "vim-herdr-navigation  paulbkim-dev/vim-herdr-navigation    742db891e7d1f9a550b16c01dc8a6763f2b1493a"
 )

@@ -14,7 +14,7 @@ register ─► route ─► execute ─► verify ─► judge ─┬─ accept
 |---|---|---|
 | register | objetivo, critérios, escopo, `baseSha` | `jev-decide task` |
 | route | classifica; pesquisa/revisão pura encerra (`closed`) | `jev-decide route` |
-| execute | `claude -p` (JSON, `--max-turns`, `--max-budget-usd`, prompt por stdin, `JEV_ORCHESTRATED=1`) | Claude Code |
+| execute | Pi headless `--mode json --no-session`, perfil `~/.pi/agent-lean` (DEV), prompt por stdin, `JEV_ORCHESTRATED=1` | Pi + 9Router |
 | verify | **o orquestrador** roda o comando de teste e registra a evidência amarrada ao diff | `jev-decide evidence` |
 | judge | veredito do gate (e grava/limpa a pendência) | `jev-decide deliver` |
 | review | revisão independente, recibo emitido pelo `team-delegate` | `team-delegate`, `receipts.ts` |
@@ -47,12 +47,11 @@ Pré-requisito: o repositório precisa estar habilitado (`jev-decide enroll DIR`
 | revisões independentes | 2 |
 | timeout do executor / verificação / gate / revisão | 600 s / 300 s / 120 s / 480 s |
 | turnos por tentativa | 25 (lista `executor.maxTurnsByAttempt`) |
-| teto por chamada do executor | US$ 0,60 (`--max-budget-usd`) |
-| teto acumulado da demanda | US$ 2,00 |
+| limite contábil da demanda | US$ 2,00 (custo reportado pelo Pi; bloqueia novas tentativas após exceder) |
 | prazo total | 2400 s |
 | `recursionLimit` do LangGraph | 40 |
 
-Processos são mortos pelo grupo (`SIGKILL`) ao estourar o timeout. Valor desconhecido ou fora de faixa é erro, não é ignorado.
+Processos são mortos pelo grupo (`SIGKILL`) ao estourar o timeout e interrompidos (`SIGTERM`) ao atingir 25 turnos; esse limite de turnos é aplicado ao fluxo JSON do Pi. Valor desconhecido ou fora de faixa é erro, não é ignorado. O CLI Pi não oferece corte financeiro por execução; o limite de US$ 2 é contábil e só interrompe novas tentativas depois da resposta. O controle de consumo efetivo é o combo DEV já autorizado no 9Router, junto do prazo, turnos, tentativas e retry configurado no perfil. Se a rota não reportar custo, o resumo não consegue confirmar o teto financeiro.
 
 ## Persistência e retomada
 
@@ -60,7 +59,7 @@ Checkpoint SQLite (`@langchain/langgraph-checkpoint-sqlite`) em `<stateDir>/orch
 
 ## Executor orquestrado e hooks
 
-O executor roda com `JEV_ORCHESTRATED=1`: o hook `Stop` não barra nem registra pendência (o grafo é o gate) e não pede `registre_demanda` (o grafo já registrou). Sessões interativas continuam no fluxo atual de hooks, sem mudança.
+O executor Pi roda com `JEV_ORCHESTRATED=1`, `PI_WORKSPACE_TASK_ID=orch-RUNID`, `--no-session` e o `agent-dir` configurado. A extensão reutiliza esse ID para hooks de ferramenta e telemetria, mas não cria outra demanda nem repete `SessionStart`; o gate final permanece no grafo/JEV. Sessões interativas continuam no fluxo atual de hooks.
 
 ## Instalação e testes
 

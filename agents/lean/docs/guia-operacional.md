@@ -82,7 +82,7 @@ O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve 
 
 ## Skills e contexto
 
-`agents/skills` é a fonte das 13 skills compartilhadas. Impeccable é a entrada de frontend amplo; animate cobre animação nova; emil-design-eng refina interação existente. Design-taste, pick-ui-library e review-animations são alternativas de invocação explícita. SDD cobre documentação proporcional, TDD o pedido test-first e graph-investigation somente relações entre símbolos com grafo. Não carregue essas famílias juntas por hábito.
+`agents/skills` é a fonte das 14 skills compartilhadas. Impeccable é a entrada de frontend amplo; animate cobre animação nova; emil-design-eng refina interação existente. Design-taste, pick-ui-library e review-animations são alternativas de invocação explícita. SDD cobre documentação proporcional, TDD o pedido test-first, graph-investigation somente relações entre símbolos com grafo, e `open-code-review-delegate` organiza revisão de diffs com seleção/regras determinísticas do OCR e análise do agente ativo. Não carregue essas famílias juntas por hábito.
 
 O [índice](../../../docs/README.md) define fontes vigentes. `jev-decide retrieve --strategy det --task "pergunta" --session ID` reutiliza BM25 e chunking em docs/, second-brain/ e agents/lean/docs; não há novo banco. Fontes obrigatórias não dependem de similaridade. Consultas CLI sem identidade inequívoca são independentes e não compartilham deduplicação. Histórico de auditoria não é regra vigente.
 
@@ -185,4 +185,4 @@ Codex config.toml/hooks, Claude settings, auth, sessões e modelos privados fica
 
 Encerre quando os critérios e o gate passarem, ou registre uma pendência concreta com próximo passo. Handoff curto: objetivo/ID, arquivos, teste, veredito e próxima ação. Não copie transcrições ou todo o Second Brain. Depois de duas verificações equivalentes sem informação nova, mude a hipótese ou registre o bloqueio. Uma worktree por escritor continua obrigatória.
 
-Os seis perfis FAST/FREE/DEV/DOCS/REASON/REVIEW estão preparados em [model-profiles.example.json](../pi/model-profiles.example.json), inicialmente sem alvos ativos. Aguarde contrato final e autorização efetiva da INFRA-002; não infira capacidades, limites ou gratuidade do nome do combo ou de custos zerados. A preparação não altera endpoints, IDs ativos ou credenciais.
+Os cinco perfis Pi ativos (FAST, DEV, REASON, REVIEW e PI-MEMORY) e as composições efetivas do 9Router estão no [catálogo final](9router-catalogo-final.md); DEV é o padrão e os mapeamentos ativos ficam em `~/.pi/agent-lean/model-profiles.json`. Claude permanece desativado enquanto aguarda renovação/validação.
