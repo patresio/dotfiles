@@ -55,7 +55,7 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
 
 export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string; selectedSkill?: string };
 export type Verdict = { verdict: "accept" | "incomplete" | "review_required"; exitCode: number; reasons: string[]; advisories: string[]; diffClass: string; review: { required: boolean; satisfied: boolean; by?: string; receipt?: string }; changes: { files: number; added: number; removed: number; diffHash: string; base: string } };
-export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; tokenUsage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
+export type ExecResult = { ok: boolean; costUsd: number | null; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; tokenUsage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
 export type ReviewResult = { ok: boolean; receipt: string | null; exit: number | null; timedOut: boolean; head: string; findings?: string; skipped?: boolean };
 export type Evidence = { command: string; ok: boolean; exit: number | string | null; summary: string };
 
@@ -155,7 +155,7 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         const agentDir = process.env.JEV_RUN_PI_AGENT_DIR ?? join(homedir(), ".pi", "agent-lean");
         const input = r.selectedSkill ? `Use a skill ${r.selectedSkill} se pertinente; carregue-a pela ferramenta de skills antes do procedimento.\n\n${prompt}` : prompt;
         let eventBuffer = "", observedTurns = 0, turnLimitHit = false;
-        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low"], {
+        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low", "--tools", "read,edit,write,grep,find,ls", "--no-mcp"], {
           cwd: r.repo, env: { JEV_ORCHESTRATED: "1", PI_WORKSPACE_TASK_ID: r.sessionId, PI_CODING_AGENT_DIR: agentDir },
           timeoutMs: policy.executor.timeoutSec * 1000, input,
           onStdout(chunk) {
@@ -180,7 +180,7 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         }, {});
         const oq = /^DECISAO_PENDENTE:\s*(.+)$/m.exec(full)?.[1]?.trim();
         const settled = events.findLast((e) => e.type === "agent_settled");
-        return { ok: !turnLimitHit && !p.timedOut && p.code === 0 && !!last && last.stopReason !== "error" && settled?.aborted !== true, skillVisibilityApplied: false, costUsd: Number(usage.cost ?? 0), tokenUsage: usage, turns: events.filter((e) => e.type === "turn_end").length, subtype: turnLimitHit ? "turn-limit" : p.timedOut ? "timeout" : String(last?.stopReason ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
+        return { ok: !turnLimitHit && !p.timedOut && p.code === 0 && !!last && last.stopReason !== "error" && settled?.aborted !== true, skillVisibilityApplied: false, costUsd: typeof usage.cost === "number" ? usage.cost : null, tokenUsage: usage, turns: events.filter((e) => e.type === "turn_end").length, subtype: turnLimitHit ? "turn-limit" : p.timedOut ? "timeout" : String(last?.stopReason ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
       },
     },
     reviewer: {

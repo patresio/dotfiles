@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,6 +16,7 @@ writeFileSync(pi,'#!/usr/bin/env node\nconst fs=require("node:fs");fs.writeFileS
 chmodSync(jev,0o755);chmodSync(pi,0o755);
 process.env.JEV_RUN_JEV_DECIDE=jev;process.env.JEV_RUN_PI_BIN=pi;process.env.JEV_RUN_PI_AGENT_DIR=join(root,'agent');process.env.JEV_CONSULT_SKILL_DIRS=skills;process.env.RC2_CAPTURE=capture;
 const {claudeSkillVisibility,realAdapters}=await import('../orchestrator/src/adapters.ts');
+const {orchestratedToolBlockReason}=await import('../pi/extensions/workspace.ts');
 const {discoverSkills}=await import('../jev/shared.ts');
 const {mergePolicy}=await import('../orchestrator/src/policy.ts');
 const catalog=[{name:'tdd'},{name:'graph-investigation'}];
@@ -32,6 +33,20 @@ test('native visibility changes metadata only and preserves manual/off restricti
   assert.equal(claudeSkillVisibility('graph-investigation',repo,catalog,home),null);
   assert.equal(claudeSkillVisibility('missing',repo,catalog,home),null);
 });
+test('orchestrated Pi tools cannot shell out, escape the repo, or write outside task scope',()=>{
+  mkdirSync(join(repo,'src'),{recursive:true});
+  const outside=join(root,'outside');mkdirSync(outside,{recursive:true});
+  writeFileSync(join(outside,'secret.txt'),'fixture');
+  symlinkSync(outside,join(repo,'src','linked'));
+  const scope=['src'];
+  assert.equal(orchestratedToolBlockReason('read',{path:'src/file.ts'},repo,scope),null);
+  assert.equal(orchestratedToolBlockReason('write',{path:'src/new.ts'},repo,scope),null);
+  assert.match(orchestratedToolBlockReason('bash',{command:'git push'},repo,scope),/não permitido/);
+  assert.match(orchestratedToolBlockReason('mcp__filesystem__write_file',{path:'src/new.ts'},repo,scope),/não permitido/);
+  assert.match(orchestratedToolBlockReason('read',{path:join(outside,'secret.txt')},repo,scope),/fora da raiz Git/);
+  assert.match(orchestratedToolBlockReason('write',{path:'other/new.ts'},repo,scope),/fora do escopo/);
+  assert.match(orchestratedToolBlockReason('write',{path:'src/linked/escape.txt'},repo,scope),/fora da raiz Git/);
+});
 test('real adapter ignores shadow recommendations and consumes only an applied ACTIVE selection',async()=>{
   const a=realAdapters({reviewer:'codex'});
   process.env.RC2_ROUTE_FIXTURE=JSON.stringify({task:{answer:{task:'research'},effective:null},skill:{mode:'shadow',status:'ok',answer:{skill:'tdd'},effective:{skill:'tdd'},appliedFromJev:false}});
@@ -47,6 +62,7 @@ test('Pi executor uses the configured headless runtime without claiming native s
   const result=await a.executor.run({run:base,prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
   const c=JSON.parse(readFileSync(capture,'utf8'));
   assert.ok(c.args.includes('--no-session'));assert.equal(c.args[c.args.indexOf('--agent-dir')+1],join(root,'agent'));
+  assert.equal(c.args[c.args.indexOf('--tools')+1],'read,edit,write,grep,find,ls');assert.ok(c.args.includes('--no-mcp'));
   assert.match(c.input,/carregue-a pela ferramenta de skills/);assert.ok(!c.input.includes('Full body stays deferred'));
   assert.equal(result.skillVisibilityApplied,false);
   await a.executor.run({run:{...base,selectedSkill:undefined},prompt:'Implement the feature',attempt:0,policy:mergePolicy()});

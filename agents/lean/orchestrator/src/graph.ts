@@ -24,6 +24,7 @@ export const State = Annotation.Root({
   // controle
   status: ch<Status>(() => "running"), stopReason: ch(() => ""), abortRequested: ch(() => false), routedTask: ch(() => ""), selectedSkill: ch(() => ""), skillDecisionId: ch(() => ""),
   execRuns: ch(() => 0), reviewRuns: ch(() => 0), costUsd: ch(() => 0), reverifyRuns: ch(() => 0),
+  costUnknown: ch(() => false),
   // ciclo de entrega
   reviewFindings: ch(() => ""), evidence: ch<Evidence[]>(() => []), verdict: ch<Verdict | null>(() => null), receipt: ch(() => ""),
   // publicação (política congelada no registro: a retomada não muda de regra no meio)
@@ -141,8 +142,11 @@ export function buildGraph(d: Deps) {
       s.ciFailure ? `\nO CI do PR FALHOU. Log resumido do que falhou (corrija a causa, sem mexer em testes para forçar passagem):\n${s.ciFailure}` : "",
     ].filter(Boolean).join("\n\n");
     const r = await A.executor.run({ run: info(s), prompt, attempt, policy: P });
-    emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, tokenUsage: r.tokenUsage ?? null, turns: r.turns, subtype: r.subtype, ms: r.ms });
-    const base = { execRuns: s.execRuns + 1, costUsd: +(s.costUsd + r.costUsd).toFixed(4), stage: "exec" as const, ciFailure: "", reviewFindings: "", ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, US$ ${r.costUsd.toFixed(3)}${fix ? " (correção)" : ""}`) };
+    emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, costKnown: r.costUsd !== null, tokenUsage: r.tokenUsage ?? null, turns: r.turns, subtype: r.subtype, ms: r.ms });
+    const costUnknown = s.costUnknown || r.costUsd === null;
+    const costUsd = r.costUsd === null ? s.costUsd : +(s.costUsd + r.costUsd).toFixed(4);
+    const costLabel = r.costUsd === null ? "custo não informado" : `US$ ${r.costUsd.toFixed(3)}`;
+    const base = { execRuns: s.execRuns + 1, costUsd, costUnknown, stage: "exec" as const, ciFailure: "", reviewFindings: "", ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, ${costLabel}${fix ? " (correção)" : ""}`) };
     if (r.ownerQuestion && !s.ownerAnswer) return { ...base, ownerQuestion: r.ownerQuestion, status: "awaiting_owner" as Status, phase: "execute", stopReason: r.ownerQuestion };
     return base;
   };
@@ -202,6 +206,7 @@ export function buildGraph(d: Deps) {
     if (s.abortRequested || !s.verdict) return "finalize";
     if (overBudget(s) || overDeadline(s)) return "finalize";
     const v = s.verdict.verdict;
+    if (s.costUnknown && v !== "review_required") return "finalize";
     if (v === "accept") return s.publish ? (s.stage === "committed" ? "push" : "commit") : "finalize";
     if (v === "incomplete") {
       // após o commit, "incompleto" costuma ser evidência de outro hash: revalida uma vez antes de desistir
@@ -348,7 +353,7 @@ export function buildGraph(d: Deps) {
   const learn = async (s: S) => {
     guardCrash("learn");
     const proj = loadProject(s.repo);
-    const rec = { runId: s.runId, at: now(), kind: s.kind, task: s.routedTask, verdict: s.verdict?.verdict, diffClass: s.verdict?.diffClass, reasons: s.verdict?.reasons ?? [], execRuns: s.execRuns, reviewRuns: s.reviewRuns, ciFixRuns: s.ciFixRuns, costUsd: s.costUsd, files: s.verdict?.changes.files, reviewBy: s.verdict?.review?.by ?? null };
+    const rec = { runId: s.runId, at: now(), kind: s.kind, task: s.routedTask, verdict: s.verdict?.verdict, diffClass: s.verdict?.diffClass, reasons: s.verdict?.reasons ?? [], execRuns: s.execRuns, reviewRuns: s.reviewRuns, ciFixRuns: s.ciFixRuns, costUsd: s.costUsd, costKnown: !s.costUnknown, files: s.verdict?.changes.files, reviewBy: s.verdict?.review?.by ?? null };
     try {
       mkdirSync(join(dir, "lessons"), { recursive: true, mode: 0o700 });
       writeFileSync(join(dir, "lessons", `${s.runId}.json`), JSON.stringify(rec, null, 1));
@@ -380,9 +385,9 @@ export function buildGraph(d: Deps) {
     else if (v?.verdict === "accept" && files > 0) { status = "accepted"; reason = ""; }
     else {
       status = "pending";
-      reason = reason || (overBudget(s) ? "orçamento esgotado" : overDeadline(s) ? "prazo esgotado" : v?.verdict === "review_required" ? "revisão independente sem recibo válido" : s.execRuns >= P.maxExecutorRuns ? "tentativas do executor esgotadas" : "entrega não aceita");
+      reason = reason || (s.costUnknown ? "custo do executor indisponível; nenhuma nova tentativa automática foi iniciada" : overBudget(s) ? "orçamento esgotado" : overDeadline(s) ? "prazo esgotado" : v?.verdict === "review_required" ? "revisão independente sem recibo válido" : s.execRuns >= P.maxExecutorRuns ? "tentativas do executor esgotadas" : "entrega não aceita");
     }
-    emit(s.runId, "final", { status, reason, verdict: v?.verdict ?? null, execRuns: s.execRuns, reviewRuns: s.reviewRuns, costUsd: s.costUsd, pr: s.prNumber || null });
+    emit(s.runId, "final", { status, reason, verdict: v?.verdict ?? null, execRuns: s.execRuns, reviewRuns: s.reviewRuns, costUsd: s.costUsd, costKnown: !s.costUnknown, pr: s.prNumber || null });
     return { status, stopReason: reason, verdict: v, phase: "", ...h("finalize", `${status}${reason ? `: ${reason}` : ""}`) };
   };
 
