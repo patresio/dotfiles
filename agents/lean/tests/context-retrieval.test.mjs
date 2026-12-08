@@ -215,7 +215,7 @@ function runHook(strategyEnv, extra = {}) {
     input: JSON.stringify({ cwd: repo, session_id: "hk", hook_event_name: event, ...payload }), encoding: "utf8",
     env: { ...process.env, HOME: home, JEV_DECISIONS_CONFIG: s.cfgPath, JEV_CONSULT_MOCK_RESULT: fixture, JEV_HOOK_ALL_PROJECTS: "1", JEV_CRG_SYNC: "0", ...(strategyEnv ? { JEV_RETRIEVAL: strategyEnv } : {}), ...extra },
   });
-  return { run, s };
+  return { run, s, repo };
 }
 
 test("hook: entrega o texto original no UserPromptSubmit, não repete e respeita JEV_RETRIEVAL=off", () => {
@@ -229,6 +229,16 @@ test("hook: entrega o texto original no UserPromptSubmit, não repete e respeita
   assert.ok(run("UserPromptSubmit", { prompt: `${TASK} (depois da compactação)` }).includes("Escrita em recursos do tenant é negada"), "após compactação volta a ser elegível");
   const off = runHook("off").run("UserPromptSubmit", { prompt: TASK });
   assert.ok(!off.includes("JEV CONTEXT RETRIEVAL"), "off = fluxo atual");
+});
+
+test("hook iniciado numa subpasta mantém a identidade e o ledger da raiz Git", () => {
+  const { run, repo } = runHook("det");
+  execFileSync("git", ["-C", repo, "init", "-q"]);
+  const first = JSON.parse(run("UserPromptSubmit", { prompt: TASK }));
+  assert.ok(first.hookSpecificOutput.additionalContext.includes("Escrita em recursos do tenant é negada"));
+
+  const nested = run("UserPromptSubmit", { cwd: join(repo, "docs"), prompt: `${TASK} (consulta complementar)` });
+  assert.ok(!nested.includes("Escrita em recursos do tenant é negada"), "a subpasta consulta o ledger da raiz já atendida");
 });
 
 test("sem trecho essential nada é entregue (a documentação não responde à pergunta)", async () => {

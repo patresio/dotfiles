@@ -171,6 +171,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
   if (n.event === "Other" || killed(config)) return null;
   const root = repoRoot(n.cwd);
   const repoKey = gitTop(root);
+  // repoKey é a raiz Git canônica; cwd em uma subpasta compartilha o mesmo ledger.
   const retrievalSession = retrievalScopeId(repoKey, n.agent, n.sessionId);
   if (n.event !== "UserPromptSubmit" || n.prompt) {
     const key = `${sha256(repoKey)}|${n.agent}|${n.sessionId}|${n.event}|${n.toolUseId || sha256(n.prompt + n.lastMessage + JSON.stringify(n.toolInput)).slice(0, 16)}`;
