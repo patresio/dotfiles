@@ -14,6 +14,25 @@ const CRITERION_LABELS = {
 };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+function omittedFileReferences(changes: Array<{ file: string; added: number; removed: number }>, presented: Array<{ file: string; added: number; removed: number }>) {
+  const remaining = new Map<string, number>();
+  const key = (file: string, added: number, removed: number) => `${file}\0${added}\0${removed}`;
+  for (const item of presented) {
+    const k = key(item.file, item.added, item.removed);
+    remaining.set(k, (remaining.get(k) ?? 0) + 1);
+  }
+  return changes.flatMap((change, index) => {
+    const safeFile = sanitize(change.file, 160, "both");
+    const k = key(safeFile, change.added, change.removed);
+    const count = remaining.get(k) ?? 0;
+    if (count) {
+      remaining.set(k, count - 1);
+      return [];
+    }
+    return [{ id: `change-${index + 1}`, file: safeFile, added: change.added, removed: change.removed }];
+  });
+}
+
 function choice(answer: any, allowed: string[]) {
   if (!answer || typeof answer.choice !== "string" || !allowed.includes(answer.choice)) return null;
   const confidence = answer.probabilities?.[answer.choice] ?? answer.confidence ?? answer.answer_confidence;
@@ -56,6 +75,7 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
     changedFileCount: (state as any).changedFileCount,
     filesPresented: (state as any).files ?? [],
     filesOmittedByContext: (state as any).context?.omitted?.files ?? input.changes.length,
+    filesOmittedReferences: omittedFileReferences(input.changes, (state as any).files ?? []),
     excerptsPresented: (state as any).representativeDiff ?? [],
     excerptsOmittedByContext: (state as any).context?.omitted?.excerpts ?? 0,
     criteriaPresented: criteria,

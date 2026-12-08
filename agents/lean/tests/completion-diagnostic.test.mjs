@@ -110,6 +110,8 @@ test("orçamento de contexto é respeitado e omissão resulta em INSUFFICIENT_CO
   assert.equal(calls, 0);
   assert.ok(result.trace.stateChars <= 4000);
   assert.ok(result.trace.filesOmittedByContext > 0 || result.trace.excerptsOmittedByContext > 0);
+  assert.equal(result.trace.filesOmittedReferences.length, result.trace.filesOmittedByContext);
+  assert.ok(result.trace.filesOmittedReferences.every((file) => /^change-\d+$/.test(file.id) && typeof file.file === "string"));
   assert.equal(result.trace.contextComplete, false);
 });
 
