@@ -57,7 +57,8 @@ test("diagnóstico usa o payload sanitizado do contrato e retorna resultado por 
   assert.deepEqual(result.criteria[0].availableFiles, ["src/a.ts", "src/b.ts"]);
   assert.deepEqual(result.criteria[1].evidenceReferences.map((x) => x.id), ["evidence-1"]);
   assert.match(result.criteria[1].nextAction, /registre a validação/);
-  assert.equal(result.overall.result, "incomplete");
+  assert.equal(result.overall.result, "unverified");
+  assert.equal(result.overall.semanticResult, "incomplete");
   assert.equal(result.trace.stateHash, createHash("sha256").update(JSON.stringify(calls[0].state)).digest("hex"));
   assert.equal(result.trace.batches[0].payloadHash, createHash("sha256").update(JSON.stringify(calls[0])).digest("hex"));
   assert.deepEqual(result.trace.criteriaPresented, ["teste passa", "documentação atualizada"]);
@@ -148,4 +149,17 @@ test("resposta geral complete não sobrepõe critério sem resposta estruturada"
   assert.equal(result.criteria[0].status, "SATISFIED");
   assert.equal(result.criteria[1].status, "EVALUATOR_ERROR");
   assert.deepEqual(result.criteria[1].missingEvidence, ["resposta estruturada ausente ou inválida para este critério"]);
+});
+
+test("resposta geral complete não sobrepõe critério parcial ou não implementado", async () => {
+  for (const criterionResult of ["partial", "not_implemented"]) {
+    const { layer } = setup(async () => ({ stopReason: "stop", answers: {
+      q: { choice: "complete", confidence: 0.92 },
+      criterion_1: { choice: criterionResult, confidence: 0.92 },
+    } }));
+    const result = await diagnoseCompletion(layer, input(["critério"]));
+    assert.equal(result.criteria[0].status, criterionResult === "partial" ? "PARTIAL" : "NOT_IMPLEMENTED");
+    assert.equal(result.overall.result, "incomplete");
+    assert.equal(result.overall.semanticResult, "complete");
+  }
 });

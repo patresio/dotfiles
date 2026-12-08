@@ -193,14 +193,20 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
   trace.calls = batches.length;
   trace.batches = batches;
   const evaluatorIncomplete = criterionResults.some((item) => item.result === "not_returned");
-  const overallEffective = evidenceValid && !evaluatorIncomplete
-    ? overall
-    : {
+  const criterionUnverified = criterionResults.some((item) => ["missing_evidence", "insufficient_context", "not_returned"].includes(item.result));
+  const criterionGap = criterionResults.some((item) => ["partial", "not_implemented"].includes(item.result));
+  const overallEffective = !evidenceValid || evaluatorIncomplete || criterionUnverified
+    ? {
       ...overall,
       result: "unverified",
       semanticResult: overall?.result,
-      reason: evaluatorIncomplete ? "um ou mais critérios não receberam resposta estruturada" : `evidência determinística ${trace.deterministicGate.evidenceStatus}`,
-    };
+      reason: evaluatorIncomplete
+        ? "um ou mais critérios não receberam resposta estruturada"
+        : !evidenceValid ? `evidência determinística ${trace.deterministicGate.evidenceStatus}` : "um ou mais critérios têm evidência ausente ou contexto insuficiente",
+    }
+    : criterionGap
+      ? { ...overall, result: "incomplete", semanticResult: overall?.result, reason: "um ou mais critérios foram classificados como parciais ou não implementados" }
+      : overall;
 
   return {
     overall: overallEffective,
