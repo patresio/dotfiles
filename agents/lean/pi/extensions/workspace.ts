@@ -212,7 +212,7 @@ export default function workspace(pi: ExtensionAPI) {
     }
     if (taskId) {
       process.env.PI_WORKSPACE_TASK_ID = taskId;
-      setCurrentSession(config.stateDir, gitTop(ctx.cwd), taskId, "pi");
+      if (!orchestrated) setCurrentSession(config.stateDir, gitTop(ctx.cwd), taskId, "pi");
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
