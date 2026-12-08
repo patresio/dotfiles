@@ -101,7 +101,8 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
   };
 
   // Contexto truncado é um resultado diagnosticável, não um convite para inferir ausência
-  // de implementação. Não chama o avaliador quando faltam critérios ou evidências de entrada.
+  // de implementação. Evidência ausente é enviada como estado determinístico para o avaliador
+  // distinguir cobertura semântica de prova; o resultado efetivo continuará unverified.
   if ((state as any).context?.complete !== true) {
     return {
       overall: null,

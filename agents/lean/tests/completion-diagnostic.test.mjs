@@ -139,6 +139,24 @@ test("evidência stale ou falha impede resultado efetivo complete e aparece no e
   assert.match(result.criteria[0].nextAction, /diff atual/);
 });
 
+test("sem evidência, diagnóstico avalia cobertura semântica mas retorna MISSING_EVIDENCE", async () => {
+  let calls = 0;
+  const { layer } = setup(async (questions, state) => {
+    calls += 1;
+    assert.equal(state.evidenceStatus, "missing");
+    return { stopReason: "stop", answers: {
+      q: { choice: "complete", confidence: 0.92 },
+      criterion_1: { choice: "satisfied", confidence: 0.92 },
+    } };
+  });
+  const result = await diagnoseCompletion(layer, { ...input(["critério"]), evidence: [] });
+  assert.equal(calls, 1);
+  assert.equal(result.criteria[0].semanticStatus, "SATISFIED");
+  assert.equal(result.criteria[0].status, "MISSING_EVIDENCE");
+  assert.equal(result.overall.result, "unverified");
+  assert.match(result.criteria[0].nextAction, /execute e registre/);
+});
+
 test("resposta geral complete não sobrepõe critério sem resposta estruturada", async () => {
   const { layer } = setup(async () => ({ stopReason: "stop", answers: {
     q: { choice: "complete", confidence: 0.92 },
