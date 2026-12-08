@@ -86,7 +86,7 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
     evidenceItemsOmittedByContract: (state as any).context?.omitted?.evidence ?? Math.max(0, input.evidence.length - ((state as any).evidence?.length ?? 0)),
     contextComplete: (state as any).context?.complete === true,
     contextOmissions: (state as any).context?.omitted ?? null,
-    scopeNotSentToClassifier: input.scope,
+    scopeNotSentToClassifier: { count: input.scope.length, fingerprint: hash(input.scope) },
     deterministicGate: {
       staleEvidence: input.staleEvidence,
       latestFailed: input.latestFailed,

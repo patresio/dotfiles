@@ -48,7 +48,9 @@ test("diagnóstico usa o payload sanitizado do contrato e retorna resultado por 
     calls.push({ questions, state });
     return { stopReason: "stop", answers: answers(questions) };
   });
-  const result = await diagnoseCompletion(layer, input());
+  const diagnosticInput = input();
+  diagnosticInput.scope = ["/private/workspace/secret-project/src"];
+  const result = await diagnoseCompletion(layer, diagnosticInput);
 
   assert.equal(calls.length, 1);
   assert.deepEqual(result.criteria.map((x) => x.result), ["satisfied", "missing_evidence"]);
@@ -62,7 +64,11 @@ test("diagnóstico usa o payload sanitizado do contrato e retorna resultado por 
   assert.equal(result.trace.stateHash, createHash("sha256").update(JSON.stringify(calls[0].state)).digest("hex"));
   assert.equal(result.trace.batches[0].payloadHash, createHash("sha256").update(JSON.stringify(calls[0])).digest("hex"));
   assert.deepEqual(result.trace.criteriaPresented, ["teste passa", "documentação atualizada"]);
-  assert.deepEqual(result.trace.scopeNotSentToClassifier, ["src/"]);
+  assert.deepEqual(result.trace.scopeNotSentToClassifier, {
+    count: 1,
+    fingerprint: createHash("sha256").update(JSON.stringify(diagnosticInput.scope)).digest("hex"),
+  });
+  assert.ok(!JSON.stringify(result.trace).includes("secret-project"), "o trace não expõe caminhos do escopo");
   assert.equal(result.trace.deterministicGate.staleEvidence, false);
   assert.equal(result.trace.acceptanceCriteriaOmittedByContract, 0);
   assert.deepEqual(result.trace.filesPresented.map((x) => x.file), ["src/a.ts", "src/b.ts"]);
