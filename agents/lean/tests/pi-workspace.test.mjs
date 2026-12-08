@@ -99,12 +99,9 @@ test("agent-lean defaults to economical DEV and only cycles through named combos
   assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
 });
 
-test("agent-lean loads the yolo default before pi-nolo", () => {
-  const defaultYolo = settings.packages.indexOf("~/.pi/agent/packages/nolo-default-yolo.ts");
-  const nolo = settings.packages.indexOf("~/.pi/agent/npm/node_modules/pi-nolo");
-  assert.ok(defaultYolo >= 0, "default yolo package is configured");
-  assert.ok(nolo >= 0, "pi-nolo package is configured");
-  assert.ok(defaultYolo < nolo, "the default mode is written before pi-nolo initializes");
+test("agent-lean does not activate Nolo from the preserved legacy profile", () => {
+  assert.ok(!settings.packages.includes("~/.pi/agent/packages/nolo-default-yolo.ts"));
+  assert.ok(!settings.packages.includes("~/.pi/agent/npm/node_modules/pi-nolo"));
 });
 
 test("context warning follows the model window and stays quiet after an effective compact", () => {
