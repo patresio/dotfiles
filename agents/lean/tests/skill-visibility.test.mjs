@@ -41,6 +41,9 @@ test('orchestrated Pi tools cannot shell out, escape the repo, or write outside 
   const scope=['src'];
   assert.equal(orchestratedToolBlockReason('read',{path:'src/file.ts'},repo,scope),null);
   assert.equal(orchestratedToolBlockReason('write',{path:'src/new.ts'},repo,scope),null);
+  for(const key of ['file_path','filePath','target_file','targetFile'])
+    assert.match(orchestratedToolBlockReason('write',{[key]:'other/escaped.ts'},repo,scope),/fora do escopo/,key);
+  assert.match(orchestratedToolBlockReason('edit',{},repo,scope),/caminho de edição ausente/);
   assert.match(orchestratedToolBlockReason('bash',{command:'git push'},repo,scope),/não permitido/);
   assert.match(orchestratedToolBlockReason('mcp__filesystem__write_file',{path:'src/new.ts'},repo,scope),/não permitido/);
   assert.match(orchestratedToolBlockReason('read',{path:join(outside,'secret.txt')},repo,scope),/fora da raiz Git/);

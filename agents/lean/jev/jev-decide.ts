@@ -76,6 +76,14 @@ function validateOptions(args: string[], valueOptions: string[], flagOptions: st
   return null;
 }
 
+function validateHelpArguments(cmd: string | undefined, args: string[]): string | null {
+  const clean = args.filter((arg) => arg !== "--help" && arg !== "-h");
+  if (cmd === "diagnose") return validateOptions(clean, ["--session", "--repo"], []);
+  if (cmd === "deliver") return validateOptions(clean, ["--session", "--repo", "--base"], ["--json"]);
+  if (cmd === "evidence") return validateOptions(clean, ["--session", "--repo", "--cmd", "--timeout"], []);
+  return null;
+}
+
 function skillsCatalog() {
   const dirs = (process.env.JEV_CONSULT_SKILL_DIRS ?? join(homedir(), ".claude/skills")).split(":");
   return discoverSkills(dirs, MAX_SKILLS);
@@ -91,6 +99,8 @@ async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2);
   // Ajuda é resolvida antes de carregar configuração, estado ou qualquer dependência mutável.
   if (cmd === "--help" || cmd === "-h" || rest.includes("--help") || rest.includes("-h")) {
+    const invalid = validateHelpArguments(cmd, rest);
+    if (invalid) { console.error(`jev-decide ${cmd}: ${invalid}`); return 2; }
     usage(cmd === "--help" || cmd === "-h" ? undefined : cmd);
     return 0;
   }

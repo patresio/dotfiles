@@ -613,7 +613,7 @@ test("CLI: ajuda, argumentos inválidos e identidade ausente nunca executam entr
     cwd, env: { ...process.env, CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", JEV_DECISIONS_CONFIG: cfg }, encoding: "utf8",
   });
 
-  for (const args of [["--help"], ["-h"], ["deliver", "--help"], ["deliver", "-h"], ["evidence", "--help"]]) {
+  for (const args of [["--help"], ["-h"], ["deliver", "--help"], ["deliver", "-h"], ["evidence", "--help"], ["diagnose", "--session", "fixture", "--help"]]) {
     const result = run(r, ...args);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /jev-decide/);
@@ -621,6 +621,9 @@ test("CLI: ajuda, argumentos inválidos e identidade ausente nunca executam entr
   assert.equal(existsSync(stateDir), false, "ajuda não cria nem altera o estado");
 
   for (const args of [["deliver", "--unknown"], ["deliver", "--repo"], ["evidence", "--cmd"]]) {
+    assert.equal(run(r, ...args).status, 2, args.join(" "));
+  }
+  for (const args of [["diagnose", "--session", "--help"], ["diagnose", "--bogus", "--help"], ["deliver", "--repo", "--help"]]) {
     assert.equal(run(r, ...args).status, 2, args.join(" "));
   }
   assert.equal(run(r, "deliver", "--session", "missing").status, 2, "sessão inexistente é recusada");

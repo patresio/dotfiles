@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
 import { handleHook } from "../../jev/hook.ts";
-import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
+import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
 
@@ -44,7 +44,8 @@ export function orchestratedToolBlockReason(toolName: string, input: Record<stri
   let root: string;
   try { root = realpathSync(gitTop(cwd)); }
   catch { return "raiz Git indisponível para o executor orquestrado"; }
-  const rawPath = typeof input.path === "string" ? input.path : ".";
+  const rawPath = filePathOf(input);
+  if (!rawPath && (toolName === "edit" || toolName === "write")) return "caminho de edição ausente no executor orquestrado";
   const target = canonicalTarget(root, rawPath);
   if (!target || !inside(root, target)) return "acesso fora da raiz Git bloqueado no executor orquestrado";
   if (toolName !== "edit" && toolName !== "write") return null;
