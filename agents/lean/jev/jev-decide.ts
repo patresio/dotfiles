@@ -78,6 +78,7 @@ function validateOptions(args: string[], valueOptions: string[], flagOptions: st
 
 function validateHelpArguments(cmd: string | undefined, args: string[]): string | null {
   const clean = args.filter((arg) => arg !== "--help" && arg !== "-h");
+  if (cmd === "task") return validateOptions(clean, ["--session", "--repo", "--goal", "--accept", "--scope", "--constraints"], ["--new"]);
   if (cmd === "diagnose") return validateOptions(clean, ["--session", "--repo"], []);
   if (cmd === "deliver") return validateOptions(clean, ["--session", "--repo", "--base"], ["--json"]);
   if (cmd === "evidence") return validateOptions(clean, ["--session", "--repo", "--cmd", "--timeout"], []);
@@ -185,6 +186,12 @@ async function main(): Promise<number> {
 
   if (cmd === "task") {
     // jev-decide task --session ID --goal "..." --accept "a;b" --scope "p1,p2"
+    const invalid = validateOptions(rest, ["--session", "--repo", "--goal", "--accept", "--scope", "--constraints"], ["--new"]);
+    if (invalid) { console.error(`jev-decide task: ${invalid}`); return 2; }
+    if (rest.includes("--new") && rest.includes("--session")) {
+      console.error("jev-decide task: --new e --session são incompatíveis; escolha a identidade explicitamente");
+      return 2;
+    }
     const cfg0 = loadConfig(undefined, process.cwd());
     const sid = rest.includes("--new") ? `task-${randomUUID()}` : sessionId(rest, cfg0.stateDir, arg("--repo", rest) ?? process.cwd());
     if (!sid) {
