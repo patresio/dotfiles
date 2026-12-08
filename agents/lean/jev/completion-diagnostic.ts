@@ -180,9 +180,11 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
     relevantFiles: [], // o classificador atual não devolve atribuições por arquivo
     availableFiles: item.result === "not_returned" ? [] : contextFiles,
     evidenceReferences: item.result === "not_returned" ? [] : evidenceReferences,
-    missingEvidence: missingCurrentEvidence || ["missing_evidence", "insufficient_context", "not_returned"].includes(item.result)
-      ? [trace.deterministicGate.evidenceStatus === "present" ? "evidência específica do critério não foi identificada" : `evidência de validação ${trace.deterministicGate.evidenceStatus}`]
-      : [],
+    missingEvidence: item.result === "not_returned"
+      ? ["resposta estruturada ausente ou inválida para este critério"]
+      : missingCurrentEvidence || ["missing_evidence", "insufficient_context"].includes(item.result)
+        ? [trace.deterministicGate.evidenceStatus === "present" ? "evidência específica do critério não foi identificada" : `evidência de validação ${trace.deterministicGate.evidenceStatus}`]
+        : [],
     nextAction: missingCurrentEvidence && item.result === "satisfied"
       ? "execute e registre novamente a validação sobre o diff atual antes de considerar o critério verificado"
       : actions[item.result] ?? actions.not_returned,
@@ -190,7 +192,15 @@ export async function diagnoseCompletion(layer: DecisionLayer, input: {
   });
   trace.calls = batches.length;
   trace.batches = batches;
-  const overallEffective = evidenceValid ? overall : { ...overall, result: "unverified", semanticResult: overall?.result, reason: `evidência determinística ${trace.deterministicGate.evidenceStatus}` };
+  const evaluatorIncomplete = criterionResults.some((item) => item.result === "not_returned");
+  const overallEffective = evidenceValid && !evaluatorIncomplete
+    ? overall
+    : {
+      ...overall,
+      result: "unverified",
+      semanticResult: overall?.result,
+      reason: evaluatorIncomplete ? "um ou mais critérios não receberam resposta estruturada" : `evidência determinística ${trace.deterministicGate.evidenceStatus}`,
+    };
 
   return {
     overall: overallEffective,

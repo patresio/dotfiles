@@ -135,3 +135,17 @@ test("evidência stale ou falha impede resultado efetivo complete e aparece no e
   assert.equal(result.criteria[0].status, "MISSING_EVIDENCE");
   assert.match(result.criteria[0].nextAction, /diff atual/);
 });
+
+test("resposta geral complete não sobrepõe critério sem resposta estruturada", async () => {
+  const { layer } = setup(async () => ({ stopReason: "stop", answers: {
+    q: { choice: "complete", confidence: 0.92 },
+    criterion_1: { choice: "satisfied", confidence: 0.92 },
+  } }));
+  const result = await diagnoseCompletion(layer, input(["um", "dois"]));
+
+  assert.equal(result.overall.semanticResult, "complete");
+  assert.equal(result.overall.result, "unverified");
+  assert.equal(result.criteria[0].status, "SATISFIED");
+  assert.equal(result.criteria[1].status, "EVALUATOR_ERROR");
+  assert.deepEqual(result.criteria[1].missingEvidence, ["resposta estruturada ausente ou inválida para este critério"]);
+});
