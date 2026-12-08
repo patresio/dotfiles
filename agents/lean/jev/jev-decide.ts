@@ -219,7 +219,10 @@ async function main(): Promise<number> {
     const sid = sessionId(rest, cfg.stateDir, repo);
     const repoKey = gitTop(repo);
     const state = loadState(cfg.stateDir, sid, repoKey);
-    if (!state.registeredAt) throw new Error("A demanda ainda não foi registrada para esta sessão/worktree.");
+    if (!state.registeredAt) {
+      console.error("jev-decide diagnose: demanda ausente nesta sessão e worktree; nenhum julgamento foi executado");
+      return 2;
+    }
     const changes = collectChanges(repo, { base: state.baseSha });
     const layer = new DecisionLayer(cfg, await realDeps());
     layer.sessionId = sid;

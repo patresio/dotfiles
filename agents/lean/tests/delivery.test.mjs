@@ -624,6 +624,7 @@ test("CLI: ajuda, argumentos inválidos e identidade ausente nunca executam entr
     assert.equal(run(r, ...args).status, 2, args.join(" "));
   }
   assert.equal(run(r, "deliver", "--session", "missing").status, 2, "sessão inexistente é recusada");
+  assert.equal(run(r, "diagnose", "--session", "missing", "--repo", r).status, 2, "diagnóstico sem demanda é recusado sem invocar o avaliador");
   assert.equal(existsSync(stateDir), false, "argumentos/sessões inválidos não gravam estado");
 
   assert.equal(run(r, "task", "--session", "bound", "--goal", "demanda correta", "--accept", "critério").status, 0);
