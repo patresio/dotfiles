@@ -2,6 +2,27 @@
 
 Origem candidata **WS-002**, baseada no main da release rc.2 e reconciliada com Pi/WS-001. Consulte [WS-002](ws-002.md) para evidências, Git e ativação coordenada. [consolidation-status.md](consolidation-status.md) permanece como registro histórico da rc.2; não autoriza publicação da nova candidata.
 
+## Consolidação do runtime: estado da missão
+
+Esta tabela registra as pendências atuais; testes automatizados não são homologação de runtime. A instalação permanece condicionada à verificação de sessões e à ativação com backup.
+
+| Issue | Causa comprovada | Dono | Ação / evidência | Estado |
+|---|---|---|---|---|
+| P01 | Shell e runner selecionavam `agent-lean`; o Pi nativo tem outra configuração | Pi / instalador | Configuração DEV apontada para `~/.pi/agent`; testes de plano e Zsh. Ativação pendente | IN_PROGRESS |
+| P02 | Links ativos de extensão e executáveis apontam para a worktree candidata | Instalador | Plano usa fontes do checkout oficial; source-copy da pasta `extensions` e backup testado. Runtime ainda não trocado | IN_PROGRESS |
+| P03 | Checkout oficial contém WIP preexistente | Git | WIP e worktrees preservados; sem reset, limpeza ou merge automático | VERIFIED |
+| P04 | E2E do grafo com provedor e agentes reais não foi executado | LangGraph | Checkpoint e retomada cobertos por fixtures; ciclo real completo permanece sem prova | DEFERRED |
+| P05 | `node test.mjs` não casa com `EVIDENCE_CMD`; `incomplete` sempre roteava a `execute` | JEV / LangGraph | `node --test` continua exigido; falha de evidência termina pendente e não repete implementação. Testes de contratos e grafo | VERIFIED |
+| P06 | Herdr exige contexto `HERDR_ENV=1` para controle; variável ausente nesta sessão | Herdr | Controle de sessão não executado fora do contexto suportado | BLOCKED |
+| P07 | Aviso de contexto obsoleto não foi reproduzido nesta sessão | 9Router | Nenhum efeito funcional foi comprovado; investigar só com reprodução real | DEFERRED |
+| P08 | O default local lia `~/.pi/agent/nolo.json` e herdava `full` no perfil sem override | Nolo / permissões | Default agora é `off`; override explícito do projeto permanece; teste regressivo | VERIFIED |
+| P09 | Visibilidade headless de skills não pode ser inferida da instalação | Adaptador Pi | Resultado do adaptador mantém `skillVisibilityApplied: false`; testes distinguem decisão de uso | VERIFIED |
+| P10 | Entrada pelo checkout oficial não abre worktree automaticamente | JEV / worktrees | O isolamento automático por demanda não foi implementado nesta correção | DEFERRED |
+| P11 | Recusa histórica do Base11 não tem causa conclusiva | JEV / contexto | Sem reaplicar gate nem alterar o projeto real; recuperação documental permanece evidência parcial | DEFERRED |
+| P12 | Active sem instalação/runtime novo não equivale a homologação operacional | JEV | Fixtures determinísticas passam; smoke de configuração ativa aguarda ativação | IN_PROGRESS |
+| P13 | `run()` herdava identidades nativas mesmo quando JEV já recebia `--session` explícito | Identidade JEV | Filtra identidades implícitas e preserva somente as passadas no ambiente da chamada; teste com identidade sentinela | VERIFIED |
+| P14 | Sandbox do provedor de revisão não foi exercitado nesta sessão | Delegação | Controles não foram enfraquecidos; revisão independente do diff ainda é necessária | IN_PROGRESS |
+
 ## Instalação e atualização
 
 Pré-requisitos: Linux, Git, Node ≥ 24, npm, sqlite3, `flock` (util-linux), `gh` autenticado para publicar e os CLIs dos agentes utilizados. A biblioteca do Pi (`@earendil-works/pi-coding-agent`, ou `JEV_PI_PKG`) fornece o núcleo do JEV; sem ela, vale o piso determinístico e não há julgamento semântico. Nunca configure credenciais em arquivos versionados.
@@ -16,7 +37,7 @@ agents/lean/bin/skills-check
 agents/lean/tests/run-tests.sh
 ```
 
-Os wrappers resolvem o próprio checkout. Por padrão o instalador só prepara o plano, sem trocar configurações ou acessar rede. `--activate --sessions-closed` aplica links/políticas a partir da origem limpa e commitada, com backup reversível; execute depois de encerrar as sessões antigas, incluindo a que preparou a mudança. `--pi-only` prepara só o plano Pi; não ativa parcialmente. Dependências travadas são provisionadas separadamente por `--deps` quando faltarem. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo. O Pi preserva `PI_CODING_AGENT_DIR` explícito; sem ele, usa o perfil opcional `~/.pi/agent-lean` apenas se já provisionado, ou seu diretório nativo `~/.pi/agent`.
+Os wrappers resolvem o próprio checkout. Por padrão o instalador só prepara o plano, sem trocar configurações ou acessar rede. `--activate --sessions-closed` aplica links/políticas a partir da origem limpa e commitada, com backup reversível; execute depois de verificar e encerrar as sessões anteriores, incluindo a que preparou a mudança. `--pi-only` prepara só o plano Pi; não ativa parcialmente. Dependências travadas são provisionadas separadamente por `--deps` quando faltarem. Para validar sem trocar a configuração operacional, use um HOME temporário. Hooks existentes do Claude, Codex e Grok são lidos na abertura de uma sessão; reinicie após atualizar. Os arquivos de hooks do Codex/Grok e as credenciais continuam locais. O trust dos hooks do Codex é confirmado pelo TUI nativo. Pi usa `~/.pi/agent`; o shell remove somente o valor legado automático `~/.pi/agent-lean` e preserva um override explicitamente diferente.
 
 ## Ativar projetos e definir autorizações
 
@@ -82,7 +103,7 @@ O grafo registra, classifica, executa, verifica, julga, pede revisão e devolve 
 
 ## Skills e contexto
 
-`agents/skills` é a fonte das 13 skills compartilhadas. Impeccable é a entrada de frontend amplo; animate cobre animação nova; emil-design-eng refina interação existente. Design-taste, pick-ui-library e review-animations são alternativas de invocação explícita. SDD cobre documentação proporcional, TDD o pedido test-first e graph-investigation somente relações entre símbolos com grafo. Não carregue essas famílias juntas por hábito.
+`agents/skills` é a fonte das 14 skills compartilhadas. Impeccable é a entrada de frontend amplo; animate cobre animação nova; emil-design-eng refina interação existente. Design-taste, pick-ui-library e review-animations são alternativas de invocação explícita. SDD cobre documentação proporcional, TDD o pedido test-first, graph-investigation somente relações entre símbolos com grafo, e `open-code-review-delegate` organiza revisão de diffs com seleção/regras determinísticas do OCR e análise do agente ativo. Não carregue essas famílias juntas por hábito.
 
 O [índice](../../../docs/README.md) define fontes vigentes. `jev-decide retrieve --strategy det --task "pergunta" --session ID` reutiliza BM25 e chunking em docs/, second-brain/ e agents/lean/docs; não há novo banco. Fontes obrigatórias não dependem de similaridade. Consultas CLI sem identidade inequívoca são independentes e não compartilham deduplicação. Histórico de auditoria não é regra vigente.
 
@@ -185,4 +206,4 @@ Codex config.toml/hooks, Claude settings, auth, sessões e modelos privados fica
 
 Encerre quando os critérios e o gate passarem, ou registre uma pendência concreta com próximo passo. Handoff curto: objetivo/ID, arquivos, teste, veredito e próxima ação. Não copie transcrições ou todo o Second Brain. Depois de duas verificações equivalentes sem informação nova, mude a hipótese ou registre o bloqueio. Uma worktree por escritor continua obrigatória.
 
-Os seis perfis FAST/FREE/DEV/DOCS/REASON/REVIEW estão preparados em [model-profiles.example.json](../pi/model-profiles.example.json), inicialmente sem alvos ativos. Aguarde contrato final e autorização efetiva da INFRA-002; não infira capacidades, limites ou gratuidade do nome do combo ou de custos zerados. A preparação não altera endpoints, IDs ativos ou credenciais.
+Os cinco perfis Pi (FAST, DEV, REASON, REVIEW e PI-MEMORY) e as composições efetivas do 9Router estão no [catálogo final](9router-catalogo-final.md); DEV é o padrão e o instalador migra o catálogo privado de `~/.pi/agent-lean/model-profiles.json` para `~/.pi/agent/model-profiles.json` com backup. Claude permanece desativado enquanto aguarda renovação/validação.

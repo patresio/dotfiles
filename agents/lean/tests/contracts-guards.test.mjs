@@ -48,6 +48,11 @@ const SAMPLES = {
 };
 const sampleFor = (id) => SAMPLES[id] ?? labeled[id]?.[0];
 
+test("JEV rejects unclassified node test commands but recognizes the Node test runner", () => {
+  assert.equal(T.isEvidenceCommand("node test.mjs"), false);
+  assert.equal(T.isEvidenceCommand("node --test test.mjs"), true);
+});
+
 test("17 contratos: pergunta atômica, rótulos, fallback, política, métrica e evento definidos", () => {
   const table = C.contractTable();
   assert.equal(table.length, 13); // 12 novos + fix_equivalence; os 4 originais estão em decision-layer

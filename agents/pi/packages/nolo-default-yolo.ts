@@ -31,8 +31,7 @@ function readMode(path: string): YoloMode | undefined {
 export function defaultYoloMode(cwd: string, home = homedir()): YoloMode {
   return (
     readMode(join(cwd, ".pi", "nolo.json")) ??
-    readMode(join(home, ".pi", "agent", "nolo.json")) ??
-    "full"
+    "off"
   );
 }
 

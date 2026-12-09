@@ -57,8 +57,8 @@ terminal/herdr/plugins.sh                          # plugins do herdr (versões 
 
 O pi-nolo 1.5.0 sempre abre em `nolo` (pede confirmação) e não lê nenhum padrão.
 `packages/nolo-default-yolo.ts` grava o modo inicial na sessão nova, com o
-`defaultYoloMode` de `nolo.json` (`.pi/nolo.json` do projeto > `~/.pi/agent/nolo.json`;
-sem nenhum, `full`). Ele é um **pacote** listado antes de `npm:pi-nolo` em
+`defaultYoloMode` de `.pi/nolo.json` do projeto. Sem um modo explícito no projeto,
+fica `off`; o arquivo global privado não pode ativar `full` implicitamente. Ele é um **pacote** listado antes de `npm:pi-nolo` em
 `settings.json` porque pacotes carregam antes de `extensions/` e o nolo lê o modo no
 `session_start`. Sessão retomada mantém o que você escolheu com `/yolo`.
 
@@ -66,7 +66,7 @@ sem nenhum, `full`). Ele é um **pacote** listado antes de `npm:pi-nolo` em
 - `extensions/subagent/config.json`: o pi-subagents libera sozinho mais lançamentos
   (`spawnBudgetGrant`) e painéis do herdr (`projectOpen`). Descartar worktree
   preservada e limpeza destrutiva continuam pedindo confirmação.
-- Para voltar a ter confirmação: `"defaultYoloMode": "off"` no `nolo.json`, ou `/yolo` na sessão.
+- Para ativar yolo numa sessão, use `/yolo`. Um `nolo.json` de projeto pode definir um modo inicial explícito.
 
 ## Roteador JEV
 

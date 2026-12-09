@@ -1,5 +1,5 @@
 // Adaptadores: o grafo só chama estas interfaces. As implementações reais invocam os componentes EXISTENTES
-// (jev-decide, team-delegate, claude -p) como processos, com timeout rígido (kill do grupo de processos).
+// (jev-decide, team-delegate, Pi headless) como processos, com timeout rígido (kill do grupo de processos).
 // Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -15,23 +15,27 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const LEAN = join(here, "..", "..");
 export const JEV_DECIDE = process.env.JEV_RUN_JEV_DECIDE ?? join(LEAN, "bin", "jev-decide");
 export const TEAM_DELEGATE = process.env.JEV_RUN_TEAM_DELEGATE ?? join(LEAN, "bin", "team-delegate");
-const CLAUDE_BIN = process.env.JEV_RUN_CLAUDE_BIN ?? "claude";
+const PI_BIN = process.env.JEV_RUN_PI_BIN ?? "pi";
 
 export type Proc = { code: number | null; signal: string | null; stdout: string; stderr: string; timedOut: boolean; ms: number };
 
 // Each invocation keeps its own open file description; workers inherit the lock across parent death.
 export const repositoryLock = new AsyncLocalStorage<{ fd?: number }>();
 
-export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string }): Promise<Proc> {
+export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string; onStdout?: (chunk: string) => boolean }): Promise<Proc> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const lockFd = repositoryLock.getStore()?.fd;
-    const child = spawn(cmd, args, { cwd: o.cwd, env: { ...process.env, ...o.env } as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe", ...(lockFd === undefined ? [] : [lockFd])] });
+    const env = { ...process.env, ...o.env };
+    for (const key of ["JEV_TASK_ID", "PI_WORKSPACE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_SESSION_ID"]) {
+      if (!o.env || !Object.hasOwn(o.env, key)) delete env[key];
+    }
+    const child = spawn(cmd, args, { cwd: o.cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe", ...(lockFd === undefined ? [] : [lockFd])] });
     let out = "";
     let err = "";
     let timedOut = false;
     const cap = (s: string, d: Buffer) => (s.length < 4_000_000 ? s + d.toString("utf8") : s);
-    child.stdout!.on("data", (d) => (out = cap(out, d)));
+    child.stdout!.on("data", (d) => { const chunk = d.toString("utf8"); out = cap(out, d); if (o.onStdout?.(chunk)) { try { process.kill(-child.pid!, "SIGTERM"); } catch { /* já encerrou */ } } });
     child.stderr!.on("data", (d) => (err = cap(err, d)));
     if (o.input !== undefined) child.stdin!.end(o.input);
     const timer = setTimeout(() => {
@@ -55,7 +59,7 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
 
 export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string; selectedSkill?: string };
 export type Verdict = { verdict: "accept" | "incomplete" | "review_required"; exitCode: number; reasons: string[]; advisories: string[]; diffClass: string; review: { required: boolean; satisfied: boolean; by?: string; receipt?: string }; changes: { files: number; added: number; removed: number; diffHash: string; base: string } };
-export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
+export type ExecResult = { ok: boolean; costUsd: number; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; tokenUsage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
 export type ReviewResult = { ok: boolean; receipt: string | null; exit: number | null; timedOut: boolean; head: string; findings?: string; skipped?: boolean };
 export type Evidence = { command: string; ok: boolean; exit: number | string | null; summary: string };
 
@@ -150,21 +154,37 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
       },
     },
     executor: {
-      // Claude Code não interativo. O prompt vai por stdin (sem limite de argv); só as verificações declaradas e edição de arquivos
-      // são permitidas; commit/push/reset e rede por git ficam negados. Orçamento e turnos vêm da política.
+      // Pi headless reutiliza a configuração nativa consolidada (DEV/9Router), sem escolher fallback.
       async run({ run: r, prompt, attempt, policy }) {
-        const allowed = ["Skill", "Read", "Edit", "Write", "Glob", "Grep", ...r.verify.map((v) => `Bash(${v}:*)`)];
-        const denied = ["Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git clean:*)", "Bash(gh pr merge:*)", "Bash(gh pr create:*)", "Bash(rm -rf:*)"];
-        const args = ["-p", "--output-format", "json", "--max-turns", String(turnsFor(policy, attempt)), "--max-budget-usd", String(policy.executor.maxBudgetUsd), "--permission-mode", policy.executor.permissionMode, "--disallowedTools", ...denied, "--allowedTools", ...allowed];
-        const visibility = claudeSkillVisibility(r.selectedSkill, r.repo);
-        if (visibility) args.push("--settings", JSON.stringify(visibility));
-        const input = visibility && !prompt.trimStart().startsWith("/")
-          ? `Carregue a skill "${r.selectedSkill}" pela ferramenta Skill antes de executar o procedimento. As demais continuam disponíveis por nome; seus conteúdos são carregados apenas quando usados.\n\n${prompt}` : prompt;
-        const p = await run(CLAUDE_BIN, args, { cwd: r.repo, env: { JEV_ORCHESTRATED: "1" }, timeoutMs: policy.executor.timeoutSec * 1000, input });
-        const j = json(p.stdout.trim().split("\n").filter(Boolean).at(-1) ?? "");
-        const full = String(j?.result ?? p.stderr);
+        const agentDir = process.env.JEV_RUN_PI_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+        const input = r.selectedSkill ? `Use a skill ${r.selectedSkill} se pertinente; carregue-a pela ferramenta de skills antes do procedimento.\n\n${prompt}` : prompt;
+        let eventBuffer = "", observedTurns = 0, turnLimitHit = false;
+        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low"], {
+          cwd: r.repo, env: { JEV_ORCHESTRATED: "1", PI_WORKSPACE_TASK_ID: r.sessionId, PI_CODING_AGENT_DIR: agentDir },
+          timeoutMs: policy.executor.timeoutSec * 1000, input,
+          onStdout(chunk) {
+            eventBuffer += chunk;
+            const lines = eventBuffer.split("\n"); eventBuffer = lines.pop() ?? "";
+            for (const line of lines) {
+              const event = json(line);
+              if (event?.type === "turn_end") observedTurns++;
+              if (event?.type === "turn_start" && observedTurns >= turnsFor(policy, attempt)) { turnLimitHit = true; return true; }
+            }
+            return false;
+          },
+        });
+        const events = p.stdout.split("\n").filter(Boolean).flatMap((line) => { const e = json(line); return e ? [e] : []; });
+        const ended = events.filter((e) => e.type === "message_end" && e.message?.role === "assistant").map((e) => e.message);
+        const last = ended.at(-1);
+        const full = Array.isArray(last?.content) ? last.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n") : String(last?.content ?? p.stderr);
+        const usage = ended.reduce((a: any, m: any) => {
+          for (const k of ["input", "output", "cacheRead", "cacheWrite", "totalTokens"]) if (typeof m.usage?.[k] === "number") a[k] = (a[k] ?? 0) + m.usage[k];
+          if (typeof m.usage?.cost?.total === "number") a.cost = (a.cost ?? 0) + m.usage.cost.total;
+          return a;
+        }, {});
         const oq = /^DECISAO_PENDENTE:\s*(.+)$/m.exec(full)?.[1]?.trim();
-        return { ok: !p.timedOut && p.code === 0 && j?.is_error === false, skillVisibilityApplied: !!visibility && p.code === 0 && j?.is_error === false, costUsd: Number(j?.total_cost_usd ?? 0), turns: Number(j?.num_turns ?? 0), subtype: p.timedOut ? "timeout" : String(j?.subtype ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
+        const settled = events.findLast((e) => e.type === "agent_settled");
+        return { ok: !turnLimitHit && !p.timedOut && p.code === 0 && !!last && last.stopReason !== "error" && settled?.aborted !== true, skillVisibilityApplied: false, costUsd: Number(usage.cost ?? 0), tokenUsage: usage, turns: events.filter((e) => e.type === "turn_end").length, subtype: turnLimitHit ? "turn-limit" : p.timedOut ? "timeout" : String(last?.stopReason ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
       },
     },
     reviewer: {

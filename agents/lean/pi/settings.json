@@ -2,15 +2,20 @@
   "theme": "dark",
   "quietStartup": "header",
   "defaultProvider": "9router",
-  "defaultModel": "cc/claude-sonnet-5-5",
-  "defaultThinkingLevel": "medium",
+  "defaultModel": "DEV",
+  "defaultThinkingLevel": "low",
   "enabledModels": [
-    "9router/cc/claude-sonnet-5-5",
-    "9router/cx/gpt-6.1-sol"
+    "9router/FAST",
+    "9router/DEV",
+    "9router/REASON",
+    "9router/REVIEW",
+    "9router/pi-memory"
   ],
   "packages": [
     "~/.pi/agent/npm/node_modules/pi-9router-ext",
     "~/.pi/agent/npm/node_modules/pi-mcp-adapter",
+    "~/.pi/agent/packages/nolo-default-yolo.ts",
+    "~/.pi/agent/npm/node_modules/pi-nolo",
     "~/.pi/agent/npm/node_modules/pi-rtk-optimizer",
     {
       "source": "~/.pi/agent/npm/node_modules/pi-lens",
@@ -54,5 +59,11 @@
   "notices": {
     "compactionCosts": true,
     "cacheMisses": true
+  },
+  "lastChangelogVersion": "1.8.0",
+  "extensionChangelogVersions": {
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-mcp-adapter\",\"scope\":\"user\"}": "7.0.1",
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-rtk-optimizer\",\"scope\":\"user\"}": "0.9.0",
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-lens\",\"scope\":\"user\"}": "4.5.3"
   }
 }

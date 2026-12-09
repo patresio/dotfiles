@@ -1,27 +1,11 @@
 # Desenvolvimento cotidiano no Pi
 
-Trabalhe na worktree atual e limite a investigação ao produto e à demanda.
-Não investigue a infraestrutura global sem necessidade demonstrada.
+Trabalhe na worktree atual. Leia só o AGENTS, as skills e os trechos de docs pertinentes.
 
-Antes de editar, registre uma demanda com `jev-decide task --goal 'objetivo' --accept 'critério 1;critério 2' --scope 'caminhos,separados'`.
-Nos comandos `task`, `evidence`, `retrieve` e `deliver`, use também `--session "$PI_WORKSPACE_TASK_ID"`
-para manter a correlação exata, mesmo quando houver outras sessões no workspace.
-O usuário também pode registrar com `/demand objetivo | critério 1;critério 2 | caminhos,separados`.
-Use uma demanda por sessão quando possível; `/new` inicia contexto limpo.
-Skills compartilhadas e locais são descobertas pelo Pi: leia apenas a skill aplicável.
-Para dependências entre símbolos, siga `graph-investigation` e use o CRG quando existir.
-Para decisões e continuidade, consulte apenas os trechos relevantes de `second-brain/`
-e documentação canônica; `/knowledge pergunta` reutiliza a recuperação determinística do JEV.
-Não carregue documentação inteira nem faça classificação probabilística para buscas pequenas.
-
-Implemente e teste. Registre evidência com `jev-decide evidence --cmd '<teste>'`
-e rode `jev-decide deliver` antes de declarar a entrega aceita (`/deliver` é o atalho do usuário).
-Falha ou revisão exigida é pendência.
-Revisão independente só quando exigida pela política ou pelo risco real da alteração.
-Nunca publique ou integre sem autorização e gates do projeto.
-
-Use `/session` para tokens/cache/contexto e `/demand` para o identificador correlacionado.
-Compactação é nativa (`/compact`); ao trocar de demanda, prefira `/new` e um handoff curto
-com resultado, evidências, arquivos e próxima ação. Não copie o histórico todo.
-Delegação é explícita (`/delegar` ou `team-delegate`); não inicie workers automaticamente.
-Use `/profile` para os perfis validados do 9Router; `/model` e Ctrl+P continuam nativos.
+- Registre a demanda uma vez (`/demand` ou `jev-decide task`) antes de editar; use `PI_WORKSPACE_TASK_ID` nos comandos JEV.
+- Use `/knowledge` para recuperação determinística. Para relações entre símbolos, carregue `graph-investigation` e execute CRG explicitamente.
+- Implemente, teste a área afetada, registre `/evidence` e rode `/deliver`. Falha ou revisão requerida fica pendente.
+- `/profile DEV` é o padrão. Use outros perfis conscientemente; perfis premium podem consumir quotas/créditos existentes.
+- Use `/session` para contexto e tokens, a compactação nativa ou `/compact`; prefira `/new` entre demandas e deixe handoff curto.
+- Delegação é explícita (`/delegar`, `team-delegate` ou `herdr-delegate`) quando a política ou o risco pedir. Não inicie workers automaticamente.
+- A sessão deve permanecer na worktree da demanda; forks recebem ID próprio. Não publique sem autorização e gates.

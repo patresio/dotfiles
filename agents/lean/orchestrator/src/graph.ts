@@ -115,7 +115,7 @@ export function buildGraph(d: Deps) {
     emit(s.runId, "side_effect", { op: "jev.route", task: r.task, skill: selectedSkill || null, skillDecisionId: r.skillDecisionId ?? null });
     // Pesquisa/revisão pura não produz entrega de código. Documentação (kind docs) é entrega e nunca é encerrada aqui.
     if (s.kind === "code" && (r.task === "research" || r.task === "review")) return { routedTask: r.task, ...fin("closed", `JEV classificou como ${r.task}: não há entrega de código a avaliar`, "route") };
-    return { selectedSkill, skillDecisionId: selectedSkill ? (r.skillDecisionId ?? "") : "", routedTask: s.kind === "docs" ? "docs" : (r.task ?? ""), ...h("route", `JEV: ${r.task ?? "sem classificação"} -> executor claude`) };
+    return { selectedSkill, skillDecisionId: selectedSkill ? (r.skillDecisionId ?? "") : "", routedTask: s.kind === "docs" ? "docs" : (r.task ?? ""), ...h("route", `JEV: ${r.task ?? "sem classificação"} -> executor Pi (agent-lean/DEV)`) };
   };
   const afterRoute = (s: S) => (s.status === "running" ? "execute" : "finalize");
 
@@ -141,7 +141,7 @@ export function buildGraph(d: Deps) {
       s.ciFailure ? `\nO CI do PR FALHOU. Log resumido do que falhou (corrija a causa, sem mexer em testes para forçar passagem):\n${s.ciFailure}` : "",
     ].filter(Boolean).join("\n\n");
     const r = await A.executor.run({ run: info(s), prompt, attempt, policy: P });
-    emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, turns: r.turns, subtype: r.subtype, ms: r.ms });
+    emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, tokenUsage: r.tokenUsage ?? null, turns: r.turns, subtype: r.subtype, ms: r.ms });
     const base = { execRuns: s.execRuns + 1, costUsd: +(s.costUsd + r.costUsd).toFixed(4), stage: "exec" as const, ciFailure: "", reviewFindings: "", ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, US$ ${r.costUsd.toFixed(3)}${fix ? " (correção)" : ""}`) };
     if (r.ownerQuestion && !s.ownerAnswer) return { ...base, ownerQuestion: r.ownerQuestion, status: "awaiting_owner" as Status, phase: "execute", stopReason: r.ownerQuestion };
     return base;
@@ -204,6 +204,11 @@ export function buildGraph(d: Deps) {
     const v = s.verdict.verdict;
     if (v === "accept") return s.publish ? (s.stage === "committed" ? "push" : "commit") : "finalize";
     if (v === "incomplete") {
+      // Uma falha/ausência de evidência é problema da validação, não da implementação.
+      // Reexecutar o agente não muda o comando de verificação e pode repetir efeitos.
+      const failedEvidence = s.evidence.filter((e) => !e.ok).map((e) => e.command);
+      const missingEvidence = s.verifyCmds.filter((c) => !s.evidence.some((e) => e.command === c));
+      if (failedEvidence.length || missingEvidence.length) return "finalize";
       // após o commit, "incompleto" costuma ser evidência de outro hash: revalida uma vez antes de desistir
       if (s.stage === "committed") {
         // o recibo anterior cobria o diff da árvore de trabalho; o commit muda a base de comparação: revisa de novo (--base)
@@ -380,7 +385,11 @@ export function buildGraph(d: Deps) {
     else if (v?.verdict === "accept" && files > 0) { status = "accepted"; reason = ""; }
     else {
       status = "pending";
-      reason = reason || (overBudget(s) ? "orçamento esgotado" : overDeadline(s) ? "prazo esgotado" : v?.verdict === "review_required" ? "revisão independente sem recibo válido" : s.execRuns >= P.maxExecutorRuns ? "tentativas do executor esgotadas" : "entrega não aceita");
+      const failedEvidence = s.evidence.filter((e) => !e.ok).map((e) => e.command);
+      const missingEvidence = s.verifyCmds.filter((c) => !s.evidence.some((e) => e.command === c));
+      reason = reason || (failedEvidence.length || missingEvidence.length
+        ? `validação pendente; evidência ausente ou recusada: ${[...new Set([...failedEvidence, ...missingEvidence])].join("; ")}`
+        : overBudget(s) ? "orçamento esgotado" : overDeadline(s) ? "prazo esgotado" : v?.verdict === "review_required" ? "revisão independente sem recibo válido" : s.execRuns >= P.maxExecutorRuns ? "tentativas do executor esgotadas" : "entrega não aceita");
     }
     emit(s.runId, "final", { status, reason, verdict: v?.verdict ?? null, execRuns: s.execRuns, reviewRuns: s.reviewRuns, costUsd: s.costUsd, pr: s.prNumber || null });
     return { status, stopReason: reason, verdict: v, phase: "", ...h("finalize", `${status}${reason ? `: ${reason}` : ""}`) };

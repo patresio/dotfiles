@@ -10,9 +10,6 @@ export type Policy = {
     timeoutSec: number;
     /** limite de turnos por tentativa (índice = tentativa; a última vale para as seguintes) */
     maxTurnsByAttempt: number[];
-    /** teto de gasto por chamada ao executor (USD), repassado a `claude --max-budget-usd` */
-    maxBudgetUsd: number;
-    permissionMode: "acceptEdits" | "default";
   };
   verifyTimeoutSec: number;
   judgeTimeoutSec: number;
@@ -28,7 +25,7 @@ export type Policy = {
 export const DEFAULT_POLICY: Policy = {
   maxExecutorRuns: 3,
   maxReviewRuns: 2,
-  executor: { timeoutSec: 600, maxTurnsByAttempt: [25], maxBudgetUsd: 0.6, permissionMode: "acceptEdits" },
+  executor: { timeoutSec: 600, maxTurnsByAttempt: [25] },
   verifyTimeoutSec: 300,
   judgeTimeoutSec: 120,
   reviewTimeoutSec: 480,
@@ -38,7 +35,7 @@ export const DEFAULT_POLICY: Policy = {
 };
 
 const RANGES: Record<string, [number, number]> = {
-  maxExecutorRuns: [1, 6], maxReviewRuns: [0, 4], "executor.timeoutSec": [5, 3600], "executor.maxBudgetUsd": [0.01, 10],
+  maxExecutorRuns: [1, 6], maxReviewRuns: [0, 4], "executor.timeoutSec": [5, 3600],
   verifyTimeoutSec: [1, 1800], judgeTimeoutSec: [5, 600], reviewTimeoutSec: [10, 1800], totalBudgetUsd: [0.01, 50], wallClockSec: [30, 14400], recursionLimit: [10, 200],
 };
 
@@ -61,7 +58,6 @@ export function mergePolicy(over: any = {}): Policy {
   if (!Array.isArray(p.executor.maxTurnsByAttempt) || !p.executor.maxTurnsByAttempt.length || p.executor.maxTurnsByAttempt.some((n: unknown) => !Number.isInteger(n) || (n as number) < 1 || (n as number) > 200)) {
     throw new Error("política: executor.maxTurnsByAttempt deve ser uma lista de inteiros em [1, 200]");
   }
-  if (!["acceptEdits", "default"].includes(p.executor.permissionMode)) throw new Error("política: executor.permissionMode inválido");
   return p as Policy;
 }
 

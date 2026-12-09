@@ -4,11 +4,13 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import workspace, { effectivePiConfig, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
+import workspace, { contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
 import { loadState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
 import { summarize } from "../pi/usage.mjs";
+import settings from "../pi/settings.json" with { type: "json" };
+import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
@@ -56,9 +58,10 @@ test("Pi runtime is explicit; shadow classifications are removed without weakeni
 
 test("profiles require validated mappings, discovered limits and supported reasoning", () => {
   const registry = { find: (_provider, id) => id === "fixture" ? { id, contextWindow: 64000, maxTokens: 8000, reasoning: false } : undefined };
-  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" } } };
+  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" }, "PI-MEMORY": { provider: "9router", model: "fixture" } } };
   for (const profile of PROFILES) assert.throws(() => profileTarget({}, profile, registry), /catálogo validado/);
   assert.equal(profileTarget(catalog, "DEV", registry).thinking, "off");
+  assert.equal(profileTarget(catalog, "PI-MEMORY", registry).thinking, "off");
   catalog.profiles.DEV.authorized = false;
   assert.throws(() => profileTarget(catalog, "DEV", registry), /autorização efetiva/);
   delete catalog.profiles.DEV.authorized;
@@ -69,6 +72,43 @@ test("profiles require validated mappings, discovered limits and supported reaso
   assert.throws(() => profileTarget(catalog, "DEV", registry), /Thinking/);
   catalog.profiles.DEV.model = "missing";
   assert.throws(() => profileTarget(catalog, "DEV", registry), /não descoberto/);
+});
+
+test("agent-lean defaults to economical DEV and only cycles through named combos", () => {
+  assert.equal(settings.defaultProvider, "9router");
+  assert.equal(settings.defaultModel, "DEV");
+  assert.equal(settings.defaultThinkingLevel, "low");
+  assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"]);
+  assert.deepEqual(settings.enabledModels, ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW", "9router/pi-memory"]);
+  assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
+});
+
+test("agent-lean loads the yolo default before pi-nolo", () => {
+  const defaultYolo = settings.packages.indexOf("~/.pi/agent/packages/nolo-default-yolo.ts");
+  const nolo = settings.packages.indexOf("~/.pi/agent/npm/node_modules/pi-nolo");
+  assert.ok(defaultYolo >= 0, "default yolo package is configured");
+  assert.ok(nolo >= 0, "pi-nolo package is configured");
+  assert.ok(defaultYolo < nolo, "the default mode is written before pi-nolo initializes");
+});
+
+test("Nolo usa off por padrão e não herda modo full global", () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-nolo-default-")); roots.push(root);
+  const home = join(root, "home"), project = join(root, "project");
+  mkdirSync(join(home, ".pi", "agent"), { recursive: true });
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(home, ".pi", "agent", "nolo.json"), JSON.stringify({ defaultYoloMode: "full" }));
+  assert.equal(defaultYoloMode(project, home), "off");
+  mkdirSync(join(project, ".pi"));
+  writeFileSync(join(project, ".pi", "nolo.json"), JSON.stringify({ defaultYoloMode: "writes" }));
+  assert.equal(defaultYoloMode(project, home), "writes");
+});
+
+test("context warning follows the model window and stays quiet after an effective compact", () => {
+  const threshold = contextWarningThreshold(128000);
+  assert.equal(threshold, 96000);
+  assert.ok(61276 < threshold, "the previous 61,276-token compact result must not retrigger the warning");
+  assert.equal(contextWarningThreshold(64000), 48000);
+  assert.equal(contextWarningThreshold(undefined), 80000);
 });
 
 test("telemetry records usage and missing cache as unknown, never message text", () => {
@@ -97,6 +137,11 @@ test("real task CLI, serialized hooks, bounded gate continuations and task corre
   assert.equal(loadState(cfg.stateDir, id).stopBlocks, 2);
   assert.ok(f.notices.some((text) => /PENDENTE/.test(text)));
   await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "fixture", usage: { input: 40, output: 5, cacheRead: 30, cacheWrite: 0 }, stopReason: "stop" } }, f.ctx);
+  f.ctx.getContextUsage = () => ({ tokens: 100000, percent: 78.125, contextWindow: 128000 });
+  await f.handlers.turn_end({}, f.ctx);
+  assert.equal(f.messages.filter((x) => x.customType === "workspace-context").length, 1);
+  f.ctx.getContextUsage = () => ({ tokens: 61276, percent: 47.871875, contextWindow: 128000 });
+  await f.handlers.session_compact({}, f.ctx);
   await f.handlers.turn_end({}, f.ctx);
   await f.handlers.turn_end({}, f.ctx);
   assert.equal(f.messages.filter((x) => x.customType === "workspace-context").length, 1);
@@ -107,7 +152,7 @@ test("real task CLI, serialized hooks, bounded gate continuations and task corre
   assert.equal(statSync(f.telemetryFile).mode & 0o777, 0o600);
   const report = summarize(text.trim().split("\n").map(JSON.parse), id)[0];
   assert.equal(report.requests, 1); assert.equal(report.tools, 1); assert.equal(report.accepted, false);
-  assert.equal(report.maxContextTokens, 62000); assert.equal(report.cacheRead, 30);
+  assert.equal(report.maxContextTokens, 100000); assert.equal(report.cacheRead, 30);
   assert.deepEqual(report.sessions, ["native-session"]);
 });
 

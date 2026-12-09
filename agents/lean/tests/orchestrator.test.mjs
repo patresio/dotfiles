@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,10 +72,15 @@ test("entrega incompleta volta ao executor com os motivos do gate e é reavaliad
   assert.equal(json.execRuns, 2);
 });
 
-test("falha de verificação entra no prompt de correção", async () => {
-  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["a verificação mais recente falhou"] }), verdict("incomplete", { reasons: ["x"] }), verdict("incomplete", { reasons: ["x"] })], evidenceOk: false });
-  await lastJson(sd, () => start(sd, a));
-  assert.match(a.calls.prompts[1], /Verificações que falharam: node --test t\.js -> 1 fail/);
+test("evidência recusada encerra pendente sem repetir implementação", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["a verificação mais recente falhou"] })], evidenceOk: false });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 1);
+  assert.equal(json.status, "pending");
+  assert.match(json.stopReason, /evidência ausente ou recusada: node --test t\.js/);
+  assert.equal(a.calls.execute, 1, "falha de evidência não reexecuta código");
+  assert.equal(a.calls.verify, 1, "o comando recusado não é repetido sem nova hipótese");
+  assert.equal(a.calls.deliver, 1);
 });
 
 test("alteração crítica vai ao revisor, volta ao gate e só então é aceita", async () => {
@@ -248,4 +253,42 @@ test("LangGraph persists an applied skill and passes it to the executor; shadow 
     assert.equal(a.calls.route,1);
     assert.deepEqual(a.calls.selectedSkills,[applied?'tdd':undefined]);
   }
+});
+
+test("run não herda identidade operacional e só propaga vínculo explicitamente", async () => {
+  const identityKeys = ["JEV_TASK_ID", "PI_WORKSPACE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_SESSION_ID"];
+  const previous = Object.fromEntries(identityKeys.map((key) => [key, process.env[key]]));
+  for (const key of identityKeys) process.env[key] = `foreign-${key}`;
+  try {
+    const { run } = await import("../orchestrator/src/adapters.ts");
+    const read = ["-e", `process.stdout.write(JSON.stringify(${JSON.stringify(identityKeys)}.map(k => process.env[k] ?? null)))`];
+    const inherited = await run(process.execPath, read, { timeoutMs: 5000 });
+    assert.deepEqual(JSON.parse(inherited.stdout), identityKeys.map(() => null));
+    const explicit = await run(process.execPath, read, { timeoutMs: 5000, env: { JEV_TASK_ID: "task-owned" } });
+    assert.deepEqual(JSON.parse(explicit.stdout), ["task-owned", null, null, null]);
+  } finally {
+    for (const key of identityKeys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test("executor Pi headless lê eventos JSON, usage e usa configuração nativa sem persistir sessão", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "fake-pi-"));
+  const pi = join(bin, "pi");
+  writeFileSync(pi, `#!/bin/sh\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
+  chmodSync(pi, 0o755);
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath ?? ""}`;
+  try {
+    const { realAdapters } = await import("../orchestrator/src/adapters.ts");
+    const a = realAdapters({ reviewer: "codex" });
+    const result = await a.executor.run({ run: { runId: "r", sessionId: "orch-r", repo: bin, goal: "test executor", accept: [], scope: [], verify: [] }, prompt: "teste", attempt: 0, policy: mergePolicy({}) });
+    assert.equal(result.ok, true);
+    assert.equal(result.turns, 1);
+    assert.equal(result.costUsd, 0.001);
+    assert.deepEqual(result.tokenUsage, { input: 12, output: 3, cacheRead: 2, cacheWrite: 0, totalTokens: 15, cost: 0.001 });
+    assert.equal(result.summary, "feito");
+  } finally { process.env.PATH = oldPath; }
 });

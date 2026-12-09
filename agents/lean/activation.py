@@ -35,6 +35,9 @@ def plan(root, home):
     def link(source, target):
         entries.append({"source": str(root / source), "target": str(home / target), "mode": "link"})
 
+    def source_copy(source, target, exclude=()):
+        entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-copy", "exclude": list(exclude)})
+
     for p in sorted((root / "agents/skills").glob("*/SKILL.md")):
         for target in [".agents/skills", ".claude/skills"]:
             link(str(p.parent.relative_to(root)), f"{target}/{p.parent.name}")
@@ -44,23 +47,25 @@ def plan(root, home):
         link(f"agents/lean/bin/{name}", f".local/bin/{name}")
     for source, target in [
         ("agents/lean/AGENTS.md", ".codex/AGENTS.md"),
-        ("agents/lean/AGENTS.md", ".pi/agent-lean/AGENTS.md"),
-        ("agents/lean/pi/APPEND_SYSTEM.md", ".pi/agent-lean/APPEND_SYSTEM.md"),
-        ("agents/lean/pi/settings.json", ".pi/agent-lean/settings.json"),
-        ("agents/lean/pi/lens.json", ".pi/agent-lean/extensions/pi-lens.json"),
-        ("agents/lean/pi/extensions/workspace.ts", ".pi/agent-lean/extensions/workspace.ts"),
-        ("agents/pi/extensions/destructive-guard.ts", ".pi/agent-lean/extensions/destructive-guard.ts"),
-        ("agents/pi/keybindings.json", ".pi/agent-lean/keybindings.json"),
-        ("agents/pi/prompts/delegar.md", ".pi/agent-lean/prompts/delegar.md"),
+        ("agents/lean/AGENTS.md", ".pi/agent/AGENTS.md"),
+        ("agents/lean/pi/APPEND_SYSTEM.md", ".pi/agent/APPEND_SYSTEM.md"),
+        ("agents/lean/pi/settings.json", ".pi/agent/settings.json"),
+        ("agents/pi/keybindings.json", ".pi/agent/keybindings.json"),
     ]:
         link(source, target)
+    # Replace extensions/ as one entry; never write through its old directory symlink.
+    source_copy("agents/lean/pi/extensions", ".pi/agent/extensions", exclude=("workspace.ts",))
+    link("agents/lean/pi/extensions/workspace.ts", ".pi/agent/extensions/workspace.ts")
+    private_catalog = home / ".pi/agent-lean/model-profiles.json"
+    if private_catalog.is_file():
+        entries.append({"target": str(home / ".pi/agent/model-profiles.json"), "source": str(private_catalog), "mode": "private-copy"})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/lean/AGENTS.md\n@{root}/agents/lean/claude/INSTRUCOES.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
     for relative in [".pi/agent-lean/extensions/pi-rtk-optimizer", ".pi/agent-lean/extensions/herdr-agent-state.ts"]:
         private = home / relative
-        if private.is_symlink() and private.exists():
-            entries.append({"target": str(private), "source": str(private.resolve()), "mode": "private-copy"})
+        if private.exists() or private.is_symlink():
+            entries.append({"target": str(home / ".pi/agent/extensions" / Path(relative).name), "source": str(private.resolve()), "mode": "private-copy"})
     for e in entries:
         e["before"] = fingerprint(Path(e["target"]))
     return {"version": 1, "sourceRoot": str(root), "sourceHead": git(root, "rev-parse", "HEAD"),
@@ -119,7 +124,7 @@ def activate(snapshot, backup):
     if snapshot["dirty"]:
         raise RuntimeError("origem tem WIP: valide e faça commit na branch de trabalho antes de ativar")
     for e in snapshot["entries"]:
-        if e["mode"] == "link" and not Path(e["source"]).exists():
+        if e["mode"] in ("link", "source-copy") and not Path(e["source"]).exists():
             raise RuntimeError(f"fonte ausente: {e['source']}")
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     (backup / "before").mkdir(mode=0o700)
@@ -133,6 +138,9 @@ def activate(snapshot, backup):
             temporary = target.with_name(target.name + ".activate-" + uuid.uuid4().hex)
             if e["mode"] == "link":
                 temporary.symlink_to(e["source"])
+            elif e["mode"] == "source-copy":
+                ignored = shutil.ignore_patterns(*e.get("exclude", []))
+                shutil.copytree(e["source"], temporary, symlinks=False, ignore=ignored)
             elif e["mode"] == "private-copy":
                 if Path(e["source"]).is_dir():
                     shutil.copytree(e["source"], temporary, symlinks=True)
@@ -149,6 +157,12 @@ def activate(snapshot, backup):
                 target.rename(prior)
             os.replace(temporary, target)
             operation["phase"] = "applied"
+            # Directory entries may contain later managed private copies; keep
+            # the rollback fingerprint aligned with the complete installed tree.
+            for parent in manifest["applied"][:-1]:
+                parent_path = Path(parent["target"])
+                if parent_path in target.parents and parent_path.is_dir():
+                    parent["after"] = fingerprint(parent_path)
             write_manifest(backup, manifest)
     except Exception:
         restore(manifest, backup, validate=False)
@@ -170,7 +184,7 @@ def main():
     def selected_plan():
         snapshot = plan(root, home)
         if args.pi_only:
-            snapshot["entries"] = [e for e in snapshot["entries"] if e["target"].startswith(str(home / ".pi/agent-lean") + "/")]
+            snapshot["entries"] = [e for e in snapshot["entries"] if e["target"].startswith(str(home / ".pi/agent") + "/")]
         return snapshot
 
     if args.plan:

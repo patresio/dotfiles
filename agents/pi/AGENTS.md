@@ -78,12 +78,12 @@ Esperar o GitHub Actions consumiu 41% do tempo dos agentes (nov/2026): `gh run w
 
 ## Workers em modo yolo
 
-Todo `pi` novo abre em yolo `full`, inclusive os abertos por `herdr-delegate --kind pi`: o pacote local `nolo-default-yolo` aplica o `defaultYoloMode` de `nolo.json` antes do pi-nolo carregar. Sessão retomada mantém o modo escolhido com `/yolo`. Subagentes sem UI nunca pedem confirmação, e o pi-subagents libera sozinho mais lançamentos e painéis do herdr (`extensions/subagent/config.json`). Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
+Pi inicia em modo normal com confirmações; somente `.pi/nolo.json` do projeto pode definir um modo inicial de Nolo, e sessão retomada mantém a escolha já registrada. O arquivo global privado não ativa `full` implicitamente. Subagentes sem UI continuam sujeitos às proteções determinísticas do workspace. Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
 
 - `herdr-delegate ... --kind claude -- --dangerously-skip-permissions`
 - `herdr-delegate ... --kind codex -- --dangerously-bypass-approvals-and-sandbox`
 
-Yolo vale só em worktree isolada, nunca em checkout com trabalho não commitado de terceiros.
+Não habilite yolo automaticamente em checkouts nem em worktrees.
 
 <!-- BEGIN JEV EXPLORE POLICY -->
 

@@ -455,12 +455,15 @@ test('Portuguese prose using todo is not an unresolved TODO marker', () => {
 
 test("failed mandatory verification cannot publish even if deliver accepts an earlier successful command", async () => {
   const w=world();
-  w.adapters.jev.evidence=async (_r,c)=>({command:c,ok:c==='npm test',exit:c==='npm test'?0:2,summary:c==='npm test'?'2 pass':'unrecognized verification command'});
+  w.st.calls.evidence=0;
+  w.adapters.jev.evidence=async (_r,c)=>{w.st.calls.evidence++;return {command:c,ok:c==='npm test',exit:c==='npm test'?0:2,summary:c==='npm test'?'2 pass':'unrecognized verification command'};};
   const result=await run(w,['start','--repo',w.repo,'--run-id','required-checks','--goal','Complete required checks before publication','--accept','both checks pass','--verify','npm test','--verify','unrecognized-check','--publish']);
   assert.equal(result.code,1);assert.equal(result.json.status,'pending');
   assert.match(result.json.verdict.reasons.join(' '),/verificações obrigatórias sem aprovação: unrecognized-check/);
   assert.deepEqual([w.st.calls.commit,w.st.calls.push,w.st.calls.create,w.st.calls.merge],[0,0,0,0]);
-  assert.equal(w.st.calls.exec,3,'failed checks consume only the configured correction budget');
+  assert.equal(w.st.calls.exec,1,'failed verification never repeats implementation');
+  assert.equal(w.st.calls.evidence,2,'each required check is recorded once');
+  assert.match(result.json.stopReason,/evidência ausente ou recusada/);
 });
 
 test("report usa evidência da worktree atual e ignora estado legado/estrangeiro", async () => {

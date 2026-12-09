@@ -12,9 +12,10 @@ function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "ws002-activate-")), repo = join(dir, "source"), home = join(dir, "home"), backup = join(dir, "backup");
   mkdirSync(repo); mkdirSync(home);
   const initial = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
-  for (const e of initial.entries.filter((e) => e.mode === "link")) {
+  for (const e of initial.entries.filter((e) => ["link", "source-copy"].includes(e.mode))) {
     const p = join(repo, e.source.slice(root.replace(/\/$/, "").length + 1));
     if (e.source.includes("/skills/")) { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "SKILL.md"), "source\n"); }
+    else if (e.mode === "source-copy") { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "fixture.txt"), "source\n"); }
     else { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "source\n"); }
   }
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
@@ -58,10 +59,10 @@ test("ativação consolida diretórios reais com backup e preserva config/auth/s
 
 test("falha no meio da ativação restaura os destinos já alterados", () => {
   const f = fixture(); mkdirSync(join(f.home, ".pi"), { recursive: true });
-  writeFileSync(join(f.home, ".pi/agent-lean"), "não é diretório\n");
+  writeFileSync(join(f.home, ".pi/agent"), "não é diretório\n");
   assert.notEqual(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   assert.equal(existsSync(join(f.home, ".codex/AGENTS.md")), false);
-  assert.equal(readFileSync(join(f.home, ".pi/agent-lean"), "utf8"), "não é diretório\n");
+  assert.equal(readFileSync(join(f.home, ".pi/agent"), "utf8"), "não é diretório\n");
 });
 
 test("rollback recusa sobrescrever edição posterior", () => {
@@ -72,9 +73,9 @@ test("rollback recusa sobrescrever edição posterior", () => {
 });
 
 test("configuração privada RTK sai da worktree antiga sem ser versionada", () => {
-  const f = fixture(), old = join(f.dir, "private"), dest = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer");
+  const f = fixture(), old = join(f.dir, "private"), source = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer"), dest = join(f.home, ".pi/agent/extensions/pi-rtk-optimizer");
   mkdirSync(old); writeFileSync(join(old, "config.json"), "{\"enabled\":true}\n");
-  mkdirSync(dirname(dest), { recursive: true }); symlinkSync(old, dest);
+  mkdirSync(dirname(source), { recursive: true }); symlinkSync(old, source);
   assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   assert.equal(realpathSync(dest), dest);
   assert.equal(readFileSync(join(dest, "config.json"), "utf8"), "{\"enabled\":true}\n");
@@ -83,7 +84,10 @@ test("configuração privada RTK sai da worktree antiga sem ser versionada", () 
 test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   const home = mkdtempSync(join(tmpdir(), "ws002-real-plan-"));
   const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
-  for (const entry of result.entries.filter((e) => e.mode === "link")) assert.ok(existsSync(entry.source), entry.source);
+  for (const entry of result.entries.filter((e) => ["link", "source-copy"].includes(e.mode))) assert.ok(existsSync(entry.source), entry.source);
+  assert.ok(result.entries.every((entry) => !entry.target.includes("agent-lean")));
+  assert.ok(result.entries.every((entry) => !entry.target.includes("/.pi/agent/prompts/")), "preserva prompts que já vêm do diretório canônico compartilhado");
+  assert.ok(result.entries.some((entry) => entry.target.endsWith("/.pi/agent/extensions") && entry.mode === "source-copy"));
 });
 
 

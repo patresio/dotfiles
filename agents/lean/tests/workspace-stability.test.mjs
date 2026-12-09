@@ -74,9 +74,9 @@ test("wrappers usam o checkout de origem mesmo com outro HOME; --pi-only preserv
   writeFileSync(codex, "sessão ativa\n");
   const plan = JSON.parse(execFileSync("bash", [join(root, "agents/lean/bin/lean-install"), "--pi-only"], { env, encoding: "utf8" }));
   assert.ok(plan.entries.length);
-  assert.ok(plan.entries.every((entry) => entry.target.startsWith(join(home, ".pi/agent-lean") + "/")));
+  assert.ok(plan.entries.every((entry) => entry.target.startsWith(join(home, ".pi/agent") + "/")));
   assert.equal(readFileSync(codex, "utf8"), "sessão ativa\n");
-  assert.equal(existsSync(join(home, ".pi/agent-lean/settings.json")), false, "plano não ativa configurações");
+  assert.equal(existsSync(join(home, ".pi/agent/settings.json")), false, "plano não ativa configurações");
   assert.equal(existsSync(join(home, ".pi/agent/auth.json")), false);
 });
 

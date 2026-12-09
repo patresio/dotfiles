@@ -144,15 +144,15 @@ check "hooks do Claude: JEV em todos os eventos de decisão" '[ "$(jq -r "[.hook
 check "skills: fonte única válida (skills-check) e links nos três runtimes" 'skills-check >/dev/null'
 check "Codex: hooks do JEV com trust persistido (hooks.state)" '[ "$(grep -c "trusted_hash" "$HOME/.codex/config.toml")" -ge 5 ] && grep -q "jev-decide.*hook" "$HOME/.codex/hooks.json"'
 check "sem skip-permissions como padrão; conectores claude.ai desligados" '! jq -e ".permissions.defaultMode==\"bypassPermissions\"" "$L/claude/settings.json" >/dev/null && jq -e ".env.ENABLE_CLAUDEAI_MCP_SERVERS==\"false\"" "$L/claude/settings.json" >/dev/null'
-check "catálogo de skills = ~/.claude/skills (exceto synced)" '[ "$(ls "$HOME/.claude/skills" | grep -v "^synced$" | sort | tr "\n" " ")" = "animate codex diagnosing-bugs emil-design-eng graph-investigation grok impeccable jev playwright-cli tdd team " ]'
+check "catálogo de skills = ~/.claude/skills (exceto synced)" '[ "$(ls "$HOME/.claude/skills" | grep -v "^synced$" | sort | tr "\n" " ")" = "animate codex diagnosing-bugs emil-design-eng graph-investigation grok impeccable jev open-code-review-delegate playwright-cli sdd tdd team " ]'
 check "skills válidas (claude plugin validate)" 'claude plugin validate "$SK" >/dev/null 2>&1'
 names="$(for f in "$SK"/*/SKILL.md; do sed -n "s/^name: *//p" "$f" | head -1; done)"
-check "nomes de skills únicos e = diretório" '[ "$(printf "%s\n" "$names" | sort | uniq -d | wc -l)" = 0 ] && for s in team codex grok jev; do grep -qx "name: $s" "$SK/$s/SKILL.md" || exit 1; done'
+check "nomes de skills únicos e = diretório" '[ "$(printf "%s\n" "$names" | sort | uniq -d | wc -l)" = 0 ] && for s in team codex grok jev open-code-review-delegate; do grep -qx "name: $s" "$SK/$s/SKILL.md" || exit 1; done'
 check "binários sem conflito de nome no PATH; sem lançadores -lean" '[ "$(type -a team-delegate 2>/dev/null | wc -l)" -le 1 ] && [ "$(type -a jev-consult 2>/dev/null | wc -l)" -le 1 ] && ! command -v claude-lean codex-lean pi-lean >/dev/null 2>&1'
 check "Codex oficial enxuto (sem perfil paralelo, sem MCP)" '"$HOME/.local/bin/codex" debug prompt-input x 2>/dev/null | grep -q "sandbox_mode\` is \`workspace-write" && [ ! -e "$HOME/.codex/lean.config.toml" ]'
-check "Pi padrão = agent-lean; histórico compartilhado" 'zsh -c "[ \"\$PI_CODING_AGENT_DIR\" = \"$HOME/.pi/agent-lean\" ]" && [ "$(readlink "$HOME/.pi/agent-lean/sessions")" = "$HOME/.pi/agent/sessions" ]'
+check "Pi usa configuração nativa sem seleção de perfil" 'env -u PI_CODING_AGENT_DIR zsh -c "[ -z \"\$PI_CODING_AGENT_DIR\" ]" && [ -d "$HOME/.pi/agent" ]'
 check "JEV: mesmo núcleo e config do Pi" 'grep -q "from \"../../pi/extensions/jev-skill-router.shadow.ts\"" "$L/jev/jev-consult.ts" && grep -q "PI_CODING_AGENT_DIR=\"\$HOME/.pi/agent\"" "$L/bin/jev-consult" && [ -f "$HOME/.pi/agent/extensions/jev-skill-router.config.json" ]'
-check "herdr-projects removido (limpeza 2026-12-04), sem referência residual; herdr-delegate disponível" '! herdr plugin list 2>/dev/null | grep -q "herdr-projects" && ! grep -q "herdr-projects" "$HOME/dotfiles/terminal/herdr/config.toml" && herdr-delegate --help >/dev/null 2>&1'
+check "herdr-projects removido dos plugins e config; herdr-delegate disponível" '! herdr plugin list 2>/dev/null | grep -q "herdr-projects" && ! grep -q "herdr-projects" "$HOME/dotfiles/terminal/herdr/config.toml" && ! grep -q "herdr-projects" "$HOME/dotfiles/terminal/herdr/plugins.sh" && herdr-delegate --help >/dev/null 2>&1'
 
 printf '\n%d ok, %d falhas. Artefatos: %s\n' "$pass" "$fail" "$W"
 [ "$fail" = 0 ]

@@ -17,6 +17,16 @@ const H = await import("../jev/hook.ts");
 const R = await import("../jev/receipts.ts");
 process.env.JEV_CRG_SYNC = "0"; // SessionStart não dispara crg-sync em segundo plano nos testes
 
+test('a later failed review revokes approval until a new passing review', () => {
+  const s = setup(), r = repo(), c = D.collectChanges(r);
+  assert.equal(receipt(s, r, c).ok, true);
+  assert.equal(R.findReceipts(s.stateDir, { repo: D.gitTop(r), base: c.base, diffHash: c.diffHash }).length, 1);
+  assert.equal(receipt(s, r, c, { result: 'Confirmed blocking finding.\nREVIEW_RESULT: FAIL' }).ok, false);
+  assert.equal(R.findReceipts(s.stateDir, { repo: D.gitTop(r), base: c.base, diffHash: c.diffHash }).length, 0);
+  assert.equal(receipt(s, r, c).ok, true);
+  assert.equal(R.findReceipts(s.stateDir, { repo: D.gitTop(r), base: c.base, diffHash: c.diffHash }).length, 1);
+});
+
 // Recibo como o team-delegate o emite (artefatos coerentes + diff do gate); `over` permite fraudes controladas.
 function receipt(s, r, changes, { agent = "codex", scope = "uncommitted", rc = 0, result = "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS", over = {} } = {}) {
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
