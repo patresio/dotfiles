@@ -142,7 +142,7 @@ export function buildGraph(d: Deps) {
     ].filter(Boolean).join("\n\n");
     const r = await A.executor.run({ run: info(s), prompt, attempt, policy: P });
     emit(s.runId, "side_effect", { op: "executor.run", attempt, selectedSkill: s.selectedSkill || null, skillVisibilityApplied: r.skillVisibilityApplied === true, ok: r.ok, costUsd: r.costUsd, tokenUsage: r.tokenUsage ?? null, turns: r.turns, subtype: r.subtype, ms: r.ms });
-    const base = { execRuns: s.execRuns + 1, costUsd: +(s.costUsd + r.costUsd).toFixed(4), stage: "exec" as const, ciFailure: "", reviewFindings: "", ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, US$ ${r.costUsd.toFixed(3)}${fix ? " (correção)" : ""}`) };
+    const base = { execRuns: s.execRuns + 1, costUsd: +(s.costUsd + r.costUsd).toFixed(4), stage: "exec" as const, ciFailure: "", reviewFindings: "", evidence: [] as Evidence[], ...h("execute", `tentativa ${attempt + 1}/${P.maxExecutorRuns}: ${r.ok ? "ok" : r.subtype}, ${r.turns} turnos, US$ ${r.costUsd.toFixed(3)}${fix ? " (correção)" : ""}`) };
     if (r.ownerQuestion && !s.ownerAnswer) return { ...base, ownerQuestion: r.ownerQuestion, status: "awaiting_owner" as Status, phase: "execute", stopReason: r.ownerQuestion };
     return base;
   };
@@ -151,8 +151,10 @@ export function buildGraph(d: Deps) {
   const verify = async (s: S) => {
     guardCrash("verify");
     if (s.abortRequested) return {};
-    const ev: Evidence[] = [];
-    for (const c of s.verifyCmds) {
+    // Preserve successful evidence and run only commands that never produced
+    // evidence. Revalidating the entire list could repeat side-effecting checks.
+    const ev: Evidence[] = [...s.evidence.filter((e) => e.ok || e.exit !== null)];
+    for (const c of s.verifyCmds.filter((command) => !ev.some((e) => e.command === command))) {
       const e = await A.jev.evidence(info(s), c, P.verifyTimeoutSec);
       emit(s.runId, "side_effect", { op: "jev.evidence", command: c, ok: e.ok });
       ev.push(e);
@@ -211,10 +213,19 @@ export function buildGraph(d: Deps) {
       const judgeEvidenceIssue = /(?:evidence|evidência|verification|verificação)/i.test(judgeReason)
         && /(?:missing|ausente|invalid|inválid|falhou|failed|recusad|not recognized|não reconhecido)/i.test(judgeReason);
       const failedEvidence = s.evidence.filter((e) => !e.ok);
-      const missingEvidence = s.verifyCmds.filter((c) => !s.evidence.some((e) => e.command === c));
+      const missingEvidence = s.verifyCmds.filter((c) => !s.evidence.some((e) => e.command === c && e.exit !== null));
       const refusedEvidence = failedEvidence.some((e) => /unrecognized|not recognized|não reconhecido|nao reconhecido|invalid verification/i.test(`${e.command} ${e.summary}`));
       if (refusedByJudge || refusedEvidence) return "finalize";
-      if (failedEvidence.length || missingEvidence.length || judgeEvidenceIssue) return s.validationRetries < 1 ? "revalidate" : "finalize";
+      // A valid test report with failing assertions is implementation feedback,
+      // not missing evidence. Let the executor correct the reported gap.
+      const failedAssertions = failedEvidence.some((e) => /\b\d+\s+(?:failed|fail)\b/i.test(e.summary));
+      if (failedAssertions) return s.execRuns < P.maxExecutorRuns ? "execute" : "finalize";
+      const unrecordedEvidence = failedEvidence.some((e) => e.exit === null);
+      if (unrecordedEvidence || missingEvidence.length) return s.validationRetries < 1 ? "revalidate" : "finalize";
+      // A failed command may have partially run or failed for an environment
+      // reason. Repeating it blindly is unsafe; only an actually absent record
+      // can be retried, and verify() will run only that missing command.
+      if (failedEvidence.length || judgeEvidenceIssue) return "finalize";
       // após o commit, "incompleto" costuma ser evidência de outro hash: revalida uma vez antes de desistir
       if (s.stage === "committed") {
         // o recibo anterior cobria o diff da árvore de trabalho; o commit muda a base de comparação: revisa de novo (--base)

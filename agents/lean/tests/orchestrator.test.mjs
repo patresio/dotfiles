@@ -76,26 +76,43 @@ test("entrega incompleta volta ao executor com os motivos do gate e é reavaliad
   assert.equal(json.execRuns, 2);
 });
 
-test("evidência ausente retorna à validação, aceita ao recuperar e não repete implementação", async () => {
+test("resultado válido de teste com asserções falhas retorna ao executor, sem repetir o comando", async () => {
   const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["evidência obrigatória ausente"] }), verdict("accept")], evidenceOk: [false, true] });
   const { code, json } = await lastJson(sd, () => start(sd, a));
   assert.equal(code, 0);
   assert.equal(json.status, "accepted");
-  assert.equal(a.calls.execute, 1, "falha de evidência não reexecuta código");
-  assert.equal(a.calls.verify, 2, "a validação é refeita sem repetir implementação");
+  assert.equal(a.calls.execute, 2, "resultado de teste negativo corrige a implementação");
+  assert.equal(a.calls.verify, 2, "o teste roda novamente só após a correção");
   assert.equal(a.calls.deliver, 2, "o julgamento volta a executar após a evidência válida");
-  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "revalidate", "verify", "judge", "finalize"]);
-  assert.equal(json.history.filter((h) => h.step === "revalidate").length, 1);
+  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "execute", "verify", "judge", "finalize"]);
 });
 
-test("evidência persistentemente ausente tem tentativas limitadas sem repetir implementação", async () => {
+test("registro de evidência ausente retorna só à validação e preserva execução", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["evidência obrigatória ausente"] }), verdict("accept")] });
+  a.jev.evidence = async (_r, c) => {
+    const attempt = a.calls.verify++;
+    return attempt === 0
+      ? { command: c, ok: false, exit: null, summary: "registro de evidência ausente; comando não executado" }
+      : { command: c, ok: true, exit: 0, summary: "1 pass" };
+  };
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 0);
+  assert.equal(json.status, "accepted");
+  assert.equal(a.calls.execute, 1);
+  assert.equal(a.calls.verify, 2);
+  assert.equal(a.calls.deliver, 2);
+  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "revalidate", "verify", "judge", "finalize"]);
+});
+
+test("falha ambiental da verificação não repete o comando nem a implementação", async () => {
   const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["evidência ausente"] })], evidenceOk: false });
+  a.jev.evidence = async (_r, c) => { a.calls.verify++; return { command: c, ok: false, exit: 127, summary: "node: command not found" }; };
   const { code, json } = await lastJson(sd, () => start(sd, a));
   assert.equal(code, 1);
   assert.equal(json.status, "pending");
   assert.equal(a.calls.execute, 1);
-  assert.equal(a.calls.verify, 2, "uma recuperação transitória além da validação inicial");
-  assert.equal(json.history.filter((h) => h.step === "revalidate").length, 1);
+  assert.equal(a.calls.verify, 1, "falha ambiental não repete um comando potencialmente parcial");
+  assert.equal(json.history.some((h) => h.step === "revalidate"), false);
 });
 
 test("recusa textual do JEV para comando de evidência não reinicia execução nem repete comando", async () => {
