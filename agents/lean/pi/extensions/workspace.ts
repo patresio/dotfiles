@@ -110,6 +110,37 @@ export default function workspace(pi: ExtensionAPI) {
     }
   }
 
+  function isContinuationRequest(text: string): boolean {
+    const action = /\b(?:continue|continuar|retome|retomar|resume|resumir)\b/i;
+    const object = /\b(?:demand|task|demanda|tarefa)\b/i;
+    return action.test(text) && object.test(text);
+  }
+
+  async function resumePending(ctx: ExtensionContext, text: string) {
+    if (!isContinuationRequest(text)) return undefined;
+    const current = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
+    if (current?.acceptance.length) return undefined;
+    const known = new Set(worktreePaths(projectRoot));
+    const candidates = listPending(config.stateDir).filter((pending) => known.has(pending.repo)
+      && sameGitProject(pending.repo, projectRoot) && loadState(config.stateDir, pending.sessionId, pending.repo).acceptance.length > 0);
+    let selected = candidates.length === 1 ? candidates[0] : undefined;
+    if (candidates.length > 1 && ctx.ui.select) {
+      const labels = candidates.map((item) => `${item.goal || item.sessionId} — ${item.sessionId.slice(0, 12)} (${item.repo})`);
+      const choice = await ctx.ui.select("Qual demanda pendente deste projeto?", labels);
+      selected = candidates[labels.indexOf(choice ?? "")];
+    }
+    if (!selected) return undefined;
+    taskId = selected.sessionId; worktree = selected.repo;
+    setCurrentSession(config.stateDir, worktree, taskId, "pi");
+    process.env.PI_WORKSPACE_TASK_ID = taskId;
+    acceptedHash = undefined; acceptedVersion = undefined; lastGateHash = undefined;
+    persistedGateHash = undefined; persistedVersion = undefined;
+    pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
+    ctx.ui.setStatus("workspace", `demanda ${taskId}`);
+    telemetry(ctx, "demand_resume", { repository: projectRoot, worktree, pendingVerdict: selected.verdict });
+    return selected;
+  }
+
   function stateVersion() {
     const state = loadState(config.stateDir, taskId!, worktree);
     return createHash("sha256").update(JSON.stringify({ evidence: state.evidence, editSeq: state.editSeq,
@@ -322,33 +353,13 @@ export default function workspace(pi: ExtensionAPI) {
     const result: any = await hook(ctx, "PreToolUse", { tool_name: event.toolName, tool_input: event.input, tool_use_id: event.toolCallId });
     if (result?.hookSpecificOutput?.permissionDecision === "deny") return { block: true, reason: result.hookSpecificOutput.permissionDecisionReason };
   });
-  pi.on("input", async (event, ctx) => {
-    if (/\b(?:continue|continuar|retome|retomar)\b.*\b(?:demanda|tarefa pendente)\b/i.test(event.text)
-      || /\b(?:demanda|tarefa pendente)\b.*\b(?:continue|continuar|retome|retomar)\b/i.test(event.text)) {
-      const current = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
-      if (!current?.acceptance.length) {
-        const known = new Set(worktreePaths(projectRoot));
-        const candidates = listPending(config.stateDir).filter((pending) => known.has(pending.repo)
-          && sameGitProject(pending.repo, projectRoot) && loadState(config.stateDir, pending.sessionId, pending.repo).acceptance.length > 0);
-        let selected = candidates.length === 1 ? candidates[0] : undefined;
-        if (candidates.length > 1 && ctx.ui.select) {
-          const labels = candidates.map((item) => `${item.goal || item.sessionId} — ${item.sessionId.slice(0, 12)} (${item.repo})`);
-          const choice = await ctx.ui.select("Qual demanda pendente deste projeto?", labels);
-          selected = candidates[labels.indexOf(choice ?? "")];
-        }
-        if (selected) {
-          taskId = selected.sessionId; worktree = selected.repo;
-          setCurrentSession(config.stateDir, worktree, taskId, "pi");
-          process.env.PI_WORKSPACE_TASK_ID = taskId;
-          acceptedHash = undefined; acceptedVersion = undefined; lastGateHash = undefined;
-          persistedGateHash = undefined; persistedVersion = undefined;
-          pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
-          ctx.ui.setStatus("workspace", `demanda ${taskId}`);
-          telemetry(ctx, "demand_resume", { repository: projectRoot, worktree, pendingVerdict: selected.verdict });
-          return { action: "transform", text: `${event.text}\n\nContexto operacional recuperado automaticamente: demanda ${taskId}, worktree ${worktree}. Execute ferramentas neste contexto; mantenha a identidade e evidências desta demanda.` };
-        }
-      }
-    }
+  pi.on("before_agent_start", async (event, ctx) => {
+    if (event.messageType !== "user") return;
+    const selected = await resumePending(ctx, event.prompt);
+    if (!selected) return;
+    return { message: { customType: "workspace-demand-resumed", content: `Contexto operacional recuperado: demanda ${selected.sessionId}; worktree efetiva ${selected.repo}. A extensão encaminha ferramentas para essa worktree e mantém a identidade JEV original.`, display: false } };
+  });
+  pi.on("input", (event) => {
     // Preserve explicit requests to repeat without classifying the user's prompt.
     if (!taskId) return;
     const state = loadState(config.stateDir, taskId, worktree);

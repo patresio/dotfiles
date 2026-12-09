@@ -335,9 +335,8 @@ test("continuidade pela pasta oficial recupera demanda única e redireciona ferr
   recordPending(cfg.stateDir, { sessionId: taskId, repo: linked, verdict: "incomplete", reasons: ["teste pendente"], at: new Date().toISOString(), diffHash: "fixture", goal: state.goal, via: "fixture" });
 
   await f.handlers.session_start({}, f.ctx);
-  const input = await f.handlers.input({ text: "Continue a demanda pendente deste projeto", source: "interactive" }, f.ctx);
-  assert.equal(input.action, "transform");
-  assert.match(input.text, new RegExp(taskId));
+  const resumed = await f.handlers.before_agent_start({ messageType: "user", prompt: "Continue a demanda pendente deste projeto" }, f.ctx);
+  assert.match(resumed.message.content, new RegExp(taskId));
   assert.equal(process.env.PI_WORKSPACE_TASK_ID, taskId);
   assert.equal(f.entries.at(-1).data.worktree, linked);
 
@@ -365,7 +364,7 @@ test("continuidade ambígua pede seleção em vez de escolher demanda arbitrári
   await f.handlers.session_start({}, f.ctx);
   let chosenLabel;
   f.ctx.ui.select = async (_title, options) => (chosenLabel = options[1]);
-  await f.handlers.input({ text: "Continue a demanda pendente deste projeto", source: "interactive" }, f.ctx);
+  await f.handlers.before_agent_start({ messageType: "user", prompt: "Continue a demanda pendente deste projeto" }, f.ctx);
   const selectedId = chosenLabel.match(/— ([^ ]+) \(/)?.[1];
   assert.ok(selectedId === "pending-a" || selectedId === "pending-b");
   assert.equal(process.env.PI_WORKSPACE_TASK_ID, selectedId);
