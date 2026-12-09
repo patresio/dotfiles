@@ -345,6 +345,48 @@ test("native compaction stops after repeated attempts without material JEV progr
   assert.notEqual((await f.handlers.session_before_compact({ reason: "resumed", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
 });
 
+test("agent_settled preserves BLOCKED after the no-progress guard parks a demand", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Complete the fixture task | validation passes | app.js", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
+  }
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "BLOCKED");
+  f.handlers.agent_settled({ aborted: false }, f.ctx);
+
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "BLOCKED");
+  f.handlers.input({ text: "retome a próxima ação da demanda" }, f.ctx);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "RUNNING");
+});
+
+test("agent_settled preserves WAITING_INPUT until a new user turn", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Complete the fixture task | validation passes | app.js", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  await f.handlers.session_shutdown({}, f.ctx);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "WAITING_INPUT");
+
+  f.handlers.agent_settled({ aborted: false }, f.ctx);
+
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "WAITING_INPUT");
+});
+
+test("agent_settled preserves STOPPED after an explicit user interruption", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Complete the fixture task | validation passes | app.js", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  f.handlers.input({ text: "pare" }, f.ctx);
+
+  f.handlers.agent_settled({ aborted: false }, f.ctx);
+
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
+});
+
 test("native compact retry after a recoverable failure remains runnable", async () => {
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Process fixture documents | all items have matching summaries;checks pass | docs/**", f.ctx);

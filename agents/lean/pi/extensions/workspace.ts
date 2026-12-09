@@ -722,7 +722,8 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("agent_settled", (_event, ctx) => {
     if (!stillAccepted(ctx)) {
-      if (taskId && loadState(config.stateDir, taskId, worktree).acceptance.length && !stoppedByUser) checkpoint(ctx, "RUNNING");
+      if (taskId && loadState(config.stateDir, taskId, worktree).acceptance.length && !stoppedByUser
+        && !["BLOCKED", "STOPPED", "WAITING_INPUT"].includes(continuation?.executionState ?? "")) checkpoint(ctx, "RUNNING");
       return;
     }
     checkpoint(ctx, "ACCEPTED");
