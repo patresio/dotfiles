@@ -12,7 +12,14 @@ Este é o procedimento de instalação, manutenção e recuperação do workspac
 - As extensões npm Pi são fixadas em `agents/lean/pi/npm/package-lock.json`; `lean-install --deps` as instala com `npm ci` e a ativação copia a árvore para `~/.pi/agent/npm`. A versão diretamente usada de cada extensão é a registrada nesse lockfile. O arquivo foi reconciliado com `npm ci`; o lock privado anterior não era instalável.
 - Pi, Herdr e CLIs de agentes são ferramentas externas e não são instaladas por `lean-install`. JEV, extensões do workspace, skills e scripts são versionados aqui. `lean-install --deps` instala dependências npm travadas com `npm ci` e requer rede.
 
-O candidato desta branch/tag ainda não foi publicado no remoto. Depois que `v0.14.1` estiver disponível no remoto autorizado, o procedimento de clone é:
+O candidato desta branch/tag ainda não foi publicado no remoto. Para instalar a release transferida como bundle:
+
+```sh
+git bundle verify /caminho/recebido/dotfiles-v0.14.1.bundle
+git clone --branch v0.14.1 /caminho/recebido/dotfiles-v0.14.1.bundle dotfiles
+```
+
+Depois que a tag estiver publicada no remoto autorizado, o clone pela rede é:
 
 ```sh
 git clone --branch v0.14.1 git@github.com:patresio/dotfiles.git
