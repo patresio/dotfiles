@@ -51,6 +51,34 @@ import { arg, discoverSkills } from "./shared.ts";
 const MIN_PROMPT_LENGTH = 16;
 const MAX_SKILLS = 48;
 const out = (v: unknown) => console.log(JSON.stringify(v, null, 2));
+const HELP = `jev-decide — demanda, evidência, revisão e entrega
+
+Uso: jev-decide <comando> [opções]
+
+Comandos:
+  status       modos efetivos, kill switch e estado
+  route        classificar uma solicitação recebida por stdin
+  task         registrar ou atualizar a demanda atual
+  evidence     executar e registrar uma verificação
+  deliver      avaliar a entrega e atualizar pendências
+  review       consultar recibos que cobrem o diff
+  pending      listar entregas pendentes
+  retrieve     recuperar contexto da documentação
+  enroll       habilitar o perfil de um repositório
+  help         mostrar esta ajuda
+
+Use "jev-decide <comando> --help" para ver a sintaxe do comando.`;
+
+function commandHelp(command?: string): string {
+  switch (command) {
+    case "deliver": return `Uso: jev-decide deliver [--session ID] [--repo DIR] [--base REF] [--json]\nAvalia critérios, escopo, evidências e revisão para o diff atual.`;
+    case "evidence": return `Uso: jev-decide evidence [--session ID] --cmd "<teste/lint/build>" [--repo DIR] [--timeout SEGUNDOS]\nExecuta uma verificação reconhecida e vincula o resultado ao diff.`;
+    case "task": return `Uso: jev-decide task [--new | --session ID] --goal "..." --accept "critério 1;critério 2" [--scope "caminhos"] [--repo DIR]\nRegistra ou atualiza a demanda identificada.`;
+    case "review": return `Uso: jev-decide review [--repo DIR] [--base REF]\nConsulta recibos de revisão que cobrem o diff atual.`;
+    case "pending": return `Uso: jev-decide pending [--repo DIR] [--all]\nLista entregas pendentes.`;
+    default: return HELP;
+  }
+}
 
 function skillsCatalog() {
   const dirs = (process.env.JEV_CONSULT_SKILL_DIRS ?? join(homedir(), ".claude/skills")).split(":");
@@ -65,6 +93,11 @@ function sessionId(rest: string[], stateDir: string, repo: string): string {
 
 async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === "help" || cmd === "--help" || cmd === "-h" || rest.includes("--help") || rest.includes("-h")) {
+    const topic = cmd === "help" ? rest[0] : cmd?.startsWith("-") ? undefined : cmd;
+    console.log(commandHelp(topic));
+    return 0;
+  }
   const config = loadConfig();
 
   if (cmd === "status") {

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -485,6 +485,23 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   // editar depois da revisão: o recibo deixa de cobrir o diff
   put(r, "app/auth.py", "A = 3\n");
   assert.equal(cli("deliver").status, 1, "evidência e revisão são do diff anterior");
+});
+
+test("CLI: deliver --help é uma consulta sem carregar ou mutar estado do JEV", () => {
+  const r = repo();
+  const dir = mkdtempSync(join(tmpdir(), "jev-help-"));
+  const cfg = join(dir, "c.json");
+  const stateDir = join(dir, "state");
+  writeFileSync(cfg, JSON.stringify({ version: 1, stateDir, points: {} }));
+  const result = spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "deliver", "--help"], {
+    cwd: r,
+    env: { ...process.env, HOME: dir, XDG_STATE_HOME: join(dir, "xdg"), CODEX_THREAD_ID: "", JEV_TASK_ID: "", PI_WORKSPACE_TASK_ID: "", CLAUDE_SESSION_ID: "", JEV_DECISIONS_CONFIG: cfg },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Uso: jev-decide deliver/);
+  assert.equal(existsSync(stateDir), false, "help não cria estado, demanda, pendência ou recibo");
+  assert.equal(existsSync(join(dir, "xdg")), false, "help não grava telemetria");
 });
 
 test("recibo --base: só com árvore limpa (a revisão cobre commits); o rótulo da base é o ancestral e casa com o gate da sessão", async () => {
