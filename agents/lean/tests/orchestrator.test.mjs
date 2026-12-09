@@ -277,13 +277,27 @@ test("run não herda identidade operacional e só propaga vínculo explicitament
 test("executor Pi headless lê eventos JSON, usage e usa configuração nativa sem persistir sessão", async () => {
   const bin = mkdtempSync(join(tmpdir(), "fake-pi-"));
   const pi = join(bin, "pi");
+  const bwrap = join(bin, "bwrap");
+  const sourceAgent = join(bin, "source-agent");
+  mkdirSync(join(sourceAgent, "npm", "node_modules", "pi-9router-ext"), { recursive: true });
+  writeFileSync(join(sourceAgent, "npm", "node_modules", "pi-9router-ext", "package.json"), JSON.stringify({ name: "pi-9router-ext" }));
+  writeFileSync(join(sourceAgent, "9router-config.json"), "{}\n");
+  writeFileSync(join(bin, "package.json"), JSON.stringify({ name: "@earendil-works/pi-coding-agent" }));
   const argsCapture = join(bin, "args.txt");
-  writeFileSync(pi, `#!/bin/sh\nprintf '%s\\n' "$@" > "$PI_ARGS_CAPTURE"\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
+  writeFileSync(pi, "#!/bin/sh\nexit 99\n");
+  writeFileSync(bwrap, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsCapture}'\nif [ -z "\${OPENAI_API_KEY:-}" ]; then echo ENV_CLEAN >> '${argsCapture}'; else echo ENV_LEAKED >> '${argsCapture}'; fi\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
   chmodSync(pi, 0o755);
+  chmodSync(bwrap, 0o755);
   const oldPath = process.env.PATH;
   const oldCapture = process.env.PI_ARGS_CAPTURE;
+  const oldBwrap = process.env.JEV_RUN_BWRAP_BIN;
+  const oldAgentDir = process.env.JEV_RUN_PI_AGENT_DIR;
+  const oldApiKey = process.env.OPENAI_API_KEY;
   process.env.PATH = `${bin}:${oldPath ?? ""}`;
   process.env.PI_ARGS_CAPTURE = argsCapture;
+  process.env.JEV_RUN_BWRAP_BIN = bwrap;
+  process.env.JEV_RUN_PI_AGENT_DIR = sourceAgent;
+  process.env.OPENAI_API_KEY = "fixture-secret";
   try {
     const { realAdapters } = await import("../orchestrator/src/adapters.ts");
     const a = realAdapters({ reviewer: "codex" });
@@ -297,11 +311,21 @@ test("executor Pi headless lê eventos JSON, usage e usa configuração nativa s
     assert.match(args, /--tools\nread,write,edit,grep,find,ls/);
     assert.match(args, /--no-mcp/);
     assert.match(args, /orchestrator-guard\.ts/);
+    assert.match(args, /--unshare-pid/);
+    assert.match(args, /--tmpfs\n\/home/);
+    assert.match(args, /--bind\n.*fake-pi-.*\n.*fake-pi-/s);
+    assert.match(args, /ENV_CLEAN/);
     assert.doesNotMatch(args, /bash/);
   } finally {
     process.env.PATH = oldPath;
     if (oldCapture === undefined) delete process.env.PI_ARGS_CAPTURE;
     else process.env.PI_ARGS_CAPTURE = oldCapture;
+    if (oldBwrap === undefined) delete process.env.JEV_RUN_BWRAP_BIN;
+    else process.env.JEV_RUN_BWRAP_BIN = oldBwrap;
+    if (oldAgentDir === undefined) delete process.env.JEV_RUN_PI_AGENT_DIR;
+    else process.env.JEV_RUN_PI_AGENT_DIR = oldAgentDir;
+    if (oldApiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = oldApiKey;
   }
 });
 
@@ -332,4 +356,15 @@ test("guarda do executor limita caminhos e resolve symlinks antes de autorizar",
     else process.env.JEV_ORCHESTRATED = oldOrchestrated;
     process.chdir(oldCwd);
   }
+});
+
+test("bubblewrap deixa somente o checkout gravável e oculta arquivos irmãos", { skip: process.platform !== "linux" || spawnSync("bwrap", ["--version"]).status !== 0 }, () => {
+  const base = mkdtempSync(join(tmpdir(), "pi-bwrap-fixture-"));
+  const repo = join(base, "repo");
+  const sibling = join(base, "sibling");
+  mkdirSync(repo); mkdirSync(sibling);
+  const cmd = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", base, "--dir", repo, "--bind", repo, repo, "--chdir", repo, "--", "/bin/sh", "-c", `touch '${join(repo, "inside")}' && test ! -e '${join(sibling, "canary")}' && test ! -w /etc/passwd`];
+  const result = spawnSync("bwrap", cmd, { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(repo, "inside"), "utf8"), "");
 });

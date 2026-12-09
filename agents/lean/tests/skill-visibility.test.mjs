@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root=mkdtempSync(join(tmpdir(),'lean-native-skills-'));
@@ -10,11 +10,16 @@ mkdirSync(repo,{recursive:true});mkdirSync(skills,{recursive:true});
 for(const name of ['tdd','graph-investigation']) {
   mkdirSync(join(skills,name));writeFileSync(join(skills,name,'SKILL.md'),`---\nname: ${name}\ndescription: Use when ${name} applies.\n---\nFull body stays deferred.\n`);
 }
-const jev=join(root,'jev'),pi=join(root,'pi'),capture=join(root,'capture.json');
+const jev=join(root,'jev'),pi=join(root,'pi'),bwrap=join(root,'bwrap'),capture=join(root,'capture.json'),agent=join(root,'agent');
 writeFileSync(jev,'#!/usr/bin/env node\nconsole.log(process.env.RC2_ROUTE_FIXTURE);\n');
 writeFileSync(pi,'#!/usr/bin/env node\nconst fs=require("node:fs");fs.writeFileSync(process.env.RC2_CAPTURE,JSON.stringify({args:process.argv.slice(2),input:fs.readFileSync(0,"utf8")}));console.log(JSON.stringify({type:"message_end",message:{role:"assistant",content:[{type:"text",text:"fixture"}],stopReason:"stop",usage:{}}}));console.log(JSON.stringify({type:"agent_settled",aborted:false}));\n');
-chmodSync(jev,0o755);chmodSync(pi,0o755);
-process.env.JEV_RUN_JEV_DECIDE=jev;process.env.JEV_RUN_PI_BIN=pi;process.env.JEV_RUN_PI_AGENT_DIR=join(root,'agent');process.env.JEV_CONSULT_SKILL_DIRS=skills;process.env.RC2_CAPTURE=capture;
+writeFileSync(join(root,'package.json'),JSON.stringify({name:'@earendil-works/pi-coding-agent'}));
+mkdirSync(join(agent,'npm','node_modules','pi-9router-ext'),{recursive:true});
+writeFileSync(join(agent,'npm','node_modules','pi-9router-ext','package.json'),JSON.stringify({name:'pi-9router-ext'}));
+writeFileSync(join(agent,'9router-config.json'),'{}\n');
+writeFileSync(bwrap,`#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);const input=fs.readFileSync(0,'utf8');fs.writeFileSync('${capture}',JSON.stringify({args,input}));console.log(JSON.stringify({type:'message_end',message:{role:'assistant',content:[{type:'text',text:'fixture'}],stopReason:'stop',usage:{}}}));console.log(JSON.stringify({type:'agent_settled',aborted:false}));\n`);
+chmodSync(jev,0o755);chmodSync(pi,0o755);chmodSync(bwrap,0o755);
+process.env.JEV_RUN_JEV_DECIDE=jev;process.env.JEV_RUN_PI_BIN=pi;process.env.JEV_RUN_PI_AGENT_DIR=agent;process.env.JEV_RUN_BWRAP_BIN=bwrap;process.env.JEV_CONSULT_SKILL_DIRS=skills;
 const {claudeSkillVisibility,realAdapters}=await import('../orchestrator/src/adapters.ts');
 const {discoverSkills}=await import('../jev/shared.ts');
 const {mergePolicy}=await import('../orchestrator/src/policy.ts');
@@ -46,7 +51,7 @@ test('Pi executor uses the configured headless runtime without claiming native s
   const base={runId:'fixture',sessionId:'fixture',repo,goal:'Implement feature',accept:['tested'],scope:[],verify:['node --test'],selectedSkill:'tdd'};
   const result=await a.executor.run({run:base,prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
   const c=JSON.parse(readFileSync(capture,'utf8'));
-  assert.ok(c.args.includes('--no-session'));assert.equal(c.args[c.args.indexOf('--agent-dir')+1],join(root,'agent'));
+  assert.ok(c.args.includes('--no-session'));assert.equal(c.args[c.args.indexOf('--agent-dir')+1],join(homedir(),'.pi','agent'));
   assert.equal(c.input,'Implement the feature');assert.ok(!c.input.includes('Full body stays deferred'));
   assert.equal(result.skillVisibilityApplied,false);
   await a.executor.run({run:{...base,selectedSkill:undefined},prompt:'Implement the feature',attempt:0,policy:mergePolicy()});

@@ -3,10 +3,10 @@
 // Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { discoverSkills } from "../../jev/shared.ts";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Policy } from "./policy.ts";
 import { turnsFor } from "./policy.ts";
@@ -22,11 +22,11 @@ export type Proc = { code: number | null; signal: string | null; stdout: string;
 // Each invocation keeps its own open file description; workers inherit the lock across parent death.
 export const repositoryLock = new AsyncLocalStorage<{ fd?: number }>();
 
-export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string; onStdout?: (chunk: string) => boolean }): Promise<Proc> {
+export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; inheritEnv?: boolean; timeoutMs: number; input?: string; onStdout?: (chunk: string) => boolean }): Promise<Proc> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const lockFd = repositoryLock.getStore()?.fd;
-    const env = { ...process.env, ...o.env };
+    const env: Record<string, string | undefined> = { ...(o.inheritEnv === false ? {} : process.env), ...o.env };
     for (const key of ["JEV_TASK_ID", "PI_WORKSPACE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_SESSION_ID"]) {
       if (!o.env || !Object.hasOwn(o.env, key)) delete env[key];
     }
@@ -55,6 +55,75 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
       resolve({ code, signal, stdout: out, stderr: err, timedOut, ms: Date.now() - t0 });
     });
   });
+}
+
+function addDestinationDirs(args: string[], path: string, created: Set<string>) {
+  const absolute = resolve(path);
+  const parents: string[] = [absolute];
+  let current = dirname(absolute);
+  while (current !== "/") { parents.push(current); current = dirname(current); }
+  for (const dir of parents.reverse()) if (!created.has(dir)) { args.push("--dir", dir); created.add(dir); }
+}
+
+function executablePath(command: string): string {
+  if (command.includes(sep)) return realpathSync(command);
+  for (const dir of (process.env.PATH ?? "").split(":")) {
+    const candidate = join(dir, command);
+    if (existsSync(candidate)) return realpathSync(candidate);
+  }
+  throw new Error(`Executável não encontrado para o sandbox Pi: ${command}`);
+}
+
+function packageRoot(file: string): string {
+  let current = dirname(file);
+  while (current !== "/") {
+    const manifest = join(current, "package.json");
+    if (existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).name === "@earendil-works/pi-coding-agent") return current;
+    current = dirname(current);
+  }
+  throw new Error("Não foi possível localizar o pacote Pi para o sandbox.");
+}
+
+function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: string[]) {
+  if (process.platform !== "linux") throw new Error("Executor Pi headless requer bubblewrap em Linux; execução recusada sem isolamento.");
+  const bwrap = process.env.JEV_RUN_BWRAP_BIN ?? "bwrap";
+  const repo = realpathSync(repoPath);
+  const node = realpathSync(process.execPath);
+  const piCli = executablePath(PI_BIN);
+  const piPackage = packageRoot(piCli);
+  const nodeInstall = dirname(dirname(node));
+  const sandboxHome = resolve(homedir());
+  const sandboxAgent = join(sandboxHome, ".pi", "agent");
+  const tmpAgent = mkdtempSync(join(tmpdir(), "jev-pi-agent-"));
+  try {
+    const routerSource = join(sourceAgentDir, "npm", "node_modules", "pi-9router-ext");
+    const routerConfig = join(sourceAgentDir, "9router-config.json");
+    if (!existsSync(routerSource) || !existsSync(routerConfig)) throw new Error("Configuração do 9Router indisponível para o executor isolado.");
+    mkdirSync(join(tmpAgent, "npm", "node_modules"), { recursive: true });
+    cpSync(routerSource, join(tmpAgent, "npm", "node_modules", "pi-9router-ext"), { recursive: true, dereference: true });
+    writeFileSync(join(tmpAgent, "9router-config.json"), "");
+    const modelsStore = join(sourceAgentDir, "models-store.json");
+    if (existsSync(modelsStore)) cpSync(modelsStore, join(tmpAgent, "models-store.json"));
+    writeFileSync(join(tmpAgent, "settings.json"), JSON.stringify({
+      defaultProvider: "9router", defaultModel: "DEV", defaultThinkingLevel: "low",
+      enabledModels: ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW", "9router/pi-memory"],
+      packages: [join(sandboxAgent, "npm", "node_modules", "pi-9router-ext")], extensions: [], defaultTools: [],
+    }));
+
+    const args = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"];
+    const hidden = ["/tmp", "/var", "/home", "/data", "/backup", "/mnt", "/media", "/opt", "/srv", "/run"].filter(existsSync);
+    for (const path of hidden) args.push("--tmpfs", path);
+    const created = new Set(hidden);
+    for (const path of [sandboxHome, nodeInstall, piPackage, LEAN, repo, sandboxAgent]) addDestinationDirs(args, path, created);
+    args.push("--ro-bind", nodeInstall, nodeInstall, "--ro-bind", piPackage, piPackage);
+    if (resolve(LEAN) !== repo) args.push("--ro-bind", LEAN, LEAN);
+    args.push("--bind", tmpAgent, sandboxAgent, "--ro-bind", routerConfig, join(sandboxAgent, "9router-config.json"), "--bind", repo, repo, "--chdir", repo, "--", node, piCli, ...argsForPi);
+    const env = { PATH: `${dirname(node)}:/usr/bin:/bin`, HOME: sandboxHome, TMPDIR: "/tmp", LANG: process.env.LANG ?? "C.UTF-8", LC_ALL: process.env.LC_ALL, PI_CODING_AGENT_DIR: sandboxAgent, JEV_ORCHESTRATED: "1" };
+    return { bwrap, args, env, cleanup: () => rmSync(tmpAgent, { recursive: true, force: true }), agentDir: sandboxAgent };
+  } catch (error) {
+    rmSync(tmpAgent, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string; selectedSkill?: string };
@@ -159,20 +228,24 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         const agentDir = process.env.JEV_RUN_PI_AGENT_DIR ?? join(homedir(), ".pi", "agent");
         const input = prompt;
         let eventBuffer = "", observedTurns = 0, turnLimitHit = false;
-        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low", "--tools", "read,write,edit,grep,find,ls", "--no-mcp", "--extension", join(LEAN, "pi", "extensions", "orchestrator-guard.ts")], {
-          cwd: r.repo, env: { JEV_ORCHESTRATED: "1", PI_WORKSPACE_TASK_ID: r.sessionId, PI_CODING_AGENT_DIR: agentDir },
-          timeoutMs: policy.executor.timeoutSec * 1000, input,
-          onStdout(chunk) {
-            eventBuffer += chunk;
-            const lines = eventBuffer.split("\n"); eventBuffer = lines.pop() ?? "";
-            for (const line of lines) {
-              const event = json(line);
-              if (event?.type === "turn_end") observedTurns++;
-              if (event?.type === "turn_start" && observedTurns >= turnsFor(policy, attempt)) { turnLimitHit = true; return true; }
-            }
-            return false;
-          },
-        });
+        const sandbox = confinedPiCommand(r.repo, agentDir, ["--print", "--mode", "json", "--no-session", "--agent-dir", join(homedir(), ".pi", "agent"), "--thinking", "low", "--tools", "read,write,edit,grep,find,ls", "--no-mcp", "--extension", join(LEAN, "pi", "extensions", "orchestrator-guard.ts")]);
+        let p: Proc;
+        try {
+          p = await run(sandbox.bwrap, sandbox.args, {
+            cwd: r.repo, env: { ...sandbox.env, PI_WORKSPACE_TASK_ID: r.sessionId }, inheritEnv: false,
+            timeoutMs: policy.executor.timeoutSec * 1000, input,
+            onStdout(chunk) {
+              eventBuffer += chunk;
+              const lines = eventBuffer.split("\n"); eventBuffer = lines.pop() ?? "";
+              for (const line of lines) {
+                const event = json(line);
+                if (event?.type === "turn_end") observedTurns++;
+                if (event?.type === "turn_start" && observedTurns >= turnsFor(policy, attempt)) { turnLimitHit = true; return true; }
+              }
+              return false;
+            },
+          });
+        } finally { sandbox.cleanup(); }
         const events = p.stdout.split("\n").filter(Boolean).flatMap((line) => { const e = json(line); return e ? [e] : []; });
         const ended = events.filter((e) => e.type === "message_end" && e.message?.role === "assistant").map((e) => e.message);
         const last = ended.at(-1);
