@@ -363,10 +363,13 @@ test("continuidade ambígua pede seleção em vez de escolher demanda arbitrári
     recordPending(cfg.stateDir, { sessionId: taskId, repo, verdict: "incomplete", reasons: ["pendente"], at: new Date().toISOString(), diffHash: "fixture", goal: state.goal, via: "fixture" });
   }
   await f.handlers.session_start({}, f.ctx);
-  f.ctx.ui.select = async (_title, options) => options[1];
+  let chosenLabel;
+  f.ctx.ui.select = async (_title, options) => (chosenLabel = options[1]);
   await f.handlers.input({ text: "Continue a demanda pendente deste projeto", source: "interactive" }, f.ctx);
-  assert.equal(process.env.PI_WORKSPACE_TASK_ID, "pending-b");
-  assert.equal(f.entries.at(-1).data.worktree, linkedB);
+  const selectedId = chosenLabel.match(/— ([^ ]+) \(/)?.[1];
+  assert.ok(selectedId === "pending-a" || selectedId === "pending-b");
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, selectedId);
+  assert.equal(f.entries.at(-1).data.worktree, selectedId === "pending-a" ? linkedA : linkedB);
   delete process.env.PI_WORKSPACE_TASK_ID;
 });
 
