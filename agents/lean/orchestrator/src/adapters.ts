@@ -157,9 +157,9 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
       // Pi headless reutiliza a configuração nativa consolidada (DEV/9Router), sem escolher fallback.
       async run({ run: r, prompt, attempt, policy }) {
         const agentDir = process.env.JEV_RUN_PI_AGENT_DIR ?? join(homedir(), ".pi", "agent");
-        const input = r.selectedSkill ? `Use a skill ${r.selectedSkill} se pertinente; carregue-a pela ferramenta de skills antes do procedimento.\n\n${prompt}` : prompt;
+        const input = prompt;
         let eventBuffer = "", observedTurns = 0, turnLimitHit = false;
-        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low"], {
+        const p = await run(PI_BIN, ["--print", "--mode", "json", "--no-session", "--agent-dir", agentDir, "--thinking", "low", "--tools", "read,write,edit,grep,find,ls", "--no-mcp", "--extension", join(LEAN, "pi", "extensions", "orchestrator-guard.ts")], {
           cwd: r.repo, env: { JEV_ORCHESTRATED: "1", PI_WORKSPACE_TASK_ID: r.sessionId, PI_CODING_AGENT_DIR: agentDir },
           timeoutMs: policy.executor.timeoutSec * 1000, input,
           onStdout(chunk) {

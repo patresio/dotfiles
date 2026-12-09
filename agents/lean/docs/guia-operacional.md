@@ -21,7 +21,7 @@ Esta tabela registra as pendências atuais; testes automatizados não são homol
 | P11 | Recusa histórica do Base11 não tem causa conclusiva | JEV / contexto | Sem reaplicar gate nem alterar o projeto real; recuperação documental permanece evidência parcial | DEFERRED |
 | P12 | Active sem instalação/runtime novo não equivale a homologação operacional | JEV | Fixtures determinísticas passam; smoke de configuração ativa aguarda ativação | IN_PROGRESS |
 | P13 | `run()` herdava identidades nativas mesmo quando JEV já recebia `--session` explícito | Identidade JEV | Filtra identidades implícitas e preserva somente as passadas no ambiente da chamada; teste com identidade sentinela | VERIFIED |
-| P14 | Sandbox do provedor de revisão não foi exercitado nesta sessão | Delegação | Controles não foram enfraquecidos; revisão independente do diff ainda é necessária | IN_PROGRESS |
+| P14 | O executor Pi headless não tinha allowlist nem guarda de caminhos; a revisão anterior recusou o estado inseguro | Orquestrador Pi | Allowlist sem Bash/MCP e guarda de caminhos no modo orquestrado; fixtures cobrem symlink e ferramentas negadas. Nova revisão independente pendente | IN_PROGRESS |
 
 ## Instalação e atualização
 

@@ -47,7 +47,7 @@ test('Pi executor uses the configured headless runtime without claiming native s
   const result=await a.executor.run({run:base,prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
   const c=JSON.parse(readFileSync(capture,'utf8'));
   assert.ok(c.args.includes('--no-session'));assert.equal(c.args[c.args.indexOf('--agent-dir')+1],join(root,'agent'));
-  assert.match(c.input,/carregue-a pela ferramenta de skills/);assert.ok(!c.input.includes('Full body stays deferred'));
+  assert.equal(c.input,'Implement the feature');assert.ok(!c.input.includes('Full body stays deferred'));
   assert.equal(result.skillVisibilityApplied,false);
   await a.executor.run({run:{...base,selectedSkill:undefined},prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
   assert.doesNotMatch(JSON.parse(readFileSync(capture,'utf8')).input,/Use a skill tdd/);

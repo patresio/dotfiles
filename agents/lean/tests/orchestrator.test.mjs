@@ -277,10 +277,13 @@ test("run não herda identidade operacional e só propaga vínculo explicitament
 test("executor Pi headless lê eventos JSON, usage e usa configuração nativa sem persistir sessão", async () => {
   const bin = mkdtempSync(join(tmpdir(), "fake-pi-"));
   const pi = join(bin, "pi");
-  writeFileSync(pi, `#!/bin/sh\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
+  const argsCapture = join(bin, "args.txt");
+  writeFileSync(pi, `#!/bin/sh\nprintf '%s\\n' "$@" > "$PI_ARGS_CAPTURE"\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
   chmodSync(pi, 0o755);
   const oldPath = process.env.PATH;
+  const oldCapture = process.env.PI_ARGS_CAPTURE;
   process.env.PATH = `${bin}:${oldPath ?? ""}`;
+  process.env.PI_ARGS_CAPTURE = argsCapture;
   try {
     const { realAdapters } = await import("../orchestrator/src/adapters.ts");
     const a = realAdapters({ reviewer: "codex" });
@@ -290,5 +293,43 @@ test("executor Pi headless lê eventos JSON, usage e usa configuração nativa s
     assert.equal(result.costUsd, 0.001);
     assert.deepEqual(result.tokenUsage, { input: 12, output: 3, cacheRead: 2, cacheWrite: 0, totalTokens: 15, cost: 0.001 });
     assert.equal(result.summary, "feito");
-  } finally { process.env.PATH = oldPath; }
+    const args = readFileSync(argsCapture, "utf8");
+    assert.match(args, /--tools\nread,write,edit,grep,find,ls/);
+    assert.match(args, /--no-mcp/);
+    assert.match(args, /orchestrator-guard\.ts/);
+    assert.doesNotMatch(args, /bash/);
+  } finally {
+    process.env.PATH = oldPath;
+    if (oldCapture === undefined) delete process.env.PI_ARGS_CAPTURE;
+    else process.env.PI_ARGS_CAPTURE = oldCapture;
+  }
+});
+
+test("guarda do executor limita caminhos e resolve symlinks antes de autorizar", async () => {
+  const { symlinkSync } = await import("node:fs");
+  const { default: guard } = await import("../pi/extensions/orchestrator-guard.ts");
+  const repo = mkdtempSync(join(tmpdir(), "pi-guard-repo-"));
+  const outside = mkdtempSync(join(tmpdir(), "pi-guard-outside-"));
+  symlinkSync(outside, join(repo, "escape"));
+  const handlers = new Map();
+  const oldCwd = process.cwd();
+  const oldOrchestrated = process.env.JEV_ORCHESTRATED;
+  process.chdir(repo);
+  try {
+    delete process.env.JEV_ORCHESTRATED;
+    const interactiveHandlers = new Map();
+    guard({ on: (name, handler) => interactiveHandlers.set(name, handler) });
+    assert.equal(interactiveHandlers.size, 0, "a extensão não restringe sessões interativas normais");
+    process.env.JEV_ORCHESTRATED = "1";
+    guard({ on: (name, handler) => handlers.set(name, handler) });
+    const handler = handlers.get("tool_call");
+    assert.equal(await handler({ toolName: "write", input: { path: "src/new.ts" } }, {}), undefined);
+    assert.equal((await handler({ toolName: "read", input: { path: "escape/secret" } }, {})).block, true);
+    assert.equal((await handler({ toolName: "bash", input: { command: "id" } }, {})).block, true);
+    assert.equal((await handler({ toolName: "custom_network", input: {} }, {})).block, true);
+  } finally {
+    if (oldOrchestrated === undefined) delete process.env.JEV_ORCHESTRATED;
+    else process.env.JEV_ORCHESTRATED = oldOrchestrated;
+    process.chdir(oldCwd);
+  }
 });

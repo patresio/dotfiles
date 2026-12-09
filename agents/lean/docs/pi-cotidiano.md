@@ -10,6 +10,7 @@
 - A auditoria do carregador neste checkout encontrou os AGENTS global e do repositório, sem SYSTEM substituto. [APPEND_SYSTEM.md](../pi/APPEND_SYSTEM.md) acrescenta somente o procedimento diário. Arquivos locais e políticas do projeto continuam prevalecendo conforme o runtime.
 - [workspace.ts](../pi/extensions/workspace.ts) não chama `UserPromptSubmit`: não classifica cada prompt nem troca o modelo automaticamente. Remove chamadas SHADOW sem efeito, preserva decisões ACTIVE e guards determinísticos. Eventos paralelos são serializados para preservar o estado da demanda.
 - A [política vigente](../AGENTS.md) autoriza Pi/Codex interativo com registro, evidências e gate; LangGraph é opcional. Revisão independente, publicação e integração continuam sujeitas à mesma política.
+- No executor headless do LangGraph, Pi recebe uma allowlist de ferramentas de arquivo, sem Bash nem MCP, e a extensão `orchestrator-guard.ts` limita caminhos ao repositório da tarefa (incluindo symlinks). O modo interativo normal não recebe essa restrição; evidências são executadas pelo adaptador JEV.
 
 ## Extensões e capacidades
 
