@@ -15,7 +15,13 @@ function fixture() {
   for (const e of initial.entries.filter((e) => ["link", "source-copy", "source-file-copy"].includes(e.mode))) {
     const p = join(repo, e.source.slice(root.replace(/\/$/, "").length + 1));
     if (e.source.includes("/skills/")) { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "SKILL.md"), "source\n"); }
-    else if (e.mode === "source-copy") { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "fixture.txt"), "source\n"); }
+    else if (e.mode === "source-copy") {
+      mkdirSync(p, { recursive: true }); writeFileSync(join(p, "fixture.txt"), "source\n");
+      for (const source of Object.values(e.links ?? {})) {
+        const linked = join(repo, source.slice(root.replace(/\/$/, "").length + 1));
+        mkdirSync(dirname(linked), { recursive: true }); writeFileSync(linked, "source\n");
+      }
+    }
     else { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "source\n"); }
   }
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
@@ -70,6 +76,23 @@ test("settings.json do Pi é cópia mutável e não permite que a inicializaçã
   assert.equal(readFileSync(source, "utf8"), original);
 });
 
+test("overlay interno de workspace.ts é instalado atomicamente sobre diretório preexistente", () => {
+  const f = fixture();
+  const extensions = join(f.home, ".pi/agent/extensions");
+  const privateRtk = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer");
+  const rtkSource = join(f.dir, "rtk-source");
+  mkdirSync(extensions, { recursive: true });
+  mkdirSync(rtkSource); writeFileSync(join(rtkSource, "config.json"), "private overlay\n");
+  mkdirSync(dirname(privateRtk), { recursive: true }); symlinkSync(rtkSource, privateRtk);
+  writeFileSync(join(extensions, "workspace.ts"), "old runtime\n");
+  writeFileSync(join(extensions, "old-plugin.ts"), "preserve in rollback\n");
+  assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
+  const installed = join(extensions, "workspace.ts");
+  assert.equal(realpathSync(installed), join(f.repo, "agents/lean/pi/extensions/workspace.ts"));
+  assert.equal(readFileSync(join(extensions, "fixture.txt"), "utf8"), "source\n");
+  assert.equal(readFileSync(join(extensions, "pi-rtk-optimizer/config.json"), "utf8"), "private overlay\n");
+});
+
 test("falha no meio da ativação restaura os destinos já alterados", () => {
   const f = fixture(); mkdirSync(join(f.home, ".pi"), { recursive: true });
   writeFileSync(join(f.home, ".pi/agent"), "não é diretório\n");
@@ -89,6 +112,7 @@ test("configuração privada RTK sai da worktree antiga sem ser versionada", () 
   const f = fixture(), old = join(f.dir, "private"), source = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer"), dest = join(f.home, ".pi/agent/extensions/pi-rtk-optimizer");
   mkdirSync(old); writeFileSync(join(old, "config.json"), "{\"enabled\":true}\n");
   mkdirSync(dirname(source), { recursive: true }); symlinkSync(old, source);
+  mkdirSync(dirname(dest), { recursive: true }); mkdirSync(dest); writeFileSync(join(dest, "stale.json"), "stale\n");
   assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   assert.equal(realpathSync(dest), dest);
   assert.equal(readFileSync(join(dest, "config.json"), "utf8"), "{\"enabled\":true}\n");
@@ -101,12 +125,15 @@ test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   writeFileSync(join(privateRtk, "config.json"), "fixture\n");
   const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
   for (const entry of result.entries.filter((e) => ["link", "source-copy"].includes(e.mode))) assert.ok(existsSync(entry.source), entry.source);
+  for (const entry of result.entries) for (const source of Object.values(entry.links ?? {})) assert.ok(existsSync(source), source);
+  for (const entry of result.entries) for (const source of Object.values(entry.copies ?? {})) assert.ok(existsSync(source), source);
+  assert.equal(result.entries.some((entry) => entry.target.endsWith("/.pi/agent/extensions/workspace.ts")), false, "overlay atômico não cria destino filho concorrente");
   assert.ok(result.entries.every((entry) => !entry.target.includes("agent-lean")));
   assert.ok(result.entries.every((entry) => !entry.target.includes("/.pi/agent/prompts/")), "preserva prompts que já vêm do diretório canônico compartilhado");
   const extensionCopy = result.entries.find((entry) => entry.target.endsWith("/.pi/agent/extensions") && entry.mode === "source-copy");
   assert.ok(extensionCopy);
   assert.ok(extensionCopy.exclude.includes("pi-rtk-optimizer"), "o overlay privado RTK não colide com a cópia compartilhada");
-  assert.ok(result.entries.some((entry) => entry.target.endsWith("/.pi/agent/extensions/pi-rtk-optimizer") && entry.mode === "private-copy"));
+  assert.ok(extensionCopy.copies["pi-rtk-optimizer"], "o overlay RTK é instalado na mesma substituição atômica");
 });
 
 

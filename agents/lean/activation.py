@@ -35,8 +35,8 @@ def plan(root, home):
     def link(source, target):
         entries.append({"source": str(root / source), "target": str(home / target), "mode": "link"})
 
-    def source_copy(source, target, exclude=()):
-        entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-copy", "exclude": list(exclude)})
+    def source_copy(source, target, exclude=(), links=None, copies=None):
+        entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-copy", "exclude": list(exclude), "links": links or {}, "copies": copies or {}})
 
     def source_file_copy(source, target):
         entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-file-copy"})
@@ -60,18 +60,20 @@ def plan(root, home):
     # Replace extensions/ as one entry; never write through its old directory symlink.
     # RTK is a private overlay installed separately below; copying the source
     # symlink here would collide with its destination during the same plan.
-    source_copy("agents/lean/pi/extensions", ".pi/agent/extensions", exclude=("workspace.ts", "pi-rtk-optimizer"))
-    link("agents/lean/pi/extensions/workspace.ts", ".pi/agent/extensions/workspace.ts")
     private_catalog = home / ".pi/agent-lean/model-profiles.json"
     if private_catalog.is_file():
         entries.append({"target": str(home / ".pi/agent/model-profiles.json"), "source": str(private_catalog), "mode": "private-copy"})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/lean/AGENTS.md\n@{root}/agents/lean/claude/INSTRUCOES.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
+    extension_copies = {}
     for relative in [".pi/agent-lean/extensions/pi-rtk-optimizer", ".pi/agent-lean/extensions/herdr-agent-state.ts"]:
         private = home / relative
         if private.exists() or private.is_symlink():
-            entries.append({"target": str(home / ".pi/agent/extensions" / Path(relative).name), "source": str(private.resolve()), "mode": "private-copy"})
+            extension_copies[Path(relative).name] = str(private.resolve())
+    source_copy("agents/lean/pi/extensions", ".pi/agent/extensions",
+                exclude=("workspace.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
+                links={"workspace.ts": str(root / "agents/lean/pi/extensions/workspace.ts")}, copies=extension_copies)
     for e in entries:
         e["before"] = fingerprint(Path(e["target"]))
     return {"version": 1, "sourceRoot": str(root), "sourceHead": git(root, "rev-parse", "HEAD"),
@@ -132,6 +134,8 @@ def activate(snapshot, backup):
     for e in snapshot["entries"]:
         if e["mode"] in ("link", "source-copy", "source-file-copy") and not Path(e["source"]).exists():
             raise RuntimeError(f"fonte ausente: {e['source']}")
+        if any(not Path(source).exists() for source in e.get("links", {}).values()):
+            raise RuntimeError(f"fonte de link interno ausente: {e['target']}")
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     (backup / "before").mkdir(mode=0o700)
     manifest = {"snapshot": snapshot, "applied": []}
@@ -147,6 +151,17 @@ def activate(snapshot, backup):
             elif e["mode"] == "source-copy":
                 ignored = shutil.ignore_patterns(*e.get("exclude", []))
                 shutil.copytree(e["source"], temporary, symlinks=False, ignore=ignored)
+                for relative, source in e.get("links", {}).items():
+                    link_target = temporary / relative
+                    link_target.parent.mkdir(parents=True, exist_ok=True)
+                    link_target.symlink_to(source)
+                for relative, source in e.get("copies", {}).items():
+                    copy_target = temporary / relative
+                    copy_target.parent.mkdir(parents=True, exist_ok=True)
+                    if Path(source).is_dir():
+                        shutil.copytree(source, copy_target, symlinks=True)
+                    else:
+                        shutil.copy2(source, copy_target)
             elif e["mode"] == "source-file-copy":
                 shutil.copy2(e["source"], temporary)
             elif e["mode"] == "private-copy":
