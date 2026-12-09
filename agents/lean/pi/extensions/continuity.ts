@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, writeFileSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { chmodSync, mkdirSync, openSync, closeSync, readdirSync, statSync, fsyncSync, renameSync, unlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 export type ContinuityState = "RUNNING" | "CHECKPOINTING" | "COMPACTING" | "RESUMING" | "RECOVERING" | "WAITING_INPUT" | "BLOCKED" | "ACCEPTED" | "STOPPED";
 
@@ -81,6 +81,43 @@ export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq
     autoContinueCount: (previous?.autoContinueCount ?? 0) + 1,
     noProgressCount: advanced ? 0 : (previous?.noProgressCount ?? 0) + 1,
   };
+}
+
+export function deriveNextAction(acceptance: string[], worktree: string, editSeq: number, evidenceSeq: number, evidenceCount: number,
+  lastReadPath?: string, readFiles: string[] = []) {
+  const root = resolve(worktree);
+  let hasArtifactCriterion = false;
+  for (const criterion of acceptance) {
+    if (!/\b(?:create|write|add|generate|produce|implement|test|exact(?:ly)?|contain|equal|match|pass)\b/i.test(criterion)) continue;
+    const paths = criterion.match(/(?:^|[\s`"'(])([A-Za-z0-9_./-]+\.[A-Za-z0-9_-]+)(?=$|[\s`"'),;:])/g) ?? [];
+    for (const candidate of paths) {
+      hasArtifactCriterion = true;
+      const path = candidate.trim().replace(/^[\s`"'(]+|[\s`"'),;:]+$/g, "");
+      const absolute = resolve(root, path);
+      const rel = relative(root, absolute);
+      if (!rel || rel === ".." || rel.startsWith(`..${sep}`)) continue;
+      try { if (statSync(absolute).isFile()) continue; } catch { /* missing artifact */ }
+      return `complete the persisted acceptance criterion for ${rel}: ${criterion}`;
+    }
+  }
+  if (!hasArtifactCriterion && lastReadPath) {
+    try {
+      const directory = dirname(resolve(root, lastReadPath));
+      const extension = lastReadPath.includes(".") ? lastReadPath.slice(lastReadPath.lastIndexOf(".")) : "";
+      const next = readdirSync(directory).filter((name) => !extension || name.endsWith(extension))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).find((name) => {
+          const candidate = resolve(directory, name);
+          const rel = relative(root, candidate);
+          try { return rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !readFiles.includes(rel) && statSync(candidate).isFile(); }
+          catch { return false; }
+        });
+      if (next) return `read ${relative(root, resolve(directory, next))} and continue its matching task step`;
+    } catch { /* a saved read reference may no longer exist */ }
+  }
+  if (evidenceCount === 0 || evidenceSeq < editSeq) {
+    return "run a validation relevant to the persisted changes and record its exact command with jev-decide evidence";
+  }
+  return "run jev-decide deliver once for the current diff and follow any reported blocker";
 }
 
 export function explicitStop(text: string) {

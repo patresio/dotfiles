@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync, readdirSync, statSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -10,7 +10,7 @@ import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
-import { explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
+import { deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -225,24 +225,8 @@ export default function workspace(pi: ExtensionAPI) {
     const latestEvidence = state.evidence.at(-1);
     const redact = redactCheckpointText;
     const relevantFiles = [...new Set([...Object.keys(state.editsByFile ?? {}), ...readFiles])].sort();
-    let nextAction = state.acceptance.length
-      ? `continue the original acceptance criteria; do not repeat completed work in ${relevantFiles.slice(-8).join(", ") || "the persisted worktree"}`
-      : "recover the persisted task contract before acting";
-    if (nextActionOverride) nextAction = nextActionOverride;
-    else if (lastReadPath) {
-      try {
-        const directory = dirname(resolve(worktree, lastReadPath));
-        const extension = lastReadPath.includes(".") ? lastReadPath.slice(lastReadPath.lastIndexOf(".")) : "";
-        const next = readdirSync(directory).filter((name) => !extension || name.endsWith(extension))
-          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).find((name) => {
-          const candidate = resolve(directory, name);
-          const relativePath = relative(worktree, candidate);
-          try { return !readFiles.has(relativePath) && statSync(candidate).isFile(); } catch { return false; }
-        });
-        if (next) nextAction = `read ${relative(worktree, resolve(directory, next))} and continue its matching task step`;
-        else nextAction = `continue remaining acceptance criteria; already read ${[...readFiles].slice(-8).join(", ")}`;
-      } catch { /* the saved file reference may no longer exist */ }
-    }
+    const nextAction = nextActionOverride ?? deriveNextAction(state.acceptance, worktree, state.editSeq, state.evidenceSeq,
+      evidenceCount, lastReadPath, [...readFiles]);
     continuation = {
       version: 1,
       taskId,

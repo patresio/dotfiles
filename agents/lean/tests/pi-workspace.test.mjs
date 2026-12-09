@@ -12,10 +12,24 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { checkpointPath, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { checkpointPath, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
+
+test("continuation next action comes from missing artifacts, evidence state, then the JEV gate", () => {
+  const f = fixture();
+  const criteria = ["alpha.txt exactly alpha=one", "smoke.test.mjs strict tests pass", "JEV evidence accepted", "JEV gate ACCEPT"];
+  writeFileSync(join(f.repo, "alpha.txt"), "alpha=one");
+  mkdirSync(join(f.repo, "smoke.test.mjs"));
+  assert.match(deriveNextAction(criteria, f.repo, 1, -1, 0), /smoke\.test\.mjs/);
+  rmSync(join(f.repo, "smoke.test.mjs"), { recursive: true });
+  assert.match(deriveNextAction(criteria, f.repo, 1, -1, 0), /smoke\.test\.mjs/);
+
+  writeFileSync(join(f.repo, "smoke.test.mjs"), "test\n");
+  assert.match(deriveNextAction(criteria, f.repo, 2, -1, 0), /validation.*jev-decide evidence/i);
+  assert.match(deriveNextAction(criteria, f.repo, 2, 2, 1), /jev-decide deliver once/i);
+});
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "pi-workspace-")); roots.push(root);
   const repo = join(root, "repo"); mkdirSync(repo);
@@ -257,7 +271,7 @@ test("active incomplete demand auto continues after a final response and honors 
   const checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
   assert.equal(checkpoint.taskId, id);
   assert.equal(checkpoint.executionState, "RESUMING");
-  assert.match(checkpoint.nextAction, /continue the original acceptance criteria/);
+  assert.match(checkpoint.nextAction, /validation.*jev-decide evidence/i);
   f.handlers.input({ text: "pare" }, f.ctx);
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
   assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
