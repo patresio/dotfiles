@@ -12,7 +12,7 @@ function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "ws002-activate-")), repo = join(dir, "source"), home = join(dir, "home"), backup = join(dir, "backup");
   mkdirSync(repo); mkdirSync(home);
   const initial = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
-  for (const e of initial.entries.filter((e) => ["link", "source-copy"].includes(e.mode))) {
+  for (const e of initial.entries.filter((e) => ["link", "source-copy", "source-file-copy"].includes(e.mode))) {
     const p = join(repo, e.source.slice(root.replace(/\/$/, "").length + 1));
     if (e.source.includes("/skills/")) { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "SKILL.md"), "source\n"); }
     else if (e.mode === "source-copy") { mkdirSync(p, { recursive: true }); writeFileSync(join(p, "fixture.txt"), "source\n"); }
@@ -55,6 +55,19 @@ test("ativação consolida diretórios reais com backup e preserva config/auth/s
   assert.equal(restored.status, 0, restored.stderr);
   assert.equal(readFileSync(join(skill, "local.txt"), "utf8"), "preserve");
   assert.equal(existsSync(join(f.home, ".codex/AGENTS.md")), false);
+});
+
+test("settings.json do Pi é cópia mutável e não permite que a inicialização escreva no checkout", () => {
+  const f = fixture();
+  const plan = JSON.parse(execFileSync("python3", [helper, "--repo", f.repo, "--plan"], { env: { ...process.env, HOME: f.home }, encoding: "utf8" }));
+  const entry = plan.entries.find((e) => e.target.endsWith("/.pi/agent/settings.json"));
+  assert.equal(entry.mode, "source-file-copy");
+  const source = join(f.repo, entry.source.slice(f.repo.length + 1));
+  const original = readFileSync(source, "utf8");
+  assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
+  const installed = join(f.home, ".pi/agent/settings.json");
+  writeFileSync(installed, '{"lastChangelogVersion":"1.8.0"}\n');
+  assert.equal(readFileSync(source, "utf8"), original);
 });
 
 test("falha no meio da ativação restaura os destinos já alterados", () => {

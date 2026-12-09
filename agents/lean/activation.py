@@ -38,6 +38,9 @@ def plan(root, home):
     def source_copy(source, target, exclude=()):
         entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-copy", "exclude": list(exclude)})
 
+    def source_file_copy(source, target):
+        entries.append({"source": str(root / source), "target": str(home / target), "mode": "source-file-copy"})
+
     for p in sorted((root / "agents/skills").glob("*/SKILL.md")):
         for target in [".agents/skills", ".claude/skills"]:
             link(str(p.parent.relative_to(root)), f"{target}/{p.parent.name}")
@@ -49,10 +52,11 @@ def plan(root, home):
         ("agents/lean/AGENTS.md", ".codex/AGENTS.md"),
         ("agents/lean/AGENTS.md", ".pi/agent/AGENTS.md"),
         ("agents/lean/pi/APPEND_SYSTEM.md", ".pi/agent/APPEND_SYSTEM.md"),
-        ("agents/lean/pi/settings.json", ".pi/agent/settings.json"),
         ("agents/pi/keybindings.json", ".pi/agent/keybindings.json"),
     ]:
         link(source, target)
+    # Pi updates lastChangelogVersion at runtime; keep its mutable settings outside Git.
+    source_file_copy("agents/lean/pi/settings.json", ".pi/agent/settings.json")
     # Replace extensions/ as one entry; never write through its old directory symlink.
     # RTK is a private overlay installed separately below; copying the source
     # symlink here would collide with its destination during the same plan.
@@ -126,7 +130,7 @@ def activate(snapshot, backup):
     if snapshot["dirty"]:
         raise RuntimeError("origem tem WIP: valide e faça commit na branch de trabalho antes de ativar")
     for e in snapshot["entries"]:
-        if e["mode"] in ("link", "source-copy") and not Path(e["source"]).exists():
+        if e["mode"] in ("link", "source-copy", "source-file-copy") and not Path(e["source"]).exists():
             raise RuntimeError(f"fonte ausente: {e['source']}")
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     (backup / "before").mkdir(mode=0o700)
@@ -143,6 +147,8 @@ def activate(snapshot, backup):
             elif e["mode"] == "source-copy":
                 ignored = shutil.ignore_patterns(*e.get("exclude", []))
                 shutil.copytree(e["source"], temporary, symlinks=False, ignore=ignored)
+            elif e["mode"] == "source-file-copy":
+                shutil.copy2(e["source"], temporary)
             elif e["mode"] == "private-copy":
                 if Path(e["source"]).is_dir():
                     shutil.copytree(e["source"], temporary, symlinks=True)

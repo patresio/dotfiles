@@ -23,7 +23,7 @@ export const State = Annotation.Root({
   kind: ch<"code" | "docs">(() => "code"), publish: ch(() => false), fresh: ch(() => false), phase: ch(() => ""),
   // controle
   status: ch<Status>(() => "running"), stopReason: ch(() => ""), abortRequested: ch(() => false), routedTask: ch(() => ""), selectedSkill: ch(() => ""), skillDecisionId: ch(() => ""),
-  execRuns: ch(() => 0), reviewRuns: ch(() => 0), costUsd: ch(() => 0), reverifyRuns: ch(() => 0),
+  execRuns: ch(() => 0), reviewRuns: ch(() => 0), costUsd: ch(() => 0), reverifyRuns: ch(() => 0), validationRetries: ch(() => 0),
   // ciclo de entrega
   reviewFindings: ch(() => ""), evidence: ch<Evidence[]>(() => []), verdict: ch<Verdict | null>(() => null), receipt: ch(() => ""),
   // publicação (política congelada no registro: a retomada não muda de regra no meio)
@@ -206,9 +206,15 @@ export function buildGraph(d: Deps) {
     if (v === "incomplete") {
       // Uma falha/ausência de evidência é problema da validação, não da implementação.
       // Reexecutar o agente não muda o comando de verificação e pode repetir efeitos.
-      const failedEvidence = s.evidence.filter((e) => !e.ok).map((e) => e.command);
+      const judgeReason = s.verdict.reasons.join(" ");
+      const refusedByJudge = /(?:unrecognized|not recognized|não reconhecido|nao reconhecido|invalid verification|comando recusado)/i.test(judgeReason);
+      const judgeEvidenceIssue = /(?:evidence|evidência|verification|verificação)/i.test(judgeReason)
+        && /(?:missing|ausente|invalid|inválid|falhou|failed|recusad|not recognized|não reconhecido)/i.test(judgeReason);
+      const failedEvidence = s.evidence.filter((e) => !e.ok);
       const missingEvidence = s.verifyCmds.filter((c) => !s.evidence.some((e) => e.command === c));
-      if (failedEvidence.length || missingEvidence.length) return "finalize";
+      const refusedEvidence = failedEvidence.some((e) => /unrecognized|not recognized|não reconhecido|nao reconhecido|invalid verification/i.test(`${e.command} ${e.summary}`));
+      if (refusedByJudge || refusedEvidence) return "finalize";
+      if (failedEvidence.length || missingEvidence.length || judgeEvidenceIssue) return s.validationRetries < 1 ? "revalidate" : "finalize";
       // após o commit, "incompleto" costuma ser evidência de outro hash: revalida uma vez antes de desistir
       if (s.stage === "committed") {
         // o recibo anterior cobria o diff da árvore de trabalho; o commit muda a base de comparação: revisa de novo (--base)
@@ -219,6 +225,8 @@ export function buildGraph(d: Deps) {
     }
     return s.reviewRuns < P.maxReviewRuns ? "review" : "finalize";
   };
+  // Uma única recuperação de falha transitória/registro ausente; comando recusado não é repetido.
+  const revalidate = async (s: S) => ({ validationRetries: s.validationRetries + 1, ...h("revalidate", "tentativa 2/2 de evidência; implementação preservada") });
   const reverify = async (s: S) => ({ reverifyRuns: s.reverifyRuns + 1, ...h("reverify", "evidência refeita sobre o conteúdo commitado") });
 
   // ---------- integração ----------
@@ -397,7 +405,7 @@ export function buildGraph(d: Deps) {
 
   return new StateGraph(State)
     .addNode("dispatch", dispatch).addNode("register", register).addNode("route", route).addNode("execute", execute)
-    .addNode("verify", verify).addNode("judge", judge).addNode("review", review).addNode("reverify", reverify)
+    .addNode("verify", verify).addNode("judge", judge).addNode("review", review).addNode("reverify", reverify).addNode("revalidate", revalidate)
     .addNode("commit", commit).addNode("push", push).addNode("pr", pr).addNode("ci", ci).addNode("merge", merge)
     .addNode("confirm", confirm).addNode("learn", learn).addNode("park", park).addNode("finalize", finalize)
     .addEdge(START, "dispatch")
@@ -406,9 +414,10 @@ export function buildGraph(d: Deps) {
     .addConditionalEdges("route", afterRoute, ["execute", "finalize"])
     .addConditionalEdges("execute", afterExecute, ["verify", "park"])
     .addEdge("verify", "judge")
-    .addConditionalEdges("judge", afterJudge, ["execute", "review", "reverify", "commit", "push", "finalize"])
+    .addConditionalEdges("judge", afterJudge, ["execute", "review", "reverify", "revalidate", "commit", "push", "finalize"])
     .addConditionalEdges("review", (s: S) => s.status === "pending" ? "finalize" : s.reviewFindings ? "execute" : "judge", ["finalize", "execute", "judge"])
     .addEdge("reverify", "verify")
+    .addEdge("revalidate", "verify")
     .addConditionalEdges("commit", (s: S) => (s.status === "running" ? "judge" : "finalize"), ["judge", "finalize"])
     .addConditionalEdges("push", afterPush, ["pr", "finalize"])
     .addEdge("pr", "ci")

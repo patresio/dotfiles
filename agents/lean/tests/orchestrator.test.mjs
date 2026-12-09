@@ -27,7 +27,11 @@ function fake({ verdicts = [verdict("accept")], executorCost = 0.1, matched = tr
       status: async () => ({ projectMatched: matched, requireCriteria: true }),
       register: async () => (calls.register++, { baseSha: "abc123" }),
       route: async () => (calls.route++, { ok: true, task, ...skillRoute }),
-      evidence: async (_r, c) => (calls.verify++, { command: c, ok: evidenceOk, exit: evidenceOk ? 0 : 1, summary: evidenceOk ? "2 pass" : "1 fail" }),
+      evidence: async (_r, c) => {
+        const ok = Array.isArray(evidenceOk) ? evidenceOk[Math.min(calls.verify, evidenceOk.length - 1)] : evidenceOk;
+        calls.verify++;
+        return { command: c, ok, exit: ok ? 0 : 1, summary: ok ? "2 pass" : "1 fail" };
+      },
       deliver: async () => (calls.deliver++, verdicts[Math.min(i++, verdicts.length - 1)]),
       reviewCovers: async () => false,
     },
@@ -72,15 +76,37 @@ test("entrega incompleta volta ao executor com os motivos do gate e é reavaliad
   assert.equal(json.execRuns, 2);
 });
 
-test("evidência recusada encerra pendente sem repetir implementação", async () => {
-  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["a verificação mais recente falhou"] })], evidenceOk: false });
+test("evidência ausente retorna à validação, aceita ao recuperar e não repete implementação", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["evidência obrigatória ausente"] }), verdict("accept")], evidenceOk: [false, true] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 0);
+  assert.equal(json.status, "accepted");
+  assert.equal(a.calls.execute, 1, "falha de evidência não reexecuta código");
+  assert.equal(a.calls.verify, 2, "a validação é refeita sem repetir implementação");
+  assert.equal(a.calls.deliver, 2, "o julgamento volta a executar após a evidência válida");
+  assert.deepEqual(json.history.map((h) => h.step), ["register", "route", "execute", "verify", "judge", "revalidate", "verify", "judge", "finalize"]);
+  assert.equal(json.history.filter((h) => h.step === "revalidate").length, 1);
+});
+
+test("evidência persistentemente ausente tem tentativas limitadas sem repetir implementação", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["evidência ausente"] })], evidenceOk: false });
   const { code, json } = await lastJson(sd, () => start(sd, a));
   assert.equal(code, 1);
   assert.equal(json.status, "pending");
-  assert.match(json.stopReason, /evidência ausente ou recusada: node --test t\.js/);
-  assert.equal(a.calls.execute, 1, "falha de evidência não reexecuta código");
-  assert.equal(a.calls.verify, 1, "o comando recusado não é repetido sem nova hipótese");
+  assert.equal(a.calls.execute, 1);
+  assert.equal(a.calls.verify, 2, "uma recuperação transitória além da validação inicial");
+  assert.equal(json.history.filter((h) => h.step === "revalidate").length, 1);
+});
+
+test("recusa textual do JEV para comando de evidência não reinicia execução nem repete comando", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete", { reasons: ["jev-decide evidence: comando não reconhecido como verificação"] })] });
+  const { code, json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(code, 1);
+  assert.equal(json.status, "pending");
+  assert.equal(a.calls.execute, 1);
+  assert.equal(a.calls.verify, 1);
   assert.equal(a.calls.deliver, 1);
+  assert.equal(json.history.some((h) => h.step === "revalidate"), false);
 });
 
 test("alteração crítica vai ao revisor, volta ao gate e só então é aceita", async () => {
@@ -315,7 +341,8 @@ test("executor Pi headless lê eventos JSON, usage e usa configuração nativa s
     assert.match(args, /--unshare-pid/);
     assert.match(args, /--tmpfs\n\/home/);
     assert.match(args, /--remount-ro\n\/home/);
-    assert.match(args, /--ro-bind\n\/dev\/shm\/jev-pi-agent-/);
+    assert.match(args, /--bind\n\/dev\/shm\/jev-pi-agent-[^\n]*\n[^\n]*\.pi\/agent/);
+    assert.match(args, /--perms\n0400\n--file/);
     assert.match(args, /--bind\n.*fake-pi-.*\n.*fake-pi-/s);
     assert.equal(captured.envClean, true);
     assert.deepEqual(captured.configKeys, ["apiKey", "baseUrl", "enableReasoning"]);
@@ -367,13 +394,14 @@ test("bubblewrap deixa somente o checkout gravável e oculta arquivos irmãos", 
   const base = mkdtempSync(join(tmpdir(), "pi-bwrap-fixture-"));
   const repo = join(base, "repo");
   const sibling = join(base, "sibling");
-  mkdirSync(repo); mkdirSync(sibling);
+  const privateAgent = join(base, "agent");
+  mkdirSync(repo); mkdirSync(sibling); mkdirSync(privateAgent);
   const configPath = join(base, "config.json");
   writeFileSync(configPath, JSON.stringify({ baseUrl: "fixture", apiKey: "secret-fixture" }));
   const configFd = openSync(configPath, "r");
   unlinkSync(configPath);
   try {
-    const cmd = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", base, "--dir", repo, "--dir", "/home/test", "--dir", "/home/test/.pi", "--dir", "/home/test/.pi/agent", "--bind", repo, repo, "--perms", "0600", "--file", "3", "/home/test/.pi/agent/9router-config.json", "--remount-ro", "/tmp", "--remount-ro", "/home", "--chdir", repo, "--", "/bin/sh", "-c", `touch '${join(repo, "inside")}' && test -s /home/test/.pi/agent/9router-config.json && test ! -w /home/test/.pi/agent/9router-config.json && test ! -e '${join(sibling, "canary")}' && test ! -w /tmp && test ! -w /home && test ! -w /etc/passwd`];
+  const cmd = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", base, "--dir", repo, "--dir", "/home/test", "--dir", "/home/test/.pi", "--dir", "/home/test/.pi/agent", "--remount-ro", "/tmp", "--remount-ro", "/home", "--bind", privateAgent, "/home/test/.pi/agent", "--bind", repo, repo, "--perms", "0400", "--file", "3", "/home/test/.pi/agent/9router-config.json", "--chdir", repo, "--", "/bin/sh", "-c", `touch '${join(repo, "inside")}' /home/test/.pi/agent/trust.json.lock && test -s /home/test/.pi/agent/9router-config.json && test ! -w /home/test/.pi/agent/9router-config.json && test -e /home/test/.pi/agent/trust.json.lock && test ! -e '${join(sibling, "canary")}' && test ! -w /tmp && test ! -w /home && test ! -w /etc/passwd`];
     const result = spawnSync("bwrap", cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe", configFd] });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(join(repo, "inside"), "utf8"), "");

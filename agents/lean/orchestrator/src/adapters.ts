@@ -129,11 +129,15 @@ function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: 
     for (const path of hidden) args.push("--tmpfs", path);
     const created = new Set(hidden);
     for (const path of [sandboxHome, nodeInstall, piPackage, LEAN, repo, sandboxAgent]) addDestinationDirs(args, path, created);
-    args.push("--ro-bind", nodeInstall, nodeInstall, "--ro-bind", piPackage, piPackage, "--ro-bind", tmpAgent, sandboxAgent);
+    // Seal hidden roots before adding the two explicit writable mounts (repo and private agent state).
+    // Remounting /home or /tmp afterward would also make those nested mounts read-only.
+    for (const path of hidden) args.push("--remount-ro", path);
+    // This is a task-scoped private copy: Pi needs it writable for its session/trust locks.
+    // The 9Router credential itself is installed read-only below; the sourceAgentDir stays untouched.
+    args.push("--ro-bind", nodeInstall, nodeInstall, "--ro-bind", piPackage, piPackage, "--bind", tmpAgent, sandboxAgent);
     if (resolve(LEAN) !== repo) args.push("--ro-bind", LEAN, LEAN);
     const configChildFd = 3 + (repositoryLock.getStore()?.fd === undefined ? 0 : 1);
-    args.push("--perms", "0600", "--file", String(configChildFd), join(sandboxAgent, "9router-config.json"), "--bind", repo, repo);
-    for (const path of hidden) args.push("--remount-ro", path);
+    args.push("--perms", "0400", "--file", String(configChildFd), join(sandboxAgent, "9router-config.json"), "--bind", repo, repo);
     args.push("--chdir", repo, "--", node, piCli, ...argsForPi);
     const env = { PATH: `${dirname(node)}:/usr/bin:/bin`, HOME: sandboxHome, TMPDIR: "/tmp", LANG: process.env.LANG ?? "C.UTF-8", LC_ALL: process.env.LC_ALL, PI_CODING_AGENT_DIR: sandboxAgent, JEV_ORCHESTRATED: "1" };
     return { bwrap, args, env, configFd, cleanup: () => { if (configFd !== undefined) closeSync(configFd); rmSync(tmpAgent, { recursive: true, force: true }); }, agentDir: sandboxAgent };

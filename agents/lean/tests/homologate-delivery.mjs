@@ -101,10 +101,10 @@ for (const [ri, repoPath] of repos.entries()) {
       // 1º prompt da demanda: o hook registra a sessão ativa do repositório e avisa para registrar a demanda.
       const prompt = hook(wt, session, runtime, { hook_event_name: "UserPromptSubmit", prompt: `${sc.goal}: implemente em ${sc.scope} seguindo as regras do projeto` });
       const advisory = /registre_demanda/.test(prompt?.hookSpecificOutput?.additionalContext ?? "");
-      // O agente segue o aviso: `jev-decide task` SEM --session (vale a sessão ativa do repositório).
+      // Cada sessão Pi tem identidade explícita; nunca use o ponteiro de "última sessão" do repositório.
       if (!sc.noTask) {
-        const t = spawnSync("node", ["--no-warnings", JEV, "task", "--goal", sc.goal, "--accept", sc.accept.join(";"), "--scope", sc.scope], { env, cwd: wt, encoding: "utf8" });
-        if (t.status !== 0) log.push(`aviso: task sem --session falhou: ${t.stderr.trim()}`);
+        const t = spawnSync("node", ["--no-warnings", JEV, "task", "--session", session, "--goal", sc.goal, "--accept", sc.accept.join(";"), "--scope", sc.scope], { env, cwd: wt, encoding: "utf8" });
+        if (t.status !== 0) log.push(`aviso: task da sessão ${session} falhou: ${t.stderr.trim()}`);
       }
       let n = 0;
       for (const [f, c] of Object.entries(sc.files)) {
