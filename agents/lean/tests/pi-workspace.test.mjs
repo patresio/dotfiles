@@ -12,7 +12,7 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { checkpointPath, explicitStop, nextProgress, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { checkpointPath, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
@@ -47,6 +47,19 @@ function fixture() {
   workspace(pi);
   const telemetryFile = join(root, "telemetry/pi/demands.jsonl");
   return { root, repo, configPath, handlers, commands, entries, messages, notices, ctx, pi, telemetryFile };
+}
+
+async function deliverThroughPiTool(f, id, toolCallId = "jev-deliver") {
+  const command = `PI_WORKSPACE_TASK_ID=${id} jev-decide deliver --repo ${f.repo} --session ${id}`;
+  const tool = { toolName: "bash", toolCallId, input: { command } };
+  assert.equal((await f.handlers.tool_call(tool, f.ctx))?.block, undefined);
+  const stdout = execFileSync("node", ["--no-warnings", new URL("../jev/jev-decide.ts", import.meta.url).pathname,
+    "deliver", "--repo", f.repo, "--session", id], {
+    cwd: f.repo, encoding: "utf8", env: { ...process.env, PI_WORKSPACE_TASK_ID: id },
+  });
+  const result = { content: [{ type: "text", text: stdout }], isError: false };
+  await f.handlers.tool_execution_end({ ...tool, isError: false, result }, f.ctx);
+  return JSON.parse(stdout);
 }
 
 test("Pi runtime is explicit; shadow classifications are removed without weakening guards", () => {
@@ -165,6 +178,16 @@ test("checkpoint redaction covers secret arguments and authorization headers", (
   assert.match(safe, /password \[redacted\]/);
 });
 
+test("only an explicit current-task JEV deliver result can establish acceptance", () => {
+  const result = { content: [{ type: "text", text: JSON.stringify({ verdict: "accept", exitCode: 0, changes: { diffHash: "current" } }) }] };
+  assert.equal(officialJevAcceptance("PI_WORKSPACE_TASK_ID=task-a jev-decide deliver", result, false, "task-a", "task-a", "current"), true);
+  assert.equal(officialJevAcceptance("PI_WORKSPACE_TASK_ID=task-b jev-decide deliver", result, false, "task-a", "task-a", "current"), false);
+  assert.equal(officialJevAcceptance("jev-decide deliver --session task-b", result, false, "task-a", "task-a", "current"), false);
+  assert.equal(officialJevAcceptance("jev-decide deliver", { content: [{ type: "text", text: "Gate de entrega: accept" }] }, false, "task-a", "task-a", "current"), false);
+  assert.equal(officialJevAcceptance("jev-decide deliver", result, false, "task-a", "task-a", "other"), false);
+  assert.equal(officialJevAcceptance("jev-decide deliver && echo done", result, false, "task-a", "task-a", "current"), false);
+});
+
 test("9Router upstream header metadata lowers only the current session model", async () => {
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   f.ctx.model = { provider: "9router", id: "DEV", contextWindow: 128000, maxTokens: 16384 };
@@ -239,6 +262,66 @@ test("active incomplete demand auto continues after a final response and honors 
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
   assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
+});
+
+test("official JEV ACCEPT cancels an already scheduled continuation and remains terminal", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Read the ordered fixture docs | both exact codes are reported | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  const scheduled = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
+  assert.equal(scheduled?.continue, true);
+  const report = await deliverThroughPiTool(f, id);
+  assert.equal(report.verdict, "accept");
+  let checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
+  assert.equal(checkpoint.executionState, "ACCEPTED");
+  assert.match(checkpoint.nextAction, /aceita pelo JEV/);
+  const afterAccept = await f.handlers.agent_before_settle({ outcome: "completed", entries: scheduled.entries, continue: true }, f.ctx);
+  assert.equal(afterAccept?.continue, false);
+  assert.ok(!afterAccept.entries.some((entry) => entry.customType === "workspace-continuation"));
+  await f.handlers.agent_settled({ aborted: false }, f.ctx);
+  await f.handlers.session_compact({}, f.ctx);
+  await f.handlers.session_shutdown({}, f.ctx);
+  checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
+  assert.equal(checkpoint.executionState, "ACCEPTED");
+  assert.ok(f.entries.some((entry) => entry.customType === "workspace-delivery" && entry.data.taskId === id && entry.data.accepted));
+});
+
+test("official ACCEPT at the no-progress threshold wins over the guard", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Read the ordered fixture docs | report exact codes | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  const scheduled = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
+  assert.equal(scheduled?.continue, true);
+  const checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
+  checkpoint.noProgressCount = 2;
+  writeCheckpoint(cfg.stateDir, checkpoint);
+  assert.equal((await deliverThroughPiTool(f, id)).verdict, "accept");
+  const end = await f.handlers.agent_before_settle({ outcome: "completed", entries: scheduled.entries, continue: true }, f.ctx);
+  assert.equal(end?.continue, false);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "ACCEPTED");
+});
+
+test("official ACCEPT after compaction stays terminal and incomplete tasks still use the guard", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Read the ordered fixture docs | report both exact codes | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  await f.handlers.session_compact({ reason: "threshold", willRetry: false }, f.ctx);
+  assert.equal((await deliverThroughPiTool(f, id)).verdict, "accept");
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [], continue: true }, f.ctx))?.continue, false);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "ACCEPTED");
+
+  const incomplete = fixture(); await incomplete.handlers.session_start({}, incomplete.ctx);
+  await incomplete.commands.demand.handler("Modify the fixture | validation passes | app.js", incomplete.ctx);
+  const incompleteId = incomplete.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  for (let i = 1; i <= 4; i++) {
+    await incomplete.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, incomplete.ctx);
+    await incomplete.handlers.session_compact({ reason: "threshold", willRetry: false }, incomplete.ctx);
+  }
+  assert.equal((await incomplete.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, incomplete.ctx))?.cancel, true);
+  assert.equal(readCheckpoint(loadConfig(incomplete.configPath, incomplete.repo).stateDir, incompleteId, incomplete.repo).executionState, "BLOCKED");
 });
 
 test("native compaction stops after repeated attempts without material JEV progress", async () => {
@@ -399,14 +482,14 @@ test("automatic Stop acceptance remains accepted on close and next boundary", as
   await f.handlers.tool_execution_end({ ...edit, result: "ok", isError: false }, f.ctx);
   writeFileSync(join(f.repo, "check.test.mjs"), "import { test } from 'node:test'; test('ok', () => {});\n");
   await f.pi.exec("node", ["--no-warnings", new URL("../jev/jev-decide.ts", import.meta.url).pathname, "evidence", "--repo", f.repo, "--session", id, "--cmd", "node --test check.test.mjs"], { cwd: f.repo, timeout: 15000 });
-  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
-  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, false);
+  assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, false);
   f.handlers.agent_settled({}, f.ctx);
   await f.handlers.session_start({ reason: "resume" }, f.ctx);
   await f.handlers.session_before_switch({}, f.ctx);
   await f.handlers.session_shutdown({}, f.ctx);
   const records = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse);
-  assert.equal(records.filter((row) => row.event === "delivery").length, 1);
+  assert.equal(records.filter((row) => row.event === "delivery").length, 1, JSON.stringify(records.filter((row) => row.event === "delivery")));
   assert.equal(records.find((row) => row.event === "delivery").verdict, "accept");
   const cfg = loadConfig(f.configPath, f.repo);
   assert.ok(loadState(cfg.stateDir, id).acceptance.length);

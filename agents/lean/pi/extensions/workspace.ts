@@ -10,7 +10,7 @@ import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
-import { explicitStop, nextProgress, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
+import { explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -195,10 +195,28 @@ export default function workspace(pi: ExtensionAPI) {
       goal: state.goal, acceptance: state.acceptance, scope: state.scope })).digest("hex");
   }
 
+  function terminalAcceptanceCurrent() {
+    if (continuation?.executionState !== "ACCEPTED" || !taskId || !worktree) return false;
+    const state = loadState(config.stateDir, taskId, worktree);
+    const current = continuation.acceptedDiffHash === currentDiffHash(worktree, state.baseSha)
+      && continuation.acceptedStateVersion === stateVersion();
+    if (!current) {
+      continuation.executionState = "RUNNING";
+      delete continuation.acceptedDiffHash;
+      delete continuation.acceptedStateVersion;
+      acceptedHash = undefined;
+      acceptedVersion = undefined;
+    }
+    return current;
+  }
+
   function checkpoint(ctx: ExtensionContext, status: ContinuityState) {
     if (!taskId || !config.projectMatched || !worktree) return;
+    if (terminalAcceptanceCurrent()) status = "ACCEPTED";
     const state = loadState(config.stateDir, taskId, worktree);
-    const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
+    const diffHash = currentDiffHash(worktree, state.baseSha);
+    const currentVersion = stateVersion();
+    const evidenceCount = validEvidenceCount(state.evidence, diffHash);
     const progress = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
     const head = (args: string[]) => {
       try { return execFileSync("git", args, { cwd: worktree, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
@@ -235,6 +253,7 @@ export default function workspace(pi: ExtensionAPI) {
       goal: redact(state.goal),
       acceptance: state.acceptance.map(redact),
       executionState: status,
+      ...(status === "ACCEPTED" ? { acceptedDiffHash: diffHash, acceptedStateVersion: currentVersion } : {}),
       progress: { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
       lastCompactionProgress: continuation?.lastCompactionProgress ?? { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
       relevantFiles,
@@ -252,8 +271,46 @@ export default function workspace(pi: ExtensionAPI) {
       lastProgressKey: progress.key,
       stoppedByUser,
     };
+    if (status === "ACCEPTED") continuation.nextAction = "demanda aceita pelo JEV; nenhuma continuação pendente";
     try { writeCheckpoint(config.stateDir, continuation); }
     catch { ctx.ui.setStatus("workspace-continuity", "checkpoint indisponível"); }
+  }
+
+  function markAccepted(ctx: ExtensionContext, diffHash: string) {
+    if (!taskId || !config.projectMatched || !worktree || !diffHash) return false;
+    if (terminalAcceptanceCurrent() && acceptedHash === diffHash) return true;
+    const state = loadState(config.stateDir, taskId, worktree);
+    if (currentDiffHash(worktree, state.baseSha) !== diffHash) return false;
+    acceptedHash = diffHash;
+    acceptedVersion = stateVersion();
+    lastGateHash = diffHash;
+    persistedGateHash = diffHash;
+    persistedVersion = acceptedVersion;
+    lastCompletedAction = "JEV delivery gate accepted the current diff";
+    if (!continuation) checkpoint(ctx, "ACCEPTED");
+    if (continuation) {
+      continuation.executionState = "ACCEPTED";
+      continuation.acceptedDiffHash = diffHash;
+      continuation.acceptedStateVersion = acceptedVersion;
+      continuation.nextAction = "demanda aceita pelo JEV; nenhuma continuação pendente";
+      continuation.blockers = [];
+      continuation.stoppedByUser = false;
+    }
+    checkpoint(ctx, "ACCEPTED");
+    const prior = [...ctx.sessionManager.getBranch()].reverse().find((entry) => entry.type === "custom"
+      && entry.customType === "workspace-delivery" && (entry.data as any)?.taskId === taskId
+      && (entry.data as any)?.accepted === true && (entry.data as any)?.diffHash === diffHash);
+    if (!prior) pi.appendEntry("workspace-delivery", { taskId, accepted: true, diffHash, stateVersion: acceptedVersion });
+    return true;
+  }
+
+  function acceptedBoundary(ctx: ExtensionContext, event: any) {
+    const checkpointAccepted = terminalAcceptanceCurrent();
+    if (!checkpointAccepted && !stillAccepted(ctx)) return undefined;
+    if (acceptedHash) markAccepted(ctx, acceptedHash);
+    const entries = event.entries.filter((entry: any) => !(entry.type === "custom_message"
+      && entry.customType === "workspace-continuation" && String(entry.content).includes(`(${taskId})`)));
+    return { entries, continue: false };
   }
 
   function mayContinue(ctx: ExtensionContext, state: ReturnType<typeof loadState>) {
@@ -445,11 +502,12 @@ export default function workspace(pi: ExtensionAPI) {
       lastGateHash = report.changes?.diffHash;
       persistedGateHash = lastGateHash;
       persistedVersion = stateVersion();
-      acceptedHash = accepted ? lastGateHash : undefined;
-      acceptedVersion = accepted ? persistedVersion : undefined;
+      acceptedHash = undefined;
+      acceptedVersion = undefined;
       telemetry(ctx, "delivery", { verdict: report.verdict, diffHash: report.changes?.diffHash, accepted });
       ctx.ui.notify(JSON.stringify({ taskId, verdict: report.verdict, reasons: report.reasons }), accepted ? "info" : "warning");
-      pi.appendEntry("workspace-delivery", { taskId, accepted, diffHash: report.changes?.diffHash, stateVersion: persistedVersion });
+      if (accepted && lastGateHash) markAccepted(ctx, lastGateHash);
+      else pi.appendEntry("workspace-delivery", { taskId, accepted: false, diffHash: report.changes?.diffHash, stateVersion: persistedVersion });
     },
   });
 
@@ -530,6 +588,14 @@ export default function workspace(pi: ExtensionAPI) {
       } else if (event.toolName === "bash") {
         const command = (input as any).command;
         lastCompletedAction = "shell command completed";
+        if (typeof command === "string" && taskId) {
+          const state = loadState(config.stateDir, taskId, worktree);
+          const diffHash = currentDiffHash(worktree, state.baseSha);
+          if (officialJevAcceptance(command, event.result, event.isError, taskId, process.env.PI_WORKSPACE_TASK_ID, diffHash)) {
+            const alreadyAccepted = terminalAcceptanceCurrent() || stillAccepted(ctx);
+            if (markAccepted(ctx, diffHash) && !alreadyAccepted) telemetry(ctx, "delivery", { verdict: "accept", diffHash, via: "jev-cli-tool" });
+          }
+        }
         if (typeof command === "string" && /jev-decide\s+evidence\b/.test(command)) {
           nextActionOverride = "inspect the recorded verification evidence, then run the existing JEV delivery gate once";
         } else if (typeof command === "string" && /(?:verify|test|check)[^/\\]*\.sh|\.\/verify\.sh/.test(command)) {
@@ -576,6 +642,7 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("session_before_compact", (event, ctx) => {
     if (taskId && continuation) {
+      if (terminalAcceptanceCurrent()) return undefined;
       if (continuation.executionState === "BLOCKED") return { cancel: true };
       const state = loadState(config.stateDir, taskId, worktree);
       const baseline = continuation.lastCompactionProgress;
@@ -612,13 +679,16 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("agent_before_settle", async (event, ctx) => {
     if (event.outcome !== "completed") return;
+    const accepted = acceptedBoundary(ctx, event);
+    if (accepted) return accepted;
     if (stoppedByUser) { checkpoint(ctx, "STOPPED"); return; }
-    if (stillAccepted(ctx)) return;
+    if (stillAccepted(ctx)) { markAccepted(ctx, acceptedHash!); return acceptedBoundary(ctx, event); }
     if (continuation?.executionState === "BLOCKED") return;
     checkpoint(ctx, "CHECKPOINTING");
     acceptedHash = undefined;
     acceptedVersion = undefined;
     const result: any = await hook(ctx, "Stop", { tool_use_id: `pi-settle-${++boundarySeq}` });
+    if (stillAccepted(ctx)) { markAccepted(ctx, acceptedHash!); return acceptedBoundary(ctx, event); }
     const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
     if (result?.decision === "block" || (state && mayContinue(ctx, state))) {
       const next = state ? nextProgress(continuation, state.editSeq, state.evidenceSeq,
@@ -664,6 +734,7 @@ export default function workspace(pi: ExtensionAPI) {
   async function preservePending(ctx: ExtensionContext) {
     await queue;
     if (!taskId || !config.projectMatched) return;
+    if (terminalAcceptanceCurrent()) { checkpoint(ctx, "ACCEPTED"); return; }
     const state = loadState(config.stateDir, taskId, worktree);
     if (!state.editSeq) { checkpoint(ctx, stoppedByUser ? "STOPPED" : "WAITING_INPUT"); return; }
     if (stateVersion() === persistedVersion && collectChanges(worktree, { base: state.baseSha }).diffHash === persistedGateHash) return;

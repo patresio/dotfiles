@@ -14,6 +14,8 @@ export type ContinuityCheckpoint = {
   goal: string;
   acceptance: string[];
   executionState: ContinuityState;
+  acceptedDiffHash?: string;
+  acceptedStateVersion?: string;
   progress: { editSeq: number; evidenceSeq: number; evidenceCount: number };
   lastCompactionProgress: { editSeq: number; evidenceSeq: number; evidenceCount: number };
   relevantFiles: string[];
@@ -83,4 +85,29 @@ export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq
 
 export function explicitStop(text: string) {
   return /^\s*(?:stop|pare|parar|pause|pausa|cancel|cancele|interrompa)\s*[.!]?\s*$/i.test(text);
+}
+
+export function officialJevAcceptance(command: string, result: any, isError: boolean, taskId: string, taskEnvironment: string | undefined, diffHash: string) {
+  if (isError || result?.isError || !diffHash) return false;
+  const match = command.match(/^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]+))\s+)*(?:[^\s;&|]*\/)?jev-decide\s+deliver(?:\s+[^;&|]*)?\s*$/);
+  if (!match) return false;
+  const explicitTask = command.match(/(?:^|\s)PI_WORKSPACE_TASK_ID=(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/)?.slice(1).find(Boolean);
+  const explicitSession = command.match(/(?:^|\s)--session(?:=|\s+)(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/)?.slice(1).find(Boolean);
+  if (explicitTask && explicitTask !== taskId) return false;
+  if (explicitSession && explicitSession !== taskId) return false;
+  if (!explicitTask && !explicitSession && taskEnvironment !== taskId) return false;
+
+  const texts = typeof result === "string" ? [result]
+    : Array.isArray(result?.content) ? result.content.filter((part: any) => part?.type === "text").map((part: any) => String(part.text ?? ""))
+      : typeof result?.stdout === "string" ? [result.stdout] : [];
+  for (const text of texts) {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) continue;
+    try {
+      const report = JSON.parse(text.slice(start, end + 1));
+      if (report.verdict === "accept" && report.exitCode === 0 && report.changes?.diffHash === diffHash) return true;
+    } catch { /* tool output was not a JEV delivery report */ }
+  }
+  return false;
 }

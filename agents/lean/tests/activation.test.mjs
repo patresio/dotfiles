@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, unlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, unlinkSync, lstatSync, readlinkSync } from "node:fs";
 import { spawnSync, execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -88,6 +88,67 @@ test("ativação consolida diretórios reais com backup e preserva config/auth/s
   assert.equal(existsSync(join(f.home, ".codex/AGENTS.md")), false);
 });
 
+test("diretório packages simbólico para a origem é reconhecido como destino equivalente e nunca sobrescrito", () => {
+  const f = fixture();
+  const sourceDir = join(f.repo, "agents/pi/packages");
+  const sourceFile = join(sourceDir, "nolo-default-yolo.ts");
+  const targetDir = join(f.home, ".pi/agent/packages");
+  mkdirSync(dirname(targetDir), { recursive: true });
+  symlinkSync(sourceDir, targetDir, "dir");
+  const original = readFileSync(sourceFile, "utf8");
+  const active = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(active.status, 0, active.stderr);
+  assert.equal(lstatSync(sourceFile).isFile(), true);
+  assert.equal(readFileSync(sourceFile, "utf8"), original);
+  assert.equal(readlinkSync(targetDir), sourceDir);
+  assert.equal(readFileSync(join(targetDir, "nolo-default-yolo.ts"), "utf8"), original);
+  assert.equal(execFileSync("git", ["-C", f.repo, "status", "--porcelain"], { encoding: "utf8" }), "");
+  assert.equal(f.run("--rollback", f.backup, "--sessions-closed").status, 0);
+  assert.equal(readFileSync(sourceFile, "utf8"), original);
+});
+
+test("link de destino já equivalente à fonte é preservado como no-op", () => {
+  const f = fixture();
+  const source = join(f.repo, "agents/skills/impeccable");
+  const target = join(f.home, ".agents/skills/impeccable");
+  mkdirSync(source, { recursive: true }); writeFileSync(join(source, "SKILL.md"), "source\n");
+  mkdirSync(dirname(target), { recursive: true }); symlinkSync(source, target, "dir");
+  const active = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(active.status, 0, active.stderr);
+  assert.equal(readlinkSync(target), source);
+  assert.equal(readFileSync(join(source, "SKILL.md"), "utf8"), "source\n");
+  assert.equal(execFileSync("git", ["-C", f.repo, "status", "--porcelain"], { encoding: "utf8" }), "");
+});
+
+test("caminho de destino que atravessa o checkout é recusado antes de qualquer alteração", () => {
+  const f = fixture();
+  const source = join(f.repo, "agents");
+  mkdirSync(dirname(join(f.home, ".codex")), { recursive: true });
+  symlinkSync(source, join(f.home, ".codex"), "dir");
+  const before = readFileSync(join(source, "lean/AGENTS.md"), "utf8");
+  const active = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.notEqual(active.status, 0);
+  assert.match(active.stderr, /checkout de origem|sobreposição/);
+  assert.equal(existsSync(join(f.home, ".agents/skills/impeccable")), false);
+  assert.equal(readFileSync(join(source, "lean/AGENTS.md"), "utf8"), before);
+  assert.equal(existsSync(f.backup), false);
+  assert.equal(execFileSync("git", ["-C", f.repo, "status", "--porcelain"], { encoding: "utf8" }), "");
+});
+
+test("ativação repetida preserva os links instalados e a árvore fonte", () => {
+  const f = fixture(), source = join(f.repo, "agents/lean/AGENTS.md"), target = join(f.home, ".pi/agent/AGENTS.md");
+  const first = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(first.status, 0, first.stderr);
+  const originalLink = readlinkSync(target);
+  const second = f.run("--activate", "--sessions-closed", "--backup-dir", join(f.dir, "backup-second"));
+  assert.equal(second.status, 0, second.stderr);
+  assert.equal(readlinkSync(target), originalLink);
+  assert.equal(readFileSync(source, "utf8"), "source\n");
+  assert.equal(execFileSync("git", ["-C", f.repo, "status", "--porcelain"], { encoding: "utf8" }), "");
+  assert.equal(f.run("--rollback", join(f.dir, "backup-second"), "--sessions-closed").status, 0);
+  assert.equal(f.run("--rollback", f.backup, "--sessions-closed").status, 0);
+});
+
 test("settings.json do Pi é cópia mutável e não permite que a inicialização escreva no checkout", () => {
   const f = fixture();
   const plan = JSON.parse(execFileSync("python3", [helper, "--repo", f.repo, "--plan"], { env: { ...process.env, HOME: f.home }, encoding: "utf8" }));
@@ -124,6 +185,39 @@ test("falha no meio da ativação restaura os destinos já alterados", () => {
   assert.notEqual(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   assert.equal(existsSync(join(f.home, ".codex/AGENTS.md")), false);
   assert.equal(readFileSync(join(f.home, ".pi/agent"), "utf8"), "não é diretório\n");
+});
+
+test("falha parcial real restaura destinos já substituídos pelo manifesto", () => {
+  const f = fixture();
+  const script = join(f.dir, "fail-after-first-replacement.py");
+  writeFileSync(script, `import importlib.util, pathlib, sys
+helper, repo, home, backup = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("activation", helper)
+module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+snapshot = module.plan(pathlib.Path(repo), pathlib.Path(home))
+replace = module.os.replace; replacements = 0
+def fail_second_activation(source, target):
+    global replacements
+    if ".activate-" in str(source):
+        replacements += 1
+        if replacements == 2: raise OSError("fixture interrupted second replacement")
+    return replace(source, target)
+module.os.replace = fail_second_activation
+try:
+    module.activate(snapshot, pathlib.Path(backup))
+except OSError as error:
+    if "fixture interrupted" not in str(error): raise
+    print("partial-rollback-complete")
+else:
+    raise SystemExit("expected injected partial failure")
+`);
+  const result = spawnSync("python3", [script, helper, f.repo, f.home, f.backup], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /partial-rollback-complete/);
+  assert.equal(existsSync(join(f.home, ".agents/skills/impeccable")), false);
+  assert.equal(existsSync(join(f.home, ".codex/AGENTS.md")), false);
+  assert.equal(execFileSync("git", ["-C", f.repo, "status", "--porcelain"], { encoding: "utf8" }), "");
+  assert.ok(existsSync(join(f.backup, "manifest.json")));
 });
 
 test("rollback recusa sobrescrever edição posterior", () => {

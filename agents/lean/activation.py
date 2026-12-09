@@ -29,6 +29,27 @@ def fingerprint(path):
     return "absent"
 
 
+def effective_target(path):
+    """Resolve existing parent symlinks while keeping the final link itself."""
+    path = Path(path)
+    return path.parent.resolve(strict=False) / path.name
+
+
+def within(path, parent):
+    path, parent = Path(path), Path(parent)
+    return path == parent or parent in path.parents
+
+
+def resolved_source(path):
+    path = Path(path)
+    if not path.exists() and not path.is_symlink():
+        raise RuntimeError(f"fonte ausente: {path}")
+    resolved = path.resolve(strict=True)
+    if not resolved.exists():
+        raise RuntimeError(f"fonte simbólica quebrada: {path}")
+    return resolved
+
+
 def plan(root, home):
     entries = []
 
@@ -77,6 +98,9 @@ def plan(root, home):
                 exclude=("workspace.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
                 links={"workspace.ts": str(root / "agents/lean/pi/extensions/workspace.ts")}, copies=extension_copies)
     for e in entries:
+        e["effectiveTarget"] = str(effective_target(Path(e["target"])))
+        if e.get("source"):
+            e["effectiveSource"] = str(resolved_source(Path(e["source"])))
         e["before"] = fingerprint(Path(e["target"]))
     return {"version": 1, "sourceRoot": str(root), "sourceHead": git(root, "rev-parse", "HEAD"),
             "dirty": bool(git(root, "status", "--porcelain")), "home": str(home), "entries": entries,
@@ -128,6 +152,63 @@ def restore(manifest, backup, validate=True):
             target.rename(quarantine)
         if prior.exists() or prior.is_symlink():
             prior.rename(target)
+
+
+def prepare_operations(snapshot, backup):
+    root = Path(snapshot["sourceRoot"]).resolve(strict=True)
+    prepared, sources, destinations = [], [], []
+    for index, original in enumerate(snapshot["entries"]):
+        e = dict(original)
+        target = effective_target(Path(e["target"]))
+        if e.get("effectiveTarget") and target != Path(e["effectiveTarget"]):
+            raise RuntimeError(f"caminho efetivo do destino mudou desde o plano: {e['target']}")
+        e["target"] = str(target)
+        e["skip"] = False
+        entry_sources = []
+        if e.get("source"):
+            source = resolved_source(Path(e["source"]))
+            if e.get("effectiveSource") and source != Path(e["effectiveSource"]):
+                raise RuntimeError(f"caminho efetivo da fonte mudou desde o plano: {e['source']}")
+            entry_sources.append(source)
+            if source == target:
+                if e["mode"] in ("link", "source-copy", "source-file-copy", "private-copy") and not e.get("links") and not e.get("copies"):
+                    e["skip"] = True
+                else:
+                    raise RuntimeError(f"origem e destino efetivos coincidem: {source}")
+            elif within(target, source) or within(source, target):
+                raise RuntimeError(f"sobreposição entre origem e destino: {source} -> {target}")
+            if e["mode"] == "link" and (target.exists() or target.is_symlink()) and target.is_symlink() and target.resolve(strict=False) == source:
+                e["skip"] = True
+        for relative, source_text in {**e.get("links", {}), **e.get("copies", {})}.items():
+            source = resolved_source(Path(source_text))
+            destination = effective_target(target / relative)
+            entry_sources.append(source)
+            if source == destination or within(destination, source) or within(source, destination):
+                raise RuntimeError(f"sobreposição em overlay interno: {source} -> {destination}")
+        if not e["skip"] and within(target, root):
+            raise RuntimeError(f"destino efetivo dentro do checkout de origem: {target}")
+        if fingerprint(target) != e["before"]:
+            raise RuntimeError(f"destino mudou durante o plano: {target}")
+        prepared.append(e)
+        sources.extend((index, source) for source in entry_sources)
+        destinations.append((index, target, e["skip"]))
+
+    # An operation may not mutate any source belonging to another operation.
+    for source_owner, source in sources:
+        for target_owner, target, skip in destinations:
+            if target_owner != source_owner and not skip and (within(target, source) or within(source, target)):
+                raise RuntimeError(f"sobreposição entre fonte e destino do plano: {source} <-> {target}")
+    active_targets = [target for _, target, skip in destinations if not skip]
+    for i, target in enumerate(active_targets):
+        if any(within(target, earlier) or within(earlier, target) for earlier in active_targets[:i]):
+            raise RuntimeError(f"destinos sobrepostos no plano: {target}")
+
+    backup = Path(backup).resolve(strict=False)
+    if within(backup, root):
+        raise RuntimeError(f"backup não pode ser criado dentro do checkout de origem: {backup}")
+    if any(within(backup, target) or within(target, backup) for target in active_targets):
+        raise RuntimeError(f"backup sobrepõe um destino gerenciado: {backup}")
+    return prepared, backup
 
 
 def doctor(root, home):
@@ -236,11 +317,10 @@ def doctor(root, home):
 def activate(snapshot, backup):
     if snapshot["dirty"]:
         raise RuntimeError("origem tem WIP: valide e faça commit na branch de trabalho antes de ativar")
-    for e in snapshot["entries"]:
-        if e["mode"] in ("link", "source-copy", "source-file-copy") and not Path(e["source"]).exists():
-            raise RuntimeError(f"fonte ausente: {e['source']}")
-        if any(not Path(source).exists() for source in e.get("links", {}).values()):
-            raise RuntimeError(f"fonte de link interno ausente: {e['target']}")
+    operations, backup = prepare_operations(snapshot, backup)
+    for e in operations:
+        if e["skip"]:
+            continue
         if e.get("target", "").endswith("/.pi/agent/npm"):
             try:
                 packages = json.loads((Path(e["source"]) / "package-lock.json").read_text())["packages"]
@@ -256,7 +336,9 @@ def activate(snapshot, backup):
     (backup / "before").mkdir(mode=0o700)
     manifest = {"snapshot": snapshot, "applied": []}
     try:
-        for slot, e in enumerate(snapshot["entries"]):
+        for slot, e in enumerate(operations):
+            if e["skip"]:
+                continue
             target = Path(e["target"])
             if fingerprint(target) != e["before"]:
                 raise RuntimeError(f"destino mudou durante o plano: {target}")
