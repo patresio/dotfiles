@@ -16,7 +16,7 @@ writeFileSync(pi,'#!/usr/bin/env node\nconst fs=require("node:fs");fs.writeFileS
 writeFileSync(join(root,'package.json'),JSON.stringify({name:'@earendil-works/pi-coding-agent'}));
 mkdirSync(join(agent,'npm','node_modules','pi-9router-ext'),{recursive:true});
 writeFileSync(join(agent,'npm','node_modules','pi-9router-ext','package.json'),JSON.stringify({name:'pi-9router-ext'}));
-writeFileSync(join(agent,'9router-config.json'),'{}\n');
+writeFileSync(join(agent,'9router-config.json'),JSON.stringify({baseUrl:'http://localhost:20128',apiKey:'fixture-secret'}));
 writeFileSync(bwrap,`#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);const input=fs.readFileSync(0,'utf8');fs.writeFileSync('${capture}',JSON.stringify({args,input}));console.log(JSON.stringify({type:'message_end',message:{role:'assistant',content:[{type:'text',text:'fixture'}],stopReason:'stop',usage:{}}}));console.log(JSON.stringify({type:'agent_settled',aborted:false}));\n`);
 chmodSync(jev,0o755);chmodSync(pi,0o755);chmodSync(bwrap,0o755);
 process.env.JEV_RUN_JEV_DECIDE=jev;process.env.JEV_RUN_PI_BIN=pi;process.env.JEV_RUN_PI_AGENT_DIR=agent;process.env.JEV_RUN_BWRAP_BIN=bwrap;process.env.JEV_CONSULT_SKILL_DIRS=skills;

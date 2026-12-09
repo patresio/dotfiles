@@ -3,7 +3,7 @@
 // Nada de julgamento ou regra de entrega vive aqui: ela continua em agents/lean/jev.
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { discoverSkills } from "../../jev/shared.ts";
 import { dirname, join, resolve, sep } from "node:path";
@@ -22,7 +22,7 @@ export type Proc = { code: number | null; signal: string | null; stdout: string;
 // Each invocation keeps its own open file description; workers inherit the lock across parent death.
 export const repositoryLock = new AsyncLocalStorage<{ fd?: number }>();
 
-export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; inheritEnv?: boolean; timeoutMs: number; input?: string; onStdout?: (chunk: string) => boolean }): Promise<Proc> {
+export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string | undefined>; inheritEnv?: boolean; passFds?: number[]; timeoutMs: number; input?: string; onStdout?: (chunk: string) => boolean }): Promise<Proc> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const lockFd = repositoryLock.getStore()?.fd;
@@ -30,7 +30,10 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
     for (const key of ["JEV_TASK_ID", "PI_WORKSPACE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_SESSION_ID"]) {
       if (!o.env || !Object.hasOwn(o.env, key)) delete env[key];
     }
-    const child = spawn(cmd, args, { cwd: o.cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe", ...(lockFd === undefined ? [] : [lockFd])] });
+    const stdio: Array<"pipe" | "ignore" | number> = [o.input !== undefined ? "pipe" : "ignore", "pipe", "pipe"];
+    if (lockFd !== undefined) stdio.push(lockFd);
+    for (const fd of o.passFds ?? []) stdio.push(fd);
+    const child = spawn(cmd, args, { cwd: o.cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio });
     let out = "";
     let err = "";
     let timedOut = false;
@@ -94,14 +97,25 @@ function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: 
   const nodeInstall = dirname(dirname(node));
   const sandboxHome = resolve(homedir());
   const sandboxAgent = join(sandboxHome, ".pi", "agent");
-  const tmpAgent = mkdtempSync(join(tmpdir(), "jev-pi-agent-"));
+  const tmpAgent = mkdtempSync(join("/dev/shm", "jev-pi-agent-"));
+  let configFd: number | undefined;
   try {
     const routerSource = join(sourceAgentDir, "npm", "node_modules", "pi-9router-ext");
     const routerConfig = join(sourceAgentDir, "9router-config.json");
     if (!existsSync(routerSource) || !existsSync(routerConfig)) throw new Error("Configuração do 9Router indisponível para o executor isolado.");
+    const privateConfig = JSON.parse(readFileSync(routerConfig, "utf8"));
+    if (typeof privateConfig.baseUrl !== "string") throw new Error("Configuração do 9Router inválida para o executor isolado.");
     mkdirSync(join(tmpAgent, "npm", "node_modules"), { recursive: true });
     cpSync(routerSource, join(tmpAgent, "npm", "node_modules", "pi-9router-ext"), { recursive: true, dereference: true });
-    writeFileSync(join(tmpAgent, "9router-config.json"), "");
+    const privateConfigPath = join(tmpAgent, ".9router-config.json");
+    writeFileSync(privateConfigPath, JSON.stringify({
+      baseUrl: privateConfig.baseUrl,
+      ...(typeof privateConfig.apiKey === "string" ? { apiKey: privateConfig.apiKey } : {}),
+      enableReasoning: privateConfig.enableReasoning === true,
+    }), { mode: 0o600 });
+    chmodSync(privateConfigPath, 0o600);
+    configFd = openSync(privateConfigPath, "r");
+    unlinkSync(privateConfigPath);
     const modelsStore = join(sourceAgentDir, "models-store.json");
     if (existsSync(modelsStore)) cpSync(modelsStore, join(tmpAgent, "models-store.json"));
     writeFileSync(join(tmpAgent, "settings.json"), JSON.stringify({
@@ -115,12 +129,16 @@ function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: 
     for (const path of hidden) args.push("--tmpfs", path);
     const created = new Set(hidden);
     for (const path of [sandboxHome, nodeInstall, piPackage, LEAN, repo, sandboxAgent]) addDestinationDirs(args, path, created);
-    args.push("--ro-bind", nodeInstall, nodeInstall, "--ro-bind", piPackage, piPackage);
+    args.push("--ro-bind", nodeInstall, nodeInstall, "--ro-bind", piPackage, piPackage, "--ro-bind", tmpAgent, sandboxAgent);
     if (resolve(LEAN) !== repo) args.push("--ro-bind", LEAN, LEAN);
-    args.push("--bind", tmpAgent, sandboxAgent, "--ro-bind", routerConfig, join(sandboxAgent, "9router-config.json"), "--bind", repo, repo, "--chdir", repo, "--", node, piCli, ...argsForPi);
+    const configChildFd = 3 + (repositoryLock.getStore()?.fd === undefined ? 0 : 1);
+    args.push("--perms", "0600", "--file", String(configChildFd), join(sandboxAgent, "9router-config.json"), "--bind", repo, repo);
+    for (const path of hidden) args.push("--remount-ro", path);
+    args.push("--chdir", repo, "--", node, piCli, ...argsForPi);
     const env = { PATH: `${dirname(node)}:/usr/bin:/bin`, HOME: sandboxHome, TMPDIR: "/tmp", LANG: process.env.LANG ?? "C.UTF-8", LC_ALL: process.env.LC_ALL, PI_CODING_AGENT_DIR: sandboxAgent, JEV_ORCHESTRATED: "1" };
-    return { bwrap, args, env, cleanup: () => rmSync(tmpAgent, { recursive: true, force: true }), agentDir: sandboxAgent };
+    return { bwrap, args, env, configFd, cleanup: () => { if (configFd !== undefined) closeSync(configFd); rmSync(tmpAgent, { recursive: true, force: true }); }, agentDir: sandboxAgent };
   } catch (error) {
+    if (configFd !== undefined) closeSync(configFd);
     rmSync(tmpAgent, { recursive: true, force: true });
     throw error;
   }
@@ -232,7 +250,7 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         let p: Proc;
         try {
           p = await run(sandbox.bwrap, sandbox.args, {
-            cwd: r.repo, env: { ...sandbox.env, PI_WORKSPACE_TASK_ID: r.sessionId }, inheritEnv: false,
+            cwd: r.repo, env: { ...sandbox.env, PI_WORKSPACE_TASK_ID: r.sessionId }, inheritEnv: false, passFds: [sandbox.configFd!],
             timeoutMs: policy.executor.timeoutSec * 1000, input,
             onStdout(chunk) {
               eventBuffer += chunk;

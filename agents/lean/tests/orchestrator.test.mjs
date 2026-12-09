@@ -281,11 +281,11 @@ test("executor Pi headless lê eventos JSON, usage e usa configuração nativa s
   const sourceAgent = join(bin, "source-agent");
   mkdirSync(join(sourceAgent, "npm", "node_modules", "pi-9router-ext"), { recursive: true });
   writeFileSync(join(sourceAgent, "npm", "node_modules", "pi-9router-ext", "package.json"), JSON.stringify({ name: "pi-9router-ext" }));
-  writeFileSync(join(sourceAgent, "9router-config.json"), "{}\n");
+  writeFileSync(join(sourceAgent, "9router-config.json"), JSON.stringify({ baseUrl: "http://localhost:20128", apiKey: "fixture-secret" }));
   writeFileSync(join(bin, "package.json"), JSON.stringify({ name: "@earendil-works/pi-coding-agent" }));
   const argsCapture = join(bin, "args.txt");
   writeFileSync(pi, "#!/bin/sh\nexit 99\n");
-  writeFileSync(bwrap, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsCapture}'\nif [ -z "\${OPENAI_API_KEY:-}" ]; then echo ENV_CLEAN >> '${argsCapture}'; else echo ENV_LEAKED >> '${argsCapture}'; fi\nprintf '%s\\n' '{"type":"turn_end"}' '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"feito"}],"stopReason":"stop","usage":{"input":12,"output":3,"cacheRead":2,"cacheWrite":0,"totalTokens":15,"cost":{"total":0.001}}}}' '{"type":"agent_settled","aborted":false}'\n`);
+  writeFileSync(bwrap, `#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);const fd=Number(args[args.indexOf('--file')+1]);const config=JSON.parse(fs.readFileSync(fd,'utf8'));fs.writeFileSync('${argsCapture}',JSON.stringify({args,configKeys:Object.keys(config).sort(),envClean:process.env.OPENAI_API_KEY===undefined}));console.log(JSON.stringify({type:'turn_end'}));console.log(JSON.stringify({type:'message_end',message:{role:'assistant',content:[{type:'text',text:'feito'}],stopReason:'stop',usage:{input:12,output:3,cacheRead:2,cacheWrite:0,totalTokens:15,cost:{total:0.001}}}}));console.log(JSON.stringify({type:'agent_settled',aborted:false}));\n`);
   chmodSync(pi, 0o755);
   chmodSync(bwrap, 0o755);
   const oldPath = process.env.PATH;
@@ -307,14 +307,18 @@ test("executor Pi headless lê eventos JSON, usage e usa configuração nativa s
     assert.equal(result.costUsd, 0.001);
     assert.deepEqual(result.tokenUsage, { input: 12, output: 3, cacheRead: 2, cacheWrite: 0, totalTokens: 15, cost: 0.001 });
     assert.equal(result.summary, "feito");
-    const args = readFileSync(argsCapture, "utf8");
+    const captured = JSON.parse(readFileSync(argsCapture, "utf8"));
+    const args = captured.args.join("\n");
     assert.match(args, /--tools\nread,write,edit,grep,find,ls/);
     assert.match(args, /--no-mcp/);
     assert.match(args, /orchestrator-guard\.ts/);
     assert.match(args, /--unshare-pid/);
     assert.match(args, /--tmpfs\n\/home/);
+    assert.match(args, /--remount-ro\n\/home/);
+    assert.match(args, /--ro-bind\n\/dev\/shm\/jev-pi-agent-/);
     assert.match(args, /--bind\n.*fake-pi-.*\n.*fake-pi-/s);
-    assert.match(args, /ENV_CLEAN/);
+    assert.equal(captured.envClean, true);
+    assert.deepEqual(captured.configKeys, ["apiKey", "baseUrl", "enableReasoning"]);
     assert.doesNotMatch(args, /bash/);
   } finally {
     process.env.PATH = oldPath;
@@ -358,13 +362,20 @@ test("guarda do executor limita caminhos e resolve symlinks antes de autorizar",
   }
 });
 
-test("bubblewrap deixa somente o checkout gravável e oculta arquivos irmãos", { skip: process.platform !== "linux" || spawnSync("bwrap", ["--version"]).status !== 0 }, () => {
+test("bubblewrap deixa somente o checkout gravável e oculta arquivos irmãos", { skip: process.platform !== "linux" || spawnSync("bwrap", ["--version"]).status !== 0 }, async () => {
+  const { closeSync, openSync, unlinkSync } = await import("node:fs");
   const base = mkdtempSync(join(tmpdir(), "pi-bwrap-fixture-"));
   const repo = join(base, "repo");
   const sibling = join(base, "sibling");
   mkdirSync(repo); mkdirSync(sibling);
-  const cmd = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", base, "--dir", repo, "--bind", repo, repo, "--chdir", repo, "--", "/bin/sh", "-c", `touch '${join(repo, "inside")}' && test ! -e '${join(sibling, "canary")}' && test ! -w /etc/passwd`];
-  const result = spawnSync("bwrap", cmd, { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(repo, "inside"), "utf8"), "");
+  const configPath = join(base, "config.json");
+  writeFileSync(configPath, JSON.stringify({ baseUrl: "fixture", apiKey: "secret-fixture" }));
+  const configFd = openSync(configPath, "r");
+  unlinkSync(configPath);
+  try {
+    const cmd = ["--die-with-parent", "--new-session", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/home", "--dir", base, "--dir", repo, "--dir", "/home/test", "--dir", "/home/test/.pi", "--dir", "/home/test/.pi/agent", "--bind", repo, repo, "--perms", "0600", "--file", "3", "/home/test/.pi/agent/9router-config.json", "--remount-ro", "/tmp", "--remount-ro", "/home", "--chdir", repo, "--", "/bin/sh", "-c", `touch '${join(repo, "inside")}' && test -s /home/test/.pi/agent/9router-config.json && test ! -w /home/test/.pi/agent/9router-config.json && test ! -e '${join(sibling, "canary")}' && test ! -w /tmp && test ! -w /home && test ! -w /etc/passwd`];
+    const result = spawnSync("bwrap", cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe", configFd] });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(join(repo, "inside"), "utf8"), "");
+  } finally { closeSync(configFd); }
 });
