@@ -128,6 +128,97 @@ def restore(manifest, backup, validate=True):
             prior.rename(target)
 
 
+def doctor(root, home):
+    """Read-only workspace health summary. Never calls JEV gate commands."""
+    checks = []
+
+    def add(name, ok, detail):
+        checks.append({"check": name, "status": "PASS" if ok else "FAIL", "detail": detail})
+
+    def executable(name, version_args=None):
+        path = shutil.which(name)
+        if not path:
+            add(f"tool:{name}", False, "not found on PATH")
+            return None
+        resolved = Path(path).resolve()
+        detail = str(resolved)
+        if version_args:
+            try:
+                version = subprocess.run([path, *version_args], capture_output=True, text=True, timeout=8, check=False)
+                first = (version.stdout or version.stderr).strip().splitlines()
+                detail += f" ({first[0][:120]})" if first else " (version unavailable)"
+                add(f"tool:{name}", version.returncode == 0, detail)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                add(f"tool:{name}", False, f"{detail} (version check failed: {type(exc).__name__})")
+        else:
+            add(f"tool:{name}", True, detail)
+        return resolved
+
+    head = git(root, "rev-parse", "HEAD")
+    dirty = bool(git(root, "status", "--porcelain"))
+    add("source", not dirty, f"{root} HEAD={head} git={'dirty' if dirty else 'clean'}")
+
+    for name in ("git", "node", "python3", "sqlite3", "bwrap"):
+        executable(name, ("--version",))
+    for name in ("pi", "herdr", "jev-decide", "jev-run", "team-delegate"):
+        path = executable(name)
+        if name == "pi" and path:
+            for parent in (path.parent, *path.parents):
+                manifest = parent / "package.json"
+                if manifest.is_file():
+                    try:
+                        version = json.loads(manifest.read_text()).get("version", "unknown")
+                        checks[-1]["detail"] += f" (package {version})"
+                    except (OSError, json.JSONDecodeError):
+                        pass
+                    break
+
+    settings_path = home / ".pi/agent/settings.json"
+    try:
+        settings = json.loads(settings_path.read_text())
+        provider, model = settings.get("defaultProvider"), settings.get("defaultModel")
+        add("pi:config", provider == "9router" and model == "DEV", f"{settings_path}: defaultProvider={provider}, defaultModel={model}")
+        extension_root = home / ".pi/agent/extensions"
+        workspace = extension_root / "workspace.ts"
+        add("pi:extensions", extension_root.is_dir() and workspace.exists(), f"configured directory and workspace extension present: {extension_root.is_dir() and workspace.exists()}")
+        profiles = home / ".pi/agent/model-profiles.json"
+        add("9router:profiles", profiles.is_file(), f"private model catalog {'present' if profiles.is_file() else 'missing'}; contents are not displayed")
+    except (OSError, json.JSONDecodeError) as exc:
+        add("pi:config", False, f"unreadable or invalid settings ({type(exc).__name__})")
+
+    herdr_config = home / ".config/herdr"
+    add("herdr:config", herdr_config.is_dir(), f"configuration directory {'present' if herdr_config.is_dir() else 'missing'}")
+
+    for name in ("jev-decide", "jev-run", "team-delegate", "lean-install", "lean-backup"):
+        target = home / ".local/bin" / name
+        expected = root / "agents/lean/bin" / name
+        ok = target.is_symlink() and target.resolve() == expected.resolve()
+        add(f"runtime:{name}", ok, f"{target} -> {target.resolve() if target.exists() else 'missing'}")
+
+    lock = root / "agents/lean/orchestrator/package-lock.json"
+    try:
+        locked = json.loads(lock.read_text())["packages"]
+        for package in ("@langchain/langgraph", "@langchain/langgraph-checkpoint-sqlite"):
+            installed = root / "agents/lean/orchestrator/node_modules" / package / "package.json"
+            expected = locked[f"node_modules/{package}"]["version"]
+            actual = json.loads(installed.read_text())["version"] if installed.is_file() else None
+            add(f"langgraph:{package}", actual == expected, f"locked={expected}; installed={actual or 'missing'}")
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        add("langgraph:lock", False, f"lockfile check failed ({type(exc).__name__})")
+
+    broken = []
+    for base in (home / ".pi/agent", home / ".local/bin", home / ".agents/skills", home / ".claude/skills"):
+        if base.exists():
+            for path in base.rglob("*"):
+                if path.is_symlink() and not path.exists():
+                    broken.append(str(path))
+    add("symlinks", not broken, f"broken={len(broken)}" + (f"; {', '.join(broken[:8])}" if broken else ""))
+
+    print(json.dumps({"readOnly": True, "sourceRoot": str(root), "home": str(home), "checks": checks,
+                      "summary": {"passed": sum(c["status"] == "PASS" for c in checks), "failed": sum(c["status"] == "FAIL" for c in checks)}}, indent=2))
+    return 0 if all(c["status"] == "PASS" for c in checks) else 1
+
+
 def activate(snapshot, backup):
     if snapshot["dirty"]:
         raise RuntimeError("origem tem WIP: valide e faça commit na branch de trabalho antes de ativar")
@@ -200,10 +291,13 @@ def main():
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--activate", action="store_true")
     parser.add_argument("--rollback", type=Path)
+    parser.add_argument("--doctor", action="store_true")
     parser.add_argument("--sessions-closed", action="store_true")
     parser.add_argument("--backup-dir", type=Path)
     args = parser.parse_args()
     root, home = args.repo.resolve(), Path.home().resolve()
+    if args.doctor:
+        raise SystemExit(doctor(root, home))
     def selected_plan():
         snapshot = plan(root, home)
         if args.pi_only:

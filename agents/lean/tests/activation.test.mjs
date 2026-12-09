@@ -41,6 +41,20 @@ test("plano não troca links nem cria configuração e ativação exige sessões
   assert.equal(existsSync(f.backup), false);
 });
 
+test("diagnóstico é somente leitura e não aciona comandos de gate", () => {
+  const f = fixture();
+  const before = execFileSync("find", [f.home, "-mindepth", "1", "-printf", "%P\\n"], { encoding: "utf8" });
+  const result = f.run("--doctor");
+  assert.ok([0, 1].includes(result.status));
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.readOnly, true);
+  assert.equal(report.home, f.home);
+  assert.ok(report.checks.some((check) => check.check === "pi:config"));
+  assert.ok(report.checks.some((check) => check.check === "symlinks"));
+  const after = execFileSync("find", [f.home, "-mindepth", "1", "-printf", "%P\\n"], { encoding: "utf8" });
+  assert.equal(after, before);
+});
+
 test("origem com WIP não vira origem ativa", () => {
   const f = fixture(); writeFileSync(join(f.repo, "new.txt"), "WIP");
   assert.notEqual(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
