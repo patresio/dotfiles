@@ -30,7 +30,7 @@ function fake({ verdicts = [verdict("accept")], executorCost = 0.1, matched = tr
       evidence: async (_r, c) => {
         const ok = Array.isArray(evidenceOk) ? evidenceOk[Math.min(calls.verify, evidenceOk.length - 1)] : evidenceOk;
         calls.verify++;
-        return { command: c, ok, exit: ok ? 0 : 1, summary: ok ? "2 pass" : "1 fail" };
+        return { command: c, ok, exit: ok ? 0 : 1, summary: ok ? "ℹ pass 2" : "ℹ fail 1" };
       },
       deliver: async () => (calls.deliver++, verdicts[Math.min(i++, verdicts.length - 1)]),
       reviewCovers: async () => false,

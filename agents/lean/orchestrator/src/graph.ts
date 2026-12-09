@@ -218,7 +218,7 @@ export function buildGraph(d: Deps) {
       if (refusedByJudge || refusedEvidence) return "finalize";
       // A valid test report with failing assertions is implementation feedback,
       // not missing evidence. Let the executor correct the reported gap.
-      const failedAssertions = failedEvidence.some((e) => /\b\d+\s+(?:failed|fail)\b/i.test(e.summary));
+      const failedAssertions = failedEvidence.some((e) => /\b(?:fail(?:ed)?\s+\d+|\d+\s+fail(?:ed)?)\b/i.test(e.summary));
       if (failedAssertions) return s.execRuns < P.maxExecutorRuns ? "execute" : "finalize";
       const unrecordedEvidence = failedEvidence.some((e) => e.exit === null);
       if (unrecordedEvidence || missingEvidence.length) return s.validationRetries < 1 ? "revalidate" : "finalize";
@@ -238,7 +238,7 @@ export function buildGraph(d: Deps) {
   };
   // Uma única recuperação de falha transitória/registro ausente; comando recusado não é repetido.
   const revalidate = async (s: S) => ({ validationRetries: s.validationRetries + 1, ...h("revalidate", "tentativa 2/2 de evidência; implementação preservada") });
-  const reverify = async (s: S) => ({ reverifyRuns: s.reverifyRuns + 1, ...h("reverify", "evidência refeita sobre o conteúdo commitado") });
+  const reverify = async (s: S) => ({ evidence: [] as Evidence[], reverifyRuns: s.reverifyRuns + 1, ...h("reverify", "evidência refeita sobre o conteúdo commitado") });
 
   // ---------- integração ----------
   const commit = async (s: S) => {
