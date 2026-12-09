@@ -52,11 +52,13 @@ def plan(root, home):
         ("agents/lean/AGENTS.md", ".codex/AGENTS.md"),
         ("agents/lean/AGENTS.md", ".pi/agent/AGENTS.md"),
         ("agents/lean/pi/APPEND_SYSTEM.md", ".pi/agent/APPEND_SYSTEM.md"),
+        ("agents/pi/packages/nolo-default-yolo.ts", ".pi/agent/packages/nolo-default-yolo.ts"),
         ("agents/pi/keybindings.json", ".pi/agent/keybindings.json"),
     ]:
         link(source, target)
     # Pi updates lastChangelogVersion at runtime; keep its mutable settings outside Git.
     source_file_copy("agents/lean/pi/settings.json", ".pi/agent/settings.json")
+    source_copy("agents/lean/pi/npm", ".pi/agent/npm")
     # Replace extensions/ as one entry; never write through its old directory symlink.
     # RTK is a private overlay installed separately below; copying the source
     # symlink here would collide with its destination during the same plan.
@@ -181,6 +183,8 @@ def doctor(root, home):
         extension_root = home / ".pi/agent/extensions"
         workspace = extension_root / "workspace.ts"
         add("pi:extensions", extension_root.is_dir() and workspace.exists(), f"configured directory and workspace extension present: {extension_root.is_dir() and workspace.exists()}")
+        nolo = home / ".pi/agent/packages/nolo-default-yolo.ts"
+        add("pi:nolo-package", nolo.is_file() and nolo.resolve() == (root / "agents/pi/packages/nolo-default-yolo.ts").resolve(), f"default-off Nolo package linked to versioned source: {nolo.is_file() and nolo.resolve() == (root / 'agents/pi/packages/nolo-default-yolo.ts').resolve()}")
         profiles = home / ".pi/agent/model-profiles.json"
         add("9router:profiles", profiles.is_file(), f"private model catalog {'present' if profiles.is_file() else 'missing'}; contents are not displayed")
     except (OSError, json.JSONDecodeError) as exc:
@@ -206,6 +210,16 @@ def doctor(root, home):
     except (OSError, KeyError, json.JSONDecodeError) as exc:
         add("langgraph:lock", False, f"lockfile check failed ({type(exc).__name__})")
 
+    try:
+        pi_lock = json.loads((root / "agents/lean/pi/npm/package-lock.json").read_text())["packages"]
+        for package in pi_lock[""]["dependencies"]:
+            expected = pi_lock[f"node_modules/{package}"]["version"]
+            installed = home / ".pi/agent/npm/node_modules" / package / "package.json"
+            actual = json.loads(installed.read_text())["version"] if installed.is_file() else None
+            add(f"pi-package:{package}", actual == expected, f"locked={expected}; installed={actual or 'missing'}")
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        add("pi-packages:lock", False, f"lockfile check failed ({type(exc).__name__})")
+
     broken = []
     for base in (home / ".pi/agent", home / ".local/bin", home / ".agents/skills", home / ".claude/skills"):
         if base.exists():
@@ -227,6 +241,17 @@ def activate(snapshot, backup):
             raise RuntimeError(f"fonte ausente: {e['source']}")
         if any(not Path(source).exists() for source in e.get("links", {}).values()):
             raise RuntimeError(f"fonte de link interno ausente: {e['target']}")
+        if e.get("target", "").endswith("/.pi/agent/npm"):
+            try:
+                packages = json.loads((Path(e["source"]) / "package-lock.json").read_text())["packages"]
+                for name in packages[""]["dependencies"]:
+                    expected = packages[f"node_modules/{name}"]["version"]
+                    installed = Path(e["source"]) / "node_modules" / name / "package.json"
+                    actual = json.loads(installed.read_text())["version"] if installed.is_file() else None
+                    if actual != expected:
+                        raise RuntimeError(f"dependência Pi ausente/divergente: {name} locked={expected} installed={actual or 'missing'}; execute lean-install --deps")
+            except (OSError, KeyError, json.JSONDecodeError) as exc:
+                raise RuntimeError(f"lockfile/dependências Pi inválidas; execute lean-install --deps ({type(exc).__name__})") from exc
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     (backup / "before").mkdir(mode=0o700)
     manifest = {"snapshot": snapshot, "applied": []}

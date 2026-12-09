@@ -1,6 +1,6 @@
 # Manual operacional do workspace agentic
 
-Este é o procedimento de instalação, manutenção e recuperação do workspace Pi/JEV. A configuração versionada está em `agents/lean`; dados privados continuam no HOME. HEAD operacional de referência antes deste manual: `c49906b1e78e4e826cbcecf584a7c4d1cf6724ef` (`fix/agentic-workspace-consolidation`). A branch não tem upstream configurado; o último tag estável existente é `v0.13.0`, seguido pelos candidatos `v0.14.0-rc.1` e `v0.14.0-rc.2`. O próximo corte está preparado como `v0.14.0` local após a validação deste manual, sem publicação remota.
+Este é o procedimento de instalação, manutenção e recuperação do workspace Pi/JEV. A configuração versionada está em `agents/lean`; dados privados continuam no HOME. HEAD operacional de referência antes desta tarefa: `c49906b1e78e4e826cbcecf584a7c4d1cf6724ef` (`fix/agentic-workspace-consolidation`). Os tags anteriores são `v0.13.0`, `v0.14.0-rc.1` e `v0.14.0-rc.2`. A release reproduzível desta tarefa será `v0.14.1`, local até publicação autorizada; a branch não tem upstream configurado.
 
 ## Máquina nova
 
@@ -9,12 +9,13 @@ Este é o procedimento de instalação, manutenção e recuperação do workspac
 - Linux ou WSL2 para o fluxo completo do repositório; Git, Bash, Python 3, Node.js 24 ou superior, npm, SQLite CLI e `flock` (util-linux).
 - `bwrap` é necessário para delegação isolada. Se não estiver disponível, a instalação de configurações ainda funciona, mas `team-delegate` não pode ser considerado operacional.
 - A versão Pi homologada neste workspace foi 1.8.0; Herdr 0.9.5; LangGraph 1.7.7 e `@langchain/langgraph-checkpoint-sqlite` 1.1.1 estão fixados no lockfile. Esses valores são a referência validada, não uma promessa de compatibilidade com versões futuras.
+- As extensões npm Pi são fixadas em `agents/lean/pi/npm/package-lock.json`; `lean-install --deps` as instala com `npm ci` e a ativação copia a árvore para `~/.pi/agent/npm`. A versão diretamente usada de cada extensão é a registrada nesse lockfile. O arquivo foi reconciliado com `npm ci`; o lock privado anterior não era instalável.
 - Pi, Herdr e CLIs de agentes são ferramentas externas e não são instaladas por `lean-install`. JEV, extensões do workspace, skills e scripts são versionados aqui. `lean-install --deps` instala dependências npm travadas com `npm ci` e requer rede.
 
-O candidato desta branch/tag ainda não foi publicado no remoto. Depois que `v0.14.0` estiver disponível no remoto autorizado, o procedimento de clone é:
+O candidato desta branch/tag ainda não foi publicado no remoto. Depois que `v0.14.1` estiver disponível no remoto autorizado, o procedimento de clone é:
 
 ```sh
-git clone --branch v0.14.0 git@github.com:patresio/dotfiles.git
+git clone --branch v0.14.1 git@github.com:patresio/dotfiles.git
 cd dotfiles
 ./install.sh --profile desktop --dry-run --yes
 ./install.sh --profile desktop --yes
@@ -45,7 +46,7 @@ herdr server stop
 lean-install --doctor
 ```
 
-Emite JSON de verificações de origem/HEAD, versões de Git/Node/Python/SQLite/bwrap e pacote Pi, caminhos dos CLIs sem executá-los, instalação dos executáveis JEV, configuração principal Pi e DEV, extensões configuradas, catálogo privado do 9Router, dependências travadas do LangGraph, configuração Herdr e symlinks quebrados. Não executa gates, não cria ou altera demandas e não lê nem imprime credenciais. `FAIL` indica dependência ou configuração ausente; uma configuração privada ausente em instalação nova precisa ser provisionada/autenticada antes do uso correspondente. O comando retorna código 1 se alguma verificação falhar. Versões de CLIs externos sem metadados locais (incluindo Herdr) ainda precisam ser consultadas individualmente com seu comando de versão.
+Emite JSON de verificações de origem/HEAD, versões de Git/Node/Python/SQLite/bwrap e pacote Pi, caminhos dos CLIs sem executá-los, instalação dos executáveis JEV, configuração principal Pi e DEV, extensão workspace, pacote Nolo, catálogo privado do 9Router, versões instaladas das extensões npm contra o lockfile, dependências travadas do LangGraph, configuração Herdr e symlinks quebrados. Não executa gates, não cria ou altera demandas e não lê nem imprime credenciais. `FAIL` indica dependência ou configuração ausente; uma configuração privada ausente em instalação nova precisa ser provisionada/autenticada antes do uso correspondente. O comando retorna código 1 se alguma verificação falhar. Versões de CLIs externos sem metadados locais (incluindo Herdr) ainda precisam ser consultadas individualmente com seu comando de versão.
 
 ## Atualização segura
 
@@ -86,7 +87,7 @@ Rollback recusa sobrescrever destinos que mudaram depois da ativação. Backup d
 
 | Classe | Tratamento |
 |---|---|
-| `VERSIONED_CONFIGURATION` | `agents/lean`, skills compartilhadas, scripts, extensões e lockfiles: Git. |
+| `VERSIONED_CONFIGURATION` | `agents/lean`, skills compartilhadas, scripts, Nolo default-off e lockfile das extensões Pi: Git. |
 | `PRIVATE_CONFIGURATION` | `~/.config/lean` e hooks selecionados: incluídos no backup privado; perfis/overlays do Pi e settings locais exigem cópia privada separada; não versionar. |
 | `CREDENTIALS` | Login nativo dos provedores/CLIs: não copiar; autenticar novamente no destino. |
 | `SESSION_HISTORY` | Histórico Pi/Herdr não incluído pelo backup atual; preserve separadamente se necessário. |

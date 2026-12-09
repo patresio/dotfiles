@@ -24,6 +24,15 @@ function fixture() {
     }
     else { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "source\n"); }
   }
+  const piNpm = join(repo, "agents/lean/pi/npm"), packageName = "pi-fixture-package";
+  const lock = { name: "pi-extensions", lockfileVersion: 3, packages: {
+    "": { dependencies: { [packageName]: "1.0.0" } },
+    [`node_modules/${packageName}`]: { version: "1.0.0" }
+  } };
+  writeFileSync(join(piNpm, "package.json"), JSON.stringify({ name: "pi-extensions", dependencies: { [packageName]: "1.0.0" } }));
+  writeFileSync(join(piNpm, "package-lock.json"), JSON.stringify(lock));
+  mkdirSync(join(piNpm, "node_modules", packageName), { recursive: true });
+  writeFileSync(join(piNpm, "node_modules", packageName, "package.json"), JSON.stringify({ name: packageName, version: "1.0.0" }));
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
   execFileSync("git", ["-C", repo, "add", "."]);
   execFileSync("git", ["-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture"]);
@@ -71,6 +80,8 @@ test("ativação consolida diretórios reais com backup e preserva config/auth/s
   assert.equal(realpathSync(skill), join(f.repo, "agents/skills/impeccable"));
   assert.equal(readFileSync(join(f.home, ".codex/config.toml"), "utf8"), "model = 'existing'\n");
   assert.equal(readFileSync(join(f.home, ".pi/agent/auth.json"), "utf8"), "{}\n");
+  assert.equal(realpathSync(join(f.home, ".pi/agent/packages/nolo-default-yolo.ts")), join(f.repo, "agents/pi/packages/nolo-default-yolo.ts"));
+  assert.equal(readFileSync(join(f.home, ".pi/agent/npm/node_modules/pi-fixture-package/package.json"), "utf8"), JSON.stringify({ name: "pi-fixture-package", version: "1.0.0" }));
   const restored = f.run("--rollback", f.backup, "--sessions-closed");
   assert.equal(restored.status, 0, restored.stderr);
   assert.equal(readFileSync(join(skill, "local.txt"), "utf8"), "preserve");

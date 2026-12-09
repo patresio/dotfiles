@@ -7,7 +7,7 @@ case "$1" in
   --plan|--activate|--rollback|--doctor) exec python3 "$D/agents/lean/activation.py" --repo "$D" "$@" ;;
   --pi-only) exec python3 "$D/agents/lean/activation.py" --repo "$D" --plan --pi-only ;;
   --deps)
-    for O in "$D/agents/pi/extensions" "$D/agents/lean/orchestrator"; do
+    for O in "$D/agents/pi/extensions" "$D/agents/lean/pi/npm" "$D/agents/lean/orchestrator"; do
       npm ci --prefix "$O" --no-audit --no-fund
     done ;;
   *) echo 'uso: lean-install [--plan | --activate --sessions-closed | --rollback DIR --sessions-closed | --doctor | --pi-only | --deps]' >&2; exit 64 ;;
