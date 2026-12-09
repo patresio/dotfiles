@@ -95,7 +95,7 @@ def plan(root, home):
         if private.exists() or private.is_symlink():
             extension_copies[Path(relative).name] = str(private.resolve())
     source_copy("agents/lean/pi/extensions", ".pi/agent/extensions",
-                exclude=("workspace.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
+                exclude=("workspace.ts", "continuity.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
                 links={"workspace.ts": str(root / "agents/lean/pi/extensions/workspace.ts")}, copies=extension_copies)
     for e in entries:
         e["effectiveTarget"] = str(effective_target(Path(e["target"])))

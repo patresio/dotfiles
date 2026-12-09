@@ -175,6 +175,7 @@ test("overlay interno de workspace.ts é instalado atomicamente sobre diretório
   assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   const installed = join(extensions, "workspace.ts");
   assert.equal(realpathSync(installed), join(f.repo, "agents/lean/pi/extensions/workspace.ts"));
+  assert.equal(existsSync(join(extensions, "continuity.ts")), false, "helper stays resolvable from workspace source without being discovered as an extension");
   assert.equal(readFileSync(join(extensions, "fixture.txt"), "utf8"), "source\n");
   assert.equal(readFileSync(join(extensions, "pi-rtk-optimizer/config.json"), "utf8"), "private overlay\n");
 });
@@ -252,6 +253,7 @@ test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   const extensionCopy = result.entries.find((entry) => entry.target.endsWith("/.pi/agent/extensions") && entry.mode === "source-copy");
   assert.ok(extensionCopy);
   assert.ok(extensionCopy.exclude.includes("pi-rtk-optimizer"), "o overlay privado RTK não colide com a cópia compartilhada");
+  assert.ok(extensionCopy.exclude.includes("continuity.ts"), "helper importado não é carregado como extensão independente");
   assert.ok(extensionCopy.copies["pi-rtk-optimizer"], "o overlay RTK é instalado na mesma substituição atômica");
 });
 
