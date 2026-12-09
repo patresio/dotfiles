@@ -25,7 +25,19 @@ agents/lean/bin/lean-install --activate --sessions-closed
 
 O instalador desktop pode instalar pacotes do sistema e pede as permissões próprias da máquina. A simulação isolada deste manual não executou instalação privilegiada; confira o dry-run no destino antes da instalação real. Em um HOME recém-criado, `--sessions-closed` é verdadeiro apenas se não houver sessões Pi/Herdr/agent em execução. Em HOME existente, feche as sessões que usam as fontes anteriores e confirme os processos antes de ativar. O backup criado é impresso pelo instalador.
 
-Configure os provedores pelo fluxo oficial de login de cada CLI/plugin; não copie `auth.json`, tokens ou chaves privadas para o repositório. A configuração de projeto e autorização do JEV é privada em `~/.config/lean/projects.json`. Pi lê `~/.pi/agent`; execute `pi` dentro da pasta oficial do projeto. O Herdr usa sua configuração privada e sessão própria; abrir/fechar a interface cliente não implica encerrar o servidor persistente. Use os comandos de sessão da versão instalada de `herdr --help` e confirme o estado antes de encerrar processos.
+Configure os provedores pelo fluxo oficial de login de cada CLI/plugin; não copie `auth.json`, tokens ou chaves privadas para o repositório. A configuração de projeto e autorização do JEV é privada em `~/.config/lean/projects.json`. Pi lê `~/.pi/agent`; execute `pi` dentro da pasta oficial do projeto.
+
+Herdr documenta estes comandos na CLI 0.9.5 homologada:
+
+```sh
+herdr status
+herdr session list
+herdr --session <nome>
+herdr session stop <nome>
+herdr server stop
+```
+
+`herdr --session <nome>` abre ou anexa à sessão persistente. Sair do cliente não encerra a sessão. Pare primeiro somente a sessão de teste com `herdr session stop <nome>`; `herdr server stop` encerra o servidor persistente e afeta todas as sessões desse servidor.
 
 ## Diagnóstico não mutável
 
@@ -33,7 +45,7 @@ Configure os provedores pelo fluxo oficial de login de cada CLI/plugin; não cop
 lean-install --doctor
 ```
 
-Emite JSON de verificações de origem/HEAD, ferramentas e versões, instalação dos executáveis JEV, configuração principal Pi e DEV, extensões configuradas, catálogo privado do 9Router, dependências travadas do LangGraph, configuração Herdr e symlinks quebrados. Não executa gates, não cria ou altera demandas e não lê nem imprime credenciais. `FAIL` indica dependência ou configuração ausente; uma configuração privada ausente em instalação nova precisa ser provisionada/autenticada antes do uso correspondente. O comando retorna código 1 se alguma verificação falhar.
+Emite JSON de verificações de origem/HEAD, versões de Git/Node/Python/SQLite/bwrap e pacote Pi, caminhos dos CLIs sem executá-los, instalação dos executáveis JEV, configuração principal Pi e DEV, extensões configuradas, catálogo privado do 9Router, dependências travadas do LangGraph, configuração Herdr e symlinks quebrados. Não executa gates, não cria ou altera demandas e não lê nem imprime credenciais. `FAIL` indica dependência ou configuração ausente; uma configuração privada ausente em instalação nova precisa ser provisionada/autenticada antes do uso correspondente. O comando retorna código 1 se alguma verificação falhar. Versões de CLIs externos sem metadados locais (incluindo Herdr) ainda precisam ser consultadas individualmente com seu comando de versão.
 
 ## Atualização segura
 
@@ -51,7 +63,7 @@ Antes de atualizar um CLI externo, consulte sua versão e changelog e valide a c
 
 ## Backup, migração e recuperação
 
-O backup privado inclui todas as refs Git, alterações staged/unstaged e arquivos não rastreados, hooks selecionados, overlay JEV privado e estado JEV/SQLite (incluindo checkpoints do orquestrador quando mantidos no diretório JEV). MongoDB só entra com `mongodump` disponível e `LEAN_MONGO_URI`; caso contrário, a ausência fica registrada. O backup não copia autenticação de agentes, histórico de sessões Pi/Herdr, configuração privada do Pi nem worktrees externas ao repositório. Reautentique provedores e recrie as sessões conforme necessário. Preserve worktrees separadamente; seus caminhos e binds são específicos de cada máquina.
+O backup privado inclui todas as refs Git, alterações staged/unstaged e arquivos não rastreados do checkout indicado, hooks selecionados, overlay JEV privado e estado JEV/SQLite (incluindo checkpoints do orquestrador quando mantidos no diretório JEV). MongoDB só entra com `mongodump` disponível e `LEAN_MONGO_URI`; caso contrário, a ausência fica registrada. O backup não copia autenticação de agentes, histórico de sessões Pi/Herdr, configuração privada do Pi ou worktrees externas. Os perfis privados do Pi e dados privados de outros diretórios precisam de cópia separada protegida. Reautentique provedores e recrie as sessões conforme necessário. Preserve cada worktree com WIP separadamente; seus caminhos e binds são específicos de cada máquina.
 
 ```sh
 LEAN_REPO="$PWD" lean-backup create /caminho/seguro/backup-workspace
@@ -75,7 +87,7 @@ Rollback recusa sobrescrever destinos que mudaram depois da ativação. Backup d
 | Classe | Tratamento |
 |---|---|
 | `VERSIONED_CONFIGURATION` | `agents/lean`, skills compartilhadas, scripts, extensões e lockfiles: Git. |
-| `PRIVATE_CONFIGURATION` | `~/.config/lean`, perfis/overlays de modelos, settings locais e hooks locais: backup privado seletivo; não versionar. |
+| `PRIVATE_CONFIGURATION` | `~/.config/lean` e hooks selecionados: incluídos no backup privado; perfis/overlays do Pi e settings locais exigem cópia privada separada; não versionar. |
 | `CREDENTIALS` | Login nativo dos provedores/CLIs: não copiar; autenticar novamente no destino. |
 | `SESSION_HISTORY` | Histórico Pi/Herdr não incluído pelo backup atual; preserve separadamente se necessário. |
 | `JEV_STATE` | Identidades, evidências, decisões, recibos e chave de assinatura: backup privado. |
