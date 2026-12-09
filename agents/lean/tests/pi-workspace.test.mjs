@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import workspace, { contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
+import workspace, { conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
 import { loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
@@ -12,6 +12,7 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
+import { checkpointPath, explicitStop, nextProgress, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
@@ -41,7 +42,8 @@ function fixture() {
     },
   };
   const ctx = { cwd: repo, waitForIdle: async () => {}, sessionManager: { getSessionId: () => "native-session", getBranch: () => entries },
-    ui: { setStatus() {}, notify(text) { notices.push(text); } }, getContextUsage: () => ({ tokens: 62000, percent: 62, contextWindow: 100000 }) };
+    ui: { setStatus() {}, notify(text) { notices.push(text); } }, hasPendingMessages: () => false,
+    getContextUsage: () => ({ tokens: 62000, percent: 62, contextWindow: 100000 }) };
   workspace(pi);
   const telemetryFile = join(root, "telemetry/pi/demands.jsonl");
   return { root, repo, configPath, handlers, commands, entries, messages, notices, ctx, pi, telemetryFile };
@@ -73,6 +75,14 @@ test("profiles require validated mappings, discovered limits and supported reaso
   assert.throws(() => profileTarget(catalog, "DEV", registry), /Thinking/);
   catalog.profiles.DEV.model = "missing";
   assert.throws(() => profileTarget(catalog, "DEV", registry), /não descoberto/);
+});
+
+test("9Router fallback metadata can only lower the active combo limits", () => {
+  const combo = { provider: "9router", id: "DEV", contextWindow: 128000, maxTokens: 16384 };
+  const smaller = { provider: "9router", id: "cf/small", contextWindow: 64000, maxTokens: 4096 };
+  assert.deepEqual(conservativeRoutedModel(combo, smaller), { ...combo, contextWindow: 64000, maxTokens: 4096 });
+  assert.equal(conservativeRoutedModel(combo, { ...smaller, contextWindow: 256000, maxTokens: 64000 }), undefined);
+  assert.equal(conservativeRoutedModel(combo, { ...smaller, provider: "other" }), undefined);
 });
 
 test("agent-lean defaults to economical DEV and only cycles through named combos", () => {
@@ -112,11 +122,63 @@ test("context warning follows the model window and stays quiet after an effectiv
   assert.equal(contextWarningThreshold(undefined), 80000);
 });
 
+test("continuity checkpoint is atomic, private, isolated per demand, and bounded by progress", () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-continuity-")); roots.push(root);
+  const a = { version: 1, taskId: "task-a", repository: "/fixture", worktree: "/fixture/wt", branch: "work",
+    headBase: "abc", goal: "fixture", acceptance: ["criterion"], executionState: "RUNNING", progress: { editSeq: 1, evidenceSeq: -1, evidenceCount: 0 },
+    lastCompactionProgress: { editSeq: 1, evidenceSeq: -1, evidenceCount: 0 },
+    relevantFiles: ["a.md"], lastAction: "edited a.md", nextAction: "validate a.md", blockers: [], evidence: [], restrictions: [], previousSessionId: "old", autoContinueCount: 0, noProgressCount: 0, lastProgressKey: "1:-1:0", stoppedByUser: false };
+  const path = writeCheckpoint(join(root, "state"), a);
+  assert.equal(readCheckpoint(join(root, "state"), "task-a", "/fixture/wt").taskId, "task-a");
+  assert.equal(readCheckpoint(join(root, "state"), "task-a", "/fixture/other-wt"), undefined);
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  assert.notEqual(checkpointPath(join(root, "state"), "task-a", "/fixture/wt"), checkpointPath(join(root, "state"), "task-b", "/fixture/wt"));
+  assert.notEqual(checkpointPath(join(root, "state"), "task-a", "/fixture/wt"), checkpointPath(join(root, "state"), "task-a", "/fixture/other-wt"));
+  assert.equal(nextProgress(a, 1, -1, 0).noProgressCount, 1);
+  assert.equal(nextProgress(a, 2, -1, 0).noProgressCount, 0);
+  assert.equal(explicitStop("pare"), true);
+  assert.equal(explicitStop("retome a demanda"), false);
+});
+
 test("telemetry records usage and missing cache as unknown, never message text", () => {
   const record = usageRecord({ role: "assistant", provider: "9router", model: "fixture", content: "PRIVATE", usage: { input: 12, output: 3 }, stopReason: "stop" });
   assert.equal(record.cacheRead, null);
   assert.equal(record.input, 12);
   assert.ok(!JSON.stringify(record).includes("PRIVATE"));
+});
+
+test("compaction progress counts unique successful evidence for the current diff only", () => {
+  const entries = [
+    { command: "node --test tests/outputs.test.mjs", ok: true, diffHash: "current" },
+    { command: "jev-decide evidence --cmd \"node --test tests/outputs.test.mjs\"", ok: true, diffHash: "current" },
+    { command: "node --test tests/outputs.test.mjs", ok: false, diffHash: "current" },
+    { command: "node --test tests/other.test.mjs", ok: true, diffHash: "old" },
+  ];
+  assert.equal(validEvidenceCount(entries, "current"), 1);
+  entries.push({ command: "node --test tests/independent.test.mjs", ok: true, diffHash: "current" });
+  assert.equal(validEvidenceCount(entries, "current"), 2);
+});
+
+test("checkpoint redaction covers secret arguments and authorization headers", () => {
+  const safe = redactCheckpointText("test --password supersecret --token=abc Authorization: Bearer xyz");
+  assert.ok(!/supersecret|abc|xyz/.test(safe));
+  assert.match(safe, /password \[redacted\]/);
+});
+
+test("9Router upstream header metadata lowers only the current session model", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  f.ctx.model = { provider: "9router", id: "DEV", contextWindow: 128000, maxTokens: 16384 };
+  f.ctx.modelRegistry = { find: (_provider, id) => id === "cf/fallback"
+    ? { provider: "9router", id, contextWindow: 64000, maxTokens: 4096 } : undefined };
+  f.pi.setModel = async (model) => { f.ctx.model = model; return true; };
+  f.entries.push({ type: "custom", customType: "9router-last-route", data: { model: "cf/fallback" } });
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "DEV", stopReason: "stop" } }, f.ctx);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.ctx.model.id, "DEV");
+  assert.equal(f.ctx.model.contextWindow, 64000);
+  assert.equal(f.ctx.model.maxTokens, 4096);
+  const request = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse).find((row) => row.event === "request");
+  assert.equal(request.routedModel, "cf/fallback");
 });
 
 test("real task CLI, serialized hooks, bounded gate continuations and task correlation", async () => {
@@ -155,6 +217,75 @@ test("real task CLI, serialized hooks, bounded gate continuations and task corre
   assert.equal(report.requests, 1); assert.equal(report.tools, 1); assert.equal(report.accepted, false);
   assert.equal(report.maxContextTokens, 100000); assert.equal(report.cacheRead, 30);
   assert.deepEqual(report.sessions, ["native-session"]);
+});
+
+test("active incomplete demand auto continues after a final response and honors manual stop", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Process fixture documents | all items have matching summaries;checks pass | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  const edit = { toolName: "write", toolCallId: "fixture-progress", input: { path: "app.js", content: "export const a = 9;\n" } };
+  await f.handlers.tool_call(edit, f.ctx); writeFileSync(join(f.repo, "app.js"), edit.input.content);
+  await f.handlers.tool_execution_end({ ...edit, result: "saved", isError: false }, f.ctx);
+  const state = loadState(cfg.stateDir, id, f.repo); state.stopBlocks = 2; saveState(cfg.stateDir, state);
+  const continued = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
+  assert.equal(continued?.continue, true);
+  assert.equal(continued.entries.at(-1).customType, "workspace-continuation");
+  const checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
+  assert.equal(checkpoint.taskId, id);
+  assert.equal(checkpoint.executionState, "RESUMING");
+  assert.match(checkpoint.nextAction, /continue the original acceptance criteria/);
+  f.handlers.input({ text: "pare" }, f.ctx);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
+});
+
+test("native compaction stops after repeated attempts without material JEV progress", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Complete a fixture task | validation passes | app.js", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  for (let i = 1; i <= 4; i++) {
+    assert.equal(await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx), undefined);
+    await f.handlers.session_compact({ reason: "threshold", willRetry: false }, f.ctx);
+  }
+  const blocked = await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx);
+  assert.equal(blocked?.cancel, true);
+  const checkpoint = readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, id, f.repo);
+  assert.equal(checkpoint.executionState, "BLOCKED");
+  assert.equal(checkpoint.compactionsWithoutProgress, 5);
+  assert.equal((await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
+  assert.equal(readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, id, f.repo).compactionsWithoutProgress, 5);
+  assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
+  f.handlers.input({ text: "retome a próxima ação da demanda" }, f.ctx);
+  assert.equal(readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, id, f.repo).executionState, "RUNNING");
+  assert.notEqual((await f.handlers.session_before_compact({ reason: "resumed", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
+});
+
+test("native compact retry after a recoverable failure remains runnable", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Process fixture documents | all items have matching summaries;checks pass | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  await f.handlers.session_compact_failed({ reason: "overflow", aborted: false, willRetry: true, fromExtension: false }, f.ctx);
+  const checkpoint = readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, id, f.repo);
+  assert.equal(checkpoint.executionState, "RECOVERING");
+  assert.notEqual((await f.handlers.session_before_compact({ reason: "retry", willRetry: true, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
+});
+
+test("checkpoint continuation names the next unprocessed sibling file in numeric order", async () => {
+  const f = fixture(); mkdirSync(join(f.repo, "docs"));
+  writeFileSync(join(f.repo, "docs/1.md"), "one\n"); writeFileSync(join(f.repo, "docs/2.md"), "two\n"); writeFileSync(join(f.repo, "docs/10.md"), "ten\n");
+  await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Process the numbered documents in order | both summaries exist | docs/**,summaries/**", f.ctx);
+  const read = { toolName: "read", toolCallId: "read-one", input: { path: "docs/1.md" } };
+  await f.handlers.tool_call(read, f.ctx);
+  await f.handlers.tool_execution_end({ ...read, isError: false, result: "one" }, f.ctx);
+  const boundary = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
+  assert.equal(boundary?.continue, true);
+  assert.match(boundary.entries.at(-1).content, /read docs\/2\.md/);
+  const checkpoint = readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId, f.repo);
+  assert.deepEqual(checkpoint.readFiles, ["docs/1.md"]);
+  assert.equal(checkpoint.lastAction, "read docs/1.md");
 });
 
 test("Pi denies repeated failed tools using the existing deterministic guard", async () => {

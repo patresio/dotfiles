@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync, readdirSync, statSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -10,12 +10,21 @@ import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
+import { explicitStop, nextProgress, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const CONTEXT_WARNING_RATIO = 0.75;
 const CONTEXT_WARNING_FALLBACK = 80_000;
+const MAX_AUTO_CONTINUES = boundedInteger(process.env.PI_WORKSPACE_MAX_AUTO_CONTINUES, 40, 1, 200);
+const MAX_AUTO_CONTINUES_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_STALLED_CONTINUES, 3, 1, 10);
+const MAX_COMPACTIONS_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, 4, 1, 10);
+
+function boundedInteger(value: string | undefined, fallback: number, min: number, max: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
+}
 
 export function contextWarningThreshold(contextWindow?: number): number {
   if (typeof contextWindow !== "number" || !Number.isFinite(contextWindow) || contextWindow <= 0) return CONTEXT_WARNING_FALLBACK;
@@ -58,6 +67,39 @@ export function usageRecord(message: any) {
   };
 }
 
+function evidenceIdentity(command: string) {
+  const wrapper = command.match(/(?:^|\s)jev-decide\s+evidence\s+--cmd\s+(["'])(.*?)\1/);
+  const normalized = (wrapper?.[2] ?? command).trim().replace(/\s+/g, " ");
+  return normalized;
+}
+
+export function validEvidenceCount(evidence: Array<{ command: string; ok: boolean; diffHash?: string }>, diffHash: string) {
+  if (!diffHash) return 0;
+  return new Set(evidence.filter((entry) => entry.ok && entry.diffHash === diffHash)
+    .map((entry) => evidenceIdentity(entry.command))).size;
+}
+
+export function redactCheckpointText(text: string) {
+  return text
+    .replace(/(api[_-]?key|token|secret|password|authorization|proxy-authorization)\s*[:=]\s*(?:bearer\s+)?(?:"[^"]*"|'[^']*'|\S+)/gi, "$1=[redacted]")
+    .replace(/(api[_-]?key|token|secret|password|authorization|proxy-authorization)\s+(?:bearer\s+)?(?:"[^"]*"|'[^']*'|\S+)/gi, "$1 [redacted]")
+    .replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[redacted]");
+}
+
+function currentDiffHash(worktree: string, base?: string) {
+  try { return collectChanges(worktree, { base }).diffHash; } catch { return ""; }
+}
+
+export function conservativeRoutedModel(selected: any, upstream: any) {
+  if (!selected || !upstream || selected.provider !== "9router" || upstream.provider !== "9router"
+    || !Number.isSafeInteger(selected.contextWindow) || !Number.isSafeInteger(selected.maxTokens)
+    || !Number.isSafeInteger(upstream.contextWindow) || !Number.isSafeInteger(upstream.maxTokens)) return undefined;
+  const contextWindow = Math.min(selected.contextWindow, upstream.contextWindow);
+  const maxTokens = Math.min(selected.maxTokens, upstream.maxTokens, contextWindow);
+  if (contextWindow === selected.contextWindow && maxTokens === selected.maxTokens) return undefined;
+  return { ...selected, contextWindow, maxTokens };
+}
+
 export default function workspace(pi: ExtensionAPI) {
   let taskId: string | undefined;
   let config: Config;
@@ -73,6 +115,12 @@ export default function workspace(pi: ExtensionAPI) {
   let persistedVersion: string | undefined;
   let worktree: string;
   let projectRoot: string;
+  let continuation: ContinuityCheckpoint | undefined;
+  let stoppedByUser = false;
+  let lastCompletedAction: string | undefined;
+  let nextActionOverride: string | undefined;
+  let lastReadPath: string | undefined;
+  const readFiles = new Set<string>();
 
   function worktreePaths(root: string): string[] {
     try {
@@ -145,6 +193,75 @@ export default function workspace(pi: ExtensionAPI) {
     const state = loadState(config.stateDir, taskId!, worktree);
     return createHash("sha256").update(JSON.stringify({ evidence: state.evidence, editSeq: state.editSeq,
       goal: state.goal, acceptance: state.acceptance, scope: state.scope })).digest("hex");
+  }
+
+  function checkpoint(ctx: ExtensionContext, status: ContinuityState) {
+    if (!taskId || !config.projectMatched || !worktree) return;
+    const state = loadState(config.stateDir, taskId, worktree);
+    const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
+    const progress = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
+    const head = (args: string[]) => {
+      try { return execFileSync("git", args, { cwd: worktree, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+      catch { return "unknown"; }
+    };
+    const latestEvidence = state.evidence.at(-1);
+    const redact = redactCheckpointText;
+    const relevantFiles = [...new Set([...Object.keys(state.editsByFile ?? {}), ...readFiles])].sort();
+    let nextAction = state.acceptance.length
+      ? `continue the original acceptance criteria; do not repeat completed work in ${relevantFiles.slice(-8).join(", ") || "the persisted worktree"}`
+      : "recover the persisted task contract before acting";
+    if (nextActionOverride) nextAction = nextActionOverride;
+    else if (lastReadPath) {
+      try {
+        const directory = dirname(resolve(worktree, lastReadPath));
+        const extension = lastReadPath.includes(".") ? lastReadPath.slice(lastReadPath.lastIndexOf(".")) : "";
+        const next = readdirSync(directory).filter((name) => !extension || name.endsWith(extension))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).find((name) => {
+          const candidate = resolve(directory, name);
+          const relativePath = relative(worktree, candidate);
+          try { return !readFiles.has(relativePath) && statSync(candidate).isFile(); } catch { return false; }
+        });
+        if (next) nextAction = `read ${relative(worktree, resolve(directory, next))} and continue its matching task step`;
+        else nextAction = `continue remaining acceptance criteria; already read ${[...readFiles].slice(-8).join(", ")}`;
+      } catch { /* the saved file reference may no longer exist */ }
+    }
+    continuation = {
+      version: 1,
+      taskId,
+      repository: projectRoot,
+      worktree,
+      branch: head(["branch", "--show-current"]) || "detached",
+      headBase: state.baseSha ?? "unknown",
+      goal: redact(state.goal),
+      acceptance: state.acceptance.map(redact),
+      executionState: status,
+      progress: { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
+      lastCompactionProgress: continuation?.lastCompactionProgress ?? { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
+      relevantFiles,
+      readFiles: [...readFiles].sort(),
+      ...(lastReadPath ? { lastReadPath } : {}),
+      lastAction: latestEvidence?.command ?? lastCompletedAction ?? (state.editSeq ? "alterações persistidas na worktree" : "demanda registrada; nenhuma alteração observada"),
+      nextAction,
+      blockers: stoppedByUser ? ["interrupção manual solicitada"] : [],
+      evidence: state.evidence.map(({ command, ok, seq, diffHash }) => ({ command: redact(command), ok, seq, ...(diffHash ? { diffHash } : {}) })),
+      restrictions: state.constraints.map(redact),
+      previousSessionId: ctx.sessionManager.getSessionId(),
+      autoContinueCount: continuation?.autoContinueCount ?? 0,
+      noProgressCount: progress.advanced ? 0 : continuation?.noProgressCount ?? 0,
+      compactionsWithoutProgress: continuation?.compactionsWithoutProgress ?? 0,
+      lastProgressKey: progress.key,
+      stoppedByUser,
+    };
+    try { writeCheckpoint(config.stateDir, continuation); }
+    catch { ctx.ui.setStatus("workspace-continuity", "checkpoint indisponível"); }
+  }
+
+  function mayContinue(ctx: ExtensionContext, state: ReturnType<typeof loadState>) {
+    if (!continuation || !taskId || !state.acceptance.length || stoppedByUser || stillAccepted(ctx) || ctx.hasPendingMessages()) return false;
+    if (["BLOCKED", "STOPPED", "WAITING_INPUT", "ACCEPTED"].includes(continuation.executionState)) return false;
+    const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
+    const next = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
+    return next.autoContinueCount <= MAX_AUTO_CONTINUES && next.noProgressCount < MAX_AUTO_CONTINUES_WITHOUT_PROGRESS;
   }
   function stillAccepted(ctx: ExtensionContext) {
     return !!acceptedHash && !!acceptedVersion && !!taskId && stateVersion() === acceptedVersion
@@ -226,6 +343,7 @@ export default function workspace(pi: ExtensionAPI) {
     const piSessionId = ctx.sessionManager.getSessionId();
     const knownWorktrees = new Set(worktreePaths(projectRoot));
     for (const entry of orchestrated ? [] : ctx.sessionManager.getBranch()) {
+      if (entry.type !== "custom") continue;
       const entryWorktree = (entry.data as any)?.worktree;
       const entryTask = (entry.data as any)?.taskId;
       if (!fork && entry.type === "custom" && entry.customType === "workspace-demand"
@@ -254,7 +372,17 @@ export default function workspace(pi: ExtensionAPI) {
     }
     if (taskId) {
       process.env.PI_WORKSPACE_TASK_ID = taskId;
+      continuation = undefined;
+      stoppedByUser = false;
       setCurrentSession(config.stateDir, worktree, taskId, "pi");
+      continuation = readCheckpoint(config.stateDir, taskId, worktree);
+      stoppedByUser = continuation?.stoppedByUser ?? false;
+      lastCompletedAction = continuation?.lastAction;
+      nextActionOverride = undefined;
+      lastReadPath = continuation?.lastReadPath;
+      readFiles.clear();
+      for (const path of continuation?.readFiles ?? []) readFiles.add(path);
+      checkpoint(ctx, "RESUMING");
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
@@ -284,6 +412,12 @@ export default function workspace(pi: ExtensionAPI) {
       if (result.code !== 0 || result.killed) throw new Error("JEV não registrou a demanda; nenhuma demanda anterior foi substituída.");
       taskId = id;
       process.env.PI_WORKSPACE_TASK_ID = taskId;
+      continuation = undefined;
+      stoppedByUser = false;
+      lastCompletedAction = undefined;
+      nextActionOverride = undefined;
+      lastReadPath = undefined;
+      readFiles.clear();
       acceptedHash = undefined;
       acceptedVersion = undefined;
       lastGateHash = undefined;
@@ -291,6 +425,7 @@ export default function workspace(pi: ExtensionAPI) {
       persistedVersion = undefined;
       setCurrentSession(config.stateDir, worktree, taskId, "pi");
       pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
+      checkpoint(ctx, "RUNNING");
       advisory(await hook(ctx, "SessionStart", { source: "startup" }));
       telemetry(ctx, "demand_start", { gatesEnabled: config.projectMatched });
       ctx.ui.setStatus("workspace", `demanda ${id}`);
@@ -359,16 +494,49 @@ export default function workspace(pi: ExtensionAPI) {
     if (!selected) return;
     return { message: { customType: "workspace-demand-resumed", content: `Contexto operacional recuperado: demanda ${selected.sessionId}; worktree efetiva ${selected.repo}. A extensão encaminha ferramentas para essa worktree e mantém a identidade JEV original.`, display: false } };
   });
-  pi.on("input", (event) => {
+  pi.on("input", (event, ctx) => {
     // Preserve explicit requests to repeat without classifying the user's prompt.
     if (!taskId) return;
+    stoppedByUser = explicitStop(event.text);
     const state = loadState(config.stateDir, taskId, worktree);
     state.allowRepeat = wantsRepeat(event.text);
     saveState(config.stateDir, state);
+    if (stoppedByUser) {
+      checkpoint(ctx, "STOPPED");
+      return;
+    }
+    if (!stoppedByUser && continuation?.executionState === "BLOCKED") {
+      continuation.executionState = "RUNNING";
+      continuation.compactionsWithoutProgress = 0;
+      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)) };
+      checkpoint(ctx, "RUNNING");
+    }
   });
   pi.on("tool_execution_end", async (event, ctx) => {
     const input = inputs.get(event.toolCallId);
     inputs.delete(event.toolCallId);
+    if (!event.isError && input && typeof input === "object") {
+      const path = (input as any).path;
+      if (typeof path === "string") {
+        const absolute = resolve(worktree, path);
+        const rel = relative(worktree, absolute);
+        if (rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) {
+          lastCompletedAction = `${event.toolName} ${rel}`;
+          if (event.toolName === "read") {
+            lastReadPath = rel;
+            readFiles.add(rel);
+          }
+        }
+      } else if (event.toolName === "bash") {
+        const command = (input as any).command;
+        lastCompletedAction = "shell command completed";
+        if (typeof command === "string" && /jev-decide\s+evidence\b/.test(command)) {
+          nextActionOverride = "inspect the recorded verification evidence, then run the existing JEV delivery gate once";
+        } else if (typeof command === "string" && /(?:verify|test|check)[^/\\]*\.sh|\.\/verify\.sh/.test(command)) {
+          nextActionOverride = "if validation passed, record it with jev-decide evidence for that exact command; if it failed, fix the reported item before delivery";
+        }
+      }
+    }
     telemetry(ctx, "tool", { tool: event.toolName, failed: event.isError, durationMs: event.durationMs });
     advisory(await hook(ctx, event.isError ? "PostToolUseFailure" : "PostToolUse", {
       tool_name: event.toolName, tool_input: input, tool_response: event.result, tool_use_id: event.toolCallId,
@@ -376,7 +544,23 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("message_end", (event, ctx) => {
     const usage = usageRecord(event.message);
-    if (usage) telemetry(ctx, "request", usage);
+    if (!usage) return;
+    const route = [...ctx.sessionManager.getBranch()].reverse().find((entry) =>
+      entry.type === "custom" && entry.customType === "9router-last-route");
+    const routedModel = route?.type === "custom" ? (route.data as any)?.model : undefined;
+    telemetry(ctx, "request", { ...usage, routedModel: typeof routedModel === "string" ? routedModel : null });
+    if (ctx.model?.provider !== "9router" || typeof routedModel !== "string") return;
+    const upstream = ctx.modelRegistry.find("9router", routedModel);
+    if (!upstream) return;
+    const conservative = conservativeRoutedModel(ctx.model, upstream);
+    if (!conservative) return;
+    void pi.setModel(conservative).then((changed) => {
+      telemetry(ctx, changed ? "router_context_lowered" : "router_context_unavailable", {
+        routedModel, selectedContextWindow: ctx.model?.contextWindow, observedContextWindow: upstream.contextWindow,
+        selectedMaxTokens: ctx.model?.maxTokens, observedMaxTokens: upstream.maxTokens,
+      });
+      if (changed) contextWarned = false;
+    }).catch(() => telemetry(ctx, "router_context_unavailable", { routedModel }));
   });
   pi.on("turn_end", (_event, ctx) => {
     const usage = ctx.getContextUsage();
@@ -386,27 +570,92 @@ export default function workspace(pi: ExtensionAPI) {
       contextWarned = true;
       const percent = usage?.contextWindow ? Math.round((usage.tokens ?? 0) / usage.contextWindow * 100) : null;
       const level = percent === null ? `${warningThreshold} tokens` : `${percent}% da janela`;
-      pi.sendMessage({ customType: "workspace-context", content: `Contexto em ${usage?.tokens ?? 0} tokens (${level}): finalize a demanda, faça /compact ou abra /new com handoff curto.`, display: true }, { triggerTurn: false });
+      checkpoint(ctx, "CHECKPOINTING");
+      pi.sendMessage({ customType: "workspace-context", content: `Contexto em ${usage?.tokens ?? 0} tokens (${level}). O Pi gerencia a compactação automática; o checkpoint da demanda foi persistido.`, display: true }, { triggerTurn: false });
     }
+  });
+  pi.on("session_before_compact", (event, ctx) => {
+    if (taskId && continuation) {
+      if (continuation.executionState === "BLOCKED") return { cancel: true };
+      const state = loadState(config.stateDir, taskId, worktree);
+      const baseline = continuation.lastCompactionProgress;
+      const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
+      const materiallyAdvanced = state.editSeq > baseline.editSeq
+        || state.evidenceSeq > baseline.evidenceSeq
+        || evidenceCount > baseline.evidenceCount;
+      continuation.compactionsWithoutProgress = materiallyAdvanced ? 0 : (continuation.compactionsWithoutProgress ?? 0) + 1;
+      if (continuation.compactionsWithoutProgress > MAX_COMPACTIONS_WITHOUT_PROGRESS) {
+        checkpoint(ctx, "BLOCKED");
+        telemetry(ctx, "compaction_guard", { reason: "no_material_progress", consecutive: continuation.compactionsWithoutProgress,
+          tokensBefore: event.preparation.tokensBefore, willRetry: event.willRetry });
+        ctx.ui.notify("Compactação repetida sem progresso persistido; a demanda foi preservada e estacionada para evitar um loop.", "warning");
+        return { cancel: true };
+      }
+    }
+    checkpoint(ctx, "COMPACTING");
   });
   pi.on("session_compact", (_event, ctx) => {
     contextWarned = false;
     if (taskId) resetLedger(config.stateDir, taskId);
     telemetry(ctx, "compaction");
+    if (taskId && continuation) {
+      const state = loadState(config.stateDir, taskId, worktree);
+      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)) };
+    }
+    checkpoint(ctx, "RESUMING");
+  });
+  pi.on("session_compact_failed", (event, ctx) => {
+    // Pi may retry after overflow or a truncated response. Preserve the
+    // checkpoint, but leave its native retry path runnable.
+    checkpoint(ctx, event.willRetry ? "RECOVERING" : "BLOCKED");
+    telemetry(ctx, "compaction_failed", { reason: event.reason, aborted: event.aborted, willRetry: event.willRetry, fromExtension: event.fromExtension });
   });
   pi.on("agent_before_settle", async (event, ctx) => {
     if (event.outcome !== "completed") return;
+    if (stoppedByUser) { checkpoint(ctx, "STOPPED"); return; }
     if (stillAccepted(ctx)) return;
+    if (continuation?.executionState === "BLOCKED") return;
+    checkpoint(ctx, "CHECKPOINTING");
     acceptedHash = undefined;
     acceptedVersion = undefined;
     const result: any = await hook(ctx, "Stop", { tool_use_id: `pi-settle-${++boundarySeq}` });
-    if (result?.decision === "block") return { entries: [...event.entries, {
-      type: "custom_message" as const, customType: "workspace-gate", content: result.reason, display: true,
-    }], continue: true };
+    const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
+    if (result?.decision === "block" || (state && mayContinue(ctx, state))) {
+      const next = state ? nextProgress(continuation, state.editSeq, state.evidenceSeq,
+        validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha))) : undefined;
+      if (continuation && next) {
+        continuation.autoContinueCount = next.autoContinueCount;
+        continuation.noProgressCount = next.noProgressCount;
+        continuation.lastProgressKey = next.key;
+        continuation.executionState = "RESUMING";
+        continuation.nextAction = state!.evidenceSeq < state!.editSeq
+          ? "executar as validações pendentes da demanda"
+          : "retomar a demanda existente pelo próximo critério ainda sem evidência";
+      }
+      checkpoint(ctx, "RESUMING");
+      const instruction = result?.decision === "block" ? result.reason : continuation?.nextAction;
+      if (result?.decision !== "block") telemetry(ctx, "continuation", {
+        autoContinueCount: continuation?.autoContinueCount ?? 0,
+        noProgressCount: continuation?.noProgressCount ?? 0,
+      });
+      return { entries: [...event.entries, {
+        type: "custom_message" as const, customType: result?.decision === "block" ? "workspace-gate" : "workspace-continuation",
+        content: `Retome a demanda existente (${taskId}). Objetivo original: ${continuation?.goal}. Critérios originais: ${continuation?.acceptance.join("; ")}. Progresso persistido: ${continuation?.relevantFiles.slice(-8).join(", ") || "nenhum arquivo registrado"}. Próxima ação: ${instruction}. Preserve os critérios e não repita etapas concluídas.`, display: true,
+      }], continue: true };
+    }
+    if (state?.acceptance.length && !stoppedByUser) {
+      checkpoint(ctx, "BLOCKED");
+      telemetry(ctx, "continuation_limited", { autoContinueCount: continuation?.autoContinueCount ?? 0, noProgressCount: continuation?.noProgressCount ?? 0 });
+      ctx.ui.notify("Continuidade automática estacionada pelo limite configurado; demanda preservada como pendente.", "warning");
+    }
     if (result?.systemMessage) ctx.ui.notify(result.systemMessage, "warning");
   });
   pi.on("agent_settled", (_event, ctx) => {
-    if (!stillAccepted(ctx)) return;
+    if (!stillAccepted(ctx)) {
+      if (taskId && loadState(config.stateDir, taskId, worktree).acceptance.length && !stoppedByUser) checkpoint(ctx, "RUNNING");
+      return;
+    }
+    checkpoint(ctx, "ACCEPTED");
     const last = [...ctx.sessionManager.getBranch()].reverse().find((entry) =>
       entry.type === "custom" && entry.customType === "workspace-delivery" && (entry.data as any)?.taskId === taskId);
     if (last?.type === "custom" && (last.data as any)?.accepted && (last.data as any)?.stateVersion === acceptedVersion) return;
@@ -416,7 +665,7 @@ export default function workspace(pi: ExtensionAPI) {
     await queue;
     if (!taskId || !config.projectMatched) return;
     const state = loadState(config.stateDir, taskId, worktree);
-    if (!state.editSeq) return;
+    if (!state.editSeq) { checkpoint(ctx, stoppedByUser ? "STOPPED" : "WAITING_INPUT"); return; }
     if (stateVersion() === persistedVersion && collectChanges(worktree, { base: state.baseSha }).diffHash === persistedGateHash) return;
     // A cancelled run or /new must not silently lose an edited, unaccepted demand.
     // Record the gate once; do not start another model turn during shutdown.
@@ -428,9 +677,11 @@ export default function workspace(pi: ExtensionAPI) {
       persistedVersion = stateVersion();
       telemetry(ctx, "delivery", { verdict: report.verdict, diffHash: lastGateHash, via: "session_close" });
       if (report.verdict !== "accept") ctx.ui.notify(`Entrega pendente (${report.verdict}).`, "warning");
+      checkpoint(ctx, report.verdict === "accept" ? "ACCEPTED" : stoppedByUser ? "STOPPED" : "WAITING_INPUT");
     } catch {
       telemetry(ctx, "delivery", { verdict: "pending", via: "session_close_error" });
       ctx.ui.notify("Gate indisponível no fechamento; entrega pendente.", "warning");
+      checkpoint(ctx, "BLOCKED");
     }
   }
   pi.on("session_before_switch", async (_event, ctx) => { await preservePending(ctx); });
