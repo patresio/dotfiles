@@ -60,11 +60,14 @@ Emite JSON de verificações de origem/HEAD, versões de Git/Node/Python/SQLite/
 Atualize a fonte primeiro em branch/candidato isolado. Não atualize Pi, extensões, Herdr, JEV ou dependências do grafo no lugar em que as sessões estão usando. Mantenha os pares do lockfile e use `npm ci` somente quando o lockfile/dependências versionadas mudarem.
 
 ```sh
-git status --short --branch
-git switch --detach <tag-ou-commit-candidato>
-agents/lean/bin/lean-install --plan
+git clone --branch <tag-ou-commit> <remoto-ou-bundle> /tmp/dotfiles-candidate
+cd /tmp/dotfiles-candidate
+CANDIDATE_HOME="$(mktemp -d)"
+HOME="$CANDIDATE_HOME" agents/lean/bin/lean-install --plan
+HOME="$CANDIDATE_HOME" agents/lean/bin/lean-install --deps
 agents/lean/tests/run-tests.sh
-lean-install --doctor
+HOME="$CANDIDATE_HOME" agents/lean/bin/lean-install --activate --sessions-closed
+HOME="$CANDIDATE_HOME" PATH="$CANDIDATE_HOME/.local/bin:$PATH" lean-install --doctor
 ```
 
 Antes de atualizar um CLI externo, consulte sua versão e changelog e valide a compatibilidade Pi/extensões, o formato dos checkpoints LangGraph e os contratos JEV/Herdr na fixture/HOME isolado. Para atualizar dependências travadas, rode `agents/lean/bin/lean-install --deps` no candidato. Com a árvore candidata limpa e validada, faça backup privado; feche as sessões que realmente usam a instalação; então rode `agents/lean/bin/lean-install --activate --sessions-closed`. Abra um terminal novo, rode `lean-install --doctor` e faça um smoke test `pi` em projeto de teste antes de retomar trabalho. O workspace não possui um atualizador automático para CLIs externos.
