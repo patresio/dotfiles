@@ -10,7 +10,7 @@ import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
-import { deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
+import { continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -687,7 +687,7 @@ export default function workspace(pi: ExtensionAPI) {
           : "retomar a demanda existente pelo próximo critério ainda sem evidência";
       }
       checkpoint(ctx, "RESUMING");
-      const instruction = result?.decision === "block" ? result.reason : continuation?.nextAction;
+      const instruction = continuationInstruction(continuation?.nextAction, result?.decision === "block" ? result.reason : undefined);
       if (result?.decision !== "block") telemetry(ctx, "continuation", {
         autoContinueCount: continuation?.autoContinueCount ?? 0,
         noProgressCount: continuation?.noProgressCount ?? 0,

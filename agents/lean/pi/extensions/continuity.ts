@@ -120,6 +120,14 @@ export function deriveNextAction(acceptance: string[], worktree: string, editSeq
   return "run jev-decide deliver once for the current diff and follow any reported blocker";
 }
 
+export function continuationInstruction(nextAction: string | undefined, blockReason?: string) {
+  const missingVerification = blockReason
+    && /Faça:.*rode a verificação afetada/i.test(blockReason)
+    && !/revisão independente|confirmação obrigatória|permissão/i.test(blockReason);
+  if (missingVerification && nextAction?.startsWith("complete the persisted acceptance criterion for ")) return nextAction;
+  return blockReason ?? nextAction;
+}
+
 export function explicitStop(text: string) {
   return /^\s*(?:stop|pare|parar|pause|pausa|cancel|cancele|interrompa)\s*[.!]?\s*$/i.test(text);
 }

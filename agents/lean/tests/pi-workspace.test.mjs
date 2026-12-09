@@ -12,7 +12,7 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { checkpointPath, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { checkpointPath, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
@@ -29,6 +29,12 @@ test("continuation next action comes from missing artifacts, evidence state, the
   writeFileSync(join(f.repo, "smoke.test.mjs"), "test\n");
   assert.match(deriveNextAction(criteria, f.repo, 2, -1, 0), /validation.*jev-decide evidence/i);
   assert.match(deriveNextAction(criteria, f.repo, 2, 2, 1), /jev-decide deliver once/i);
+  const artifactAction = "complete the persisted acceptance criterion for smoke.test.mjs: create it";
+  const missingEvidence = "Conclusão barrada (1/3): sem evidência de verificação. Faça: rode a verificação afetada depois da última edição";
+  assert.equal(continuationInstruction(artifactAction, missingEvidence), artifactAction);
+  assert.equal(continuationInstruction("run validation and record evidence", missingEvidence), missingEvidence);
+  const reviewBlock = `${missingEvidence}; depois rode a revisão independente sobre este diff`;
+  assert.equal(continuationInstruction(artifactAction, reviewBlock), reviewBlock);
 });
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "pi-workspace-")); roots.push(root);
@@ -258,7 +264,7 @@ test("real task CLI, serialized hooks, bounded gate continuations and task corre
 
 test("active incomplete demand auto continues after a final response and honors manual stop", async () => {
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
-  await f.commands.demand.handler("Process fixture documents | all items have matching summaries;checks pass | docs/**", f.ctx);
+  await f.commands.demand.handler("Process fixture documents | app.js updated; smoke.test.mjs exists and tests pass | app.js,smoke.test.mjs", f.ctx);
   const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
   const cfg = loadConfig(f.configPath, f.repo);
   const edit = { toolName: "write", toolCallId: "fixture-progress", input: { path: "app.js", content: "export const a = 9;\n" } };
@@ -268,10 +274,11 @@ test("active incomplete demand auto continues after a final response and honors 
   const continued = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
   assert.equal(continued?.continue, true);
   assert.equal(continued.entries.at(-1).customType, "workspace-continuation");
+  assert.match(continued.entries.at(-1).content, /smoke\.test\.mjs/);
   const checkpoint = readCheckpoint(cfg.stateDir, id, f.repo);
   assert.equal(checkpoint.taskId, id);
   assert.equal(checkpoint.executionState, "RESUMING");
-  assert.match(checkpoint.nextAction, /validation.*jev-decide evidence/i);
+  assert.match(checkpoint.nextAction, /smoke\.test\.mjs/);
   f.handlers.input({ text: "pare" }, f.ctx);
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
   assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
