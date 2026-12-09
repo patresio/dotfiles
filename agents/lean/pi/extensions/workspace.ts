@@ -1,13 +1,14 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
 import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
-import { collectChanges, gitTop } from "../../jev/delivery.ts";
+import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -71,6 +72,43 @@ export default function workspace(pi: ExtensionAPI) {
   let persistedGateHash: string | undefined;
   let persistedVersion: string | undefined;
   let worktree: string;
+  let projectRoot: string;
+
+  function worktreePaths(root: string): string[] {
+    try {
+      return execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8" })
+        .split(/\r?\n/).filter((line) => line.startsWith("worktree "))
+        .map((line) => realpathSync(line.slice(9)));
+    } catch { return [root]; }
+  }
+
+  function sameGitProject(path: string, root: string): boolean {
+    try {
+      const common = (dir: string) => realpathSync(resolve(dir, execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: dir, encoding: "utf8" }).trim()));
+      return common(path) === common(root);
+    } catch { return false; }
+  }
+
+  function mapWorktreePath(value: unknown): string | undefined {
+    if (typeof value !== "string" || !value) return undefined;
+    if (!isAbsolute(value)) return resolve(worktree, value);
+    const candidate = resolve(value), rel = relative(projectRoot, candidate);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return value;
+    return resolve(worktree, rel);
+  }
+
+  function routeToolToWorktree(event: any) {
+    if (!worktree || worktree === projectRoot || !event.input) return;
+    if (event.toolName === "bash" && typeof event.input.command === "string") {
+      const quote = worktree.replaceAll("'", "'\\''");
+      event.input.command = `cd '${quote}' && ( ${event.input.command}\n)`;
+      return;
+    }
+    if (["read", "edit", "write", "grep", "find", "ls"].includes(event.toolName)) {
+      if (typeof event.input.path === "string") event.input.path = mapWorktreePath(event.input.path) ?? event.input.path;
+      else if (["grep", "find", "ls"].includes(event.toolName)) event.input.path = worktree;
+    }
+  }
 
   function stateVersion() {
     const state = loadState(config.stateDir, taskId!, worktree);
@@ -79,7 +117,7 @@ export default function workspace(pi: ExtensionAPI) {
   }
   function stillAccepted(ctx: ExtensionContext) {
     return !!acceptedHash && !!acceptedVersion && !!taskId && stateVersion() === acceptedVersion
-      && collectChanges(ctx.cwd, { base: loadState(config.stateDir, taskId, worktree).baseSha }).diffHash === acceptedHash;
+      && collectChanges(worktree, { base: loadState(config.stateDir, taskId, worktree).baseSha }).diffHash === acceptedHash;
   }
 
   function telemetry(ctx: ExtensionContext, event: string, fields: Record<string, unknown> = {}) {
@@ -117,7 +155,7 @@ export default function workspace(pi: ExtensionAPI) {
   function hook(ctx: ExtensionContext, event: string, fields: Record<string, unknown> = {}) {
     const run = queue.then(async () => {
       if (!taskId || !config.projectMatched) return null;
-      return handleHook({ runtime: "pi", hook_event_name: event, session_id: taskId, cwd: ctx.cwd, ...fields }, config, () => layer(ctx));
+      return handleHook({ runtime: "pi", hook_event_name: event, session_id: taskId, cwd: worktree || ctx.cwd, ...fields }, config, () => layer(ctx));
     });
     queue = run.catch(() => undefined);
     return run;
@@ -132,7 +170,7 @@ export default function workspace(pi: ExtensionAPI) {
     // Explicit task IDs prevent the CLI's repository pointer from attributing another
     // live session's evidence to this demand. The extension still maintains that pointer.
     const result = await pi.exec("node", ["--no-warnings", join(here, "../../jev/jev-decide.ts"), ...args,
-      "--repo", ctx.cwd, ...(taskId ? ["--session", taskId] : [])], { cwd: ctx.cwd, timeout: 120000 });
+      "--repo", worktree || ctx.cwd, ...(taskId ? ["--session", taskId] : [])], { cwd: worktree || ctx.cwd, timeout: 120000 });
     if (result.killed) throw new Error("JEV excedeu o prazo; entrega pendente.");
     return result;
   }
@@ -140,7 +178,8 @@ export default function workspace(pi: ExtensionAPI) {
   async function bindSession(ctx: ExtensionContext, fork = false) {
     await queue;
     config = effectivePiConfig(loadConfig(undefined, ctx.cwd));
-    worktree = gitTop(ctx.cwd);
+    projectRoot = gitTop(ctx.cwd);
+    worktree = projectRoot;
     layerPromise = undefined;
     inputs.clear();
     const orchestrated = process.env.JEV_ORCHESTRATED === "1";
@@ -154,12 +193,20 @@ export default function workspace(pi: ExtensionAPI) {
     let restored = false;
     let foreignDemand = false;
     const piSessionId = ctx.sessionManager.getSessionId();
+    const knownWorktrees = new Set(worktreePaths(projectRoot));
     for (const entry of orchestrated ? [] : ctx.sessionManager.getBranch()) {
-      if (entry.type === "custom" && entry.customType === "workspace-demand"
-        && ((entry.data as any)?.worktree !== worktree || (entry.data as any)?.piSessionId !== piSessionId)) foreignDemand = true;
+      const entryWorktree = (entry.data as any)?.worktree;
+      const entryTask = (entry.data as any)?.taskId;
       if (!fork && entry.type === "custom" && entry.customType === "workspace-demand"
-        && (entry.data as any)?.worktree === worktree && (entry.data as any)?.piSessionId === piSessionId) {
-        taskId = (entry.data as any)?.taskId; acceptedHash = undefined; acceptedVersion = undefined; restored = true;
+        && (entry.data as any)?.piSessionId === piSessionId && knownWorktrees.has(entryWorktree)
+        && typeof entryTask === "string") {
+        taskId = entryTask; worktree = entryWorktree; acceptedHash = undefined; acceptedVersion = undefined; restored = true;
+      }
+      if (entry.type === "custom" && entry.customType === "workspace-demand"
+        && ((entryWorktree !== worktree) || (entry.data as any)?.piSessionId !== piSessionId)) foreignDemand = true;
+      if (!fork && entry.type === "custom" && entry.customType === "workspace-demand"
+        && entryWorktree === worktree && (entry.data as any)?.piSessionId === piSessionId) {
+        taskId = entryTask; acceptedHash = undefined; acceptedVersion = undefined; restored = true;
       }
       if (entry.type === "custom" && entry.customType === "workspace-delivery" && (entry.data as any)?.taskId === taskId) {
         acceptedHash = (entry.data as any)?.accepted ? (entry.data as any)?.diffHash : undefined;
@@ -176,7 +223,7 @@ export default function workspace(pi: ExtensionAPI) {
     }
     if (taskId) {
       process.env.PI_WORKSPACE_TASK_ID = taskId;
-      setCurrentSession(config.stateDir, gitTop(ctx.cwd), taskId, "pi");
+      setCurrentSession(config.stateDir, worktree, taskId, "pi");
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
@@ -201,8 +248,8 @@ export default function workspace(pi: ExtensionAPI) {
       await queue;
       if (taskId && !stillAccepted(ctx) && loadState(config.stateDir, taskId, worktree).acceptance.length) throw new Error("Demanda ainda aberta. Entregue-a ou use /new; a pendência será preservada.");
       const id = `pi-${randomUUID()}`;
-      const result = await pi.exec("node", ["--no-warnings", join(here, "../../jev/jev-decide.ts"), "task", "--repo", ctx.cwd,
-        "--session", id, "--goal", parts[0], "--accept", parts[1], "--scope", parts[2]], { cwd: ctx.cwd, timeout: 15000 });
+      const result = await pi.exec("node", ["--no-warnings", join(here, "../../jev/jev-decide.ts"), "task", "--repo", worktree,
+        "--session", id, "--goal", parts[0], "--accept", parts[1], "--scope", parts[2]], { cwd: worktree, timeout: 15000 });
       if (result.code !== 0 || result.killed) throw new Error("JEV não registrou a demanda; nenhuma demanda anterior foi substituída.");
       taskId = id;
       process.env.PI_WORKSPACE_TASK_ID = taskId;
@@ -211,7 +258,7 @@ export default function workspace(pi: ExtensionAPI) {
       lastGateHash = undefined;
       persistedGateHash = undefined;
       persistedVersion = undefined;
-      setCurrentSession(config.stateDir, gitTop(ctx.cwd), taskId, "pi");
+      setCurrentSession(config.stateDir, worktree, taskId, "pi");
       pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
       advisory(await hook(ctx, "SessionStart", { source: "startup" }));
       telemetry(ctx, "demand_start", { gatesEnabled: config.projectMatched });
@@ -270,11 +317,38 @@ export default function workspace(pi: ExtensionAPI) {
   });
 
   pi.on("tool_call", async (event, ctx) => {
+    routeToolToWorktree(event);
     inputs.set(event.toolCallId, event.input);
     const result: any = await hook(ctx, "PreToolUse", { tool_name: event.toolName, tool_input: event.input, tool_use_id: event.toolCallId });
     if (result?.hookSpecificOutput?.permissionDecision === "deny") return { block: true, reason: result.hookSpecificOutput.permissionDecisionReason };
   });
-  pi.on("input", (event) => {
+  pi.on("input", async (event, ctx) => {
+    if (/\b(?:continue|continuar|retome|retomar)\b.*\b(?:demanda|tarefa pendente)\b/i.test(event.text)
+      || /\b(?:demanda|tarefa pendente)\b.*\b(?:continue|continuar|retome|retomar)\b/i.test(event.text)) {
+      const current = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
+      if (!current?.acceptance.length) {
+        const known = new Set(worktreePaths(projectRoot));
+        const candidates = listPending(config.stateDir).filter((pending) => known.has(pending.repo)
+          && sameGitProject(pending.repo, projectRoot) && loadState(config.stateDir, pending.sessionId, pending.repo).acceptance.length > 0);
+        let selected = candidates.length === 1 ? candidates[0] : undefined;
+        if (candidates.length > 1 && ctx.ui.select) {
+          const labels = candidates.map((item) => `${item.goal || item.sessionId} — ${item.sessionId.slice(0, 12)} (${item.repo})`);
+          const choice = await ctx.ui.select("Qual demanda pendente deste projeto?", labels);
+          selected = candidates[labels.indexOf(choice ?? "")];
+        }
+        if (selected) {
+          taskId = selected.sessionId; worktree = selected.repo;
+          setCurrentSession(config.stateDir, worktree, taskId, "pi");
+          process.env.PI_WORKSPACE_TASK_ID = taskId;
+          acceptedHash = undefined; acceptedVersion = undefined; lastGateHash = undefined;
+          persistedGateHash = undefined; persistedVersion = undefined;
+          pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
+          ctx.ui.setStatus("workspace", `demanda ${taskId}`);
+          telemetry(ctx, "demand_resume", { repository: projectRoot, worktree, pendingVerdict: selected.verdict });
+          return { action: "transform", text: `${event.text}\n\nContexto operacional recuperado automaticamente: demanda ${taskId}, worktree ${worktree}. Execute ferramentas neste contexto; mantenha a identidade e evidências desta demanda.` };
+        }
+      }
+    }
     // Preserve explicit requests to repeat without classifying the user's prompt.
     if (!taskId) return;
     const state = loadState(config.stateDir, taskId, worktree);
@@ -332,7 +406,7 @@ export default function workspace(pi: ExtensionAPI) {
     if (!taskId || !config.projectMatched) return;
     const state = loadState(config.stateDir, taskId, worktree);
     if (!state.editSeq) return;
-    if (stateVersion() === persistedVersion && collectChanges(ctx.cwd, { base: state.baseSha }).diffHash === persistedGateHash) return;
+    if (stateVersion() === persistedVersion && collectChanges(worktree, { base: state.baseSha }).diffHash === persistedGateHash) return;
     // A cancelled run or /new must not silently lose an edited, unaccepted demand.
     // Record the gate once; do not start another model turn during shutdown.
     try {

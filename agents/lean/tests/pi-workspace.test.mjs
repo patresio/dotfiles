@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import workspace, { contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
-import { loadState } from "../jev/taskstate.ts";
+import { loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
+import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
@@ -320,6 +321,53 @@ test("tree navigation restores the active branch's demand and command attributio
   assert.equal(process.env.PI_WORKSPACE_TASK_ID, idA);
   await f.commands.demand.handler("", f.ctx);
   assert.ok(f.notices.at(-1).includes(idA));
+});
+
+test("continuidade pela pasta oficial recupera demanda única e redireciona ferramentas à worktree", async () => {
+  const f = fixture(), linked = join(f.root, "linked-worktree");
+  execFileSync("git", ["worktree", "add", "-q", "-b", "pending-task", linked, "HEAD"], { cwd: f.repo });
+  const cfg = loadConfig(f.configPath, f.repo), taskId = "task-existing-linked";
+  const state = loadState(cfg.stateDir, taskId, linked);
+  state.goal = "Atualizar app.js na demanda existente";
+  state.acceptance = ["teste passa"];
+  state.scope = ["app.js"];
+  assert.equal(saveState(cfg.stateDir, state), true);
+  recordPending(cfg.stateDir, { sessionId: taskId, repo: linked, verdict: "incomplete", reasons: ["teste pendente"], at: new Date().toISOString(), diffHash: "fixture", goal: state.goal, via: "fixture" });
+
+  await f.handlers.session_start({}, f.ctx);
+  const input = await f.handlers.input({ text: "Continue a demanda pendente deste projeto", source: "interactive" }, f.ctx);
+  assert.equal(input.action, "transform");
+  assert.match(input.text, new RegExp(taskId));
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, taskId);
+  assert.equal(f.entries.at(-1).data.worktree, linked);
+
+  const bash = { toolName: "bash", toolCallId: "linked-bash", input: { command: "pwd" } };
+  await f.handlers.tool_call(bash, f.ctx);
+  assert.match(bash.input.command, new RegExp(`cd '${linked.replaceAll("'", "'\\\\''")}'`));
+  assert.equal(execFileSync("bash", ["-c", bash.input.command], { encoding: "utf8" }).trim(), linked);
+  const read = { toolName: "read", toolCallId: "linked-read", input: { path: "app.js" } };
+  await f.handlers.tool_call(read, f.ctx);
+  assert.equal(read.input.path, join(linked, "app.js"));
+  delete process.env.PI_WORKSPACE_TASK_ID;
+});
+
+test("continuidade ambígua pede seleção em vez de escolher demanda arbitrária", async () => {
+  const f = fixture(), linkedA = join(f.root, "linked-a"), linkedB = join(f.root, "linked-b");
+  execFileSync("git", ["worktree", "add", "-q", "-b", "pending-a", linkedA, "HEAD"], { cwd: f.repo });
+  execFileSync("git", ["worktree", "add", "-q", "-b", "pending-b", linkedB, "HEAD"], { cwd: f.repo });
+  const cfg = loadConfig(f.configPath, f.repo);
+  for (const [taskId, repo] of [["pending-a", linkedA], ["pending-b", linkedB]]) {
+    const state = loadState(cfg.stateDir, taskId, repo);
+    state.goal = `Continuar ${taskId}`; state.acceptance = ["teste passa"];
+    saveState(cfg.stateDir, state);
+    recordPending(cfg.stateDir, { sessionId: taskId, repo, verdict: "incomplete", reasons: ["pendente"], at: new Date().toISOString(), diffHash: "fixture", goal: state.goal, via: "fixture" });
+  }
+  await f.handlers.session_start({}, f.ctx);
+  f.ctx.ui.select = async (_title, options) => options[1];
+  await f.handlers.input({ text: "Continue a demanda pendente deste projeto", source: "interactive" }, f.ctx);
+  assert.equal(process.env.PI_WORKSPACE_TASK_ID, "pending-b");
+  assert.equal(f.entries.at(-1).data.worktree, linkedB);
+  delete process.env.PI_WORKSPACE_TASK_ID;
 });
 
 test("fork in the same worktree gets isolated task state and keeps that binding on resume", async () => {
