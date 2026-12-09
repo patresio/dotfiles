@@ -83,11 +83,17 @@ test("configuração privada RTK sai da worktree antiga sem ser versionada", () 
 
 test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   const home = mkdtempSync(join(tmpdir(), "ws002-real-plan-"));
+  const privateRtk = join(home, ".pi/agent-lean/extensions/pi-rtk-optimizer");
+  mkdirSync(privateRtk, { recursive: true });
+  writeFileSync(join(privateRtk, "config.json"), "fixture\n");
   const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
   for (const entry of result.entries.filter((e) => ["link", "source-copy"].includes(e.mode))) assert.ok(existsSync(entry.source), entry.source);
   assert.ok(result.entries.every((entry) => !entry.target.includes("agent-lean")));
   assert.ok(result.entries.every((entry) => !entry.target.includes("/.pi/agent/prompts/")), "preserva prompts que já vêm do diretório canônico compartilhado");
-  assert.ok(result.entries.some((entry) => entry.target.endsWith("/.pi/agent/extensions") && entry.mode === "source-copy"));
+  const extensionCopy = result.entries.find((entry) => entry.target.endsWith("/.pi/agent/extensions") && entry.mode === "source-copy");
+  assert.ok(extensionCopy);
+  assert.ok(extensionCopy.exclude.includes("pi-rtk-optimizer"), "o overlay privado RTK não colide com a cópia compartilhada");
+  assert.ok(result.entries.some((entry) => entry.target.endsWith("/.pi/agent/extensions/pi-rtk-optimizer") && entry.mode === "private-copy"));
 });
 
 

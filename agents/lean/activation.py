@@ -54,7 +54,9 @@ def plan(root, home):
     ]:
         link(source, target)
     # Replace extensions/ as one entry; never write through its old directory symlink.
-    source_copy("agents/lean/pi/extensions", ".pi/agent/extensions", exclude=("workspace.ts",))
+    # RTK is a private overlay installed separately below; copying the source
+    # symlink here would collide with its destination during the same plan.
+    source_copy("agents/lean/pi/extensions", ".pi/agent/extensions", exclude=("workspace.ts", "pi-rtk-optimizer"))
     link("agents/lean/pi/extensions/workspace.ts", ".pi/agent/extensions/workspace.ts")
     private_catalog = home / ".pi/agent-lean/model-profiles.json"
     if private_catalog.is_file():
