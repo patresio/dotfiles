@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { parseSpec, compare, plan } from "../jev/router-drift.ts";
 
-const { values: a } = parseArgs({ options: { spec: { type: "string" }, live: { type: "string" }, catalog: { type: "string" }, ssh: { type: "string" }, json: { type: "boolean", default: false } } });
+const { values: a } = parseArgs({ options: { spec: { type: "string" }, live: { type: "string" }, catalog: { type: "string" }, ssh: { type: "string" }, legacy: { type: "string" }, json: { type: "boolean", default: false } } });
 const fail = (m) => { console.error("router-drift: " + m); process.exit(2); };
 let specText, live, catalog;
 try {
@@ -25,8 +25,14 @@ try {
   if (a.catalog) { const j = JSON.parse(readFileSync(a.catalog, "utf8")); catalog = new Set((j.data ?? j).map((m) => (typeof m === "string" ? m : m.id))); }
 } catch (e) { fail(String(e.message ?? e).slice(0, 200)); }
 const spec = parseSpec(specText);
-const drift = compare(spec, live, catalog);
+// Combos legados declarados e classificados em arquivo (nome  # classificação): não contam como deriva, mas aparecem como informação.
+const legacyFile = a.legacy ?? new URL("../pi/9router-legacy-combos.txt", import.meta.url).pathname;
+let legacy = new Set();
+try { legacy = new Set(readFileSync(legacyFile, "utf8").split("\n").map((l) => l.split("#")[0].trim()).filter(Boolean)); } catch { /* sem arquivo: tudo é deriva */ }
+const all = compare(spec, live, catalog);
+const declared = all.filter((d) => d.kind === "extra_live" && legacy.has(d.combo));
+const drift = all.filter((d) => !declared.includes(d));
 const proposal = plan(spec, drift);
-if (a.json) console.log(JSON.stringify({ drift, proposal, dryRun: true }, null, 2));
-else { for (const d of drift) console.log(`${d.kind.padEnd(14)} ${d.combo.padEnd(10)} ${d.detail}`); console.log(drift.length ? `\n${drift.length} deriva(s). Plano (dry-run, nada foi aplicado):\n${proposal.join("\n")}` : "sem deriva"); }
+if (a.json) console.log(JSON.stringify({ drift, legacyDeclared: declared.map((d) => d.combo), proposal, dryRun: true }, null, 2));
+else { for (const d of drift) console.log(`${d.kind.padEnd(14)} ${d.combo.padEnd(10)} ${d.detail}`); if (declared.length) console.log(`${declared.length} combo(s) legado(s) declarado(s) em ${legacyFile.split("/").pop()}: mantidos`); console.log(drift.length ? `\n${drift.length} deriva(s). Plano (dry-run, nada foi aplicado):\n${proposal.join("\n")}` : "sem deriva"); }
 process.exit(drift.length ? 1 : 0);

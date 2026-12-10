@@ -34,3 +34,13 @@ test("CLI: código 1 com deriva, 0 sem, 2 em erro de uso", () => {
   assert.equal(spawnSync("node", [bin, "--spec", join(d, "s"), "--live", join(d, "l")]).status, 0);
   assert.equal(spawnSync("node", [bin]).status, 2);
 });
+
+test("CLI: combo legado declarado não conta como deriva; não declarado conta", () => {
+  const d = mkdtempSync(join(tmpdir(), "rd-"));
+  writeFileSync(join(d, "s"), "DEV: a/1\n"); writeFileSync(join(d, "l"), JSON.stringify([{ name: "DEV", models: ["a/1"] }, { name: "OLD", models: ["a/1"] }]));
+  writeFileSync(join(d, "leg"), "# c\nOLD  # legado\n");
+  const bin = new URL("../bin/router-drift", import.meta.url).pathname;
+  assert.equal(spawnSync("node", [bin, "--spec", join(d, "s"), "--live", join(d, "l"), "--legacy", join(d, "leg")]).status, 0);
+  writeFileSync(join(d, "leg"), "# vazio\n");
+  assert.equal(spawnSync("node", [bin, "--spec", join(d, "s"), "--live", join(d, "l"), "--legacy", join(d, "leg")]).status, 1);
+});

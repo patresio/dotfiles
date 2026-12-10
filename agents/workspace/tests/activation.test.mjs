@@ -365,3 +365,14 @@ test("o patch versionado do pi-9router-ext aplica e reverte de forma exata sobre
   if (marked) assert.equal(sh(["-R", "--dry-run"]).status, 0, "já aplicado: a reversão simulada precisa funcionar");
   else { assert.equal(sh(["--forward"]).status, 0); assert.match(readFileSync(join(dir, "src/index.ts"), "utf8"), /PI_9ROUTER_STARTUP_TIMEOUT_MS/); }
 });
+
+test("ativação aposenta os links órfãos dos overlays do herdsman e preserva arquivos do usuário", () => {
+  const f = fixture();
+  const agents = join(f.home, ".pi/agent/agents"); mkdirSync(agents, { recursive: true });
+  symlinkSync(join(f.repo, "agents/pi/agents/scout.md"), join(agents, "scout.md")); // link órfão (fonte não existe)
+  writeFileSync(join(agents, "ship.md"), "meu agente"); // arquivo do usuário, não é link
+  const plan = JSON.parse(f.run("--plan").stdout);
+  const retired = plan.entries.filter((e) => e.mode === "retire").map((e) => e.target);
+  assert.ok(retired.some((t) => t.endsWith("agents/scout.md")), "link órfão aposentado");
+  assert.ok(!retired.some((t) => t.endsWith("agents/ship.md")), "arquivo do usuário preservado");
+});

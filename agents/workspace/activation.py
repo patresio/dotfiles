@@ -137,6 +137,12 @@ def plan(root, home):
         link_path = home / ".local/bin" / legacy
         if link_path.is_symlink() and "/agents/lean/bin/" in os.readlink(link_path):
             entries.append({"target": str(link_path), "mode": "retire"})
+    # WS-005: agentes de sobreposição do pi-herdsman (removido) deixam links órfãos. Só aposenta links que apontam para
+    # agents/pi/agents/ e cujo arquivo já não existe na fonte; arquivo de usuário (não link) nunca é tocado.
+    for retired in ["generalist", "implementer", "researcher", "scout", "ship", "validator"]:
+        link_path = home / ".pi/agent/agents" / f"{retired}.md"
+        if link_path.is_symlink() and "/agents/pi/agents/" in os.readlink(link_path) and not (root / "agents/pi/agents" / f"{retired}.md").exists():
+            entries.append({"target": str(link_path), "mode": "retire"})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n@{root}/agents/workspace/claude/INSTRUCOES.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
