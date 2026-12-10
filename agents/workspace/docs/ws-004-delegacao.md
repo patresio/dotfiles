@@ -84,3 +84,27 @@ Aviso esporádico `[pi-9router-ext] startup model discovery skipped: This operat
 - Timeout de descoberta de 5 s da extensão `pi-9router-ext` sem cache (aviso esporádico).
 - `herdr-delegate` externo, sem lock próprio; `pi-herdsman` instalado e não usado.
 - Eval `scope_guard` pré-existente.
+
+## 8. Encerramento (2026-12-10)
+
+**Classificação: `COMPLETE_WITH_KNOWN_LIMITATIONS`.** Regime de manutenção corretiva: novas mudanças só por problemas concretos nos projetos reais.
+
+- PRs: #17 (merge `c23e1ef`) e #18 (merge `57f890c`), merge commits; `main` = `57f890c1b14249837cf65f301e0e24a22f1b9514`, igual ao estado revisado (Codex PASS, recibo `46e4df974939`) e aceito pelo gate (a única diferença após a revisão é documentação).
+- Runtime ativado de `~/dotfiles` na `main` (commit instalado `57f890c`); doctor 35/35; 16 agentes; nenhum link quebrado, lock, agente Herdr ou worktree temporária do workspace.
+- Regressão: suíte do workspace 335/335, Pi 34/34, secrets OK, `install.sh --profile desktop --dry-run` 0.
+- Smoke real (runtime da `main`): pedido simples; pedido moderado (3 arquivos + testes, 6/6 verdes, `orchestration_route` registrado); `subagent` síncrono e assíncrono com o `worker` real (DONE); delegação Herdr (`smk1` concluiu) e **segundo escritor na mesma worktree bloqueado** pelo fluxo gerenciado (`Delegação bloqueada: worktree ocupada por smk1`); `git branch -D` bloqueado pelo `destructive-guard` com yolo `full`; gate JEV `accept` em repositório de homologação com commit inicial.
+- Achado de homologação: arquivos de log de ferramentas (`.pi-lens-probe-home`) **versionados** num repositório invalidam as evidências do gate. O gate já ignora esses diretórios quando não versionados; em projetos novos mantenha `.pi-lens*/` no `.gitignore`.
+
+### Dívidas técnicas (registro canônico; nenhuma resolvida por esta demanda)
+1. Servidor 9router: combo `DEV` no banco diverge de `~/.9router/combos.spec` e as requisições predominam em `codex/gpt-6.1-sol`. Fora do escopo; decisão do dono.
+2. Timeout de descoberta de 5 s da extensão `pi-9router-ext` sem cache (aviso esporádico, sem impacto observado).
+3. `herdr-delegate` externo sem lock próprio: o bloqueio vale dentro de sessões Pi com `workspace.ts`; em shell puro use `worktree-lock acquire`.
+4. Lock: dono identificado pelo nome do worker; sem Herdr expira em 30 min (limite de segurança).
+5. `pi-herdsman` instalado e não habilitado; 6 overlays existem só para ele.
+6. Eval `scope_guard` falhando desde antes da consolidação.
+7. Dependências externas de instalação em HOME novo: catálogo privado do 9router e configuração do Herdr.
+8. Sem CI remoto nem proteção de `main`.
+9. Diretórios `lean-homolog-a/b`, `a` e outros em `/backup/workingtrees` não pertencem ao registro de worktrees do dotfiles; não foram tocados.
+
+### Rollback
+`workspace-install --rollback <backup> --sessions-closed` (backups em `~/.local/state/agent-workspace/activation/`, 28 preservados); para o código, reverter os merges `57f890c` (#18) e `c23e1ef` (#17). Branch `preserve/ws-stabilization-wip` preservada.
