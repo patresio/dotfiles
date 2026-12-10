@@ -169,7 +169,8 @@ export function activityFingerprint(toolName: string, input: unknown, result: un
   }
   if (INVESTIGATION_TOOLS.has(toolName)) return digest(`${toolName}\0${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`);
   if (DELEGATION_TOOL.test(toolName)) return digest(`${toolName}\0${JSON.stringify(args)}\0${resultText(result)}`);
-  return digest(`${toolName}\0${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`);
+  // Auxiliary or interaction tools are neither investigation nor delegation: never material progress.
+  return undefined;
 }
 
 /** Adds a fingerprint to the bounded set; returns true when it was new. Oldest entries are evicted first. */

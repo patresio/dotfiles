@@ -803,6 +803,8 @@ test("material progress: unique investigation counts, repetition and duplicate e
   assert.notEqual(read("a.md"), read("b.md"));
   assert.equal(read("a.md"), read("a.md"));
   assert.equal(activityFingerprint("bash", { command: "rg  foo  src" }, "x"), activityFingerprint("bash", { command: "rg foo src" }, "y"));
+  assert.equal(activityFingerprint("ask_user", { question: "q1" }, "a"), undefined);
+  assert.equal(activityFingerprint("todo", { item: "x" }, "ok"), undefined);
   assert.equal(activityFingerprint("write", { path: "a", content: "x" }, "ok"), undefined);
   assert.equal(activityFingerprint("bash", { command: "jev-decide evidence --cmd 'node --test'" }, "ok"), undefined);
   const worker = (result) => activityFingerprint("subagent", { agent: "scout", task: "audit" }, result);
