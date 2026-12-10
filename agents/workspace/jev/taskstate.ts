@@ -203,7 +203,7 @@ export function normalizeVerification(command: string): string {
   for (let i = 0; i < 4; i += 1) {
     const next = c
       .replace(/^(?:uvx|npx|pnpm exec|poetry run|pipx run) /, "")
-      .replace(/^uv run (?:--\S+(?: \S+)? )*(?=\S)/, "")
+      .replace(/^uv run (?:--with \S+ )*/, "")
       .replace(/^python3? -m /, "");
     if (next === c) break;
     c = next;
