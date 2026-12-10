@@ -364,9 +364,11 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
       let verdictText = "";
       try {
         const changes = collectChanges(root, { base: state.baseSha });
-        const d = await evaluateDelivery(layer, deliveryInput(state), changes, { stateDir: config.stateDir, root: repoKey, requireCriteria: config.requireCriteria });
-        layer.emit({ event: "delivery", verdict: d.verdict, reasons: d.reasons, advisories: d.advisories, diffClass: d.diffClass, review: d.review, changes: d.changes, decisions: d.decisions, action: d.verdict === "accept" ? "allow" : "deny", via: "delivery-gate" });
-        if (d.verdict === "accept") clearPending(config.stateDir, repoKey, n.sessionId, d.changes.diffHash);
+        // Autorização de PUBLICAÇÃO deste candidato (fase publish): critérios cujo fato só existe depois do push (push confirmado, merge,
+        // baseline) ficam adiados, não exigidos. Isto não é aceite da entrega: a pendência continua até o aceite final.
+        const d = await evaluateDelivery(layer, deliveryInput(state), changes, { stateDir: config.stateDir, root: repoKey, requireCriteria: config.requireCriteria, phase: "publish" });
+        layer.emit({ event: "delivery", phase: "publish", verdict: d.verdict, reasons: d.reasons, advisories: d.advisories, diffClass: d.diffClass, review: d.review, changes: d.changes, decisions: d.decisions, action: d.verdict === "accept" ? "allow" : "deny", via: "delivery-gate", deferred: d.deferred });
+        if (d.verdict === "accept") { /* publicação autorizada; a entrega só é aceita pelo gate final */ }
         else {
           verdictText = blockMessage(d, n.sessionId, (state.deliveryDenials ?? 0) + 1, LIMITS.maxDeliveryDenials);
           recordPending(config.stateDir, { sessionId: n.sessionId, repo: repoKey, verdict: d.verdict, reasons: d.reasons, at: new Date().toISOString(), diffHash: d.changes.diffHash, goal: state.goal, via: "delivery-gate" });

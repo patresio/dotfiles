@@ -45,6 +45,8 @@ import { diagnoseCompletion } from "./completion-diagnostic.ts";
 import { runEval } from "./eval.ts";
 import { handleHook } from "./hook.ts";
 import { currentSession, isEvidenceCommand, loadState, observe, saveState } from "./taskstate.ts";
+import { readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { defaultRunner, verifyBaseline, verifyMerge, verifyPush, type RemoteFact } from "./obligations.ts";
 import { clearPending, collectChanges, deliveryInput, evaluateDelivery, gitTop, listPending, recordPending } from "./delivery.ts";
 import { allReceipts, issueReceipt } from "./receipts.ts";
 import { realpathSync } from "node:fs";
@@ -61,7 +63,10 @@ Comandos:
   status       modos efetivos, kill switch e estado
   route        classificar uma solicitação recebida por stdin
   task         registrar ou atualizar a demanda atual
-  evidence     executar e registrar uma verificação
+  evidence     executar e registrar uma verificação (--criterion N,M vincula a critérios)
+  suspend      suspender a continuação automática de uma demanda (preserva tudo; não aceita nem cancela)
+  resume       retomar a continuação (reavalia a elegibilidade; não força nada)
+  verify-remote  observar o remoto e registrar fato tipado de push|merge|baseline
   diagnose     diagnóstico somente leitura da conclusão por critério
   deliver      avaliar a entrega e atualizar pendências
   review       consultar recibos que cobrem o diff
@@ -274,8 +279,10 @@ async function main(): Promise<number> {
 
   if (cmd === "deliver") {
     // Veredito da entrega a partir do estado da sessão (critérios, escopo, evidências, revisões) e do diff atual.
-    const invalid = validateOptions(rest, ["--session", "--repo", "--base"], ["--json"]);
+    const invalid = validateOptions(rest, ["--session", "--repo", "--base", "--phase"], ["--json"]);
     if (invalid) { console.error(`jev-decide deliver: ${invalid}`); return 2; }
+    const phaseArg = arg("--phase", rest) ?? "final";
+    if (!["publish", "final"].includes(phaseArg)) { console.error("jev-decide deliver: --phase aceita publish|final"); return 2; }
     const repo = arg("--repo", rest) ?? process.cwd();
     const cfg = loadConfig(undefined, repo);
     const sid = sessionId(rest, cfg.stateDir, repo);
@@ -289,11 +296,12 @@ async function main(): Promise<number> {
     layer.agent = "cli";
     const changes = collectChanges(repo, { base: arg("--base", rest) ?? st.baseSha });
     const root = gitTop(repo);
-    const r = await evaluateDelivery(layer, deliveryInput(st), changes, { stateDir: cfg.stateDir, root, requireCriteria: cfg.requireCriteria });
-    // Aceite limpa a pendência; qualquer outro veredito a registra (a sessão pode acabar sem que a entrega seja aceita).
-    if (r.verdict === "accept") clearPending(cfg.stateDir, root, sid, r.changes.diffHash);
+    const r = await evaluateDelivery(layer, deliveryInput(st), changes, { stateDir: cfg.stateDir, root, requireCriteria: cfg.requireCriteria, phase: phaseArg as "publish" | "final" });
+    // Só o aceite FINAL limpa a pendência (a autorização de publicação não é entrega); qualquer outro veredito a registra.
+    if (r.deliveryAccepted) clearPending(cfg.stateDir, root, sid, r.changes.diffHash);
+    else if (r.verdict === "accept") { /* publicação autorizada; entrega ainda pendente de fatos pós-publicação */ }
     else recordPending(cfg.stateDir, { sessionId: sid, repo: root, verdict: r.verdict, reasons: r.reasons, at: new Date().toISOString(), diffHash: r.changes.diffHash, goal: st.goal, via: "deliver" });
-    layer.emit({ event: "delivery", verdict: r.verdict, reasons: r.reasons, advisories: r.advisories, diffClass: r.diffClass, review: r.review, changes: r.changes, decisions: r.decisions, action: `exit-${r.exitCode}`, via: "cli" });
+    layer.emit({ event: "delivery", phase: r.phase, verdict: r.verdict, reasons: r.reasons, advisories: r.advisories, diffClass: r.diffClass, review: r.review, changes: r.changes, decisions: r.decisions, action: `exit-${r.exitCode}`, via: "cli" });
     out(r);
     return r.exitCode;
   }
@@ -338,12 +346,77 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  if (cmd === "suspend" || cmd === "resume") {
+    // Suspende (ou retoma) a continuação automática de UMA demanda, pelo mesmo checkpoint que a extensão usa. A demanda, os
+    // critérios, a evidência e os recibos ficam intactos; suspender NÃO é aceitar nem cancelar. Retomar reavalia: não força nada.
+    const invalid = validateOptions(rest, ["--session", "--repo", "--reason", "--unblock"], []);
+    if (invalid) { console.error(`jev-decide ${cmd}: ${invalid}`); return 2; }
+    const repo = gitTop(arg("--repo", rest) ?? process.cwd());
+    const cfg = loadConfig(undefined, repo);
+    const sid = sessionId(rest, cfg.stateDir, repo);
+    const cp = readCheckpoint(cfg.stateDir, sid, repo);
+    if (!cp) { console.error(`jev-decide ${cmd}: sem checkpoint de continuidade para esta demanda e worktree`); return 2; }
+    if (cmd === "suspend") {
+      const reason = (arg("--reason", rest) ?? "").trim();
+      if (!reason) { console.error('jev-decide suspend: informe --reason "causa" (e --unblock "condição para retomar")'); return 2; }
+      cp.executionState = "BLOCKED";
+      cp.stopReason = "EXTERNAL_BLOCKER"; cp.stopDetail = reason.slice(0, 300); cp.stoppedAt = Date.now();
+      cp.blockers = [`EXTERNAL_BLOCKER: ${cp.stopDetail}`];
+      const unblock = (arg("--unblock", rest) ?? "").trim();
+      if (unblock) cp.unblockCondition = unblock.slice(0, 300);
+    } else {
+      if (cp.executionState === "ACCEPTED") { out({ ok: true, state: "ACCEPTED", note: "demanda já aceita" }); return 0; }
+      cp.executionState = "RUNNING"; cp.blockerRepeats = 0; cp.noProgressCount = 0;
+      delete cp.stopReason; delete cp.stopDetail; delete cp.stoppedAt; delete cp.unblockCondition; cp.blockers = [];
+    }
+    writeCheckpoint(cfg.stateDir, cp);
+    out({ ok: true, taskId: sid, state: cp.executionState, stopReason: cp.stopReason ?? null, unblockCondition: cp.unblockCondition ?? null, preserved: { acceptance: cp.acceptance.length, evidence: cp.evidence.length } });
+    return 0;
+  }
+
+  if (cmd === "verify-remote") {
+    // Observa o remoto e grava um FATO tipado (push | merge | baseline) amarrado ao commit candidato desta demanda.
+    // É a única prova aceita desses critérios: teste local verde nunca os satisfaz. Só lê o remoto (ls-remote, fetch, gh pr view).
+    const invalid = validateOptions(rest, ["--session", "--repo", "--kind", "--branch", "--target", "--pr", "--remote"], []);
+    if (invalid) { console.error(`jev-decide verify-remote: ${invalid}`); return 2; }
+    const repo = gitTop(arg("--repo", rest) ?? process.cwd());
+    const cfg = loadConfig(undefined, repo);
+    const sid = sessionId(rest, cfg.stateDir, repo);
+    const st = loadState(cfg.stateDir, sid, repo);
+    if (!st.registeredAt || !st.goal) { console.error("jev-decide verify-remote: demanda ausente nesta sessão e worktree"); return 2; }
+    const kind = arg("--kind", rest);
+    const remote = arg("--remote", rest);
+    const facts = st.remoteFacts ?? [];
+    const run = defaultRunner;
+    let result;
+    if (kind === "push") {
+      const branch = arg("--branch", rest) ?? run("git", ["-C", repo, "branch", "--show-current"], repo).stdout.trim();
+      if (!branch) { console.error("jev-decide verify-remote: informe --branch (HEAD destacado)"); return 2; }
+      result = verifyPush(run, repo, sid, { remote, branch });
+    } else if (kind === "merge") {
+      const pr = Number(arg("--pr", rest)); const target = arg("--target", rest);
+      if (!Number.isSafeInteger(pr) || pr <= 0 || !target) { console.error("jev-decide verify-remote --kind merge: informe --pr N e --target BRANCH"); return 2; }
+      result = verifyMerge(run, repo, sid, { pr, target, remote, pushed: facts });
+    } else if (kind === "baseline") {
+      const target = arg("--target", rest);
+      if (!target) { console.error("jev-decide verify-remote --kind baseline: informe --target BRANCH"); return 2; }
+      result = verifyBaseline(run, repo, sid, { target, remote, merged: facts });
+    } else { console.error("jev-decide verify-remote: --kind push|merge|baseline"); return 2; }
+    if (!result.ok) { out({ ok: false, kind, reason: result.reason }); return 1; }
+    // Mesmo fato = mesmo id: reexecutar não duplica nem inventa nada novo.
+    st.remoteFacts = [...facts.filter((f: RemoteFact) => f.id !== result.fact.id), result.fact];
+    if (!saveState(cfg.stateDir, st)) throw new Error("Não foi possível persistir o fato remoto; entrega pendente.");
+    out({ ok: true, fact: result.fact });
+    return 0;
+  }
+
   if (cmd === "evidence") {
     // Executa UMA verificação reconhecida (teste/lint/build) e a registra como evidência da sessão, amarrada ao diff atual.
     // Quem executa é o jev-decide: o agente não "declara" que testou.
     const repo = arg("--repo", rest) ?? process.cwd();
-    const invalid = validateOptions(rest, ["--session", "--repo", "--cmd", "--timeout"], []);
+    const invalid = validateOptions(rest, ["--session", "--repo", "--cmd", "--timeout", "--criterion"], []);
     if (invalid) { console.error(`jev-decide evidence: ${invalid}`); return 2; }
+    const criteria = (arg("--criterion", rest) ?? "").split(",").map((x) => Number(x.trim())).filter((n) => Number.isSafeInteger(n) && n > 0);
     const cfg = loadConfig(undefined, repo);
     const sid = sessionId(rest, cfg.stateDir, repo);
     const command = arg("--cmd", rest) ?? "";
@@ -365,16 +438,19 @@ async function main(): Promise<number> {
     const t = spawnSync("timeout", ["--kill-after=3", String(timeoutS), "bash", "-c", command], { cwd: repo, encoding: "utf8", maxBuffer: 8_000_000 });
     const timedOut = t.status === 124 || t.status === 137;
     const failed = timedOut || t.status !== 0;
-    observe(st, { tool: "Bash", input: { command }, failed, response: timedOut ? `timeout após ${timeoutS}s` : `${t.stdout ?? ""}\n${t.stderr ?? ""}` });
-    const last = st.evidence[st.evidence.length - 1];
+    const before = st.evidence.length;
+    observe(st, { tool: "Bash", input: { command }, failed, criteria, exit: timedOut ? "timeout" : (t.status ?? undefined), response: timedOut ? `timeout após ${timeoutS}s` : `${t.stdout ?? ""}\n${t.stderr ?? ""}` });
+    // Comando composto que passou não vira evidência (o exit code do shell não é de uma verificação): nada novo foi gravado.
+    const last = st.evidence.length > before ? st.evidence[st.evidence.length - 1] : undefined;
     try {
       if (last) last.diffHash = collectChanges(gitTop(repo), { base: st.baseSha }).diffHash;
     } catch {
       // sem git: vale a contagem de edições
     }
     if (!saveState(cfg.stateDir, st)) throw new Error("Não foi possível persistir a evidência; entrega pendente.");
-    out({ ok: !failed, exit: timedOut ? "timeout" : t.status, summary: last?.summary ?? "", diffHash: last?.diffHash ?? null });
-    return failed ? 1 : 0;
+    out({ ok: !failed, exit: timedOut ? "timeout" : t.status, summary: last?.summary ?? "", diffHash: last?.diffHash ?? null, recorded: !!last,
+      ...(!last ? { note: "comando composto: o sucesso do shell não prova cada verificação; rode cada verificação isoladamente (jev-decide evidence --cmd \"<uma verificação>\")" } : {}) });
+    return failed ? 1 : last ? 0 : 3;
   }
 
   if (cmd === "pending") {

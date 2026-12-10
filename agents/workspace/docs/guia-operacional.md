@@ -114,6 +114,16 @@ Rollback recusa sobrescrever destinos que mudaram depois da ativação. Backup d
 
 O runtime aponta para o checkout escolhido por `workspace-install`; não mova o checkout após ativar sem replanejar e reativar. Ative sempre a partir do checkout permanente, nunca de uma worktree temporária que será removida após o merge; a ativação recusa destinos que resolvem para outra worktree do mesmo repositório. Não versione arquivos gerados de autenticação ou sessões.
 
+## Entrega em fases e fatos remotos
+
+O gate de `git push`/`gh pr create` avalia a **autorização de publicação** do candidato (`deliver --phase publish`): critérios cujo fato só existe depois da publicação (push confirmado, merge do PR, baseline oficial) ficam *adiados*, não dispensados. O aceite da entrega (`jev-decide deliver`, fase `final`) continua exigindo todos os critérios; `deliveryAccepted` só é verdadeiro nele.
+
+Critérios com predicado Git (commit, push, merge, baseline) nunca passam por evidência genérica nem pelo julgador: só por fato tipado, gravado por `jev-decide verify-remote --kind push|merge|baseline` (observa o remoto; amarrado ao commit candidato e à demanda). Ordem: push → merge (`--pr N --target B`) → baseline (`--target B`).
+
+Verificações aceitam `--criterion N,M` em `jev-decide evidence`: a falha vinculada bloqueia só esses critérios até a mesma verificação passar. Comando composto (`;`, `&&`, `||`, `|`) que passa não vira evidência; rode cada verificação isolada.
+
+Continuação: a próxima ação nunca vem de arquivo vizinho. O mesmo bloqueio do gate sobre o mesmo candidato/evidência/fatos estaciona a demanda (`LOGICAL_BLOCKER`) após 2 continuações, com uma notificação; ela acorda quando o estado material muda. `jev-decide suspend|resume --session ID` usa o mesmo checkpoint e preserva critérios, evidência e recibos.
+
 ## Evidência da validação e referências
 
 `workspace-install` deriva a raiz do próprio checkout e aceita `WORKSPACE_REPO` para seleção explícita. Instalação, segunda execução, diagnóstico e rollback devem ser exercitados em HOME temporário antes de promover uma mudança. Um HOME temporário não prova instalação privilegiada de pacotes nem login em serviços externos.

@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFi
 import { join, resolve } from "node:path";
 
 import { sanitize } from "./decision-layer.ts";
+import type { RemoteFact } from "./obligations.ts";
 
 export const LIMITS = {
   repeatInvestigation: 3, // mesma investigação exata N vezes
@@ -58,7 +59,18 @@ export type TaskState = {
   toolCalls: number;
   editSeq: number;
   evidenceSeq: number; // editSeq no momento da última evidência verde
-  evidence: Array<{ at: string; command: string; ok: boolean; seq: number; summary?: string; diffHash?: string }>;
+  evidence: Array<{ at: string; command: string; ok: boolean; seq: number; summary?: string; diffHash?: string;
+    /** Identidade da verificação (hash do comando normalizado): uma nova execução verde da mesma identidade supera a falha. */
+    verification?: string;
+    /** Critérios (1-based) a que a verificação se refere. Ausente = legado/geral: vale para todos os critérios locais. */
+    criteria?: number[];
+    exit?: number | string;
+    /** Comando composto que falhou: o shell não diz qual parte falhou, então só a falha é registrada, nunca um sucesso. */
+    compound?: boolean }>;
+  /** Fatos remotos observados por `jev-decide verify-remote`; a única prova aceita de push, merge e baseline. */
+  remoteFacts?: RemoteFact[];
+  /** Comandos de verificação compostos que passaram: não atribuíveis, não contam como evidência. */
+  unattributed?: number;
   investigations: Record<string, number>;
   failures: Record<string, number>;
   editsByFile: Record<string, { n: number; lastDigest: string[] }>;
@@ -152,6 +164,38 @@ const READONLY_CMD = /^(rg|grep|git (log|grep|diff|show|status|blame)|ls|cat|hea
 
 export const isEvidenceCommand = (c: string) => EVIDENCE_CMD.test(c);
 
+/**
+ * Comando simples: um único processo cujo exit code é o da verificação. Aceita o prefixo `cd DIR &&` (se o cd falha, nada
+ * roda e o código reflete isso) e redirecionamentos `2>&1`. Qualquer lista (`;`, `&&`, `||`, `&`), pipeline, subshell,
+ * substituição ou quebra de linha fora de aspas torna o código de saída do shell inatribuível a uma verificação.
+ * Não é um parser de shell: na dúvida, é composto.
+ */
+export function isSimpleCommand(command: string): boolean {
+  let c = command.trim();
+  for (let i = 0; i < 3; i += 1) {
+    const m = c.match(/^cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|()`$<>]+)\s*&&\s*/);
+    if (!m) break;
+    c = c.slice(m[0].length);
+  }
+  c = c.replace(/(^|\s)\d*>&\d+(?=\s|$)/g, " ");
+  let quote = "";
+  for (let i = 0; i < c.length; i += 1) {
+    const ch = c[i];
+    if (quote) {
+      if (ch === "\\" && quote === '"') i += 1;
+      else if (ch === quote) quote = "";
+      else if (quote === '"' && (ch === "`" || (ch === "$" && c[i + 1] === "("))) return false;
+      continue;
+    }
+    if (ch === "\\") { i += 1; continue; }
+    if (ch === "'" || ch === '"') { quote = ch; continue; }
+    if (";&|\n`()".includes(ch) || (ch === "$" && c[i + 1] === "(")) return false;
+  }
+  return !quote && c.length > 0;
+}
+
+export const verificationId = (command: string) => sha(command.trim().replace(/\s+/g, " "));
+
 // Resultado curto de um comando de verificação (contagem de testes, última linha útil); nunca a saída inteira.
 export function evidenceSummary(response: unknown): string {
   const text = typeof response === "string" ? response : JSON.stringify(response ?? "");
@@ -160,7 +204,7 @@ export function evidenceSummary(response: unknown): string {
   return sanitize(hit, 120, "tail");
 }
 
-export type Observed = { tool: string; input: any; failed?: boolean; response?: unknown };
+export type Observed = { tool: string; input: any; failed?: boolean; response?: unknown; criteria?: number[]; exit?: number | string };
 
 export function filePathOf(input: any): string {
   return String(input?.file_path ?? input?.path ?? input?.filePath ?? input?.target_file ?? input?.targetFile ?? "");
@@ -222,14 +266,21 @@ export function observe(s: TaskState, o: Observed): Signal[] {
       s.reviewRuns = (s.reviewRuns ?? 0) + 1;
       if (s.reviewRuns === LIMITS.maxReviewRuns) emit({ kind: "review_loop", message: `${LIMITS.maxReviewRuns} revisões externas nesta tarefa. Não abra outra rodada: corrija o que for confirmado ou reporte a entrega como pendente (review_required) com o que a revisão encontrou.` });
     }
-    if (isEvidenceCommand(cmd)) {
+    if (isEvidenceCommand(cmd) && !isSimpleCommand(cmd) && !o.failed) {
+      // Sucesso de uma lista/pipeline não prova que cada verificação passou: nada é registrado como evidência.
+      s.unattributed = (s.unattributed ?? 0) + 1;
+    } else if (isEvidenceCommand(cmd)) {
+      const compound = !isSimpleCommand(cmd);
+      const verification = verificationId(cmd);
+      const criteria = o.criteria?.length ? [...new Set(o.criteria)].sort((a, b) => a - b) : undefined;
+      const extra = { verification, ...(criteria ? { criteria } : {}), ...(compound ? { compound: true } : {}), ...(o.exit !== undefined ? { exit: o.exit } : {}) };
       if (o.failed) {
         s.failures[sha(cmd)] = (s.failures[sha(cmd)] ?? 0) + 1;
         const h = sha(cmd);
         s.idleFailures[h] = s.lastFailEdit[h] === s.editSeq ? (s.idleFailures[h] ?? 1) + 1 : 1;
         s.lastFailEdit[h] = s.editSeq;
         s.fixAttempts += 1;
-        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: false, seq: s.editSeq, summary: evidenceSummary(o.response) });
+        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: false, seq: s.editSeq, summary: evidenceSummary(o.response), ...extra });
         if (s.failures[sha(cmd)] === LIMITS.repeatFailure) {
           emit({ kind: "repeat_failure", key: sha(cmd), message: `O mesmo comando falhou ${LIMITS.repeatFailure}x. Pare de repetir a mesma correção: diagnostique a causa (skill diagnosing-bugs) antes de nova tentativa.` });
         }
@@ -237,7 +288,7 @@ export function observe(s: TaskState, o: Observed): Signal[] {
           emit({ kind: "fix_attempt_limit", message: `${LIMITS.maxFixAttempts} tentativas de correção sem validação verde. Limite atingido: reporte o bloqueio e as evidências em vez de continuar tentando.` });
         }
       } else {
-        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: true, seq: s.editSeq, summary: evidenceSummary(o.response) });
+        s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: true, seq: s.editSeq, summary: evidenceSummary(o.response), ...extra });
         s.evidenceSeq = s.editSeq;
         s.fixAttempts = 0;
         s.idleFailures[sha(cmd)] = 0;
@@ -268,15 +319,35 @@ export function observe(s: TaskState, o: Observed): Signal[] {
   return out;
 }
 
+/**
+ * Falhas não resolvidas, escopadas. Uma verificação vinculada a critérios (`--criterion`) só bloqueia esses critérios e só
+ * deixa de bloquear quando a MESMA identidade de verificação passa depois. Falha sem vínculo mantém a regra legada: bloqueia
+ * tudo quando é o registro mais recente. O histórico nunca é apagado.
+ */
+export function failureScope(s: TaskState): { global: boolean; criteria: number[] } {
+  const lastIndexOk = new Map<string, number>();
+  s.evidence.forEach((e, i) => { if (e.ok && e.verification) lastIndexOk.set(e.verification, i); });
+  const criteria = new Set<number>();
+  s.evidence.forEach((e, i) => {
+    if (e.ok || !e.criteria?.length || e.seq !== s.editSeq) return; // só falha do estado atual; falha antiga é histórico
+    if (e.verification && (lastIndexOk.get(e.verification) ?? -1) > i) return;
+    e.criteria.forEach((c) => criteria.add(c));
+  });
+  const last = s.evidence[s.evidence.length - 1];
+  return { global: !!last && !last.ok && !last.criteria?.length, criteria: [...criteria].sort((a, b) => a - b) };
+}
+
 // Entrada do completion_judge (deriva do estado, sem texto livre).
 export function completionInput(s: TaskState) {
+  const scope = failureScope(s);
   return {
     goal: s.goal,
     criteria: s.acceptance,
     evidence: s.evidence.filter((e) => e.ok).slice(-12).map((e) => `${e.command} -> ok${e.summary ? ` (${e.summary})` : ""}`),
     staleEvidence: s.editSeq > 0 && s.evidenceSeq < s.editSeq,
-    // A verificação mais recente falhou: evidência verde anterior não vale (determinístico).
-    latestFailed: s.evidence.length > 0 && !s.evidence[s.evidence.length - 1].ok,
+    // Falha geral mais recente: evidência verde anterior não vale (determinístico). Falhas vinculadas a critério ficam em failedCriteria.
+    latestFailed: scope.global,
+    failedCriteria: scope.criteria,
   };
 }
 

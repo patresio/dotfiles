@@ -482,7 +482,7 @@ test("native compact retry after a recoverable failure remains runnable", async 
   assert.notEqual((await f.handlers.session_before_compact({ reason: "retry", willRetry: true, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
 });
 
-test("checkpoint continuation names the next unprocessed sibling file in numeric order", async () => {
+test("checkpoint continuation never derives the next action from a sibling file of the last read one", async () => {
   const f = fixture(); mkdirSync(join(f.repo, "docs"));
   writeFileSync(join(f.repo, "docs/1.md"), "one\n"); writeFileSync(join(f.repo, "docs/2.md"), "two\n"); writeFileSync(join(f.repo, "docs/10.md"), "ten\n");
   await f.handlers.session_start({}, f.ctx);
@@ -492,7 +492,9 @@ test("checkpoint continuation names the next unprocessed sibling file in numeric
   await f.handlers.tool_execution_end({ ...read, isError: false, result: "one" }, f.ctx);
   const boundary = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx);
   assert.equal(boundary?.continue, true);
-  assert.match(boundary.entries.at(-1).content, /read docs\/2\.md/);
+  // Arquivos vizinhos não pertencem necessariamente à demanda: a ação vem dos critérios e do gate, nunca do "próximo arquivo".
+  assert.doesNotMatch(boundary.entries.at(-1).content, /read docs\/2\.md/);
+  assert.match(boundary.entries.at(-1).content, /validation relevant|jev-decide/);
   const checkpoint = readCheckpoint(loadConfig(f.configPath, f.repo).stateDir, f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId, f.repo);
   assert.deepEqual(checkpoint.readFiles, ["docs/1.md"]);
   assert.equal(checkpoint.lastAction, "read docs/1.md");
