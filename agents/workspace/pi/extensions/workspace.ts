@@ -791,7 +791,11 @@ export default function workspace(pi: ExtensionAPI) {
     // checkpoint, but leave its native retry path runnable.
     const failure = classifyProviderFailure(String(event.reason ?? ""));
     if (event.willRetry) checkpoint(ctx, "RECOVERING");
-    else checkpoint(ctx, "BLOCKED", { reason: failure, detail: `compactação falhou${event.reason ? ` (${event.reason})` : ""}` });
+    else {
+      const detail = `compactação falhou${event.reason ? ` (${event.reason})` : ""}`;
+      checkpoint(ctx, "BLOCKED", { reason: failure, detail });
+      if (taskId) ctx.ui.notify(describeStop(failure, stopFacts(detail)), "warning");
+    }
     telemetry(ctx, "compaction_failed", { reason: event.reason, aborted: event.aborted, willRetry: event.willRetry, fromExtension: event.fromExtension });
   });
   pi.on("agent_before_settle", async (event, ctx) => {

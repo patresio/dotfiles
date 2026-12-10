@@ -973,6 +973,14 @@ test("manual stop, provider limit, and external failure are recorded with their 
   assert.equal(classifyProviderFailure("socket hang up"), "EXTERNAL_BLOCKER");
 });
 
+test("a compaction failure without retry parks the demand with a visible reason", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  await f.handlers.session_compact_failed({ reason: "429 rate limit exceeded", willRetry: false, aborted: false }, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "BLOCKED");
+  assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
+  assert.match(f.notices.at(-1), /\[PROVIDER_LIMIT\]/);
+});
+
 test("JEV blocks are classified: authorization versus a block that cannot be resolved automatically", () => {
   assert.equal(classifyJevBlock("confirmação obrigatória antes da publicação", ["publique"]), "WAITING_AUTHORIZATION");
   assert.equal(classifyJevBlock("autorização explícita necessária", ["x"]), "WAITING_AUTHORIZATION");
