@@ -30,7 +30,7 @@ export function projectsFile(): string {
   if (process.env.JEV_DECISIONS_CONFIG) return join(dirname(process.env.JEV_DECISIONS_CONFIG), "projects.local.json");
   const current = join(homedir(), ".config/jev/projects.json");
   // Compatibilidade temporária: overlay privado criado antes da renomeação (~/.config/lean). Remover após a migração do host.
-  const legacy = join(homedir(), ".config/workspace/projects.json");
+  const legacy = join(homedir(), ".config/lean/projects.json");
   return !existsSync(current) && existsSync(legacy) ? legacy : current;
 }
 

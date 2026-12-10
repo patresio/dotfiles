@@ -398,3 +398,25 @@ test("Grok: aviso do prompt é adiado e entregue no 1º PostToolUse (doc oficial
   assert.equal(delivered.delivered, true);
   assert.equal(delivered.deferred, true);
 });
+
+test("overlay privado: ~/.config/jev vence; sem ele, o legado ~/.config/lean é lido (compatibilidade de transição)", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const home = mkdtempSync(join(tmpdir(), "overlay-home-"));
+  const saved = { HOME: process.env.HOME, P: process.env.JEV_PROJECTS_FILE, C: process.env.JEV_DECISIONS_CONFIG };
+  try {
+    process.env.HOME = home; delete process.env.JEV_PROJECTS_FILE; delete process.env.JEV_DECISIONS_CONFIG;
+    const { localProjectsPath } = await import("../jev/decision-layer.ts");
+    const { projectsFile } = await import("../orchestrator/src/project.ts");
+    assert.equal(localProjectsPath(), join(home, ".config/jev/projects.json"), "sem nenhum overlay: caminho novo");
+    mkdirSync(join(home, ".config/lean"), { recursive: true }); writeFileSync(join(home, ".config/lean/projects.json"), "{}");
+    assert.equal(localProjectsPath(), join(home, ".config/lean/projects.json"), "só o legado existe");
+    assert.equal(projectsFile(), join(home, ".config/lean/projects.json"));
+    mkdirSync(join(home, ".config/jev"), { recursive: true }); writeFileSync(join(home, ".config/jev/projects.json"), "{}");
+    assert.equal(localProjectsPath(), join(home, ".config/jev/projects.json"), "o novo vence");
+    assert.equal(projectsFile(), join(home, ".config/jev/projects.json"));
+  } finally {
+    for (const [k, v] of [["HOME", saved.HOME], ["JEV_PROJECTS_FILE", saved.P], ["JEV_DECISIONS_CONFIG", saved.C]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});
