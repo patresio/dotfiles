@@ -862,10 +862,8 @@ export default function workspace(pi: ExtensionAPI) {
         content: `Retome a demanda existente (${taskId}). Objetivo original: ${continuation?.goal}. Critérios originais: ${continuation?.acceptance.join("; ")}. Progresso persistido: ${continuation?.relevantFiles.slice(-8).join(", ") || "nenhum arquivo registrado"}. Próxima ação: ${instruction}. Preserve os critérios e não repita etapas concluídas.${stallNudge(continuation?.noProgressCount ?? 0)}`, display: true,
       }], continue: true };
     }
-    if (state?.acceptance.length && !stoppedByUser) {
-      parkDemand(ctx, stop ?? { reason: "EXTERNAL_BLOCKER", detail: "checkpoint de continuidade indisponível" },
-        stop?.reason === "NO_MATERIAL_PROGRESS" ? next?.noProgressCount : undefined);
-    }
+    // Park only for a real, named cause; without continuity state there is nothing to park.
+    if (state?.acceptance.length && !stoppedByUser && stop) parkDemand(ctx, stop, stop.reason === "NO_MATERIAL_PROGRESS" ? next?.noProgressCount : undefined);
     if (result?.systemMessage) ctx.ui.notify(result.systemMessage, "warning");
   });
   pi.on("agent_settled", (_event, ctx) => {

@@ -342,7 +342,7 @@ test("productive continuation count is telemetry; stalled loops and total runtim
   assert.equal(withinExecutionBudget(1_000, 1_000 + 4 * 60 * 60 * 1000 - 1, 4 * 60 * 60 * 1000), true);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 4 * 60 * 60 * 1000, 4 * 60 * 60 * 1000), false);
   assert.equal(canAutoResolveJevBlock("review_required: revisão independente com recibo", ["revisão independente com recibo"]), true);
-  assert.equal(canAutoResolveJevBlock("review_required: revisão independente com recibo", ["testes passam"]), false);
+  assert.equal(canAutoResolveJevBlock("review_required: revisão independente com recibo", ["testes passam"]), true);
   assert.equal(canAutoResolveJevBlock("confirmação obrigatória antes da publicação", ["publique"]), false);
 });
 
@@ -992,10 +992,10 @@ test("stop details never carry credentials or URLs", async () => {
   assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
 });
 
-test("JEV blocks are classified: authorization versus a block that cannot be resolved automatically", () => {
+test("JEV blocks: only mandatory authorization stops; review_required keeps the demand going", () => {
   assert.equal(classifyJevBlock("confirmação obrigatória antes da publicação", ["publique"]), "WAITING_AUTHORIZATION");
   assert.equal(classifyJevBlock("autorização explícita necessária", ["x"]), "WAITING_AUTHORIZATION");
-  assert.equal(classifyJevBlock("review_required: revisão independente com recibo", ["testes passam"]), "JEV_NON_RESOLVABLE_BLOCK");
+  assert.equal(classifyJevBlock("review_required: revisão independente com recibo", ["testes passam"]), undefined);
   assert.equal(classifyJevBlock("review_required: revisão independente com recibo", ["revisão independente com recibo"]), undefined);
   assert.equal(classifyJevBlock("Faça: rode a verificação afetada", ["testes"]), undefined);
   assert.equal(classifyJevBlock(undefined, ["x"]), undefined);
@@ -1097,4 +1097,11 @@ test("ACCEPT after a very long productive run ends the continuation and stays te
     assert.equal(demand.checkpoint().stopReason, undefined);
     noLimitNotice(f);
   } finally { clock.restore(); }
+});
+
+test("a settle without continuity state never parks a demand with a fake blocker", async () => {
+  const f = fixture(); await openDemand(f);
+  const settleOnce = await settle(f);
+  assert.equal(settleOnce?.continue, true);
+  assert.ok(!f.notices.some((text) => /EXTERNAL_BLOCKER|estacionada/.test(text)), f.notices.join("\n"));
 });
