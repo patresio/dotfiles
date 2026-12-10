@@ -50,4 +50,4 @@ node_modules
 __pycache__/
 *.pyc
 .pi-lens.json
-agents/lean/jev/evals/results/
+agents/workspace/jev/evals/results/

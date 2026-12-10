@@ -1,8 +1,8 @@
 # Pi agent — configuração versionada
 
-O comando `pi` cotidiano usa `PI_CODING_AGENT_DIR=~/.pi/agent-lean`.
+O comando `pi` cotidiano usa o perfil nativo `~/.pi/agent` (o antigo `~/.pi/agent-lean` é apenas limpo do ambiente).
 Este diretório descreve o perfil anterior, preservado para recuperação e uso explícito.
-A configuração vigente e o fluxo diário estão no [guia do Pi enxuto](../lean/docs/pi-cotidiano.md).
+A configuração vigente e o fluxo diário estão no [guia do Pi enxuto](../workspace/docs/pi-cotidiano.md).
 
 Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 (`~/.pi/agent`). O instalador cria os symlinks listados em
@@ -16,7 +16,7 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `AGENTS.md` | Princípios de engenharia + política JEV de Explore |
 | `keybindings.json` | `tui.editor.yank` em `ctrl+shift+y` (libera `ctrl+y` para o pi-nolo) |
 | `pi-searxng-suite.json` | Busca web via SearXNG |
-| `agents/{orchestrator,architect,worker,reviewer}.md` | Papéis do time (pi-subagents): modelos do perfil enxuto (FAST/DEV/REASON/REVIEW). Veja [multiagente](../lean/docs/multiagente.md); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
+| `agents/{orchestrator,architect,worker,reviewer}.md` | Papéis do time (pi-subagents): modelos do perfil enxuto (FAST/DEV/REASON/REVIEW). Veja [multiagente](../workspace/docs/multiagente.md); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
 | `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo do perfil enxuto (`9router/FAST` ou `DEV`; nunca os combos legados `pi-*`) + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
 | `prompts/orquestrar.md` | `/orquestrar`: conduz a demanda pelo agente `orchestrator` até o gate do JEV |
 | `prompts/delegar.md` | `/delegar`: worker visível na sidebar do herdr via `scripts/herdr-delegate` |

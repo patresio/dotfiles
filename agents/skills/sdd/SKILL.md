@@ -11,7 +11,7 @@ Documento é entrega: tem objetivo, critérios de aceite e validação. PR somen
 
 1. Leia o que já existe (`docs/`, `README`, ADRs, glossário, `CLAUDE.md`/`AGENTS.md` do projeto). Cada informação tem um único dono: se já está num documento, referencie, não copie.
 2. Ancore em evidência: arquivo, teste, configuração ou grafo de código (`graph-investigation`). Sem fonte, a afirmação não entra como fato.
-3. Pergunte ao JEV só para classificar e priorizar (`jev-decide audit-docs` aponta documentos relevantes, desatualizados ou conflitantes). Consulte a classificação semântica somente quando ela acrescentar informação. A validação final é determinística: `jev-run docs-check <caminhos>` na origem consolidada. Esse comando não inicia inferência nem exige `jev-run start`. Se o wrapper ativo for antigo, use `agents/lean/bin/jev-run docs-check <caminhos>` a partir da origem consolidada e registre a divergência.
+3. Pergunte ao JEV só para classificar e priorizar (`jev-decide audit-docs` aponta documentos relevantes, desatualizados ou conflitantes). Consulte a classificação semântica somente quando ela acrescentar informação. A validação final é determinística: `jev-run docs-check <caminhos>` na origem consolidada. Esse comando não inicia inferência nem exige `jev-run start`. Se o wrapper ativo for antigo, use `agents/workspace/bin/jev-run docs-check <caminhos>` a partir da origem consolidada e registre a divergência.
 
 ## Tipos e conteúdo mínimo
 

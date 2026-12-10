@@ -3,7 +3,7 @@
 // dos poucos arquivos que cabem no contexto automático do gate. Somente leitura; conteúdo sensível nunca sai.
 // Uso: judge-pack.mjs --repo DIR [--base REF] --criterion "texto" [--page 1] [--size 5] [--manifest]
 import { parseArgs } from "node:util";
-import { collectChanges, retrieveCriterionEvidence } from "../../../lean/jev/delivery.ts";
+import { collectChanges, retrieveCriterionEvidence } from "../../../workspace/jev/delivery.ts";
 
 const { values: a } = parseArgs({ options: {
   repo: { type: "string", default: process.cwd() }, base: { type: "string" }, criterion: { type: "string" },

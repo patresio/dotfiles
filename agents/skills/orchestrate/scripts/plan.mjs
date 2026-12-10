@@ -2,7 +2,7 @@
 // Plano de orquestração determinístico + comandos herdr-delegate por grupo de escopo. Não executa nada.
 // Uso: plan.mjs --prompt "..." [--task implementation] [--complexity moderate] [--scope "a/,b/"] [--repo DIR] [--branch-prefix feat]
 import { parseArgs } from "node:util";
-import { describePlan, planOrchestration } from "../../../lean/jev/orchestration.ts";
+import { describePlan, planOrchestration } from "../../../workspace/jev/orchestration.ts";
 
 const { values: a } = parseArgs({ options: {
   prompt: { type: "string", default: "" }, task: { type: "string" }, complexity: { type: "string" },

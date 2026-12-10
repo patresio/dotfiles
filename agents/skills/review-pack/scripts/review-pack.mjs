@@ -2,7 +2,7 @@
 // Briefing de revisão: risco por área, testes tocados e se a revisão independente (team-delegate) é exigida.
 // Uso: review-pack.mjs --repo DIR [--base REF]
 import { parseArgs } from "node:util";
-import { collectChanges } from "../../../lean/jev/delivery.ts";
+import { collectChanges } from "../../../workspace/jev/delivery.ts";
 
 const { values: a } = parseArgs({ options: { repo: { type: "string", default: process.cwd() }, base: { type: "string" } } });
 const c = collectChanges(a.repo, { base: a.base, maxFiles: 0 });
