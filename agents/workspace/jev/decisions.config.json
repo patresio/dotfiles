@@ -148,6 +148,9 @@
         },
         "completion_judge": {
           "mode": "active"
+        },
+        "complexity_judge": {
+          "mode": "active"
         }
       },
       "requireCriteria": true

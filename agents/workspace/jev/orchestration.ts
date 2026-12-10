@@ -11,6 +11,7 @@ export type Plan = {
   maxWorkers: number;
   independentReview: boolean;
   herdr: boolean;
+  complexitySource?: ComplexitySource;
 };
 
 export const MAX_WORKERS = 4;
@@ -37,7 +38,7 @@ export function partitionScope(paths: string[]): string[][] {
 // Toda tarefa enviada a um worker começa com este marcador: o worker executa e não reorquestra (evita recursão).
 export const DELEGATED_MARKER = "[TAREFA DELEGADA]";
 
-export function planOrchestration(i: { task?: string; complexity?: string; prompt?: string; scope?: string[]; herdr?: boolean }): Plan {
+export function planOrchestration(i: { task?: string; complexity?: string; complexitySource?: ComplexitySource; prompt?: string; scope?: string[]; herdr?: boolean }): Plan {
   const prompt = i.prompt ?? "";
   if (prompt.includes(DELEGATED_MARKER)) return { skills: [], groups: [], maxWorkers: 1, independentReview: false, herdr: !!i.herdr, mode: "direct", reason: "tarefa delegada: execute, não reorquestre", roles: [] };
   const groups = partitionScope(i.scope ?? []);
@@ -71,10 +72,53 @@ export function planOrchestration(i: { task?: string; complexity?: string; promp
   return {
     ...base,
     mode: "orchestrate",
-    reason: `${i.task ?? "demanda"}${i.complexity ? `/${i.complexity}` : ""}${sensitive ? ", área sensível" : ""}`,
+    reason: `${i.task ?? "demanda"}${i.complexity ? `/${i.complexity}` : ""}${i.complexitySource ? ` [${i.complexitySource}]` : ""}${sensitive ? ", área sensível" : ""}`,
+    complexitySource: i.complexitySource,
     roles: [...new Set(roles)],
     maxWorkers: workers,
   };
+}
+
+// ---- Roteamento híbrido de complexidade --------------------------------------------------------------------------
+// 1) Claramente simples ou claramente complexo: decisão determinística, sem chamada de modelo.
+// 2) Ambíguo: o `complexity_judge` do JEV (perfil standard) desempata, com timeout e limite de entrada próprios.
+// 3) Juiz indisponível, em shadow/off, com baixa confiança ou lento: fallback determinístico e conservador, sempre rastreado.
+export type ComplexitySource = "deterministic" | "judge" | "fallback";
+export type ComplexityRoute = { complexity: string; source: ComplexitySource; tier: "simple" | "complex" | "ambiguous"; sensitive: boolean; judgeStatus?: string; latencyMs?: number };
+export type ComplexityJudge = (request: string) => Promise<{ label: string; applied: boolean; status: string; latencyMs: number } | null>;
+const LABELS = new Set(["trivial", "simple", "normal", "complex", "very_complex"]);
+
+export function triage(prompt: string, scope: string[] = []): { tier: ComplexityRoute["tier"]; sensitive: boolean; signals: number } {
+  const groups = partitionScope(scope).length;
+  const sensitive = SENSITIVE.test(prompt);
+  // doc-sync sozinho (mencionar README) não torna um pedido ambíguo.
+  const skills = SKILL_HINTS.filter(([re, name]) => name !== "doc-sync" && re.test(prompt)).length;
+  const signals = [prompt.length > 200, (prompt.match(/;|,| e | and /g) ?? []).length >= 3, groups >= 2, sensitive, skills >= 1].filter(Boolean).length;
+  const conj = (prompt.match(/;|,| e | and /g) ?? []).length;
+  if (groups >= 3 || signals >= 3 || (sensitive && signals >= 2)) return { tier: "complex", sensitive, signals };
+  if (signals === 0 && prompt.length <= 110 && conj <= 1) return { tier: "simple", sensitive, signals };
+  return { tier: "ambiguous", sensitive, signals };
+}
+
+export async function resolveComplexity(i: { prompt: string; scope?: string[] }, judge?: ComplexityJudge, timeoutMs = 3500): Promise<ComplexityRoute> {
+  const t = triage(i.prompt, i.scope);
+  if (t.tier === "simple") return { complexity: "simple", source: "deterministic", ...t };
+  if (t.tier === "complex") return { complexity: "complex", source: "deterministic", ...t };
+  // Fallback conservador: sensível ou com 2+ sinais assume `normal` (orquestra); caso contrário `simple` (direto).
+  const fallback = t.sensitive || t.signals >= 2 ? "normal" : "simple";
+  if (!judge) return { complexity: fallback, source: "fallback", judgeStatus: "unavailable", ...t };
+  try {
+    const r = await Promise.race([judge(i.prompt), new Promise<null>((res) => setTimeout(() => res(null), timeoutMs))]);
+    if (!r) return { complexity: fallback, source: "fallback", judgeStatus: "timeout", ...t };
+    if (r.applied && LABELS.has(r.label)) {
+      // Área sensível nunca é rebaixada abaixo de `normal` por um juiz.
+      const label = t.sensitive && ["trivial", "simple"].includes(r.label) ? "normal" : r.label;
+      return { complexity: label, source: "judge", judgeStatus: r.status, latencyMs: r.latencyMs, ...t };
+    }
+    return { complexity: fallback, source: "fallback", judgeStatus: r.status, latencyMs: r.latencyMs, ...t };
+  } catch {
+    return { complexity: fallback, source: "fallback", judgeStatus: "error", ...t };
+  }
 }
 
 export function describePlan(p: Plan): string {

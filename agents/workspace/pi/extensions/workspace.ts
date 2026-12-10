@@ -7,7 +7,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
 import { handleHook } from "../../jev/hook.ts";
-import { describePlan, planOrchestration } from "../../jev/orchestration.ts";
+import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
+import { decideContract } from "../../jev/contracts.ts";
 import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
@@ -138,11 +139,17 @@ export function conservativeRoutedModel(selected: any, upstream: any) {
 }
 
 const AUTOMATED_PROMPT = /^\s*(<system-reminder|<task-notification|<command-|\[SYSTEM NOTIFICATION)|NOT USER INPUT/;
-export function orchestrationAdvice(prompt: string, scope: string[] = [], env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function orchestrationExcluded(prompt: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.JEV_ORCHESTRATED === "1" || env.TEAM_DELEGATE_ACTIVE) return true;
+  const text = (prompt ?? "").trim();
+  return text.length < 16 || text.startsWith("/") || AUTOMATED_PROMPT.test(text) || text.includes(DELEGATED_MARKER);
+}
+
+export function orchestrationAdvice(prompt: string, scope: string[] = [], env: NodeJS.ProcessEnv = process.env, route?: ComplexityRoute): string | undefined {
   if (env.JEV_ORCHESTRATED === "1" || env.TEAM_DELEGATE_ACTIVE) return undefined;
   const text = (prompt ?? "").trim();
   if (text.length < 16 || text.startsWith("/") || AUTOMATED_PROMPT.test(text)) return undefined;
-  const plan = planOrchestration({ prompt: text, scope, herdr: !!env.HERDR_ENV });
+  const plan = planOrchestration({ prompt: text, scope, herdr: !!env.HERDR_ENV, complexity: route?.complexity, complexitySource: route?.source });
   return plan.mode === "orchestrate" ? `[ORQUESTRACAO AUTOMATICA]\n${describePlan(plan)}` : undefined;
 }
 
@@ -592,7 +599,19 @@ export default function workspace(pi: ExtensionAPI) {
     const notes: string[] = [];
     if (selected) notes.push(`Contexto operacional recuperado: demanda ${selected.sessionId}; worktree efetiva ${selected.repo}. A extensão encaminha ferramentas para essa worktree e mantém a identidade JEV original.`);
     // Orquestração automática: planejador determinístico (sem modelo, sem alterar a demanda). O aviso orienta; não concede permissão.
-    const advice = orchestrationAdvice(event.prompt, taskId ? loadState(config.stateDir, taskId, worktree).scope : []);
+    const scope = taskId ? loadState(config.stateDir, taskId, worktree).scope : [];
+    let route: ComplexityRoute | undefined;
+    if (!orchestrationExcluded(event.prompt)) {
+      // Híbrido: determinístico quando claro; complexity_judge (perfil standard) só no ambíguo; fallback rastreado.
+      const judge = async (request: string) => {
+        const l = await layer(ctx);
+        const d = await decideContract(l, "complexity_judge", { request });
+        return { label: String(d.effective), applied: d.appliedFromJev, status: d.status, latencyMs: d.latencyMs };
+      };
+      route = await resolveComplexity({ prompt: event.prompt, scope }, judge);
+      (await layer(ctx)).emit({ event: "orchestration_route", agent: "pi", complexity: route.complexity, source: route.source, tier: route.tier, sensitive: route.sensitive, judgeStatus: route.judgeStatus ?? null, latencyMs: route.latencyMs ?? null });
+    }
+    const advice = orchestrationAdvice(event.prompt, scope, process.env, route);
     if (advice) notes.push(advice);
     if (!notes.length) return;
     return { message: { customType: selected ? "workspace-demand-resumed" : "workspace-orchestration", content: notes.join("\n\n"), display: false } };

@@ -16,7 +16,7 @@ import {
   type Config, type Decision,
 } from "./decision-layer.ts";
 import { commitDelivered, resetLedger, retrieve, retrievalScopeId, type Strategy } from "./context-retrieval.ts";
-import { describePlan, planOrchestration } from "./orchestration.ts";
+import { describePlan, planOrchestration, triage, type ComplexitySource } from "./orchestration.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { discoverSkills } from "./shared.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
@@ -267,10 +267,12 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     const layer = await layerFor();
     const skills = discoverSkills((process.env.JEV_CONSULT_SKILL_DIRS ?? join(process.env.HOME ?? "", ".claude/skills")).split(":"), 48);
     const req = { request: n.prompt };
+    const cxTier = triage(n.prompt, state.scope);
     const pending: Array<Promise<any>> = [
       decideRoute(layer, n.prompt, skills),
       decideContract(layer, "agent_router", req),
-      decideContract(layer, "complexity_judge", req),
+      // Híbrido: o juiz só é consultado quando o determinístico não decide (ambíguo); claro = sem chamada de modelo.
+      cxTier.tier === "ambiguous" ? decideContract(layer, "complexity_judge", req) : Promise.resolve(null),
       decideContract(layer, "model_router", req),
       decideContract(layer, "reasoning_router", req),
     ];
@@ -300,12 +302,18 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
       lines.push('registre_demanda: antes de editar, rode uma vez `jev-decide task --goal "<objetivo>" --accept "<critério 1>;<critério 2>" --scope "<caminhos>"` (critérios verificáveis, escopo = caminhos/pastas que pretende alterar). A entrega é avaliada contra isto.');
     }
     if (applied(agent) && agent.effective !== "claude_direct") lines.push(`agent_suggested=${agent.effective} (via team-delegate; você decide)`);
-    if (applied(cx)) lines.push(`complexity=${cx.effective}${["complex", "very_complex"].includes(cx.effective) ? " (planeje antes de editar)" : ""}`);
+    // Fonte da complexidade: determinístico (claro), juiz (ambíguo e aplicado) ou fallback rastreável.
+    const cxJudge = cx && applied(cx) ? String(cx.effective) : undefined;
+    const cxLabel = cxJudge ?? (cxTier.tier === "complex" ? "complex" : cxTier.tier === "simple" ? "simple" : cxTier.sensitive || cxTier.signals >= 2 ? "normal" : "simple");
+    const cxSource: ComplexitySource = cxJudge ? "judge" : cxTier.tier === "ambiguous" ? "fallback" : "deterministic";
+    layer.emit({ event: "orchestration_route", agent: n.agent, complexity: cxLabel, source: cxSource, tier: cxTier.tier, sensitive: cxTier.sensitive, judgeStatus: cx?.status ?? null, latencyMs: cx?.latencyMs ?? null });
+    // Em SHADOW/OFF nada é injetado: só a decisão aplicada do juiz vira linha; a rota fica no ledger e no plano.
+    if (cxJudge) lines.push(`complexity=${cxLabel} [${cxSource}]${["complex", "very_complex"].includes(cxLabel) ? " (planeje antes de editar)" : ""}`);
     // Orquestração automática: planejador determinístico (sem modelo) decide se o agente `orchestrator` entra.
     if (!ORCHESTRATED && !["research", "review"].includes(String(route.task.effective?.task ?? ""))) {
       const plan = planOrchestration({
         task: applied(route.task) ? route.task.effective?.task : undefined,
-        complexity: applied(cx) ? String(cx.effective) : undefined,
+        complexity: cxLabel, complexitySource: cxSource,
         prompt: n.prompt, scope: state.scope, herdr: !!process.env.HERDR_ENV,
       });
       if (plan.mode === "orchestrate") lines.push(describePlan(plan));
