@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// Relatório de deriva de combos do 9router (spec x servidor x catálogo). Somente leitura.
+//   router-drift --spec combos.spec --live combos.json [--catalog models.json] [--json]
+//   router-drift --ssh HOST            (lê ~/.9router/combos.spec e o sqlite com mode=ro; não escreve nada)
+// Saída: 0 sem deriva, 1 com deriva, 2 uso/erro.
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
+import { parseSpec, compare, plan } from "../jev/router-drift.ts";
+
+const { values: a } = parseArgs({ options: { spec: { type: "string" }, live: { type: "string" }, catalog: { type: "string" }, ssh: { type: "string" }, json: { type: "boolean", default: false } } });
+const fail = (m) => { console.error("router-drift: " + m); process.exit(2); };
+let specText, live, catalog;
+try {
+  if (a.ssh) {
+    if (!/^[A-Za-z0-9._@-]+$/.test(a.ssh)) fail("host inválido");
+    specText = execFileSync("ssh", ["-o", "BatchMode=yes", a.ssh, "cat ~/.9router/combos.spec"], { encoding: "utf8", timeout: 30000 });
+    const py = 'import sqlite3,json,os;c=sqlite3.connect("file:"+os.path.expanduser("~/.9router/db/data.sqlite")+"?mode=ro",uri=True);print(json.dumps([{"name":n,"models":json.loads(m)} for n,m in c.execute("select name,models from combos")]))';
+    live = JSON.parse(execFileSync("ssh", ["-o", "BatchMode=yes", a.ssh, "python3", "-c", JSON.stringify(py)], { encoding: "utf8", timeout: 30000 }));
+  } else {
+    if (!a.spec || !a.live) fail("informe --spec e --live (ou --ssh HOST)");
+    specText = readFileSync(a.spec, "utf8"); live = JSON.parse(readFileSync(a.live, "utf8"));
+  }
+  if (a.catalog) { const j = JSON.parse(readFileSync(a.catalog, "utf8")); catalog = new Set((j.data ?? j).map((m) => (typeof m === "string" ? m : m.id))); }
+} catch (e) { fail(String(e.message ?? e).slice(0, 200)); }
+const spec = parseSpec(specText);
+const drift = compare(spec, live, catalog);
+const proposal = plan(spec, drift);
+if (a.json) console.log(JSON.stringify({ drift, proposal, dryRun: true }, null, 2));
+else { for (const d of drift) console.log(`${d.kind.padEnd(14)} ${d.combo.padEnd(10)} ${d.detail}`); console.log(drift.length ? `\n${drift.length} deriva(s). Plano (dry-run, nada foi aplicado):\n${proposal.join("\n")}` : "sem deriva"); }
+process.exit(drift.length ? 1 : 0);
