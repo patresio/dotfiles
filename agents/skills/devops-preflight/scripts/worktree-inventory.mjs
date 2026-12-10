@@ -49,7 +49,7 @@ for (const dir of found) {
   const inProcs = procs.filter((p) => p.cwd === dir || p.cwd.startsWith(dir + "/")).map((p) => p.pid);
   const agents = herdr.filter((g) => g.cwd && (g.cwd === dir || g.cwd.startsWith(dir + "/"))).map((g) => g.name ?? g.pane_id);
   const lock = locks.find((l) => l.worktree === dir);
-  const registered = repoTop ? (run(repoTop, "worktree", "list", "--porcelain") ?? "").includes(`worktree ${dir}`) : false;
+  const registered = repoTop ? (run(repoTop, "worktree", "list", "--porcelain") ?? "").split("\n").includes(`worktree ${dir}`) : false;
   let cls;
   if (inProcs.length || agents.length || (lock && !lock.stale)) cls = "worktree ativa";
   else if (dirty || untracked || (exclusive ?? 1) > 0) cls = "trabalho não integrado";
