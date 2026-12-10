@@ -120,3 +120,7 @@ A ativação guarda os destinos anteriores e liga settings, política, APPEND_SY
 - Ao abrir o checkout FutAnalytic, confirmar `jev-decide status`; se não estiver cadastrado, seguir o procedimento de enrollment autorizado no guia operacional antes da primeira demanda.
 - A configuração consolidada oferece cinco perfis Pi (FAST, DEV, REASON, REVIEW, PI-MEMORY). O catálogo inclui histórico de provas por modelo; esta manutenção não repetiu inferências nem realizou homologação extensa dos provedores.
 - O registro anterior das falhas de baseline é histórico. O estado consolidado e a validação atual estão em [WS-002](ws-002.md).
+
+## Uso diário: só `pi`
+
+Dentro de qualquer repositório, rode `pi` e descreva a demanda. Sem comandos extras: a sessão abre em yolo (`full`; `/yolo` alterna; `.pi/nolo.json` do projeto sobrepõe), registra a demanda no JEV, decide sozinha entre executar direto ou coordenar workers (`subagent` síncrono ou `herdr-delegate`) e fecha com `jev-decide deliver`. `/orquestrar <demanda>` é apenas um complemento para forçar a orquestração. Operações destrutivas continuam sob `destructive-guard.ts`; revisão independente (`team-delegate`) é exigida em segurança, autorização, tenant e schema.

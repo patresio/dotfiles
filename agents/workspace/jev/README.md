@@ -75,9 +75,15 @@ Garantias: fontes de `mandatoryContext` nunca vão ao JEV nem são filtradas/ent
 Recuperação integral: `jev-decide retrieve --path docs/x.md` (documento inteiro) e `jev-decide retrieve --task "..." --full` (todos os candidatos, sem seleção). `jev-decide retrieve --task "..." --session ID` faz nova seleção sem repetir o entregue.
 **Opt-in** (padrão desligado no hook): `JEV_RETRIEVAL=det|jev`. A medição A/B/C não mostrou economia sobre o fluxo atual e `det` iguala `jev` em correção sem gastar tokens do JEV; o padrão do CLI `retrieve` é `det`. Telemetria: evento `retrieval` (ids, classe, score, chars, chamadas e tokens do JEV, latência; nunca o texto).
 
-### Uso pelo Pi (`agent-lean`)
+### Uso pelo Pi (perfil nativo `~/.pi/agent`)
 O Pi preserva `jevModel: jev-1.14.0`, classificador TypeSafe do núcleo; ele não é roteado pelo 9Router. `/knowledge` faz retrieval local determinístico sem chamar modelo. Quando a tarefa exigir transformar os trechos recuperados em uma síntese de memória, selecione `/profile PI-MEMORY`, que aponta para o combo `9router/pi-memory` (Groq Free → Cloudflare Free). Essa seleção é explícita e não altera a estratégia de retrieval, o classificador, os gates nem a telemetria JEV.
 Gabarito e comparação A/B/C: `evals/retrieval-tasks.json`, `evals/retrieval-eval.ts` (só recuperação) e `evals/retrieval-runs.py` (execuções reais).
 
 ## Testes
 `agents/workspace/tests/run-tests.sh` (roda `node --test` e liga o `node_modules` do núcleo do JEV em worktrees limpas; sem ele os testes que chamam o núcleo falham por falta de `mongodb`) e `agents/workspace/tests/test-claude-first.sh`.
+
+## Roteamento de complexidade e ledger do Completion Judge
+
+- `complexity_judge`: ativo no perfil `standard` (limiar de confiança 0,6, avaliação oficial aprovada). Só é consultado quando a triagem determinística não decide; o resultado e a fonte (`deterministic|judge|fallback`) ficam no evento `orchestration_route`.
+- `completion_evidence` (um evento por critério e por avaliação) registra: `criterionId`, `criterion` (sanitizado), `rationale`, `evidenceConsidered` (somente hashes), `evidenceMissing`, `presented`/`omitted` (caminhos, nunca conteúdo), `diffHash`, `reviewReceipt`, `judgeVersion`, `inputHash`, `decisionId`, `confidence`, `origin` (`jev|deterministic-floor|unverified-floor`), `attempts`, `judgeStatus`, `result`. Campos são aditivos: registros anteriores continuam legíveis.
+- O gate consome a evidência em páginas (até 4 rodadas por critério, orçamento `JEV_JUDGE_BUDGET`=60 julgamentos por entrega). `completion-judge/judge-pack.mjs` é a ferramenta manual para o mesmo recorte quando o gate devolve UNVERIFIED. Nenhum critério é MET sem evidência verde vinculada ao diff atual; o agregado nunca esconde critério UNVERIFIED/NOT_MET.

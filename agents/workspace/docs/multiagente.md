@@ -7,7 +7,7 @@ Referência única de como uma demanda de código é conduzida por vários agent
 | Situação | Caminho |
 |---|---|
 | Tarefa pequena (um arquivo, uma preocupação) | Pi direto com `DEV`; sem delegação |
-| Demanda média ou grande, sessão interativa | `/orquestrar <demanda>` (agente `orchestrator`) |
+| Demanda média ou grande, sessão interativa | basta pedir no `pi`: o aviso automático faz a sessão principal coordenar; `/orquestrar <demanda>` força a orquestração |
 | Worker que precisa ficar visível na sidebar do Herdr | `/delegar` (`herdr-delegate`), uma worktree por worker |
 | Demanda inteira até PR/CI/merge, sem acompanhar | `jev-run start --publish` (LangGraph) |
 | Segunda opinião ou revisão independente com recibo | `team-delegate <codex|grok> review` |
@@ -18,7 +18,7 @@ Somente os perfis do catálogo enxuto são usados; os combos legados `pi-main`, 
 
 | Agente | Modelo | Escreve? | Função |
 |---|---|---|---|
-| `orchestrator` | `REASON` | não | registra a demanda, dimensiona, delega, consolida e roda o gate |
+| `orchestrator` | `REASON` | não | papel opcional de coordenação (a sessão principal coordena por padrão); não confie nele para delegar: só `subagent` síncrono, e verifique o resultado |
 | `architect` | `REASON` | não | nota de design com decisão, propriedade de arquivos, riscos e plano de testes |
 | `scout`, `researcher`, `validator`, `ship` | `FAST` | não/escopo mínimo | reconhecimento, pesquisa, execução de testes, empacotamento |
 | `worker`, `implementer`, `generalist` | `DEV` | sim, na própria worktree | implementação e testes do pedaço recebido |
@@ -41,6 +41,19 @@ Papéis adicionais: `analyst` (REASON, causa raiz, somente leitura), `judge` (RE
 ## Orquestração automática
 
 No Pi, a extensão `workspace.ts` (`before_agent_start`) chama o planejador determinístico `jev/orchestration.ts` a cada prompt do usuário, sem modelo e sem alterar a demanda registrada; o hook `UserPromptSubmit` do JEV faz o mesmo nos outros runtimes (o Pi não dispara esse hook). Prompts curtos, comandos `/...`, notificações automáticas, o executor headless do grafo (`JEV_ORCHESTRATED`) e revisões do `team-delegate` ficam de fora. Se a demanda é moderada ou maior, toca áreas sensíveis ou várias áreas, o aviso traz `orquestracao=orchestrate` com papéis, skills e limite de workers; o agente segue o `orchestrator`. Demanda pequena recebe `direct` e nada muda. É um aviso, nunca permissão: o gate e as regras do projeto continuam valendo.
+
+### Como a decisão é tomada (híbrido)
+
+1. **Triagem determinística** (`triage`/`resolveComplexity`): pedido curto e sem sinais → `simple` (direto, sem modelo); vários grupos de escopo, muitos sinais ou área sensível com 2+ sinais → `complex` (orquestra, sem modelo).
+2. **Ambíguo** → `complexity_judge` do JEV (ativo no perfil `standard`; avaliação oficial: acurácia 0,917, cobertura 0,923; timeout 3 s, entrada ≤1500 caracteres). Em repositório não matriculado o ponto fica em shadow e vale o fallback.
+3. **Fallback rastreável**: juiz ausente, em timeout, erro, shadow ou com baixa confiança → `normal` se sensível ou com 2+ sinais, senão `simple`. Área sensível nunca fica abaixo de `normal` e sempre exige revisão independente.
+4. Cada decisão grava `orchestration_route` no ledger (`complexity`, `source` = deterministic|judge|fallback, `judgeStatus`, `latencyMs`). Uma consulta por prompt; nenhuma em tarefa delegada, comando, notificação ou executor headless.
+
+Quem coordena é a **sessão principal**: worker único ou etapas sequenciais → `subagent` com `agent: "worker"` e `async: false`; trabalho paralelo ou que deve ficar visível → `herdr-delegate` pelo bash (máx. 4, uma worktree cada). Toda tarefa enviada a um worker começa com `[TAREFA DELEGADA]`, o que impede reorquestração e recursão.
+
+### Limitação conhecida: subagentes assíncronos
+
+Filhos assíncronos/background do `pi-subagents` 0.90 não resolvem os combos virtuais `9router/*` (falham em ~70 ms com `Model not found`); por isso `extensions/subagent/config.json` fixa `asyncByDefault=false` e `forceTopLevelAsync=false` e as instruções exigem `async: false`. **Paralelismo real** vem do `herdr-delegate` (panes/processos Pi independentes), não de `subagent` assíncrono. O `herdr-delegate` não impede dois agentes na mesma worktree: `devops-preflight` acusa isso e agentes apontando para worktree removida.
 
 A revisão independente que o gate exige (segurança, autorização, tenant, schema) **não** é o `reviewer`: só vale o recibo emitido por `team-delegate`.
 
