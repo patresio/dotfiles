@@ -63,7 +63,20 @@ Cadeia real: prompt → `workspace.ts` (`before_agent_start`: triagem determiní
 
 ## 6. Matriz experimental (AC07)
 
-MATRIZ_PLACEHOLDER
+Repositório descartável, Pi 1.8.0, pi-subagents 0.90.0, pi-9router-ext 0.2.4, 9router 0.5.128. "Modelo resolvido" = o do agente (`9router/<combo>`); o físico escolhido pelo servidor está na tabela da seção 2.
+
+| Caminho | FAST | DEV | REASON | REVIEW | Observação |
+|---|---|---|---|---|---|
+| API direta `/v1/chat/completions` (combo virtual) | 200 · 1,9 s | 200 · SSE · ~2 s | 200 · 1,7 s | 200 · 1,6 s | servidor registra cada chamada com provider/modelo físico |
+| Pi headless `--model 9router/<combo>` | ok · 3,3 s | ok · 3,7 s | ok · 3,9 s | ok · 3,5 s | extensões ambientes carregadas |
+| `subagent` síncrono | DONE · 8 s | DONE · 10 s | DONE · 8 s | DONE · 8 s | FAST e REVIEW repetidos 3× cada: 6/6 DONE |
+| `subagent` **assíncrono** (antes: falhava em 70 ms) | DONE · 9 s | DONE · 11 s | DONE · 9 s | DONE · 9 s | 4/4; filho carrega as extensões ambientes |
+| Worker Herdr (`herdr-delegate --kind pi`) | provado nos cenários B–E da WS-003 | | | | mesmo `9router/*`; sessão Pi completa |
+| `team-delegate codex review` | n/a (usa o Codex nativo, sem 9router) | | | | 5 execuções, recibo `1c0a179ac75c` |
+
+Erratum: duas linhas da primeira rodada automática apareceram como "falha" (FAST e REVIEW síncronos) porque meu classificador casava o texto "not found" em campos auxiliares do resultado; o texto do resultado era `ok` / `DONE`, e a repetição 3× confirmou. Não houve requisição rejeitada pelo servidor em nenhuma célula; nenhum modelo inexistente no registry local ocorreu nas execuções com a correção.
+
+Aviso esporádico `[pi-9router-ext] startup model discovery skipped: This operation was aborted`: vem do refresh em background (cache já carregado, os modelos continuam registrados) e não impediu nenhuma execução.
 
 ## 7. Dívidas remanescentes
 
