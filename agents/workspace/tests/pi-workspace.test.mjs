@@ -1035,6 +1035,19 @@ test("a parked demand resumes through the official path with id, criteria, evide
   assert.equal((await settle(f))?.continue, true);
 });
 
+test("a demand parked with an explicit reason stays parked in a new session until the user speaks", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  f.handlers.input({ text: "pare" }, f.ctx);
+  assert.equal(demand.checkpoint().stopReason, "USER_STOPPED");
+  await f.handlers.session_start({}, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "STOPPED");
+  assert.equal(demand.checkpoint().stopReason, "USER_STOPPED");
+  assert.equal(await settle(f), undefined);
+  f.handlers.input({ text: "continue a demanda" }, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "RUNNING");
+  assert.equal(demand.checkpoint().stopReason, undefined);
+});
+
 test("ACCEPT after a very long productive run ends the continuation and stays terminal", async () => {
   const clock = simulatedClock();
   try {

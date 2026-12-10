@@ -522,7 +522,9 @@ export default function workspace(pi: ExtensionAPI) {
       activityKeys.clear();
       for (const key of continuation?.activityKeys ?? []) activityKeys.add(key);
       activityCount = continuation?.activityCount ?? activityKeys.size;
-      checkpoint(ctx, "RESUMING");
+      // A demand parked with an explicit reason stays parked across sessions until the user speaks again.
+      const parked = continuation?.stopReason && ["BLOCKED", "STOPPED"].includes(continuation.executionState) ? continuation.executionState : undefined;
+      checkpoint(ctx, parked ?? "RESUMING");
       progressSinceSettle = false;
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
