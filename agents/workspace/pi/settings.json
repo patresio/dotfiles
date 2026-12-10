@@ -1,0 +1,70 @@
+{
+  "theme": "dark",
+  "quietStartup": "header",
+  "defaultProvider": "9router",
+  "defaultModel": "DEV",
+  "defaultThinkingLevel": "low",
+  "enabledModels": [
+    "9router/FAST",
+    "9router/DEV",
+    "9router/REASON",
+    "9router/REVIEW",
+    "9router/pi-memory"
+  ],
+  "packages": [
+    "~/.pi/agent/npm/node_modules/pi-9router-ext",
+    "~/.pi/agent/npm/node_modules/pi-mcp-adapter",
+    "~/.pi/agent/npm/node_modules/pi-subagents",
+    "~/.pi/agent/packages/nolo-default-yolo.ts",
+    "~/.pi/agent/npm/node_modules/pi-nolo",
+    "~/.pi/agent/npm/node_modules/pi-rtk-optimizer",
+    {
+      "source": "~/.pi/agent/npm/node_modules/pi-lens",
+      "skills": []
+    }
+  ],
+  "extensions": [
+    "-builtin:mcp"
+  ],
+  "lsp": {
+    "enabled": true
+  },
+  "format": {
+    "enabled": true
+  },
+  "autofix": {
+    "enabled": false
+  },
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 16384,
+    "keepRecentTokens": 12000
+  },
+  "cacheWarming": "off",
+  "retry": {
+    "enabled": true,
+    "maxRetries": 2,
+    "baseDelayMs": 2000,
+    "maxAgentDelayMs": 15000,
+    "provider": {
+      "maxRetries": 0
+    }
+  },
+  "defaultTools": [
+    "+codemode"
+  ],
+  "codemode": {
+    "mode": "on",
+    "inlineBudget": 1500
+  },
+  "notices": {
+    "compactionCosts": true,
+    "cacheMisses": true
+  },
+  "lastChangelogVersion": "1.8.0",
+  "extensionChangelogVersions": {
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-mcp-adapter\",\"scope\":\"user\"}": "7.0.1",
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-rtk-optimizer\",\"scope\":\"user\"}": "0.9.0",
+    "{\"source\":\"~/.pi/agent/npm/node_modules/pi-lens\",\"scope\":\"user\"}": "4.5.3"
+  }
+}

@@ -105,7 +105,7 @@ if [[ -z "${THEME_TOGGLE_NO_SIGNALS:-}" ]]; then
   done < <(pgrep -u "$(id -u)" -x herdr -a 2>/dev/null)
 fi
 
-if [[ -n "${TMUX:-}" && -z "${HERDR_ENV:-}" ]]; then
+if [[ -z "${THEME_TOGGLE_NO_SIGNALS:-}" && -n "${TMUX:-}" && -z "${HERDR_ENV:-}" ]]; then
   tmux display-message "Tema: Catppuccin ${flavour^}"
 else
   echo "Tema: Catppuccin ${flavour^}"

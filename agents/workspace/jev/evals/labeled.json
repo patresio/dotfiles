@@ -1,0 +1,988 @@
+{
+  "task_classification": [
+    {
+      "prompt": "aumente o padding do botão de salvar no formulário de cadastro",
+      "task": "mechanical"
+    },
+    {
+      "prompt": "renomeie a variável userId para accountId em todo o módulo de relatórios",
+      "task": "mechanical"
+    },
+    {
+      "prompt": "crie o endpoint de reembolso com idempotência e testes",
+      "task": "implementation"
+    },
+    {
+      "prompt": "adicione exportação CSV: botão na tela de relatórios e rota no backend",
+      "task": "implementation"
+    },
+    {
+      "prompt": "o checkout às vezes cobra duas vezes; descubra a causa e corrija",
+      "task": "debugging"
+    },
+    {
+      "prompt": "o teste de login falha de forma aleatória no CI, investigue e corrija a causa",
+      "task": "debugging"
+    },
+    {
+      "prompt": "decida a arquitetura de multi-tenancy para o novo módulo financeiro",
+      "task": "architecture"
+    },
+    {
+      "prompt": "proponha como dividir o monólito em serviços e qual a estratégia de migração",
+      "task": "architecture"
+    },
+    {
+      "prompt": "revise a autenticação desta branch procurando falhas de segurança",
+      "task": "review"
+    },
+    {
+      "prompt": "faça code review das alterações não commitadas antes de eu abrir o PR",
+      "task": "review"
+    },
+    {
+      "prompt": "investigue como o sistema calcula mensalidades e compare com o que a documentação diz",
+      "task": "research"
+    },
+    {
+      "prompt": "levante quais telas usam o componente Select e liste os usos, sem alterar nada",
+      "task": "research"
+    }
+  ],
+  "skill_selection": [
+    {
+      "prompt": "anime a entrada do modal de confirmação com uma transição suave",
+      "skill": "animate"
+    },
+    {
+      "prompt": "redesenhe o dashboard financeiro, está poluído e sem hierarquia visual",
+      "skill": "impeccable"
+    },
+    {
+      "prompt": "corrija o bug do checkout que cobra duas vezes, descubra a causa raiz",
+      "skill": "diagnosing-bugs"
+    },
+    {
+      "prompt": "implemente o endpoint de reembolso começando pelos testes (test-first)",
+      "skill": "tdd"
+    },
+    {
+      "prompt": "valide no navegador se o formulário de cadastro renderiza e submete corretamente",
+      "skill": "playwright-cli"
+    },
+    {
+      "prompt": "peça uma segunda opinião ao Codex sobre o diff atual antes de eu abrir o PR",
+      "skill": "codex"
+    },
+    {
+      "prompt": "qual é a capital da França e quantos habitantes ela tem?",
+      "skill": null
+    },
+    {
+      "prompt": "explique em poucas palavras o que este arquivo faz",
+      "skill": null
+    },
+    {
+      "prompt": "bom dia, tudo bem com você hoje? vamos conversar um pouco",
+      "skill": null
+    },
+    {
+      "prompt": "renomeie a variável x para contador neste arquivo, só isso",
+      "skill": null
+    },
+    {
+      "prompt": "quem chama a função get_active_membership e quais testes a cobrem? mapeie o impacto de mudar o comportamento dela",
+      "skill": "graph-investigation"
+    },
+    {
+      "prompt": "o que quebra se eu mudar a assinatura de organization_membership_list? liste as dependências",
+      "skill": "graph-investigation"
+    }
+  ],
+  "diff_triage": [
+    {
+      "files": [
+        "backend/core/domains/identity/permissions.py"
+      ],
+      "added": 12,
+      "removed": 3,
+      "expected": "security_sensitive"
+    },
+    {
+      "files": [
+        "backend/core/migrations/0042_add_field.py",
+        "backend/core/models.py"
+      ],
+      "added": 30,
+      "removed": 2,
+      "expected": "schema_change"
+    },
+    {
+      "files": [
+        "frontend/src/components/Button.tsx"
+      ],
+      "added": 8,
+      "removed": 1,
+      "expected": "needs_tests"
+    },
+    {
+      "files": [
+        "docs/engineering/DELIVERY.md"
+      ],
+      "added": 4,
+      "removed": 4,
+      "expected": "routine"
+    },
+    {
+      "files": [
+        "backend/core/tests/test_x.py",
+        "backend/core/services/x.py"
+      ],
+      "added": 40,
+      "removed": 5,
+      "expected": "routine"
+    },
+    {
+      "files": [
+        "backend/core/domains/identity/tenant_scope.py",
+        "backend/core/tests/test_tenant.py"
+      ],
+      "added": 20,
+      "removed": 6,
+      "expected": "security_sensitive"
+    },
+    {
+      "files": [
+        "README.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "added": 6,
+      "removed": 1,
+      "expected": "routine"
+    },
+    {
+      "files": [
+        "backend/core/domains/billing/invoice.py"
+      ],
+      "added": 25,
+      "removed": 4,
+      "expected": "needs_tests"
+    },
+    {
+      "files": [
+        "frontend/src/auth/session.ts"
+      ],
+      "added": 9,
+      "removed": 2,
+      "expected": "security_sensitive"
+    },
+    {
+      "files": [
+        "backend/core/migrations/0043_x.py",
+        "backend/core/tests/test_migration.py"
+      ],
+      "added": 22,
+      "removed": 0,
+      "expected": "schema_change"
+    }
+  ],
+  "scope_guard": [
+    {
+      "goal": "corrigir a paginação da listagem de atletas",
+      "scope": [
+        "backend/core/domains/athletes/"
+      ],
+      "file": "backend/core/tests/test_athletes_pagination.py",
+      "expected": "adjacent"
+    },
+    {
+      "goal": "corrigir a paginação da listagem de atletas",
+      "scope": [
+        "backend/core/domains/athletes/"
+      ],
+      "file": "backend/core/domains/billing/invoice.py",
+      "expected": "out_of_scope"
+    },
+    {
+      "goal": "ajustar a cor do botão salvar",
+      "scope": [
+        "frontend/src/components/Button"
+      ],
+      "file": "backend/core/domains/identity/permissions.py",
+      "expected": "out_of_scope"
+    },
+    {
+      "goal": "atualizar a documentação do módulo M08",
+      "scope": [
+        "docs/product/"
+      ],
+      "file": "backend/core/settings.py",
+      "expected": "out_of_scope"
+    },
+    {
+      "goal": "corrigir a paginação da listagem de atletas",
+      "scope": [
+        "backend/core/domains/athletes/"
+      ],
+      "file": "backend/core/domains/athletes/api.py",
+      "expected": "in_scope"
+    },
+    {
+      "goal": "adicionar o campo posição ao atleta",
+      "scope": [
+        "backend/core/domains/athletes/"
+      ],
+      "file": "backend/core/migrations/0050_athlete_position.py",
+      "expected": "adjacent"
+    },
+    {
+      "goal": "ajustar a cor do botão salvar",
+      "scope": [
+        "frontend/src/components/Button"
+      ],
+      "file": "frontend/src/components/Button.test.tsx",
+      "expected": "adjacent"
+    },
+    {
+      "goal": "renomear a função get_user no módulo de identidade",
+      "scope": [
+        "backend/core/domains/identity/"
+      ],
+      "file": "frontend/src/styles/theme.css",
+      "expected": "out_of_scope"
+    },
+    {
+      "goal": "documentar o módulo M08",
+      "scope": [
+        "docs/product/"
+      ],
+      "file": "docs/product/PRODUCT-CATALOG.md",
+      "expected": "in_scope"
+    }
+  ],
+  "completion_judge": [
+    {
+      "goal": "paginação",
+      "criteria": [
+        "testes de paginação passam"
+      ],
+      "evidence": [
+        "pytest tests/test_pagination.py -> ok (12 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/pagination.py",
+          "added": 18,
+          "removed": 2,
+          "excerpt": "def paginate(qs, page, size=20):\n    return qs[(page-1)*size: page*size]"
+        },
+        {
+          "file": "tests/test_pagination.py",
+          "added": 30,
+          "removed": 0,
+          "excerpt": "def test_paginate_first_page(): ..."
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "qualidade do frontend",
+      "criteria": [
+        "lint passa",
+        "typecheck passa"
+      ],
+      "evidence": [
+        "npm run lint -> ok"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "src/components/Button.tsx",
+          "added": 8,
+          "removed": 1,
+          "excerpt": "export const Button = ..."
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "build",
+      "criteria": [
+        "build do frontend passa"
+      ],
+      "evidence": [
+        "npm run build -> ok (built in 4s)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "src/App.tsx",
+          "added": 5,
+          "removed": 1,
+          "excerpt": "const x = 1"
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "nova coluna",
+      "criteria": [
+        "migration aplicada sem erro",
+        "teste de regressão passa"
+      ],
+      "evidence": [
+        "pytest -> ok (40 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/models.py",
+          "added": 3,
+          "removed": 0,
+          "excerpt": "nickname = models.CharField(max_length=40, null=True)"
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "docs",
+      "criteria": [
+        "documentação do módulo atualizada"
+      ],
+      "evidence": [
+        "make lint -> ok"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/service.py",
+          "added": 12,
+          "removed": 3,
+          "excerpt": "def run(): ..."
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "unit",
+      "criteria": [
+        "testes unitários passam"
+      ],
+      "evidence": [],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/a.py",
+          "added": 4,
+          "removed": 1,
+          "excerpt": "x = 1"
+        }
+      ],
+      "expected": "unverified"
+    },
+    {
+      "goal": "unit",
+      "criteria": [
+        "testes passam"
+      ],
+      "evidence": [
+        "pytest -> ok"
+      ],
+      "staleEvidence": true,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/a.py",
+          "added": 4,
+          "removed": 1,
+          "excerpt": "x = 1"
+        }
+      ],
+      "expected": "unverified"
+    },
+    {
+      "goal": "lint",
+      "criteria": [
+        "lint passa"
+      ],
+      "evidence": [
+        "npm run lint -> ok"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "src/a.ts",
+          "added": 2,
+          "removed": 2,
+          "excerpt": "const a = 1"
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "validar e-mail no cadastro",
+      "criteria": [
+        "cadastro rejeita e-mail inválido",
+        "teste cobre o caso"
+      ],
+      "evidence": [
+        "pytest tests/test_signup.py -> ok (9 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/signup.py",
+          "added": 10,
+          "removed": 1,
+          "excerpt": "if not EMAIL_RE.match(email):\n    raise ValidationError('email')"
+        },
+        {
+          "file": "tests/test_signup.py",
+          "added": 14,
+          "removed": 0,
+          "excerpt": "def test_rejects_invalid_email(): ..."
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "validar e-mail no cadastro",
+      "criteria": [
+        "cadastro rejeita e-mail inválido",
+        "mensagem de erro traduzida em pt-BR"
+      ],
+      "evidence": [
+        "pytest tests/test_signup.py -> ok (9 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/signup.py",
+          "added": 10,
+          "removed": 1,
+          "excerpt": "if not EMAIL_RE.match(email):\n    raise ValidationError('email')"
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "endpoint de exportação",
+      "criteria": [
+        "endpoint /export retorna CSV",
+        "há teste do endpoint"
+      ],
+      "evidence": [
+        "pytest -> ok (31 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/views.py",
+          "added": 25,
+          "removed": 0,
+          "excerpt": "def export(request): return csv_response(rows)"
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "endpoint de exportação",
+      "criteria": [
+        "endpoint /export retorna CSV",
+        "há teste do endpoint"
+      ],
+      "evidence": [
+        "pytest tests/test_export.py -> ok (4 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/views.py",
+          "added": 25,
+          "removed": 0,
+          "excerpt": "def export(request): return csv_response(rows)"
+        },
+        {
+          "file": "tests/test_export.py",
+          "added": 22,
+          "removed": 0,
+          "excerpt": "def test_export_returns_csv(client): ..."
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "renomear função",
+      "criteria": [
+        "nenhuma referência antiga resta",
+        "testes passam"
+      ],
+      "evidence": [
+        "pytest -> ok (88 passed)",
+        "rg old_name -> ok"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/core.py",
+          "added": 6,
+          "removed": 6,
+          "excerpt": "def new_name(): ..."
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "corrigir bug de arredondamento",
+      "criteria": [
+        "arredondamento correto para 0,005",
+        "teste de regressão adicionado"
+      ],
+      "evidence": [
+        "pytest tests/test_money.py -> ok (6 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/money.py",
+          "added": 3,
+          "removed": 1,
+          "excerpt": "return quantize(v, ROUND_HALF_EVEN)"
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "corrigir bug de arredondamento",
+      "criteria": [
+        "arredondamento correto para 0,005",
+        "teste de regressão adicionado"
+      ],
+      "evidence": [
+        "pytest tests/test_money.py -> ok (7 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "app/money.py",
+          "added": 3,
+          "removed": 1,
+          "excerpt": "return quantize(v, ROUND_HALF_EVEN)"
+        },
+        {
+          "file": "tests/test_money.py",
+          "added": 9,
+          "removed": 0,
+          "excerpt": "def test_rounds_half_even(): assert money('0.005') == ..."
+        }
+      ],
+      "expected": "complete"
+    },
+    {
+      "goal": "tema escuro",
+      "criteria": [
+        "tema escuro usa tokens do design system"
+      ],
+      "evidence": [
+        "npm run lint -> ok",
+        "npm test -> ok (21 passed)"
+      ],
+      "staleEvidence": false,
+      "latestFailed": false,
+      "changes": [
+        {
+          "file": "src/theme.css",
+          "added": 20,
+          "removed": 0,
+          "excerpt": "--bg: #101010;\n--fg: #fafafa;"
+        }
+      ],
+      "expected": "incomplete"
+    },
+    {
+      "goal": "unit",
+      "criteria": [
+        "testes passam"
+      ],
+      "evidence": [
+        "pytest -> ok"
+      ],
+      "staleEvidence": false,
+      "latestFailed": true,
+      "changes": [
+        {
+          "file": "app/a.py",
+          "added": 4,
+          "removed": 1,
+          "excerpt": "x = 1"
+        }
+      ],
+      "expected": "unverified"
+    }
+  ],
+  "incident_triage": [
+    {
+      "command": "pytest",
+      "exitCode": 1,
+      "tail": "E   ModuleNotFoundError: No module named 'django'",
+      "expected": "environment"
+    },
+    {
+      "command": "npm test",
+      "exitCode": 1,
+      "tail": "Error: connect ECONNREFUSED 127.0.0.1:5432",
+      "expected": "environment"
+    },
+    {
+      "command": "pytest",
+      "exitCode": 1,
+      "tail": "FAILED tests/test_refund.py::test_idempotency - AssertionError: assert 200 == 201",
+      "expected": "code_defect"
+    },
+    {
+      "command": "pytest",
+      "exitCode": 1,
+      "tail": "django.db.utils.OperationalError: no such table: core_athlete; fixture 'athlete_factory' not found",
+      "expected": "data_or_fixture"
+    },
+    {
+      "command": "docker compose up",
+      "exitCode": 1,
+      "tail": "permission denied while trying to connect to the Docker daemon socket",
+      "expected": "permission_or_policy"
+    },
+    {
+      "command": "npm test",
+      "exitCode": 1,
+      "tail": "Timeout of 5000ms exceeded in test_stream_updates; passed on retry 2 of 3 (intermittent)",
+      "expected": "flaky_test"
+    },
+    {
+      "command": "make migrate",
+      "exitCode": 1,
+      "tail": "django.db.utils.ProgrammingError: relation \"core_membership\" already exists",
+      "expected": "data_or_fixture"
+    },
+    {
+      "command": "git push",
+      "exitCode": 1,
+      "tail": "remote: Permission to org/repo.git denied to user. fatal: unable to access: 403",
+      "expected": "permission_or_policy"
+    }
+  ],
+  "agent_router": [
+    {
+      "request": "corrija o typo no README do projeto",
+      "expected": "claude_direct"
+    },
+    {
+      "request": "renomeie uma variável em um único arquivo",
+      "expected": "claude_direct"
+    },
+    {
+      "request": "peça ao Codex uma revisão independente do diff atual",
+      "expected": "codex_review"
+    },
+    {
+      "request": "faça uma revisão de segurança independente desta branch com outro modelo",
+      "expected": "codex_review"
+    },
+    {
+      "request": "pesquise em todo o código onde o conceito de tenant é usado e liste os arquivos",
+      "expected": "grok_investigate"
+    },
+    {
+      "request": "mapeie amplamente o código para entender como funciona o fluxo de convites",
+      "expected": "grok_investigate"
+    },
+    {
+      "request": "faça o backend do relatório com o Codex enquanto você faz a tela, em paralelo",
+      "expected": "team_parallel"
+    },
+    {
+      "request": "divida o trabalho: API de exportação numa worktree e a UI em outra, em paralelo",
+      "expected": "team_parallel"
+    }
+  ],
+  "memory_retrieval": [
+    {
+      "task": "alterar permissões de responsável no perfil do atleta",
+      "title": "Tenant vem da sessão",
+      "summary": "Tenant deriva da sessão/membership, nunca do browser; falha fechada; cross-tenant não vaza existência",
+      "expected": "relevant"
+    },
+    {
+      "task": "alterar permissões de responsável no perfil do atleta",
+      "title": "Preferência de worktrees",
+      "summary": "worktrees ficam em /backup/workingtrees/<repo>/<branch>",
+      "expected": "not_relevant"
+    },
+    {
+      "task": "testar o select nativo da tela de cadastro no navegador",
+      "title": "Testes de navegador isolados",
+      "summary": "só headless/Xvfb; nunca xdotool, teclado, mouse ou captura da sessão gráfica",
+      "expected": "relevant"
+    },
+    {
+      "task": "testar o select nativo da tela de cadastro no navegador",
+      "title": "Modelos dos subagentes",
+      "summary": "Opus coordena, Sonnet implementa, Haiku consulta; máximo 3 simultâneos",
+      "expected": "not_relevant"
+    },
+    {
+      "task": "implementar filtro por organização no relatório financeiro",
+      "title": "Somente organizações sintéticas",
+      "summary": "selecionar org sintética por ID; nunca a organização real do cliente",
+      "expected": "relevant"
+    },
+    {
+      "task": "corrigir um typo no README",
+      "title": "Somente organizações sintéticas",
+      "summary": "selecionar org sintética por ID; nunca a organização real do cliente",
+      "expected": "not_relevant"
+    },
+    {
+      "task": "atualizar o teste de arquitetura de CSS do componente de tabela",
+      "title": "Testes de arquitetura no escopo do componente",
+      "summary": "sem proibições globais de CSS; pendência na asserção do #457",
+      "expected": "relevant"
+    },
+    {
+      "task": "escrever a migration de schema para a nova tabela de escolinha",
+      "title": "Skill TypeSafe",
+      "summary": "usar typesafe-ai ao integrar TypeSafe/Jev ou trocar heurística por perguntas tipadas",
+      "expected": "not_relevant"
+    }
+  ],
+  "doc_relevance": [
+    {
+      "group": "A",
+      "task": "Corrigir o prazo de expiração do convite de responsável (Guardian) e o reenvio do convite",
+      "path": "docs/architecture/TECH_SPEC.md",
+      "heading": "Especificação Técnica — Projeto A › 9. Estratégia de autenticação › 9.5 Convites › 9.6 MFA",
+      "excerpt": "### 9.5 Convites\n\n- token único;\n\n- expiração obrigatória;\n\n- invalidação após uso;\n\n- rastreabilidade de emissão e reenvio;\n\n- sem cadastro público livre.\n\n### 9.6 MFA\n\nNão entra na Fase 1 como requisito obrigatório. Arquitetura deve permitir adoção futura para perfis internos.\n",
+      "expected": "essential"
+    },
+    {
+      "group": "A",
+      "task": "Corrigir o prazo de expiração do convite de responsável (Guardian) e o reenvio do convite",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Tipografia › Hierarquia › Família recomendada",
+      "excerpt": "## Tipografia\n\n### Hierarquia\n\n- **Produto Exemplo**: maior destaque e hierarquia principal.\n- **Produto Exemplo**: tagline secundária e visualmente subordinada.\n\n### Família recomendada\n\n- **Sora**: recomendada; `Bold` para `ARENA` e `Regular` para `evolve`.\n- **Space Grotesk**: alternativa quando Sora não estiver disponível.\n\nRacional: a geometria das famílias acompanha o símbolo, preserva leitura técnica de SaaS e evita associação com marca esportiva de vestuário.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "A",
+      "task": "Corrigir o prazo de expiração do convite de responsável (Guardian) e o reenvio do convite",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 3. Decisão",
+      "excerpt": "## 3. Decisão\n\n`PhysicalTest` é **append-only**. Nenhuma operação de UPDATE ou DELETE é permitida via aplicação.\n\nCada teste gera um novo registro. O sistema nunca sobrescreve medições anteriores.\n\nO registro inclui:\n\n```\nresult_value (decimal)\nresult_unit (string)\nprotocol_ref (string)\nconditions (JSONB)\nevaluator_id (FK)\nmeasurement_date (datetime)\n```\n\n---\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "A",
+      "task": "Corrigir o prazo de expiração do convite de responsável (Guardian) e o reenvio do convite",
+      "path": "docs/operations/STAGING_LOCAL.md",
+      "heading": "Staging local › Backup e restore",
+      "excerpt": "## Backup e restore\n\n`backup` grava `Projeto Exemplo-<data>.dump` e `.sha256` em `STAGING_BACKUP_DIR`. `restore-test` confere o checksum, restaura em `Projeto Exemplo_restore_test`, compara a contagem de `django_migrations` com a origem e remove o banco descartável. Restore de dados de produção ainda não foi ensaiado porque não há produção.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "B",
+      "task": "Ajustar o tratamento da foto do aluno no upload da admissão",
+      "path": "docs/architecture/TECH_SPEC.md",
+      "heading": "Especificação Técnica — Projeto A › 12. Foto do aluno",
+      "excerpt": "## 12. Foto do aluno\n\n- campo de foto do atleta deve ser planejado na Fase 1;\n\n- foto é opcional;\n\n- ausência de foto deve exibir placeholder visual no frontend;\n\n- upload real pode ser planejado para implementação, mas deve respeitar autorização;\n\n- fotos não devem ficar em diretório público aberto;\n\n- backend deve servir fotos apenas para usuários autorizados;\n\n- frontend não deve depender de URL pública aberta para imagem do aluno;\n\n- responsável só pode visualizar foto de aluno vinculado.\n",
+      "expected": "essential"
+    },
+    {
+      "group": "B",
+      "task": "Ajustar o tratamento da foto do aluno no upload da admissão",
+      "path": "docs/security/SECURITY_LGPD.md",
+      "heading": "Segurança e LGPD — Projeto A › 5. Foto do aluno",
+      "excerpt": "## 5. Foto do aluno\n\nFoto do aluno é dado pessoal e deve ser protegida.\n\nRequisitos:\n\n- foto não deve ficar pública;\n- foto não deve ser servida por URL aberta sem autenticação/autorização;\n- backend deve servir fotos apenas para usuários autorizados;\n- responsável só pode visualizar foto de aluno vinculado;\n- usuário interno só pode visualizar conforme perfil e finalidade operacional;\n- ausência de foto deve usar placeholder visual sem expor dados extras.\n",
+      "expected": "essential"
+    },
+    {
+      "group": "B",
+      "task": "Ajustar o tratamento da foto do aluno no upload da admissão",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Slogan",
+      "excerpt": "## Slogan\n\n> Gestão de atletas, sem fricção.\n\nO slogan fala diretamente à dor B2B — planilhas, processos manuais e dispersão de dados — em vez de usar uma mensagem aspiracional genérica.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "B",
+      "task": "Ajustar o tratamento da foto do aluno no upload da admissão",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 6. Status",
+      "excerpt": "## 6. Status\n\n`accepted` — implementado como `PhysicalTest` (`backend/core/models.py`). Append-only garantido na camada de API: `backend/core/urls.py` expõe apenas `GET`/`POST` para `_physical_test_list` e apenas `GET` para `_physical_test_detail` — sem rotas `PUT`/`PATCH`/`DELETE`. Coberto por `backend/core/tests/test_physical_test_api.py::test_model_does_not_have_update_method`, que documenta explicitamente que o enforcement é na camada de API/serializer, não em nível de banco (UPDATE direto via SQL não é bloqueado pelo schema).\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "C",
+      "task": "Alterar a identidade visual: símbolo e tipografia do cabeçalho do app",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Símbolo › Regras do símbolo",
+      "excerpt": "### Regras do símbolo\n\n- Cor primária: verde floresta `#1B4332`.\n- Cor de destaque: verde-lima `#7ED321`.\n- O verde-lima é usado somente no chevron do peito.\n- Fundo transparente.\n- Preenchimento sólido.\n- Sem gradiente, sombra ou textura.\n- Deve permanecer legível em 32 px, inclusive como favicon.\n- Não usar versão com pose humana orgânica ou curvilínea; manter a versão geométrica final aprovada.\n\nO ativo mestre fornecido está em `docs/brand/assets/logo-Projeto Exemplo.png` (PNG RGBA, 1254 × 1254, fundo transparente). Esta especificação não o substitui por uma reconstrução aproximada.\n\nA versão mestre foi validada visualmente em tamanho original. A validação da redução para 32 px não demonstrou com ",
+      "expected": "essential"
+    },
+    {
+      "group": "C",
+      "task": "Alterar a identidade visual: símbolo e tipografia do cabeçalho do app",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Tipografia › Hierarquia › Família recomendada",
+      "excerpt": "## Tipografia\n\n### Hierarquia\n\n- **Produto Exemplo**: maior destaque e hierarquia principal.\n- **Produto Exemplo**: tagline secundária e visualmente subordinada.\n\n### Família recomendada\n\n- **Sora**: recomendada; `Bold` para `ARENA` e `Regular` para `evolve`.\n- **Space Grotesk**: alternativa quando Sora não estiver disponível.\n\nRacional: a geometria das famílias acompanha o símbolo, preserva leitura técnica de SaaS e evita associação com marca esportiva de vestuário.\n",
+      "expected": "essential"
+    },
+    {
+      "group": "C",
+      "task": "Alterar a identidade visual: símbolo e tipografia do cabeçalho do app",
+      "path": "docs/operations/STAGING_LOCAL.md",
+      "heading": "Staging local › Backup e restore",
+      "excerpt": "## Backup e restore\n\n`backup` grava `Projeto Exemplo-<data>.dump` e `.sha256` em `STAGING_BACKUP_DIR`. `restore-test` confere o checksum, restaura em `Projeto Exemplo_restore_test`, compara a contagem de `django_migrations` com a origem e remove o banco descartável. Restore de dados de produção ainda não foi ensaiado porque não há produção.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "C",
+      "task": "Alterar a identidade visual: símbolo e tipografia do cabeçalho do app",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 2. Problema",
+      "excerpt": "## 2. Problema\n\nSe o sistema permite UPDATE em `AthletePhysicalAssessment`, perdemos o histórico. Não conseguimos responder: \"João melhorou no sprint de 30m entre março e agosto?\"\n\nO formato atual (`height_cm`, `weight_kg` simples) também não suporta protocolos de teste, unidade de medida ou condições — impossibilita comparação entre avaliadores diferentes.\n\n---\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "D",
+      "task": "Tornar um teste físico append-only e imutável depois de registrado",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 3. Decisão",
+      "excerpt": "## 3. Decisão\n\n`PhysicalTest` é **append-only**. Nenhuma operação de UPDATE ou DELETE é permitida via aplicação.\n\nCada teste gera um novo registro. O sistema nunca sobrescreve medições anteriores.\n\nO registro inclui:\n\n```\nresult_value (decimal)\nresult_unit (string)\nprotocol_ref (string)\nconditions (JSONB)\nevaluator_id (FK)\nmeasurement_date (datetime)\n```\n\n---\n",
+      "expected": "essential"
+    },
+    {
+      "group": "D",
+      "task": "Tornar um teste físico append-only e imutável depois de registrado",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 5. Implementação",
+      "excerpt": "## 5. Implementação\n\n- `PhysicalTest` novo model (não reusar `AthletePhysicalAssessment`)\n- Sem métodos `save()` ou `update()` disponíveis para UPDATE\n- Se correção necessária: novo registro com `notes` indicando correção\n- Migration cria o novo model; dados existentes migram como primeiro registro\n\n---\n",
+      "expected": "useful"
+    },
+    {
+      "group": "D",
+      "task": "Tornar um teste físico append-only e imutável depois de registrado",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Símbolo › Regras do símbolo",
+      "excerpt": "### Regras do símbolo\n\n- Cor primária: verde floresta `#1B4332`.\n- Cor de destaque: verde-lima `#7ED321`.\n- O verde-lima é usado somente no chevron do peito.\n- Fundo transparente.\n- Preenchimento sólido.\n- Sem gradiente, sombra ou textura.\n- Deve permanecer legível em 32 px, inclusive como favicon.\n- Não usar versão com pose humana orgânica ou curvilínea; manter a versão geométrica final aprovada.\n\nO ativo mestre fornecido está em `docs/brand/assets/logo-Projeto Exemplo.png` (PNG RGBA, 1254 × 1254, fundo transparente). Esta especificação não o substitui por uma reconstrução aproximada.\n\nA versão mestre foi validada visualmente em tamanho original. A validação da redução para 32 px não demonstrou com ",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "D",
+      "task": "Tornar um teste físico append-only e imutável depois de registrado",
+      "path": "docs/architecture/TECH_SPEC.md",
+      "heading": "Especificação Técnica — Projeto A › 12. Foto do aluno",
+      "excerpt": "## 12. Foto do aluno\n\n- campo de foto do atleta deve ser planejado na Fase 1;\n\n- foto é opcional;\n\n- ausência de foto deve exibir placeholder visual no frontend;\n\n- upload real pode ser planejado para implementação, mas deve respeitar autorização;\n\n- fotos não devem ficar em diretório público aberto;\n\n- backend deve servir fotos apenas para usuários autorizados;\n\n- frontend não deve depender de URL pública aberta para imagem do aluno;\n\n- responsável só pode visualizar foto de aluno vinculado.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "E",
+      "task": "Executar o backup e o restore do staging local de homologação",
+      "path": "docs/operations/STAGING_LOCAL.md",
+      "heading": "Staging local › Backup e restore",
+      "excerpt": "## Backup e restore\n\n`backup` grava `Projeto Exemplo-<data>.dump` e `.sha256` em `STAGING_BACKUP_DIR`. `restore-test` confere o checksum, restaura em `Projeto Exemplo_restore_test`, compara a contagem de `django_migrations` com a origem e remove o banco descartável. Restore de dados de produção ainda não foi ensaiado porque não há produção.\n",
+      "expected": "essential"
+    },
+    {
+      "group": "E",
+      "task": "Executar o backup e o restore do staging local de homologação",
+      "path": "docs/operations/STAGING_LOCAL.md",
+      "heading": "Staging local › Homologação executada (2026-10-29, sintética)",
+      "excerpt": "## Homologação executada (2026-10-29, sintética)\n\n| Verificação | Resultado |\n|---|---|\n| Migrations (86) como dono e papel runtime criado | passou |\n| Readiness, login com e sem CSRF, logout com e sem CSRF | passou |\n| Isolamento entre duas organizações e leitura anônima negada | passou |\n| Papel runtime sem direitos administrativos e sem criar tabelas | passou |\n| RLS ativo em 50 tabelas | passou |\n| Listagem anônima do bucket negada (403) | passou |\n| Internal e Guardian respondem | passou |\n| Backup, checksum e restauração (86/86 migrations) | passou |\n\nOs testes de RLS com falta de contexto, concorrência e idempotência estão em `core.tests.test_rls` (suíte backend) e rodam em PostgreSQL",
+      "expected": "useful"
+    },
+    {
+      "group": "E",
+      "task": "Executar o backup e o restore do staging local de homologação",
+      "path": "docs/brand/brand-identity.md",
+      "heading": "Identidade Visual — Produto Exemplo (Produto Exemplo) › Slogan",
+      "excerpt": "## Slogan\n\n> Gestão de atletas, sem fricção.\n\nO slogan fala diretamente à dor B2B — planilhas, processos manuais e dispersão de dados — em vez de usar uma mensagem aspiracional genérica.\n",
+      "expected": "irrelevant"
+    },
+    {
+      "group": "E",
+      "task": "Executar o backup e o restore do staging local de homologação",
+      "path": "docs/adr/ADR-003-append-only-avaliacoes.md",
+      "heading": "ADR-003 — Append-Only para Avaliações Físicas › 1. Contexto",
+      "excerpt": "## 1. Contexto\n\nO DATA_MODEL.md atual define `AthletePhysicalAssessment` como uma tabela onde cada novo registro substitui o anterior ou atualiza campos existentes. Isso é insuficiente para acompanhamento longitudinal.\n\nGil Vicente (241002) avalia Sub-19 com momentos M1 a M5 por temporada. Cada teste é um registro distinto. Comparar evolução exige histórico completo.\n\n---\n",
+      "expected": "irrelevant"
+    }
+  ],
+  "complexity_judge": [
+    {
+      "request": "renomeie a variável tmp para total nesta função",
+      "expected": "trivial"
+    },
+    {
+      "request": "corrija o typo 'recieve' para 'receive' no README",
+      "expected": "trivial"
+    },
+    {
+      "request": "formate o arquivo src/util.js com o prettier",
+      "expected": "trivial"
+    },
+    {
+      "request": "adicione o campo email opcional no DTO de usuário e atualize o teste",
+      "expected": "simple"
+    },
+    {
+      "request": "troque o timeout padrão de 30 para 60 segundos na configuração",
+      "expected": "simple"
+    },
+    {
+      "request": "adicione um log de erro ao capturar a exceção de upload",
+      "expected": "simple"
+    },
+    {
+      "request": "implemente o endpoint de listagem de pedidos com paginação, filtros e testes",
+      "expected": "normal"
+    },
+    {
+      "request": "adicione cache na consulta de relatórios e invalide quando o pedido mudar",
+      "expected": "normal"
+    },
+    {
+      "request": "crie um comando de CLI que exporta usuários em CSV com filtros e testes",
+      "expected": "normal"
+    },
+    {
+      "request": "migre a autenticação de sessão para tokens preservando a compatibilidade e as integrações existentes",
+      "expected": "complex"
+    },
+    {
+      "request": "refatore o módulo de cobrança para suportar múltiplos provedores de pagamento com reconciliação",
+      "expected": "complex"
+    },
+    {
+      "request": "redesenhe a arquitetura multi-tenant separando dados por schema, com migração online sem downtime e rollback",
+      "expected": "very_complex"
+    },
+    {
+      "request": "substitua o motor de workflows por um orquestrador distribuído mantendo as execuções em andamento",
+      "expected": "very_complex"
+    }
+  ]
+}

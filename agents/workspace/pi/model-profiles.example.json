@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "validated": false,
+  "contractVersion": "9router-2026-12-08-memory",
+  "activation": "Exemplo não validado: confira as composições/cotas no 9Router e registre sua evidência antes de copiar para o catálogo ativo e marcar validated como true.",
+  "profiles": {
+    "FAST": {"provider": "9router", "model": "FAST", "thinking": "off"},
+    "DEV": {"provider": "9router", "model": "DEV", "thinking": "low"},
+    "REASON": {"provider": "9router", "model": "REASON", "thinking": "low"},
+    "REVIEW": {"provider": "9router", "model": "REVIEW", "thinking": "off"},
+    "PI-MEMORY": {"provider": "9router", "model": "pi-memory", "thinking": "off"}
+  },
+  "requirements": {
+    "FAST": {"contextBudgetTokens": 16000, "toolCalling": true, "latencyTargetMs": 15000},
+    "DEV": {"contextBudgetTokens": 64000, "toolCalling": true, "toolRoundtrip": true},
+    "REASON": {"contextBudgetTokens": 64000, "reasoning": true},
+    "REVIEW": {"contextBudgetTokens": 64000, "structuredFindings": true, "independentExecutor": false},
+    "PI-MEMORY": {"contextBudgetTokens": 4096, "toolCalling": false, "maximumCostUsd": 0}
+  },
+  "validationRequired": ["effective combo composition", "client-key authorization", "observed context and output limits", "fallback policy", "provider quota and credential state", "no pay-as-you-go providers"]
+}

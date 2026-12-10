@@ -1,8 +1,10 @@
 {
+  "asyncByDefault": false,
   "authorityPolicy": {
     "spawnBudgetGrant": "auto",
     "projectOpen": "auto",
     "discardWorktree": "confirm",
     "destructiveCleanup": "confirm"
-  }
+  },
+  "forceTopLevelAsync": false
 }

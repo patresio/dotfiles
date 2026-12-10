@@ -7,7 +7,7 @@ import { join } from "node:path";
 // O pi-nolo (1.5.0) sempre abre em "off" e só restaura o modo gravado na
 // sessão; não lê nenhum padrão. Esta extensão grava esse registro quando a
 // sessão ainda não tem um, com o `defaultYoloMode` do nolo.json (projeto >
-// global; padrão "full"). Precisa carregar ANTES do pi-nolo: por isso é um
+// global; padrão "full", por decisão do usuário; operações destrutivas seguem sob extensions/destructive-guard.ts). Precisa carregar ANTES do pi-nolo: por isso é um
 // pacote listado antes de "npm:pi-nolo" em settings.json, e não um arquivo
 // em extensions/ (que carrega depois de todos os pacotes).
 //

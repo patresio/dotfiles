@@ -1,7 +1,7 @@
 ---
 name: worker
 description: Focused worker for exploration, implementation support, tests, and repetitive engineering tasks.
-model: 9router/pi-fast
+model: 9router/DEV
 thinking: medium
 # Sem a extensão do 9router o filho não acha o modelo: o pi-herdsman 0.55 abre
 # com --no-extensions e o pi-subagents não herda extensões em primeiro plano.

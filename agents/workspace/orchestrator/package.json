@@ -1,0 +1,14 @@
+{
+  "name": "workspace-orchestrator",
+  "private": true,
+  "type": "module",
+  "description": "Orquestrador global (LangGraph) do workspace enxuto: coordena jev-decide, team-delegate e agentes",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@langchain/langgraph": "1.7.7",
+    "@langchain/langgraph-checkpoint-sqlite": "1.1.1",
+    "zod": "4.6.7"
+  }
+}

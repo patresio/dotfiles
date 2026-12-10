@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "killSwitch": false,
+  "allowActive": false,
+  "stateDir": "~/.claude/state/jev-decisions",
+  "dedupeTtlSeconds": 600,
+  "jevModel": "jev-1.14.0",
+  "mandatoryContext": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "docs/README.md",
+    "second-brain/CONTEXT.md",
+    "second-brain/HANDOFF.md"
+  ],
+  "points": {
+    "task_classification": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 4000
+    },
+    "skill_selection": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.65,
+      "maxInputChars": 4000
+    },
+    "doc_relevance": {
+      "mode": "shadow",
+      "timeoutMs": 4000,
+      "minConfidence": 0.7,
+      "maxInputChars": 1500
+    },
+    "doc_inconsistency": {
+      "mode": "shadow",
+      "timeoutMs": 4000,
+      "minConfidence": 0.75,
+      "maxInputChars": 1500
+    },
+    "agent_router": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "model_router": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "reasoning_router": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "memory_retrieval": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "tool_result_filter": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "complexity_judge": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.6,
+      "maxInputChars": 1500
+    },
+    "diff_triage": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "scope_guard": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "completion_judge": {
+      "mode": "shadow",
+      "timeoutMs": 5000,
+      "minConfidence": 0.6,
+      "maxInputChars": 4000
+    },
+    "design_judge": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "session_learning": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "incident_triage": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 1500
+    },
+    "fix_equivalence": {
+      "mode": "shadow",
+      "timeoutMs": 3000,
+      "minConfidence": 0.8,
+      "maxInputChars": 600
+    }
+  },
+  "guards": {
+    "loop": "active",
+    "stop": "shadow"
+  },
+  "profiles": {
+    "standard": {
+      "allowActive": true,
+      "guards": {
+        "loop": "active",
+        "stop": "active"
+      },
+      "points": {
+        "task_classification": {
+          "mode": "active"
+        },
+        "skill_selection": {
+          "mode": "active"
+        },
+        "diff_triage": {
+          "mode": "active"
+        },
+        "incident_triage": {
+          "mode": "active"
+        },
+        "memory_retrieval": {
+          "mode": "active"
+        },
+        "doc_relevance": {
+          "mode": "active"
+        },
+        "completion_judge": {
+          "mode": "active"
+        },
+        "complexity_judge": {
+          "mode": "active"
+        }
+      },
+      "requireCriteria": true
+    }
+  },
+  "projects": {}
+}

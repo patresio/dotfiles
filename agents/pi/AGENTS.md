@@ -78,12 +78,12 @@ Esperar o GitHub Actions consumiu 41% do tempo dos agentes (nov/2026): `gh run w
 
 ## Workers em modo yolo
 
-Todo `pi` novo abre em yolo `full`, inclusive os abertos por `herdr-delegate --kind pi`: o pacote local `nolo-default-yolo` aplica o `defaultYoloMode` de `nolo.json` antes do pi-nolo carregar. Sessão retomada mantém o modo escolhido com `/yolo`. Subagentes sem UI nunca pedem confirmação, e o pi-subagents libera sozinho mais lançamentos e painéis do herdr (`extensions/subagent/config.json`). Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
+Decisão do usuário (2026-12-10): o Pi inicia em yolo `full` por padrão, para não exigir confirmação a cada criação de arquivo. `.pi/nolo.json` do projeto (ou o global) pode escolher `off`/`writes`, `/yolo` alterna na sessão e sessão retomada mantém a escolha registrada. O `destructive-guard.ts` continua ativo e bloqueia/confirma operações destrutivas (`git branch -D`, `reset --hard`, force-push, `rm -r` fora do projeto, `sudo`...); a única forma de desligá-lo é a variável `PI_DESTRUCTIVE_GUARD=off` no ambiente do usuário, que agentes não conseguem definir pelo shell da própria sessão. O doctor (`pi:destructive-guard`) verifica a instalação. Subagentes sem UI continuam sujeitos às proteções determinísticas do workspace. Descartar worktree preservada continua pedindo confirmação. Para `claude` e `codex`, repasse a flag nativa após `--`:
 
 - `herdr-delegate ... --kind claude -- --dangerously-skip-permissions`
 - `herdr-delegate ... --kind codex -- --dangerously-bypass-approvals-and-sandbox`
 
-Yolo vale só em worktree isolada, nunca em checkout com trabalho não commitado de terceiros.
+Para workers `claude`/`codex`, os flags de bypass acima continuam sendo uma escolha explícita por tarefa; o padrão do Pi (`full` + guard) vale para sessões Pi, inclusive as abertas por `herdr-delegate --kind pi`.
 
 <!-- BEGIN JEV EXPLORE POLICY -->
 

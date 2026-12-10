@@ -1,0 +1,10 @@
+{
+  "contextInjection": { "enabled": false, "retain": false },
+  "readGuard": { "enabled": true, "expandReads": false },
+  "tests": { "enabled": false },
+  "knip": { "enabled": false },
+  "jscpd": { "enabled": false },
+  "madge": { "enabled": false },
+  "deadCode": { "enabled": false },
+  "complexity": { "enabled": false }
+}

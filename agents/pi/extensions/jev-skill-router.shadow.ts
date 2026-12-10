@@ -518,7 +518,7 @@ async function withDeadline<T>(
 // ---------------------------------------------------------------
 // Núcleo do JEV, independente do Pi: classificação (JEV com fallback
 // Laya), limiares, política de tier/skill/revisão e telemetria no Mongo.
-// A extensão do Pi abaixo e o consultor do Claude (agents/lean/jev/)
+// A extensão do Pi abaixo e o consultor do Claude (agents/workspace/jev/)
 // usam esta mesma fábrica e a mesma configuração.
 // ---------------------------------------------------------------
 export function createJevRouter(

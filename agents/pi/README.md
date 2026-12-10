@@ -1,5 +1,9 @@
 # Pi agent — configuração versionada
 
+O comando `pi` cotidiano usa o perfil nativo `~/.pi/agent` (o antigo `~/.pi/agent-lean` é apenas limpo do ambiente).
+Este diretório descreve o perfil anterior, preservado para recuperação e uso explícito.
+A configuração vigente e o fluxo diário estão no [guia do Pi enxuto](../workspace/docs/pi-cotidiano.md).
+
 Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 (`~/.pi/agent`). O instalador cria os symlinks listados em
 `manifests/links.conf` (componente `pi`).
@@ -12,8 +16,9 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `AGENTS.md` | Princípios de engenharia + política JEV de Explore |
 | `keybindings.json` | `tui.editor.yank` em `ctrl+shift+y` (libera `ctrl+y` para o pi-nolo) |
 | `pi-searxng-suite.json` | Busca web via SearXNG |
-| `agents/worker.md`, `agents/reviewer.md` | Subagents (pi-subagents); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
-| `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo `9router/*` explícito + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
+| `agents/{orchestrator,architect,worker,reviewer}.md` | Papéis do time (pi-subagents): modelos do perfil enxuto (FAST/DEV/REASON/REVIEW). Veja [multiagente](../workspace/docs/multiagente.md); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
+| `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo do perfil enxuto (`9router/FAST` ou `DEV`; nunca os combos legados `pi-*`) + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
+| `prompts/orquestrar.md` | `/orquestrar`: a sessão principal coordena a demanda (delegação síncrona/Herdr) até o gate do JEV |
 | `prompts/delegar.md` | `/delegar`: worker visível na sidebar do herdr via `scripts/herdr-delegate` |
 | `extensions/context-manager.ts` (+ `.config.json`) | Compactação/contexto com MongoDB |
 | `extensions/jev-skill-router.shadow.ts` (+ `.config.json`) | Roteamento JEV + comparação shadow com Laya |
@@ -53,8 +58,8 @@ terminal/herdr/plugins.sh                          # plugins do herdr (versões 
 
 O pi-nolo 1.5.0 sempre abre em `nolo` (pede confirmação) e não lê nenhum padrão.
 `packages/nolo-default-yolo.ts` grava o modo inicial na sessão nova, com o
-`defaultYoloMode` de `nolo.json` (`.pi/nolo.json` do projeto > `~/.pi/agent/nolo.json`;
-sem nenhum, `full`). Ele é um **pacote** listado antes de `npm:pi-nolo` em
+`defaultYoloMode` de `.pi/nolo.json` do projeto. Sem um modo explícito no projeto,
+fica `full` (yolo, decisão do usuário); `nolo.json` do projeto ou global pode escolher `off`/`writes`. O `destructive-guard.ts` continua confirmando operações destrutivas. Ele é um **pacote** listado antes de `npm:pi-nolo` em
 `settings.json` porque pacotes carregam antes de `extensions/` e o nolo lê o modo no
 `session_start`. Sessão retomada mantém o que você escolheu com `/yolo`.
 
@@ -62,7 +67,7 @@ sem nenhum, `full`). Ele é um **pacote** listado antes de `npm:pi-nolo` em
 - `extensions/subagent/config.json`: o pi-subagents libera sozinho mais lançamentos
   (`spawnBudgetGrant`) e painéis do herdr (`projectOpen`). Descartar worktree
   preservada e limpeza destrutiva continuam pedindo confirmação.
-- Para voltar a ter confirmação: `"defaultYoloMode": "off"` no `nolo.json`, ou `/yolo` na sessão.
+- Para ativar yolo numa sessão, use `/yolo`. Um `nolo.json` de projeto pode definir um modo inicial explícito.
 
 ## Roteador JEV
 

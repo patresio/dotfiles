@@ -30,12 +30,17 @@ function startSession(entries, cwd) {
   return onStart({}, { cwd, sessionManager: { getEntries: () => entries } }).then(() => appended);
 }
 
-test("defaults to full without any nolo.json", () => {
+test("without project nolo.json the global file decides", () => {
+  const { cwd, home } = dirs({ global: { defaultYoloMode: "writes" } });
+  assert.equal(defaultYoloMode(cwd, home), "writes");
+});
+
+test("defaults to full (user decision) without any nolo.json", () => {
   const { cwd, home } = dirs();
   assert.equal(defaultYoloMode(cwd, home), "full");
 });
 
-test("project nolo.json wins over the global one", () => {
+test("an explicit project nolo.json selects the project mode", () => {
   const { cwd, home } = dirs({ project: { defaultYoloMode: "writes" }, global: { defaultYoloMode: "off" } });
   assert.equal(defaultYoloMode(cwd, home), "writes");
 });
