@@ -62,3 +62,8 @@ test("timeout de startup configurável e limitado: 3 s com servidor de 7 s falha
   const sb = sandbox(), { s, url } = await server(7000);
   try { const out = await list(sb, url, { PI_9ROUTER_STARTUP_TIMEOUT_MS: "3000" }); assert.ok(!has9(out)); assert.match(out, /startup model discovery skipped/); } finally { s.close(); }
 });
+
+test("cache válido e servidor saudável: sessão headless termina sem aviso de descoberta", { skip }, async () => {
+  const sb = sandbox(), { s, url } = await server(0);
+  try { await list(sb, url); const out = await list(sb, url); assert.ok(has9(out)); assert.doesNotMatch(out, /discovery skipped|ctx is stale/); } finally { s.close(); }
+});
