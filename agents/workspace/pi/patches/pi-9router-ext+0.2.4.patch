@@ -36,7 +36,16 @@
  			]);
  			if (models.length === 0) {
  				throw new Error("no models returned by /v1/models");
-@@ -1104,6 +1119,9 @@
+@@ -1069,6 +1084,8 @@
+ 				await refreshModels(discovery.config, discovery.generation, undefined, STARTUP_DISCOVERY_TIMEOUT_MS);
+ 			} catch (err) {
+ 				if (isStaleDiscoveryError(err)) return;
++				// WORKSPACE_PATCH: a sessão já terminou (headless): registrar o provider num ctx morto não é falha de descoberta.
++				if (/extension ctx is stale/i.test(errorMessage(err))) return;
+ 				markDiscoveryFailure(err, `${reason} model discovery skipped`, discovery.generation);
+ 				return;
+ 			}
+@@ -1104,6 +1121,9 @@
  		discoveredWebRoutes = cachedDiscovery.webRoutes ?? [];
  		discoveredWebRoutesIdentity = Array.isArray(cachedDiscovery.webRoutes) ? configIdentity(config) : undefined;
  		modelMetadataIndex = readCachedModelMetadataIndex();

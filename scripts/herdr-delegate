@@ -213,7 +213,7 @@ if [[ -z "$pane_id" ]]; then
     jq -r '.result.root_pane.pane_id')"
 fi
 
-for _ in $(seq 1 50); do
+for _ in $(seq 1 150); do # até ~30 s: o zsh pessoal (zinit) demora a assentar o cwd do pane
   # O shell pode estar em primeiro plano enquanto inicializa plugins e muda de cwd.
   if pane_free "$pane_id"; then
     pane_cwd="$(h pane get "$pane_id" | jq -r '.result.pane.cwd')"
