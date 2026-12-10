@@ -107,10 +107,10 @@ Rollback recusa sobrescrever destinos que mudaram depois da ativação. Backup d
 | `EXTERNAL_SERVICES` | MongoDB opcional via `mongodump`; serviços remotos exigem credenciais/configuração próprias. |
 | `TEMPORARY_CACHE` | Recriar; não é necessário para recuperar a configuração versionada. |
 
-O runtime aponta para o checkout escolhido por `lean-install`; não mova o checkout após ativar sem replanejar e reativar. Não versione arquivos gerados de autenticação ou sessões.
+O runtime aponta para o checkout escolhido por `lean-install`; não mova o checkout após ativar sem replanejar e reativar. Ative sempre a partir do checkout permanente, nunca de uma worktree temporária que será removida após o merge; a ativação recusa destinos que resolvem para outra worktree do mesmo repositório. Não versione arquivos gerados de autenticação ou sessões.
 
 ## Evidência da validação e referências
 
 `lean-install` deriva a raiz do próprio checkout e aceita `LEAN_REPO` para seleção explícita. Instalação, segunda execução, diagnóstico e rollback devem ser exercitados em HOME temporário antes de promover uma mudança. Um HOME temporário não prova instalação privilegiada de pacotes nem login em serviços externos.
 
-Referências detalhadas: [JEV](../jev/README.md), [orquestrador/LangGraph](../orchestrator/README.md), [Pi cotidiano](pi-cotidiano.md), [catálogo 9Router](9router-catalogo-final.md), [evidência da consolidação](ws-002.md), [instalação geral do dotfiles](../../../docs/installation.md).
+Referências detalhadas: [JEV](../jev/README.md), [orquestrador/LangGraph](../orchestrator/README.md), [Pi cotidiano](pi-cotidiano.md), [time multiagente](multiagente.md), [catálogo 9Router](9router-catalogo-final.md), [evidência da consolidação](ws-002.md), [instalação geral do dotfiles](../../../docs/installation.md).

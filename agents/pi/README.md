@@ -16,8 +16,9 @@ Fonte da verdade da config autoral do [pi](https://github.com/earendil-works/pi)
 | `AGENTS.md` | Princípios de engenharia + política JEV de Explore |
 | `keybindings.json` | `tui.editor.yank` em `ctrl+shift+y` (libera `ctrl+y` para o pi-nolo) |
 | `pi-searxng-suite.json` | Busca web via SearXNG |
-| `agents/worker.md`, `agents/reviewer.md` | Subagents (pi-subagents); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
-| `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo `9router/*` explícito + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
+| `agents/{orchestrator,architect,worker,reviewer}.md` | Papéis do time (pi-subagents): modelos do perfil enxuto (FAST/DEV/REASON/REVIEW). Veja [multiagente](../lean/docs/multiagente.md); o `reviewer` também é a sobreposição do reviewer do pi-herdsman |
+| `agents/{scout,researcher,implementer,generalist,validator,ship}.md` | Sobreposições do pi-herdsman: modelo do perfil enxuto (`9router/FAST` ou `DEV`; nunca os combos legados `pi-*`) + `npm:pi-9router-ext` (o herdsman 0.55 abre agentes com `--no-extensions`). Sem `description`, o pi-subagents ignora |
+| `prompts/orquestrar.md` | `/orquestrar`: conduz a demanda pelo agente `orchestrator` até o gate do JEV |
 | `prompts/delegar.md` | `/delegar`: worker visível na sidebar do herdr via `scripts/herdr-delegate` |
 | `extensions/context-manager.ts` (+ `.config.json`) | Compactação/contexto com MongoDB |
 | `extensions/jev-skill-router.shadow.ts` (+ `.config.json`) | Roteamento JEV + comparação shadow com Laya |

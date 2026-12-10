@@ -11,6 +11,7 @@
 | Operação do workspace/JEV | [guia operacional](../agents/lean/docs/guia-operacional.md) |
 | Contratos e retrieval do JEV | [README JEV](../agents/lean/jev/README.md) e código referenciado nele |
 | Pi cotidiano | [pi-cotidiano.md](../agents/lean/docs/pi-cotidiano.md) |
+| Time multiagente | [multiagente.md](../agents/lean/docs/multiagente.md) |
 | Catálogo e roteamento 9Router | [9router-catalogo-final.md](../agents/lean/docs/9router-catalogo-final.md) |
 | Skills e gatilhos | frontmatter em `agents/skills/*/SKILL.md`; leia o corpo somente quando pertinente |
 

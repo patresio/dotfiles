@@ -3,6 +3,6 @@
 # O herdsman 0.55 abre os agentes com --no-extensions: sem pi-9router-ext o
 # modelo 9router some, e herdar o patrese/auto do Lead exige a extensão do JEV.
 name: generalist
-model: 9router/pi-main
+model: 9router/DEV
 extensions: ["+npm:pi-9router-ext"]
 ---
