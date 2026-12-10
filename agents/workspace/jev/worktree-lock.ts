@@ -55,7 +55,7 @@ export function isStale(rec: LockRecord, probe: AgentProbe, now = Date.now()): b
   return !pidAlive(rec.pid);
 }
 
-export function acquire(o: { worktree: string; owner: string; kind?: string; pid?: number; probe?: AgentProbe; env?: NodeJS.ProcessEnv; mode?: "read" | "write" }): Acquire {
+export function acquire(o: { worktree: string; owner: string; kind?: string; pid?: number; probe?: AgentProbe; env?: NodeJS.ProcessEnv; mode?: "read" | "write"; reentrant?: boolean }): Acquire {
   if (o.mode === "read") return { ok: true };
   const env = o.env ?? process.env, probe = o.probe ?? herdrProbe(env), dir = dirFor(o.worktree, env);
   mkdirSync(lockRoot(env), { recursive: true, mode: 0o700 });
@@ -71,7 +71,7 @@ export function acquire(o: { worktree: string; owner: string; kind?: string; pid
     }
     const holder = read(dir);
     if (holder === "initializing") return { ok: false, holder: null, reason: "lock em inicialização por outro processo" };
-    if (holder && holder.owner === o.owner) return { ok: true, held: true };
+    if (holder && holder.owner === o.owner && o.reentrant) return { ok: true, held: true };
     if (holder && !isStale(holder, probe)) return { ok: false, holder, reason: `worktree ocupada por ${holder.owner} (${holder.kind}, pid ${holder.pid})` };
     // Órfão (ou owner.json ilegível): só um concorrente vence o rename.
     try { renameSync(dir, `${dir}.stale-${randomUUID()}`); recovered = holder ?? undefined; } catch { /* outro recuperou */ }

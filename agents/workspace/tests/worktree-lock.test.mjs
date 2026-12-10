@@ -10,12 +10,13 @@ const mk = () => { const d = mkdtempSync(join(tmpdir(), "wl-")); const wt = join
 const agents = (names, cwds = []) => () => ({ names: new Set(names), cwds: new Set(cwds) });
 const none = () => null;
 
-test("dois escritores na mesma worktree: o segundo é recusado, o dono é reentrante", () => {
+test("dois escritores na mesma worktree: o segundo é recusado; o mesmo nome vivo também, salvo reentrância explícita", () => {
   const { env, wt } = mk();
   assert.equal(acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) }).ok, true);
   const second = acquire({ worktree: wt, owner: "b", env, probe: agents(["a"]) });
   assert.equal(second.ok, false); assert.equal(second.holder.owner, "a");
-  assert.equal(acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) }).held, true);
+  assert.equal(acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) }).ok, false, "mesmo nome com worker vivo não reentra por padrão");
+  assert.equal(acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]), reentrant: true }).held, true);
 });
 
 test("caminhos equivalentes (symlink/relativo) compartilham o mesmo lock", async () => {

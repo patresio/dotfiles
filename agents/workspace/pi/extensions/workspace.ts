@@ -585,14 +585,6 @@ export default function workspace(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     routeToolToWorktree(event);
-    // Um escritor por worktree: `herdr-delegate` só passa se o lock determinístico for adquirido.
-    if (event.toolName === "bash") {
-      const call = parseDelegate(String((event.input as Record<string, unknown>).command ?? ""), ctx.cwd);
-      if (call && !call.prepareOnly) {
-        const lock = acquireWorktree({ worktree: worktreeFor(call), owner: call.name, kind: call.kind });
-        if (!lock.ok) return { block: true, reason: `Delegação bloqueada: ${lock.reason}. Use outra worktree (uma por escritor) ou aguarde o worker atual terminar.` };
-      }
-    }
     if (process.env.JEV_ORCHESTRATED === "1") {
       const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
       const reason = orchestratedToolBlockReason(event.toolName, event.input as Record<string, unknown>, ctx.cwd, state?.scope ?? []);
@@ -601,6 +593,14 @@ export default function workspace(pi: ExtensionAPI) {
     inputs.set(event.toolCallId, event.input);
     const result: any = await hook(ctx, "PreToolUse", { tool_name: event.toolName, tool_input: event.input, tool_use_id: event.toolCallId });
     if (result?.hookSpecificOutput?.permissionDecision === "deny") return { block: true, reason: result.hookSpecificOutput.permissionDecisionReason };
+    // Por último, depois das demais políticas (um lock nunca fica órfão por uma chamada bloqueada). Um escritor por worktree: `herdr-delegate` só passa se o lock determinístico for adquirido.
+    if (event.toolName === "bash") {
+      const call = parseDelegate(String((event.input as Record<string, unknown>).command ?? ""), ctx.cwd);
+      if (call && !call.prepareOnly) {
+        const lock = acquireWorktree({ worktree: worktreeFor(call), owner: call.name, kind: call.kind });
+        if (!lock.ok) return { block: true, reason: `Delegação bloqueada: ${lock.reason}. Use outra worktree (uma por escritor) ou aguarde o worker atual terminar.` };
+      }
+    }
   });
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return;
