@@ -12,7 +12,7 @@ import { decideContract } from "../../jev/contracts.ts";
 import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
-import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
+import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -772,7 +772,8 @@ export default function workspace(pi: ExtensionAPI) {
         || evidenceCount > baseline.evidenceCount
         || activityCount > (baseline.activityCount ?? 0);
       continuation.compactionsWithoutProgress = materiallyAdvanced ? 0 : (continuation.compactionsWithoutProgress ?? 0) + 1;
-      if (continuation.compactionsWithoutProgress > limits().compactionsWithoutProgress) {
+      const compactionLimit = limits().compactionsWithoutProgress;
+      if (compactionLimit > 0 && continuation.compactionsWithoutProgress > compactionLimit) {
         checkpoint(ctx, "BLOCKED", { reason: "COMPACTION_WITHOUT_PROGRESS" });
         telemetry(ctx, "compaction_guard", { reason: "COMPACTION_WITHOUT_PROGRESS", consecutive: continuation.compactionsWithoutProgress,
           tokensBefore: event.preparation.tokensBefore, willRetry: event.willRetry });
@@ -858,7 +859,7 @@ export default function workspace(pi: ExtensionAPI) {
       });
       return { entries: [...event.entries, {
         type: "custom_message" as const, customType: result?.decision === "block" ? "workspace-gate" : "workspace-continuation",
-        content: `Retome a demanda existente (${taskId}). Objetivo original: ${continuation?.goal}. Critérios originais: ${continuation?.acceptance.join("; ")}. Progresso persistido: ${continuation?.relevantFiles.slice(-8).join(", ") || "nenhum arquivo registrado"}. Próxima ação: ${instruction}. Preserve os critérios e não repita etapas concluídas.`, display: true,
+        content: `Retome a demanda existente (${taskId}). Objetivo original: ${continuation?.goal}. Critérios originais: ${continuation?.acceptance.join("; ")}. Progresso persistido: ${continuation?.relevantFiles.slice(-8).join(", ") || "nenhum arquivo registrado"}. Próxima ação: ${instruction}. Preserve os critérios e não repita etapas concluídas.${stallNudge(continuation?.noProgressCount ?? 0)}`, display: true,
       }], continue: true };
     }
     if (state?.acceptance.length && !stoppedByUser) {
