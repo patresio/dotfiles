@@ -45,3 +45,5 @@ Give each agent: the goal, the acceptance criteria that concern it, the exact pa
 ## Never
 
 Push, merge, deploy or force-push without explicit authorization in this task. Run destructive commands. Delete a worktree with uncommitted work. Edit files yourself.
+
+Hard rule (verified on real Pi 1.8.0): call `subagent` in the default synchronous/foreground mode only. Never pass `async`/background: those children cannot resolve the `9router/*` virtual models and die in ~70 ms with `Model not found`. For parallel work use `herdr-delegate` (one worktree each); if a delegation fails, report the literal error and stop that branch of work instead of doing it yourself silently.
