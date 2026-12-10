@@ -1,6 +1,6 @@
 # WS-004 — Auditoria de delegação, pi-subagents e 9router
 
-Demanda JEV `task-eb4249d7-48c1-47cd-8f29-eb5b78b80c1c` (nova; a consolidação WS-003 permanece como registrada).
+Demanda JEV `eb4249d7-48c1-47cd-8f29-eb5b78b80c1c` (prefixo "task") (nova; a consolidação WS-003 permanece como registrada).
 
 ## 1. Causa raiz da falha assíncrona (AC02)
 
