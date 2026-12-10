@@ -671,7 +671,7 @@ export default function workspace(pi: ExtensionAPI) {
       checkpoint(ctx, "STOPPED");
       return;
     }
-    if (!stoppedByUser && continuation?.executionState === "BLOCKED") {
+    if (!stoppedByUser && (continuation?.executionState === "BLOCKED" || continuation?.executionState === "STOPPED")) {
       // An explicit user turn restarts the guards' windows; a spent time budget starts a fresh one.
       if (continuation.stopReason === "EXECUTION_BUDGET_EXHAUSTED") continuation.startedAt = Date.now();
       continuation.executionState = "RUNNING";
@@ -796,7 +796,10 @@ export default function workspace(pi: ExtensionAPI) {
     if (event.outcome !== "completed") {
       // A failed or aborted run is not a time/progress limit: record why it ended.
       if (taskId && continuation && loadState(config.stateDir, taskId, worktree).acceptance.length && !terminalAcceptanceCurrent()) {
-        if (event.outcome === "aborted") telemetry(ctx, "continuation_stopped", { reason: "USER_STOPPED", outcome: "aborted" });
+        if (event.outcome === "aborted") {
+          checkpoint(ctx, "STOPPED", { reason: "USER_STOPPED", detail: "execução abortada pelo usuário" });
+          telemetry(ctx, "continuation_stopped", { reason: "USER_STOPPED", outcome: "aborted" });
+        }
         else {
           const last = [...(event.context?.llmMessages ?? [])].reverse().find((message: any) => message?.role === "assistant") as any;
           const detail = String(last?.errorMessage ?? "").slice(0, 200) || "execução do agente falhou";

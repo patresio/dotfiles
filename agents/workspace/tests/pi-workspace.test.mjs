@@ -805,6 +805,8 @@ test("material progress: unique investigation counts, repetition and duplicate e
   assert.equal(activityFingerprint("bash", { command: "rg  foo  src" }, "x"), activityFingerprint("bash", { command: "rg foo src" }, "y"));
   assert.equal(activityFingerprint("ask_user", { question: "q1" }, "a"), undefined);
   assert.equal(activityFingerprint("todo", { item: "x" }, "ok"), undefined);
+  assert.equal(activityFingerprint("bash", { command: "echo step 7" }, "step 7"), undefined);
+  assert.equal(activityFingerprint("bash", { command: "rg foo src" }, ""), undefined);
   assert.equal(activityFingerprint("write", { path: "a", content: "x" }, "ok"), undefined);
   assert.equal(activityFingerprint("bash", { command: "jev-decide evidence --cmd 'node --test'" }, "ok"), undefined);
   const worker = (result) => activityFingerprint("subagent", { agent: "scout", task: "audit" }, result);
@@ -949,6 +951,14 @@ test("manual stop, provider limit, and external failure are recorded with their 
   assert.equal(stoppedDemand.checkpoint().executionState, "STOPPED");
   assert.equal(stoppedDemand.checkpoint().stopReason, "USER_STOPPED");
   assert.ok(!stopped.notices.some((text) => /limite configurado/.test(text)));
+
+  const aborted = fixture(); const abortedDemand = await openDemand(aborted);
+  assert.equal(await aborted.handlers.agent_before_settle({ outcome: "aborted", entries: [] }, aborted.ctx), undefined);
+  await aborted.handlers.agent_settled({ aborted: true }, aborted.ctx);
+  assert.equal(abortedDemand.checkpoint().executionState, "STOPPED");
+  assert.equal(abortedDemand.checkpoint().stopReason, "USER_STOPPED");
+  aborted.handlers.input({ text: "continue a demanda" }, aborted.ctx);
+  assert.equal(abortedDemand.checkpoint().executionState, "RUNNING");
 
   const limited = fixture(); const limitedDemand = await openDemand(limited);
   const failed = (errorMessage) => ({ outcome: "error", entries: [], context: { llmMessages: [{ role: "user" }, { role: "assistant", errorMessage }] } });

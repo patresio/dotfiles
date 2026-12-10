@@ -165,6 +165,8 @@ export function activityFingerprint(toolName: string, input: unknown, result: un
   if (toolName === "bash") {
     const command = typeof args.command === "string" ? args.command.trim().replace(/\s+/g, " ") : "";
     if (!command || /jev-decide\s+(?:evidence|task|deliver)\b/.test(command)) return undefined;
+    // No-op commands and commands that print nothing investigate nothing.
+    if (/^(?:true|false|:|echo|printf|sleep|date|pwd|clear)\b/.test(command) || !resultText(result).trim()) return undefined;
     return digest(DELEGATION_COMMAND.test(command) ? `bash\0${command}\0${resultText(result)}` : `bash\0${command}`);
   }
   if (INVESTIGATION_TOOLS.has(toolName)) return digest(`${toolName}\0${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`);
