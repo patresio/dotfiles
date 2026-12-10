@@ -398,7 +398,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   }
   // Fato de estado Git pendente nunca é dispensado por "sem diff": a demanda pode ter só critérios de publicação/integração.
   if (noChange) {
-    const typedUnmet = criterionDiagnostics.filter((d) => d.result === "UNVERIFIED" && d.judge?.status === "deterministic").map((d) => d.id);
+    const typedUnmet = criterionDiagnostics.filter((d) => (d.result === "UNVERIFIED" || d.result === "DEFERRED") && d.judge?.status === "deterministic").map((d) => d.id);
     if (typedUnmet.length) reasons.push("critério de aceite sem verificação suficiente: " + typedUnmet.join(", "));
   }
   // Critérios de aceite são obrigatórios para mudança de código quando a política exige (perfil padrão): sem eles não há
