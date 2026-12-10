@@ -114,6 +114,7 @@ def plan(root, home):
         link(f"agents/workspace/claude/skills/{name}", f".claude/skills/{name}")
     for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
+    link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [
         ("agents/workspace/AGENTS.md", ".codex/AGENTS.md"),
         ("agents/workspace/AGENTS.md", ".pi/agent/AGENTS.md"),

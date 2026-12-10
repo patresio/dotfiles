@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { acquire, release, list, gc, isStale, parseDelegate, GRACE_MS, UNKNOWN_TTL_MS } from "../jev/worktree-lock.ts";
+import { acquire, release, list, gc, isStale, canonical, GRACE_MS, UNKNOWN_TTL_MS, herdrProbe } from "../jev/worktree-lock.ts";
 
 const mk = () => { const d = mkdtempSync(join(tmpdir(), "wl-")); const wt = join(d, "wt"); mkdirSync(wt); return { env: { ...process.env, WORKSPACE_LOCK_DIR: join(d, "locks") }, wt }; };
 const agents = (names, cwds = []) => () => ({ names: new Set(names), cwds: new Set(cwds) });
@@ -74,15 +74,6 @@ test("release só pelo dono (ou --force), gc remove órfãos e restos", () => {
   assert.equal(rec.owner, "b");
 });
 
-test("parseDelegate entende o comando gerenciado e ignora o que não delega", () => {
-  const c = parseDelegate('herdr-delegate --repo /r/app --branch fix/x --kind codex --name w1 --task-file t.md', "/cwd");
-  assert.deepEqual({ ...c }, { repo: "/r/app", branch: "fix/x", kind: "codex", name: "w1", create: false, prepareOnly: false });
-  assert.equal(parseDelegate("echo herdr-delegate-docs", "/cwd"), null);
-  assert.equal(parseDelegate("ls -la", "/cwd"), null);
-  assert.equal(parseDelegate("herdr-delegate --branch b --prepare-only", "/r").prepareOnly, true);
-  assert.equal(parseDelegate("cd x && herdr-delegate --branch b --kind pi", "/r").name, "pi-b");
-});
-
 test("CLI: acquire/recusa (exit 3)/release", () => {
   const { env, wt } = mk();
   const bin = new URL("../bin/worktree-lock", import.meta.url).pathname;
@@ -106,4 +97,30 @@ test("outro agente na mesma pasta não prolonga o lock de um dono que sumiu", ()
   acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) });
   const rec = list(env, agents(["a"]))[0];
   assert.equal(isStale(rec, agents(["outro"], [wt]), rec.acquiredAt + GRACE_MS + 1), true);
+});
+
+test("worktree ainda inexistente e a mesma depois de criada compartilham a chave (ancestral por symlink)", async () => {
+  const { symlinkSync, mkdirSync: mk } = await import("node:fs");
+  const { env, wt } = mk2();
+  const real = join(wt, "real"); mk(real);
+  const link = join(wt, "link"); symlinkSync(real, link);
+  const future = join(link, "repo/feat-x");
+  assert.equal(acquire({ worktree: future, owner: "a", env, probe: agents(["a"]) }).ok, true);
+  mk(join(real, "repo/feat-x"), { recursive: true });
+  assert.equal(canonical(future), canonical(join(real, "repo/feat-x")));
+  assert.equal(acquire({ worktree: join(real, "repo/feat-x"), owner: "b", env, probe: agents(["a"]) }).ok, false, "mesmo lock depois de criada");
+});
+function mk2() { const d = mkdtempSync(join(tmpdir(), "wl-")); return { env: { ...process.env, WORKSPACE_LOCK_DIR: join(d, "locks") }, wt: d }; }
+
+test("sonda do Herdr: worker done não segura a worktree; idle/working continuam donos", () => {
+  const { env, wt } = mk();
+  const fixture = (status) => JSON.stringify({ result: { agents: [{ name: "a", cwd: wt, agent_status: status }] } });
+  acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) });
+  const rec = list(env, agents(["a"]))[0];
+  const probeFor = (status) => herdrProbe({ ...env, WORKSPACE_LOCK_AGENTS: fixture(status) });
+  const later = rec.acquiredAt + GRACE_MS + 1;
+  assert.equal(isStale(rec, probeFor("working"), later), false);
+  assert.equal(isStale(rec, probeFor("idle"), later), false);
+  assert.equal(isStale(rec, probeFor("blocked"), later), false);
+  assert.equal(isStale(rec, probeFor("done"), later), true, "concluído libera após a carência");
 });

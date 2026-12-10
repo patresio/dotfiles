@@ -9,7 +9,6 @@ import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
 import { decideContract } from "../../jev/contracts.ts";
-import { acquire as acquireWorktree, release as releaseWorktree, parseDelegate, worktreeFor } from "../../jev/worktree-lock.ts";
 import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
@@ -162,7 +161,6 @@ export default function workspace(pi: ExtensionAPI) {
   let layerPromise: Promise<DecisionLayer> | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   const inputs = new Map<string, unknown>();
-  const delegateLocks = new Map<string, { worktree: string; owner: string }>();
   let contextWarned = false;
   let acceptedHash: string | undefined;
   let acceptedVersion: string | undefined;
@@ -596,22 +594,6 @@ export default function workspace(pi: ExtensionAPI) {
     inputs.set(event.toolCallId, event.input);
     const result: any = await hook(ctx, "PreToolUse", { tool_name: event.toolName, tool_input: event.input, tool_use_id: event.toolCallId });
     if (result?.hookSpecificOutput?.permissionDecision === "deny") return { block: true, reason: result.hookSpecificOutput.permissionDecisionReason };
-    // Por último, depois das demais políticas (um lock nunca fica órfão por uma chamada bloqueada). Um escritor por worktree: `herdr-delegate` só passa se o lock determinístico for adquirido.
-    if (event.toolName === "bash") {
-      const call = parseDelegate(String((event.input as Record<string, unknown>).command ?? ""), ctx.cwd);
-      if (call && !call.prepareOnly) {
-        const lock = acquireWorktree({ worktree: worktreeFor(call), owner: call.name, kind: call.kind });
-        if (!lock.ok) return { block: true, reason: `Delegação bloqueada: ${lock.reason}. Use outra worktree (uma por escritor) ou aguarde o worker atual terminar.` };
-        else if (!lock.held) delegateLocks.set(event.toolCallId, { worktree: worktreeFor(call), owner: call.name });
-      }
-    }
-  });
-  // Delegação que falhou antes de criar o worker não deve segurar a worktree.
-  pi.on("tool_result", async (event) => {
-    const held = delegateLocks.get(event.toolCallId);
-    if (!held) return;
-    delegateLocks.delete(event.toolCallId);
-    if ((event as { isError?: boolean }).isError) releaseWorktree(held);
   });
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return;
