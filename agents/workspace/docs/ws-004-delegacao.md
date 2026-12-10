@@ -1,0 +1,73 @@
+# WS-004 — Auditoria de delegação, pi-subagents e 9router
+
+Demanda JEV `task-eb4249d7-48c1-47cd-8f29-eb5b78b80c1c` (nova; a consolidação WS-003 permanece como registrada).
+
+## 1. Causa raiz da falha assíncrona (AC02)
+
+`Model "9router/DEV:medium" not found` não vinha do servidor nem de incompatibilidade entre componentes.
+
+| Passo | Evidência |
+|---|---|
+| Os agentes declaravam `extensions: ["npm:pi-9router-ext"]` | `agents/pi/agents/*.md` (antes) |
+| O parser do pi-subagents (`src/agents/frontmatter.js`) trata `extensions` como lista só com vírgulas ou bloco `- item`; um valor que começa com `[` fica como **texto literal** | parser executado sobre quatro sintaxes: `["npm:…"]` → `"[\"npm:pi-9router-ext\"]"` |
+| O filho em background (`--no-extensions` + lista explícita) recebeu o caminho literal | log de depuração no filho: `extPaths: ["[\"npm:pi-9router-ext\"]"]`, `errors: Extension path does not exist: <cwd>/["npm:pi-9router-ext"]`, `loaded` sem o 9router, **0 modelos `9router`** no registry |
+| A resolução do modelo roda depois do carregamento de extensões e antes de qualquer HTTP | falha em ~72 ms (`subagent.step.failed durationMs:72`); o servidor não registra requisição |
+| O filho síncrono funcionava | ele herda os providers registrados pelo pai, então a extensão ausente não importava |
+
+Prova de correção (mesma máquina, mesmo servidor): sem a linha `extensions` o filho assíncrono carrega as 8 extensões ambientes, o registry recebe os 155 modelos e o run termina `DONE ok`. Com o caminho absoluto do `index.ts` também funciona. Com `npm:` ou `["…"]` não funciona. Aplicabilidade upstream: pi-subagents 0.90.0 documenta o comportamento (`docs/agents.md`, seção *Extension loading*); não há bug a corrigir lá e não foi preciso atualizar nenhuma dependência.
+
+Correção: remover a linha `extensions` dos 10 agentes do pi-subagents (os 6 overlays do `pi-herdsman` mantêm contrato próprio) e proteger com teste (`pi-agents.test.mjs`).
+
+## 2. Servidor 9router (AC03/AC04), somente leitura
+
+- Host `srv2185551` (Debian 13, compartilhado com os containers de produção/staging da Futanalytics; nada foi alterado ou reiniciado).
+- 9router **0.5.128**, instalado via npm global, serviço systemd `9router.service` (`9router --no-browser --skip-update`, usuário do operador, 0 reinícios, ativo desde 2026-12-08), porta 20128; health `200` em 9 ms; estado em `~/.9router/db/data.sqlite`.
+- O catálogo `/v1/models` devolve 155 ids, incluindo `FAST`, `DEV`, `REASON`, `REVIEW` (iguais ao `model-profiles.json` do Pi). A listagem leva ~2 s; o timeout de descoberta no startup da extensão é 5 s (`STARTUP_DISCOVERY_TIMEOUT_MS`), daí o aviso esporádico `startup model discovery skipped: This operation was aborted`: sem cache o Pi sobe sem modelos naquela execução. Com o cache `~/.cache/pi/9router-discovery-cache.json` presente isso não ocorre.
+- Homologação direta (`POST /v1/chat/completions`, `max_tokens` mínimo), correlacionada com `usageHistory` do servidor:
+
+| Combo | HTTP | Modelo físico usado | Provider |
+|---|---|---|---|
+| FAST | 200 | gpt-6.1-sol | codex |
+| DEV | 200 | claude-opus-4-8 | claude |
+| REASON | 200 | gpt-6.1-sol | codex |
+| REVIEW | 200 | gpt-6.1-sol | codex |
+
+- **Divergência encontrada (não corrigida; produção):** o combo `DEV` no banco ativo é `cf/gpt-oss-120b > cf/mistral-small > cc/claude-opus-4-8 > groq/gpt-oss-20b > cx/gpt-6.1-sol > gcli/grok-4.7-build-fast`, enquanto `~/.9router/combos.spec` (a política escrita: assinaturas Claude/Codex/Grok no fim das cadeias) não tem o `cc/claude-opus-4-8`. Em 24 h, 892 requisições foram para `codex/gpt-6.1-sol`, 117 para `claude-opus-4-8` e só 142 para groq/cloudflare, apesar de esses serem o primeiro elo. Ação sugerida ao dono: reconciliar `combos.spec` com o banco. Não alterei o servidor.
+- Nenhum Gemini nas cadeias dos quatro combos.
+
+## 3. Inventário e sobreposição (AC01)
+
+| Mecanismo | Responsabilidade real | Processo | Paralelismo | Isolamento | Exclusivo? |
+|---|---|---|---|---|---|
+| `pi-subagents` 0.90 | ferramenta `subagent` do Pi: filho em processo (síncrono) ou runner destacado (assíncrono), cadeias, `output`, modelos/thinking por agente | filho in-process ou `node subagent-runner` | sim (async, até 4 do planejador) | mesma worktree do pai | integração nativa com a sessão (resultado volta ao contexto, auto-drain no fim do turno) |
+| `herdr-delegate` (script do usuário, fora do repo) | abre worktree + pane com um agente visível na sidebar | pane Herdr com `pi`/`claude`/`codex` | sim | uma worktree por worker (agora com lock) | visibilidade e interação humana |
+| `team-delegate` (repo) | Codex/Grok headless para revisão/investigação/implementação, emite o **recibo** exigido pelo gate | processo headless, somente leitura em `review` | pontual | diretório de artefatos próprio | recibo independente (sem substituto) |
+| `jev-run` / LangGraph (repo) | demanda inteira headless até PR/CI | bubblewrap | por demanda | checkout dedicado | pipeline sem sessão |
+| `orchestrator` (agente) + `/orquestrar` + skill `orchestrate` | **instruções**, não mecanismo: a sessão principal coordena usando os três acima | — | — | — | — |
+| `pi-herdsman` 0.55 | instalado em `~/.pi/agent/npm`, **não habilitado** em `settings.json` | — | — | — | vestigial; os 6 overlays (generalist, implementer…) só existem para ele |
+
+Cadeia real: prompt → `workspace.ts` (`before_agent_start`: triagem determinística → Complexity Judge se ambíguo → aviso) → sessão principal decide → `subagent` (síncrono/assíncrono) **ou** `herdr-delegate` (agora sob `worktree-lock`) → worker → `jev-decide evidence` → `jev-decide deliver` (Completion Judge por critério) → `team-delegate review` quando exigido.
+
+## 4. Decisão sobre o pi-subagents (AC05/AC06)
+
+**Alternativa A: manter e corrigir.** A causa raiz era configuração nossa, trivial de corrigir. Remover o pi-subagents perderia capacidades que nenhum outro componente cobre: resultado devolvido ao contexto da sessão, agentes com skills/modelo/thinking por papel, auto-drain, cadeias. O Herdr oferece visibilidade e paralelismo de processos, mas não devolve o resultado ao contexto; o `team-delegate` só atende revisão independente. Tornar opcional já é a situação de fato: sem ele, `herdr-delegate` continua operando. A simplificação feita foi eliminar a **regra de contorno** (`async: false` forçado como solução permanente) e documentar o papel de cada mecanismo; os três mecanismos restantes são complementares, não redundantes.
+
+## 5. Lock determinístico de escritor por worktree (AC08)
+
+- Biblioteca `agents/workspace/jev/worktree-lock.ts` e CLI `agents/workspace/bin/worktree-lock` (`acquire|release|status|list|gc`).
+- Atômico: `mkdir` do diretório do lock (nome = sha256 do caminho canônico via `realpath`, logo symlinks e caminhos relativos equivalem); `owner.json` com dono, tipo, pid e instante.
+- Leitura nunca trava (`--mode read`); escrita é exclusiva; o dono é reentrante.
+- Órfão: com Herdr, dono ausente de `herdr agent list` (nome e cwd) depois de 180 s de carência; sem Herdr, pid morto. Recuperação por `rename` atômico: numa corrida só um concorrente vence (teste com 12 processos: exatamente 1 vencedor).
+- Integração determinística: o hook `tool_call` de `workspace.ts` interpreta comandos `herdr-delegate` e **bloqueia** a delegação se a worktree já tem outro escritor vivo (`--prepare-only` não escreve, não trava). O `devops-preflight` reporta locks órfãos (`worktree-locks`). O `herdr-delegate` externo não foi modificado.
+- Limite residual: quem chama `herdr-delegate` fora de uma sessão Pi com `workspace.ts` (shell puro) não passa pelo hook; nesse caso use `worktree-lock acquire` antes. Proteger isso exigiria alterar o script externo, deixado fora do escopo.
+
+## 6. Matriz experimental (AC07)
+
+MATRIZ_PLACEHOLDER
+
+## 7. Dívidas remanescentes
+
+- Divergência `combos.spec` × banco no servidor (item 2) e predominância de `codex/gpt-6.1-sol` em vez dos primeiros elos das cadeias.
+- Timeout de descoberta de 5 s da extensão `pi-9router-ext` sem cache (aviso esporádico).
+- `herdr-delegate` externo, sem lock próprio; `pi-herdsman` instalado e não usado.
+- Eval `scope_guard` pré-existente.

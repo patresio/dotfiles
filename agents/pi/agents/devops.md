@@ -3,7 +3,6 @@ name: devops
 description: DevOps specialist for CI, Docker, release and installer plumbing. Runs the read-only preflight first; destructive or publishing actions need explicit authorization.
 model: 9router/DEV
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - write

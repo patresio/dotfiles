@@ -3,7 +3,6 @@ name: analyst
 description: Read-only root-cause analyst. Reproduces a bug or investigates behavior, traces callers and impact, and returns the cause with evidence and the smallest fix proposal.
 model: 9router/REASON
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - grep

@@ -51,9 +51,11 @@ No Pi, a extensão `workspace.ts` (`before_agent_start`) chama o planejador dete
 
 Quem coordena é a **sessão principal**: worker único ou etapas sequenciais → `subagent` com `agent: "worker"` e `async: false`; trabalho paralelo ou que deve ficar visível → `herdr-delegate` pelo bash (máx. 4, uma worktree cada). Toda tarefa enviada a um worker começa com `[TAREFA DELEGADA]`, o que impede reorquestração e recursão.
 
-### Limitação conhecida: subagentes assíncronos
+### Subagentes assíncronos (causa raiz corrigida em WS-004)
 
-Filhos assíncronos/background do `pi-subagents` 0.90 não resolvem os combos virtuais `9router/*` (falham em ~70 ms com `Model not found`); por isso `extensions/subagent/config.json` fixa `asyncByDefault=false` e `forceTopLevelAsync=false` e as instruções exigem `async: false`. **Paralelismo real** vem do `herdr-delegate` (panes/processos Pi independentes), não de `subagent` assíncrono. O `herdr-delegate` não impede dois agentes na mesma worktree: `devops-preflight` acusa isso e agentes apontando para worktree removida.
+A falha `Model "9router/DEV:medium" not found` em subagentes `async: true` **não** era incompatibilidade entre pi-subagents e 9router. Os agentes declaravam `extensions: ["npm:pi-9router-ext"]`; o pi-subagents lê esse campo como texto (lista só com vírgulas ou bloco `- item`), então o filho em background tentava carregar a extensão `["npm:pi-9router-ext"]`, que não existe. Sem a extensão o filho não tinha o provider `9router`, e a resolução do modelo falhava em ~70 ms, antes de qualquer requisição HTTP (o servidor não registrava nada). O filho em primeiro plano nunca falhava porque herda os providers do pai. Correção: os agentes não declaram `extensions`, e o filho assíncrono carrega as extensões ambientes (9router, `destructive-guard`, `workspace.ts`). Um teste impede a sintaxe de lista nos agentes. Detalhes e evidências: [ws-004](ws-004-delegacao.md).
+
+Quem coordena continua sendo a sessão principal: `async: false` para etapas sequenciais; `async: true` serve a execução em segundo plano (o Pi aguarda e drena no fim do turno). Paralelismo visível na sidebar continua via `herdr-delegate`, agora com **lock determinístico de escritor por worktree** (`jev/worktree-lock.ts`, `bin/worktree-lock`): a extensão `workspace.ts` bloqueia um segundo `herdr-delegate` de escrita na mesma worktree antes de o comando rodar. Fora de uma sessão Pi, use `worktree-lock acquire` antes de delegar; o `herdr-delegate` em si (script externo) não foi alterado.
 
 A revisão independente que o gate exige (segurança, autorização, tenant, schema) **não** é o `reviewer`: só vale o recibo emitido por `team-delegate`.
 

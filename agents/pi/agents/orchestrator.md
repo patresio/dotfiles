@@ -3,8 +3,6 @@ name: orchestrator
 description: Coordinates a code demand end to end — registers it in JEV, splits work into disjoint pieces, delegates to specialist agents, consolidates, and runs the delivery gate. Never edits code itself.
 model: 9router/REASON
 thinking: low
-# O filho precisa da extensão do 9router para achar o modelo (herdsman/pi-subagents não herdam extensões).
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - grep

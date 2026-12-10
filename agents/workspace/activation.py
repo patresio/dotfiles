@@ -112,7 +112,7 @@ def plan(root, home):
     link("agents/pi/prompts", ".pi/agent/prompts")  # diretório canônico compartilhado (mesmo vínculo do install.sh)
     for name in ["codex", "grok", "jev", "team"]:
         link(f"agents/workspace/claude/skills/{name}", f".claude/skills/{name}")
-    for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "workspace-install", "workspace-backup"]:
+    for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     for source, target in [
         ("agents/workspace/AGENTS.md", ".codex/AGENTS.md"),

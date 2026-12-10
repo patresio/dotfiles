@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Verificações somente leitura antes de publicar/entregar: árvore, upstream, worktrees, links quebrados, CI e segredos óbvios.
 // Uso: preflight.mjs --repo DIR [--base REF]
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
 const { values: a } = parseArgs({ options: { repo: { type: "string", default: process.cwd() }, base: { type: "string", default: "HEAD" } } });
@@ -33,6 +34,13 @@ try {
   add("herdr-worktree-exclusiva", shared.length === 0, shared.length ? `mais de um agente na mesma worktree (um escritor por worktree): ${shared.join("; ")}` : "ok");
   add("herdr-agentes", orphans.length === 0, orphans.length ? `agentes apontam para diretório removido (feche o pane antes de remover a worktree): ${orphans.join("; ")}` : "ok");
 } catch { add("herdr-agentes", true, "herdr indisponível; ignorado"); }
+// Locks de escritor por worktree (agents/workspace/bin/worktree-lock): órfãos são recuperáveis, os vivos mostram quem escreve onde.
+try {
+  const lockBin = join(dirname(fileURLToPath(import.meta.url)), "../../../workspace/bin/worktree-lock");
+  const locks = existsSync(lockBin) ? JSON.parse(run(process.execPath, lockBin, "list") ?? "[]") : [];
+  const stale = locks.filter((l) => l.stale).map((l) => `${l.owner}@${l.worktree}`);
+  add("worktree-locks", stale.length === 0, stale.length ? `locks órfãos (rode worktree-lock gc): ${stale.join("; ")}` : `${locks.length} ativo(s)`);
+} catch { add("worktree-locks", true, "indisponível; ignorado"); }
 const ci = (run("git", "ls-files", ".github/workflows", ".gitlab-ci.yml", "Jenkinsfile") ?? "").split("\n").filter(Boolean);
 add("ci-config", true, ci.length ? `${ci.length} arquivo(s)` : "nenhuma configuração de CI versionada");
 const diffText = run("git", "diff", a.base) ?? "";

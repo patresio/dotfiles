@@ -3,7 +3,6 @@ name: judge
 description: Completion judge. Decides per acceptance criterion MET, NOT_MET or UNVERIFIED by reading the diff page by page with the completion-judge skill, and records verifiable evidence. Never edits and never forces acceptance.
 model: 9router/REVIEW
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - grep

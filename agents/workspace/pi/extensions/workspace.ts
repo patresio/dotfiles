@@ -9,6 +9,7 @@ import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
 import { decideContract } from "../../jev/contracts.ts";
+import { acquire as acquireWorktree, parseDelegate, worktreeFor } from "../../jev/worktree-lock.ts";
 import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
@@ -584,6 +585,14 @@ export default function workspace(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     routeToolToWorktree(event);
+    // Um escritor por worktree: `herdr-delegate` só passa se o lock determinístico for adquirido.
+    if (event.toolName === "bash") {
+      const call = parseDelegate(String((event.input as Record<string, unknown>).command ?? ""), ctx.cwd);
+      if (call && !call.prepareOnly) {
+        const lock = acquireWorktree({ worktree: worktreeFor(call), owner: call.name, kind: call.kind });
+        if (!lock.ok) return { block: true, reason: `Delegação bloqueada: ${lock.reason}. Use outra worktree (uma por escritor) ou aguarde o worker atual terminar.` };
+      }
+    }
     if (process.env.JEV_ORCHESTRATED === "1") {
       const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
       const reason = orchestratedToolBlockReason(event.toolName, event.input as Record<string, unknown>, ctx.cwd, state?.scope ?? []);

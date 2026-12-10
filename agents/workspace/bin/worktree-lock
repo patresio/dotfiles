@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+// Lock determinístico de escritor por worktree. Uso:
+//   worktree-lock acquire --worktree DIR --owner NOME [--kind pi|claude|codex] [--mode write|read]
+//   worktree-lock release --worktree DIR --owner NOME [--force]
+//   worktree-lock status --worktree DIR | list | gc
+// Saída JSON; acquire sai com 3 quando a worktree já tem outro escritor vivo.
+import { acquire, gc, list, release, canonical } from "../jev/worktree-lock.ts";
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = {};
+for (let i = 0; i < rest.length; i++) if (rest[i].startsWith("--")) { const k = rest[i].slice(2); opt[k] = rest[i + 1] && !rest[i + 1].startsWith("--") ? rest[++i] : true; }
+const need = (k) => { if (typeof opt[k] !== "string") { console.error(`worktree-lock: --${k} é obrigatório`); process.exit(2); } return opt[k]; };
+if (cmd === "acquire") {
+  const r = acquire({ worktree: need("worktree"), owner: need("owner"), kind: typeof opt.kind === "string" ? opt.kind : undefined, mode: opt.mode === "read" ? "read" : "write", pid: process.ppid });
+  console.log(JSON.stringify(r)); process.exit(r.ok ? 0 : 3);
+} else if (cmd === "release") {
+  const ok = release({ worktree: need("worktree"), owner: need("owner"), force: opt.force === true });
+  console.log(JSON.stringify({ released: ok })); process.exit(ok ? 0 : 1);
+} else if (cmd === "status") {
+  const wt = canonical(need("worktree")); console.log(JSON.stringify(list().filter((l) => l.worktree === wt)));
+} else if (cmd === "list") console.log(JSON.stringify(list()));
+else if (cmd === "gc") console.log(JSON.stringify({ removed: gc() }));
+else { console.error("uso: worktree-lock <acquire|release|status|list|gc>"); process.exit(2); }

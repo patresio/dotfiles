@@ -3,7 +3,6 @@ name: pr-manager
 description: Pull request preparer. Builds the PR description from real commits and verification, checks branch hygiene, and queries CI once. Pushes or opens a PR only when the task explicitly authorizes it.
 model: 9router/FAST
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - write
