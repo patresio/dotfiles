@@ -7,8 +7,10 @@ TOTAL=0
 FAILED=0
 
 for test_file in "$SCRIPT_DIR"/test-*.sh; do
-  TOTAL=$((TOTAL + 1))
   TEST_NAME="$(basename "$test_file" .sh)"
+  # DOTFILES_TEST_SKIP: nomes separados por espaço de testes que auditam o ambiente instalado (CI limpo não os satisfaz).
+  case " ${DOTFILES_TEST_SKIP:-} " in *" $TEST_NAME "*) echo "=== $TEST_NAME === (ignorado: DOTFILES_TEST_SKIP)"; continue ;; esac
+  TOTAL=$((TOTAL + 1))
   echo "=== $TEST_NAME ==="
   if bash "$test_file"; then
     echo "  → PASSOU"

@@ -97,6 +97,27 @@ herdr agent rename "$pane" pi-x >/dev/null
 [[ $? -eq 3 ]] && ok "nome vivo recusado (sem duplicado)" || fail "duplicado não recusado"
 [[ "$(herdr agent get pi-x | jq -r '.result.agent.pane_id')" == "$pane" ]] && ok "agente original intacto" || fail "agente original mudou"
 
+# 5b. Lock de escritor por worktree (agents/workspace/bin/worktree-lock é a fonte única)
+LOCK="$(cd "$(dirname "$0")/.." && pwd)/agents/workspace/bin/worktree-lock"
+if command -v node >/dev/null 2>&1 && [[ -x "$LOCK" ]]; then
+  export WORKSPACE_LOCK_DIR="$TMPD/locks"
+  export WORKSPACE_LOCK_AGENTS='{"result":{"agents":[{"name":"dono","cwd":"x","agent_status":"working"}]}}'
+  WT="$HERDR_DELEGATE_ROOT/demo/feat/x"
+  "$LOCK" acquire --worktree "$WT" --owner dono --kind pi >/dev/null
+  before=$(herdr agent list | jq '.result.agents|length')
+  msg=$("$DELEGATE" --repo "$REPO" --branch feat/x --name pi-intruso --task "oi" 2>&1); rc=$?
+  [[ $rc -eq 3 && "$msg" == *"worktree ocupada por outro escritor (dono)"* ]] && ok "segundo escritor na mesma worktree recusado (3)" || fail "lock não recusou: rc=$rc $msg"
+  [[ "$(herdr agent list | jq '.result.agents|length')" == "$before" ]] && ok "recusa não cria agente" || fail "agente criado apesar do lock"
+  "$DELEGATE" --repo "$REPO" --branch feat/x --name pi-leitor --read-only --prepare-only >/dev/null 2>&1 \
+    && ok "--prepare-only/--read-only não travam" || fail "prepare-only bloqueado"
+  "$LOCK" release --worktree "$WT" --owner dono >/dev/null
+  "$DELEGATE" --repo "$REPO" --branch feat/falha --create --base ref-que-nao-existe --name pi-falha --task "oi" >/dev/null 2>&1
+  [[ $? -ne 0 && "$("$LOCK" list)" == "[]" ]] && ok "falha de delegação libera o lock" || fail "lock residual após falha: $("$LOCK" list)"
+  unset WORKSPACE_LOCK_DIR WORKSPACE_LOCK_AGENTS
+else
+  echo "  node ou worktree-lock ausente — casos de lock ignorados."
+fi
+
 # 5. Nada foi fechado
 herdr pane get "$pane" >/dev/null 2>&1 && herdr pane get "$pane2" >/dev/null 2>&1 \
   && ok "panes preservadas" || fail "pane fechada"

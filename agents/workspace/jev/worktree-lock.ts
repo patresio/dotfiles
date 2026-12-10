@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 export interface LockRecord { worktree: string; owner: string; kind: string; pid: number; acquiredAt: number; mode: "write" }
 export type AgentProbe = () => { names: Set<string>; cwds: Set<string> } | null;
@@ -20,8 +20,17 @@ export function lockRoot(env: NodeJS.ProcessEnv = process.env): string {
   return env.WORKSPACE_LOCK_DIR ?? join(env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "agent-workspace/worktree-locks");
 }
 
+// realpath do ancestral existente mais o resto: o lock de uma worktree ainda não criada tem a mesma chave depois que ela existe.
 export function canonical(path: string): string {
-  try { return realpathSync(path); } catch { return resolve(path); }
+  let current = resolve(path);
+  const rest: string[] = [];
+  for (;;) {
+    try { return join(realpathSync(current), ...rest.reverse()); } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(path);
+      rest.push(basename(current)); current = parent;
+    }
+  }
 }
 
 const dirFor = (worktree: string, env?: NodeJS.ProcessEnv) => join(lockRoot(env), createHash("sha256").update(canonical(worktree)).digest("hex").slice(0, 24));
@@ -36,7 +45,9 @@ export function herdrProbe(env: NodeJS.ProcessEnv = process.env): AgentProbe {
       const raw = env.WORKSPACE_LOCK_AGENTS ?? execFileSync("herdr", ["agent", "list"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
       const agents = JSON.parse(raw)?.result?.agents;
       if (!Array.isArray(agents)) return null;
-      return { names: new Set(agents.map((a: any) => String(a.name ?? a.agent_name ?? ""))), cwds: new Set(agents.map((a: any) => canonical(String(a.cwd ?? "")))) };
+      // Worker `done` terminou a tarefa: já não escreve e não segura a worktree. Idle/working/blocked continuam donos.
+      const active = agents.filter((a: any) => a.agent_status !== "done");
+      return { names: new Set(active.map((a: any) => String(a.name ?? a.agent_name ?? ""))), cwds: new Set(active.map((a: any) => canonical(String(a.cwd ?? "")))) };
     } catch { return null; }
   };
 }
@@ -113,36 +124,4 @@ export function gc(env?: NodeJS.ProcessEnv, probe: AgentProbe = herdrProbe(env))
     if (rec && rec !== "initializing" && isStale(rec, probe)) { try { renameSync(p, `${p}.stale-${randomUUID()}`); removed++; } catch { /* ignore */ } }
   }
   return removed;
-}
-
-export interface DelegateCall { repo: string; branch: string; name: string; kind: string; create: boolean; prepareOnly: boolean }
-
-/** Extrai uma chamada `herdr-delegate` de um comando bash; null se o comando não delega. */
-export function parseDelegate(command: string, cwd: string): DelegateCall | null {
-  const m = command.match(/(?:^|[;&|(]\s*|\s)herdr-delegate\s+([^;&|\n]*)/);
-  if (!m) return null;
-  const tokens = (m[1].match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((t) => t.replace(/^(["'])(.*)\1$/, "$2"));
-  const opt: Record<string, string | boolean> = {};
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t === "--") break;
-    if (["--create", "--wait", "--prepare-only"].includes(t)) opt[t.slice(2)] = true;
-    else if (t.startsWith("--") && i + 1 < tokens.length) opt[t.slice(2)] = tokens[++i];
-  }
-  if (typeof opt.branch !== "string") return null;
-  const kind = typeof opt.kind === "string" ? opt.kind : "pi";
-  const branch = opt.branch;
-  return { repo: resolve(cwd, typeof opt.repo === "string" ? opt.repo : "."), branch, kind, name: typeof opt.name === "string" ? opt.name : `${kind}-${branch.split("/").pop()}`, create: opt.create === true, prepareOnly: opt["prepare-only"] === true };
-}
-
-/** Caminho da worktree que o herdr-delegate vai usar: a existente da branch, ou a padrão de criação. */
-export function worktreeFor(call: DelegateCall, env: NodeJS.ProcessEnv = process.env): string {
-  try {
-    const out = execFileSync("git", ["-C", call.repo, "worktree", "list", "--porcelain"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
-    for (const block of out.split("\n\n")) {
-      const path = block.match(/^worktree (.+)$/m)?.[1], br = block.match(/^branch refs\/heads\/(.+)$/m)?.[1];
-      if (path && br === call.branch) return canonical(path);
-    }
-  } catch { /* cai no caminho padrão */ }
-  return join(env.HERDR_DELEGATE_ROOT ?? "/backup/workingtrees", basename(call.repo), call.branch);
 }

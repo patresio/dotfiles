@@ -32,7 +32,7 @@
 | Delegação/revisão | Disponível sob demanda | `team-delegate` e `herdr-delegate` continuam instalados; nenhum worker se abre sozinho. `REVIEW` não substitui revisor independente. |
 | Open Code Review | Disponível sob demanda | Skill `open-code-review-delegate` usa `ocr delegate preview/rule` para selecionar arquivos e regras; o modelo do Pi executa a revisão. Não configura provider próprio nem faz chamada de LLM pelo CLI. |
 | Compactação nativa | Essencial e ativo | Única estratégia: reserva 16.384 tokens, mantém 12.000 recentes. `context-manager` não está carregado. |
-| Plugins do perfil anterior | Preservados sem carga automática | context-manager, pi-review, pi-subagents, pi-herdsman, worktrunk e SearXNG permanecem no backup do diretório anterior. Nolo permanece disponível com default `off`. |
+| Plugins do perfil anterior | Preservados sem carga automática | context-manager, pi-review, worktrunk e SearXNG permanecem no backup (pi-subagents está habilitado desde a WS-003; pi-herdsman foi removido na WS-005) do diretório anterior. Nolo permanece disponível com default `off`. |
 | OpenCode Free | Incompatível com o cliente Pi | Removido das composições, do ciclo nativo e do provider/seletor 9Router por restrição do provedor ao cliente original. |
 
 `APPEND_SYSTEM.md` foi reduzido ao procedimento específico do Pi; AGENTS.md continua sendo a fonte das regras globais de segurança e entrega. O smoke de inicialização confirmou `DEV` com thinking `low`; a extensão e as ferramentas estão prontas no perfil, mas este host não tem checkout FutAnalytic registrado para validar os hooks de projeto.

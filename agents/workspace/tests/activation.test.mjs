@@ -351,3 +351,39 @@ shutil.copytree(src,dst,symlinks=False,ignore=shutil.ignore_patterns('workspace.
 p=os.path.join(dst,'destructive-guard.ts');print(os.path.isfile(p) and not os.path.islink(p), os.path.getsize(p)>1000)`, join(root, "agents/workspace/pi/extensions")], { encoding: "utf8" });
   assert.equal(out.trim(), "True True");
 });
+
+test("o patch versionado do pi-9router-ext aplica e reverte de forma exata sobre a versão fixada", () => {
+  const patch = join(root, "agents/workspace/pi/patches/pi-9router-ext+0.2.4.patch");
+  const lock = JSON.parse(readFileSync(join(root, "agents/workspace/pi/npm/package-lock.json"), "utf8"));
+  assert.equal(lock.packages["node_modules/pi-9router-ext"].version, "0.2.4", "o patch é da versão fixada no lock");
+  const installed = join(root, "agents/workspace/pi/npm/node_modules/pi-9router-ext/src/index.ts");
+  if (!existsSync(installed)) return; // sem dependências instaladas neste checkout
+  const dir = mkdtempSync(join(tmpdir(), "p9-")); mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/index.ts"), readFileSync(installed));
+  const marked = readFileSync(installed, "utf8").includes("WORKSPACE_PATCH");
+  const sh = (args) => spawnSync("patch", ["-p1", "-d", dir, "-s", ...args], { input: readFileSync(patch), encoding: "utf8" });
+  if (marked) assert.equal(sh(["-R", "--dry-run"]).status, 0, "já aplicado: a reversão simulada precisa funcionar");
+  else { assert.equal(sh(["--forward"]).status, 0); assert.match(readFileSync(join(dir, "src/index.ts"), "utf8"), /PI_9ROUTER_STARTUP_TIMEOUT_MS/); }
+});
+
+test("ativação aposenta os links órfãos dos overlays do herdsman e preserva arquivos do usuário", () => {
+  const f = fixture();
+  const agents = join(f.home, ".pi/agent/agents"); mkdirSync(agents, { recursive: true });
+  symlinkSync(join(f.repo, "agents/pi/agents/scout.md"), join(agents, "scout.md")); // link órfão (fonte não existe)
+  writeFileSync(join(agents, "ship.md"), "meu agente"); // arquivo do usuário, não é link
+  const plan = JSON.parse(f.run("--plan").stdout);
+  const retired = plan.entries.filter((e) => e.mode === "retire").map((e) => e.target);
+  assert.ok(retired.some((t) => t.endsWith("agents/scout.md")), "link órfão aposentado");
+  assert.ok(!retired.some((t) => t.endsWith("agents/ship.md")), "arquivo do usuário preservado");
+});
+
+test("doctor distingue pré-requisito externo/opcional ausente (WARN) de defeito de instalação (FAIL)", () => {
+  const f = fixture();
+  const r = f.run("--doctor");
+  const out = JSON.parse(r.stdout);
+  const byName = Object.fromEntries(out.checks.map((c) => [c.check, c]));
+  assert.equal(byName["herdr:config"].category, "optional");
+  assert.equal(byName["9router:profiles"]?.category ?? "external-prereq", "external-prereq");
+  for (const c of out.checks) if (c.status === "WARN") assert.notEqual(c.category, "install");
+  assert.ok("warnings" in out.summary);
+});

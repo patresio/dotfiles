@@ -71,10 +71,8 @@ test("todo agente versionado é instalado pelo manifesto de links", () => {
 
 test("frontmatter dos agentes: extensions nunca usa sintaxe de lista YAML (o pi-subagents lê como texto e o filho assíncrono perde o provider 9router)", () => {
   const dir = new URL("../../pi/agents/", import.meta.url).pathname;
-  const herdsmanOverlay = /^# Sobreposição só para o pi-herdsman/m;
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
     const text = readFileSync(join(dir, file), "utf8");
-    if (herdsmanOverlay.test(text)) continue; // overlays do pi-herdsman têm contrato próprio
     const line = text.match(/^extensions:\s*(.*)$/m)?.[1];
     if (line !== undefined) assert.doesNotMatch(line, /^\[/, `${file}: extensions com colchetes vira o caminho literal "${line}"`);
   }

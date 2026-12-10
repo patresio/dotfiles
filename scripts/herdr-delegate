@@ -26,6 +26,7 @@
 #   --wait             espera o worker assentar (idle/done/blocked)
 #   --timeout MS       limite do --wait e do start (padrão: 120000)
 #   --prepare-only     só abre a worktree e reserva o pane; não inicia agente
+#   --read-only        declara worker somente leitura: não toma o lock de escritor
 #   -- ARGS...         argumentos nativos repassados ao agente
 #
 # Garantias:
@@ -35,7 +36,11 @@
 #     outro processo em primeiro plano: num workspace já aberto, o worker
 #     ganha uma aba nova com o próprio nome;
 #   - tudo com --no-focus; se o foco mudar mesmo assim, é devolvido;
-#   - nunca fecha pane, aba, workspace ou worktree, nem encerra agente.
+#   - nunca fecha pane, aba, workspace ou worktree, nem encerra agente;
+#   - um escritor por worktree: antes de iniciar, toma o lock de agents/workspace/bin/worktree-lock
+#     (atômico, caminho canônico, dono = nome do worker). Ocupada = código 3. O lock é liberado
+#     se a delegação falha; depois dela, quando o worker termina (done) ou some do herdr. Sem o
+#     utilitário o script recusa (fail-closed); --read-only e --prepare-only não travam.
 #
 # Saída: JSON com workspace_id, pane_id, nome e comandos de acompanhamento.
 # Códigos: 0 ok · 1 erro · 2 uso · 3 conflito (duplicado/ocupado/sem worktree)
@@ -66,6 +71,7 @@ base=""
 wait=false
 timeout=120000
 prepare_only=false
+read_only=false
 agent_args=()
 
 while [[ $# -gt 0 ]]; do
@@ -91,6 +97,7 @@ while [[ $# -gt 0 ]]; do
     --wait) wait=true; shift ;;
     --timeout) timeout="${2:?--timeout precisa de valor}"; shift 2 ;;
     --prepare-only) prepare_only=true; shift ;;
+    --read-only) read_only=true; shift ;;
     -h | --help) usage 0 ;;
     --) shift; agent_args=("$@"); break ;;
     *) echo "herdr-delegate: opção desconhecida: $1" >&2; usage 2 ;;
@@ -106,6 +113,34 @@ case "$kind" in pi | claude | codex) ;; *) die 2 "--kind deve ser pi, claude ou 
 if [[ "$prepare_only" == false ]]; then
   [[ "$task_set" == true && -n "${task//[[:space:]]/}" ]] || die 2 "informe --task ou --task-file"
 fi
+
+# ── Lock de escritor por worktree (fonte única: agents/workspace/bin/worktree-lock) ──
+lock_bin=""
+if [[ "$prepare_only" == false && "$read_only" == false ]]; then
+  self="$(readlink -f "${BASH_SOURCE[0]}")"
+  for cand in "$(dirname "$self")/../agents/workspace/bin/worktree-lock" "$(command -v worktree-lock || true)"; do
+    [[ -n "$cand" && -x "$cand" ]] && { lock_bin="$cand"; break; }
+  done
+  [[ -n "$lock_bin" ]] || die 1 "worktree-lock não encontrado: sem ele não há como garantir um escritor por worktree (rode workspace-install --activate)"
+fi
+lock_held=false
+delegated=false
+release_on_failure() {
+  if [[ "$lock_held" == true && "$delegated" == false ]]; then
+    "$lock_bin" release --worktree "$lock_path" --owner "$name" >/dev/null 2>&1 || true
+  fi
+}
+trap release_on_failure EXIT
+take_lock() {
+  [[ -n "$lock_bin" ]] || return 0
+  lock_path="$1"
+  local out
+  if out="$("$lock_bin" acquire --worktree "$lock_path" --owner "$name" --kind "$kind" 2>&1)"; then
+    lock_held=true
+  else
+    die 3 "worktree ocupada por outro escritor ($(jq -r '.holder.owner // "?"' <<<"$out" 2>/dev/null)): use outra worktree ou aguarde o worker terminar. ${out:0:200}"
+  fi
+}
 
 # Erros do servidor saem como JSON no stderr; repassa a mensagem legível.
 h() {
@@ -140,12 +175,14 @@ wt_path="$(jq -r --arg b "$branch" '.result.worktrees[] | select(.branch == $b) 
 focused_before="$(h workspace list | jq -r '.result.workspaces[] | select(.focused) | .workspace_id')"
 
 if [[ -n "$wt_path" ]]; then
+  take_lock "$wt_path"
   opened="$(h worktree open --cwd "$repo_root" --path "$wt_path" --no-focus)"
   worktree_action="reused"
   already_open="$(jq -r '.result.already_open' <<<"$opened")"
 else
   [[ "$create" == true ]] || die 3 "não há worktree para '$branch' em $repo_root; use --create para autorizar"
   wt_path="${HERDR_DELEGATE_ROOT:-/backup/workingtrees}/$repo_name/$branch"
+  take_lock "$wt_path"
   opened="$(h worktree create --cwd "$repo_root" --branch "$branch" --path "$wt_path" ${base:+--base "$base"} --no-focus)"
   worktree_action="created"
   already_open=false
@@ -219,12 +256,14 @@ if ! start_out="$(herdr agent start "$name" --kind "$kind" --pane "$pane_id" --t
   ${agent_args[@]+-- "${agent_args[@]}"} 2>&1)"; then
   restore_focus
   if [[ "$(jq -r '.error.code? // empty' <<<"$start_out" 2>/dev/null)" == agent_not_ready ]]; then
+    delegated=true # o agente existe (bloqueado): continua dono da worktree
     summary blocked_at_start
     die 4 "worker '$name' iniciou bloqueado; inspecione com: herdr agent read $name"
   fi
   die 1 "herdr agent start falhou: $start_out"
 fi
 
+delegated=true # o worker existe: se o prompt falhar ele segue vivo e dono da worktree (órfão é recuperado pelo lock)
 prompt_args=(agent prompt "$name" "$task")
 [[ "$wait" == true ]] && prompt_args+=(--wait --timeout "$timeout")
 prompt_out="$(h "${prompt_args[@]}")"

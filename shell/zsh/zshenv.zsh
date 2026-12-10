@@ -57,6 +57,8 @@ export PATH
 
 # --- Configurações Python ---
 # Garante que o Pipenv crie o .venv dentro da pasta do projeto.
+# Logs do pi-lens fora da árvore dos projetos (senão ele grava .pi-lens-probe-home em repositórios sob /tmp e worktrees do Claude e o gate JEV instabiliza).
+export PI_LENS_HOME="${PI_LENS_HOME:-$HOME/.pi-lens}"
 export PIPENV_VENV_IN_PROJECT=1
 # Evita que o pip instale pacotes no diretório --user por padrão.
 export PIP_USER=false

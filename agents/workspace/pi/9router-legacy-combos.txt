@@ -1,0 +1,22 @@
+# Combos do servidor 9router fora de combos.spec, classificados em 2026-12-10 (WS-005). Mantidos: nenhum foi removido.
+# Formato: nome  # classificação. Sem consumo comprovado pelo histórico (usageHistory só guarda o modelo final, não o combo).
+# Remoção exige autorização específica por combo.
+pi-main  # legado (geração anterior ao perfil FAST/DEV/REASON/REVIEW); candidato à descontinuação
+pi-deep  # legado; candidato à descontinuação
+pi-review  # legado; candidato à descontinuação
+pi-fast  # legado; candidato à descontinuação
+free-prod  # legado; não identificado
+free-vision  # legado; não identificado
+free-image  # tipo image; legado necessário até confirmar consumidor
+pi-free-v1  # chaves de API pi-consolidation-v1-* ativas sugerem consumo; legado necessário
+pi-fast-v1  # idem
+pi-dev-v1  # idem
+pi-reason-v1  # idem
+pi-review-v1  # idem
+pi-docs-v1  # idem
+pi-free-short-v1  # idem
+pi-vision-v1  # idem
+FREE  # não identificado
+DOCS  # não identificado
+PREMIUM-DEV  # não identificado (assinaturas cx/cc/gcli)
+PREMIUM-REASON  # não identificado

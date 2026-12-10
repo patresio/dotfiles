@@ -1,0 +1,54 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  deterministic:
+    # Só testes determinísticos: sem segredos, sem 9router/Herdr/serviços privados (esses ficam no homologado local).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            agents/pi/extensions/package-lock.json
+            agents/workspace/pi/npm/package-lock.json
+            agents/workspace/orchestrator/package-lock.json
+      - name: Pacotes do sistema
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh jq shellcheck >/dev/null
+      - name: Dependências Node
+        run: |
+          npm ci --prefix agents/pi/extensions --no-audit --no-fund
+          npm ci --prefix agents/workspace/pi/npm --no-audit --no-fund
+          npm ci --prefix agents/workspace/orchestrator --no-audit --no-fund
+      - name: Identidade git para testes que criam commits
+        run: git config --global user.email ci@example.invalid && git config --global user.name ci && git config --global init.defaultBranch main
+      - name: Segredos versionados
+        run: bash tests/test-no-tracked-secrets.sh
+      - name: Sintaxe Zsh
+        run: zsh -n shell/zsh/zshenv.zsh shell/zsh/zshrc.zsh shell/zsh/aliases/common.zsh shell/zsh/functions/common.zsh shell/zsh/functions/ssh.zsh
+      - name: Instalador (dry-run)
+        run: ./install.sh --profile desktop --dry-run --yes
+      - name: Suíte raiz
+        # Estes seis auditam o ambiente instalado (fzf, atuin, tmux, starship, ls-colors em HOME real): rodam só localmente.
+        env:
+          DOTFILES_TEST_SKIP: test-bootstrap-audit test-fzf-audit test-keybind-runtime test-ls-colors-audit test-starship-audit test-tmux-audit
+        run: bash tests/run-tests.sh
+      - name: Suíte do workspace
+        run: env -u JEV_TASK_ID bash agents/workspace/tests/run-tests.sh
+      - name: Testes do Pi
+        run: node --test agents/pi/tests/*.test.mjs
+      - name: Skills
+        run: agents/workspace/bin/skills-check --source-only
+      - name: Artefatos transitórios versionados
+        run: |
+          if git ls-files | grep -E '(^|/)(\.pi-lens(-probe-home)?|node_modules)/' ; then echo "artefatos transitórios versionados" >&2; exit 1; fi

@@ -156,14 +156,17 @@ export const CONTRACTS: Record<string, Contract> = {
     title: "Scope Guard",
     event: "PostEdit",
     instructions: "Given the task goal and its declared scope, is this edited file within what the task needs?",
-    criteria: { in_scope: "Needed for the stated goal.", adjacent: "Not named in scope but a natural companion (test, type, doc of the same change).", out_of_scope: "Unrelated to the stated goal." },
+    criteria: { in_scope: "Inside the declared scope paths (already decided before you are asked).", adjacent: "Outside the declared scope paths but a natural companion of the same change: its test, migration, type, fixture or doc.", out_of_scope: "Outside the declared scope paths and unrelated to the stated goal." },
     rank: ["in_scope", "adjacent", "out_of_scope"],
     state: (i: { goal: string; scope: string[]; file: string }, m) => ({ goal: sanitize(i.goal, Math.min(m, 600), "both"), declaredScope: list(i.scope, 20, 120), file: sanitize(i.file, 200, "head") }),
     deterministic: () => "out_of_scope",
     short: (i: { scope: string[]; file: string }) => {
       if (!i.scope?.length) return { value: "in_scope", reason: "sem escopo declarado: nada a afirmar" };
-      return i.scope.some((s) => i.file === s || i.file.startsWith(s.replace(/\*+$/, ""))) ? { value: "in_scope", reason: "casa com o escopo declarado" } : null;
+      return inDeclaredScope(i) ? { value: "in_scope", reason: "casa com o escopo declarado" } : null;
     },
+    // Piso determinístico: "in_scope" significa estar nos caminhos declarados. Um arquivo fora deles nunca é in_scope,
+    // seja qual for a resposta do classificador; só pode ser adjacente ou fora do escopo (o efeito só escala out_of_scope).
+    floor: (i: { scope: string[]; file: string }) => (i.scope?.length && !inDeclaredScope(i) ? "adjacent" : undefined),
     apply: { effect: "scope-advisory", mechanism: "additionalContext + registro; nunca bloqueia (bloqueio é permissão, não decisão probabilística)", reversible: true, risk: "low" },
     metric: "edições fora do escopo sinalizadas e depois revertidas/justificadas",
   },
@@ -318,6 +321,16 @@ export function validateContract(c: Contract, raw: unknown) {
 }
 
 // Piso determinístico: o resultado efetivo nunca fica abaixo do que o código já provou.
+// Arquivo de teste/spec: companheiro da mudança, não o alvo declarado.
+const COMPANION = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[^/]+$|(^|\/)test_[^/]+$|_test\.[a-z]+$/;
+// Uma entrada de escopo sem "/" final é um prefixo de nome (Button casa Button.tsx); ela não declara os testes desse nome.
+// Diretórios (com "/") e entradas que já nomeiam testes continuam valendo para tudo abaixo deles.
+const inDeclaredScope = (i: { scope: string[]; file: string }) => i.scope.some((s) => {
+  const prefix = s.replace(/\*+$/, "");
+  if (i.file !== s && !i.file.startsWith(prefix)) return false;
+  return s.endsWith("/") || COMPANION.test(s) || /\.(test|spec)$|(^|\/)(tests?|__tests__)(\/|$)/.test(s) || !COMPANION.test(i.file);
+});
+
 export function applyFloor(c: Contract, input: unknown, value: string): string {
   const f = c.floor?.(input);
   if (!f || !c.rank) return value;
