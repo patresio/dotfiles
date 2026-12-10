@@ -919,6 +919,27 @@ test("artefatos untracked do pi-lens não entram no diff do gate", () => {
   assert.ok(c.files.some((f) => f.file === "app/a.py"));
 });
 
+test("o hash do diff não muda quando o pi-lens grava logs não versionados durante o julgamento", () => {
+  const r = repo({ "app/a.py": "x = 1\n" }); put(r, "app/a.py", "x = 2\n");
+  const h1 = D.collectChanges(r).diffHash;
+  put(r, ".pi-lens-probe-home/latency.log", "a\n"); put(r, ".pi-lens/x.json", "{}\n");
+  put(r, ".pi-lens-probe-home/latency.log", "a\nb\n");
+  assert.equal(D.collectChanges(r).diffHash, h1);
+  put(r, "app/a.py", "x = 3\n");
+  assert.notEqual(D.collectChanges(r).diffHash, h1, "alteração legítima continua mudando o hash");
+});
+
+test("artefato de runtime VERSIONADO nunca é ocultado: aparece no diff e o diagnóstico indica a migração", async () => {
+  const r = repo({ "app/a.py": "x = 1\n", ".pi-lens-probe-home/latency.log": "a\n" });
+  put(r, "app/a.py", "x = 2\n"); put(r, ".pi-lens-probe-home/latency.log", "a\nb\n");
+  const c = D.collectChanges(r);
+  assert.ok(c.files.some((f) => f.file === ".pi-lens-probe-home/latency.log"), "versionado continua visível ao gate");
+  const s = setup({ mode: "active" });
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect() { return ans("complete"); } });
+  const res = await evaluate(layer, input({ acceptance: ["Feature coberta"] }), c, ctx(s, r));
+  assert.ok(res.advisories.some((m) => /artefatos de runtime versionados/.test(m) && /git rm -r --cached/.test(m)), res.advisories.join("|"));
+});
+
 // ---- F5: ledger por critério e regressões do Completion Judge -------------------------------------------------------
 const LEDGER_FIELDS = ["criterionId", "criterion", "rationale", "evidenceConsidered", "evidenceMissing", "presented", "omitted", "diffHash", "reviewReceipt", "judgeVersion", "inputHash", "decisionId", "origin", "result", "judgeStatus", "attempts"];
 const ledger = (s) => events(s.stateDir).filter((e) => e.event === "completion_evidence");

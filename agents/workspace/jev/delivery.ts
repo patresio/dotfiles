@@ -354,6 +354,9 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     reasons.push(`mudança ${diffClass === "security_sensitive" ? "de segurança/autorização/tenant" : "de schema/migration"} exige revisão independente com origem comprovada (recibo do team-delegate para este diff)`);
   }
   if (!noChange && diffClass === "needs_tests" && !changes.files.some((f) => f.test)) advisories.push("código alterado sem arquivo de teste na mudança");
+  // Artefatos de runtime versionados mudam durante o julgamento e instabilizam o hash das evidências. Nunca são ocultados: o diagnóstico aponta a migração.
+  const trackedArtifacts = changes.files.filter((f) => TOOL_ARTIFACTS.test(f.file)).map((f) => f.file);
+  if (trackedArtifacts.length) advisories.push(`artefatos de runtime versionados no diff (${trackedArtifacts.slice(0, 3).join(", ")}${trackedArtifacts.length > 3 ? "…" : ""}): rode \`git rm -r --cached .pi-lens-probe-home\` e mantenha \`.pi-lens*/\` no .gitignore; os logs vão para PI_LENS_HOME`);
   if (outOfScope.length) advisories.push(`${scopeFromJev ? "fora do escopo (JEV)" : "fora do escopo declarado"}: ${outOfScope.slice(0, 5).join(", ")}${outOfScope.length > 5 ? "…" : ""}`);
 
   const verdict: Verdict = incomplete ? "incomplete" : reviewMissing ? "review_required" : "accept";

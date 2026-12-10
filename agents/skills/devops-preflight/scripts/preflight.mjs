@@ -34,6 +34,9 @@ try {
   add("herdr-worktree-exclusiva", shared.length === 0, shared.length ? `mais de um agente na mesma worktree (um escritor por worktree): ${shared.join("; ")}` : "ok");
   add("herdr-agentes", orphans.length === 0, orphans.length ? `agentes apontam para diretório removido (feche o pane antes de remover a worktree): ${orphans.join("; ")}` : "ok");
 } catch { add("herdr-agentes", true, "herdr indisponível; ignorado"); }
+// Artefatos de runtime (logs do pi-lens) versionados contaminam o diff do gate: migração = git rm --cached + .gitignore.
+const trackedRuntime = (run("git", "ls-files", ".pi-lens", ".pi-lens-probe-home") ?? "").split("\n").filter(Boolean);
+add("runtime-artifacts-tracked", trackedRuntime.length === 0, trackedRuntime.length ? `${trackedRuntime.length} arquivo(s) versionado(s) (ex.: ${trackedRuntime[0]}): git rm -r --cached .pi-lens .pi-lens-probe-home e adicione .pi-lens*/ ao .gitignore` : "ok");
 // Locks de escritor por worktree (agents/workspace/bin/worktree-lock): órfãos são recuperáveis, os vivos mostram quem escreve onde.
 try {
   const lockBin = join(dirname(fileURLToPath(import.meta.url)), "../../../workspace/bin/worktree-lock");

@@ -155,6 +155,8 @@ export function orchestrationAdvice(prompt: string, scope: string[] = [], env: N
 }
 
 export default function workspace(pi: ExtensionAPI) {
+  // Logs do pi-lens fora da árvore avaliada: sem isso ele grava em <cwd>/.pi-lens-probe-home (cwd em /tmp ou worktrees) e o hash do gate muda.
+  process.env.PI_LENS_HOME ??= join(homedir(), ".pi-lens");
   let taskId: string | undefined;
   let config: Config;
   let layerPromise: Promise<DecisionLayer> | undefined;
