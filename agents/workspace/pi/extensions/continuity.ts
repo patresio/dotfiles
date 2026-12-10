@@ -5,7 +5,9 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 export type ContinuityState = "RUNNING" | "CHECKPOINTING" | "COMPACTING" | "RESUMING" | "RECOVERING" | "WAITING_INPUT" | "BLOCKED" | "ACCEPTED" | "STOPPED";
 
 export type StopReason = "EXECUTION_BUDGET_EXHAUSTED" | "NO_MATERIAL_PROGRESS" | "COMPACTION_WITHOUT_PROGRESS" | "USER_STOPPED"
-  | "WAITING_AUTHORIZATION" | "EXTERNAL_BLOCKER" | "PROVIDER_LIMIT" | "JEV_NON_RESOLVABLE_BLOCK"; // JEV_NON_RESOLVABLE_BLOCK is kept for old checkpoints and explicit opt-in use
+  | "WAITING_AUTHORIZATION" | "EXTERNAL_BLOCKER" | "PROVIDER_LIMIT" | "JEV_NON_RESOLVABLE_BLOCK"
+  /** Mesmo bloqueio do gate, mesmo candidato, mesma evidência: repetir a continuação não produz fato novo. */
+  | "LOGICAL_BLOCKER"; // JEV_NON_RESOLVABLE_BLOCK is kept for old checkpoints and explicit opt-in use
 
 export type ProgressSnapshot = { editSeq: number; evidenceSeq: number; evidenceCount: number; activityCount?: number };
 
@@ -45,7 +47,44 @@ export type ContinuityCheckpoint = {
   stopReason?: StopReason;
   stopDetail?: string;
   stoppedAt?: number;
+  /** Fingerprint das condições materiais (estado + bloqueio normalizado) e quantas continuações já ocorreram sob ele. */
+  blockerKey?: string;
+  blockerStateKey?: string;
+  blockerRepeats?: number;
+  /** Condição que precisa mudar para retomar; persistida junto do bloqueio. */
+  unblockCondition?: string;
 };
+
+/** Continuações permitidas sob o MESMO bloqueio material antes de estacionar a demanda (a 1ª tentativa é legítima). */
+export const MAX_IDENTICAL_BLOCKER_CONTINUATIONS = 2;
+
+const volatile = [/\b\d{4}-\d{2}-\d{2}T[\d:.]+Z?\b/g, /\b[0-9a-f]{12,64}\b/g, /\((\d+)\/(\d+)\)/g, /\bpid[ =]\d+\b/gi];
+/** Texto do bloqueio sem o que muda sozinho (horários, hashes de recibo, contadores): só a causa entra no fingerprint. */
+export function normalizeBlocker(reason: string | undefined) {
+  let text = (reason ?? "").toLowerCase();
+  for (const re of volatile) text = text.replace(re, "~");
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export type MaterialState = { diffHash: string; editSeq: number; evidenceSeq: number; evidenceCount: number; remoteFactIds?: string[]; criteriaKey?: string };
+/** Fingerprint estável das condições materiais. Atividade de leitura e timestamps NÃO entram: ler outro arquivo não muda o bloqueio. */
+export function materialStateKey(s: MaterialState) {
+  return digest(JSON.stringify([s.diffHash, s.editSeq, s.evidenceSeq, s.evidenceCount, [...(s.remoteFactIds ?? [])].sort(), s.criteriaKey ?? ""]));
+}
+export function blockerFingerprint(state: MaterialState, reason: string | undefined) {
+  return { stateKey: materialStateKey(state), key: digest(`${materialStateKey(state)}\0${normalizeBlocker(reason)}`) };
+}
+
+/** Decide se a continuação deve repetir. Sem mudança material, depois de MAX continuações, a demanda estaciona. */
+export function trackBlocker(prev: Pick<ContinuityCheckpoint, "blockerKey" | "blockerRepeats"> | undefined, key: string) {
+  const repeats = prev?.blockerKey === key ? (prev.blockerRepeats ?? 0) + 1 : 1;
+  return { repeats, park: repeats > MAX_IDENTICAL_BLOCKER_CONTINUATIONS };
+}
+
+/** Uma demanda estacionada por bloqueio lógico só acorda quando o estado material muda (ou por retomada explícita). */
+export function shouldWake(cp: Pick<ContinuityCheckpoint, "executionState" | "stopReason" | "blockerStateKey">, currentStateKey: string) {
+  return cp.executionState === "BLOCKED" && cp.stopReason === "LOGICAL_BLOCKER" && !!cp.blockerStateKey && cp.blockerStateKey !== currentStateKey;
+}
 
 /**
  * Conservative hard ceiling used only when the JEV already stopped forcing continuations (limit-reached)
@@ -224,7 +263,7 @@ export function formatDuration(ms: number) {
 export type StopFacts = {
   autoContinueCount: number; noProgressCount: number; stalledLimit: number;
   compactionsWithoutProgress: number; compactionLimit: number;
-  startedAt: number; now: number; budgetMs: number; lastMaterialProgressAt?: number; nextAction?: string; detail?: string;
+  startedAt: number; now: number; budgetMs: number; lastMaterialProgressAt?: number; nextAction?: string; detail?: string; unblockCondition?: string;
 };
 
 export function stallNudge(noProgressCount: number) {
@@ -242,11 +281,13 @@ export function describeStop(reason: StopReason, facts: StopFacts) {
     EXTERNAL_BLOCKER: "impedimento externo",
     PROVIDER_LIMIT: "limite de uso do provider atingido",
     JEV_NON_RESOLVABLE_BLOCK: "bloqueio do JEV que não pode ser resolvido automaticamente",
+    LOGICAL_BLOCKER: "o gate reportou o mesmo bloqueio sobre o mesmo candidato e a mesma evidência; repetir a continuação não produz fato novo",
   };
   const progress = facts.lastMaterialProgressAt ? `há ${formatDuration(facts.now - facts.lastMaterialProgressAt)}` : "nenhum registrado";
+  const unblock = reason === "LOGICAL_BLOCKER" ? ` Para retomar: ${facts.unblockCondition ?? "registre evidência nova, altere o candidato ou resolva o bloqueio externo"}; a demanda acorda sozinha quando o estado material mudar.` : "";
   return `Continuidade automática estacionada [${reason}]: ${headline[reason]}${facts.detail ? ` — ${facts.detail}` : ""}. `
     + `Continuações: ${facts.autoContinueCount}; tempo decorrido: ${formatDuration(facts.now - facts.startedAt)}; último progresso material: ${progress}. `
-    + `Demanda preservada como pendente; próxima ação: ${facts.nextAction ?? "retome a demanda"}.`;
+    + `Demanda preservada como pendente; próxima ação: ${facts.nextAction ?? "retome a demanda"}.${unblock}`;
 }
 
 export function deriveNextAction(acceptance: string[], worktree: string, editSeq: number, evidenceSeq: number, evidenceCount: number,
@@ -266,20 +307,8 @@ export function deriveNextAction(acceptance: string[], worktree: string, editSeq
       return `complete the persisted acceptance criterion for ${rel}: ${criterion}`;
     }
   }
-  if (!hasArtifactCriterion && lastReadPath) {
-    try {
-      const directory = dirname(resolve(root, lastReadPath));
-      const extension = lastReadPath.includes(".") ? lastReadPath.slice(lastReadPath.lastIndexOf(".")) : "";
-      const next = readdirSync(directory).filter((name) => !extension || name.endsWith(extension))
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).find((name) => {
-          const candidate = resolve(directory, name);
-          const rel = relative(root, candidate);
-          try { return rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !readFiles.includes(rel) && statSync(candidate).isFile(); }
-          catch { return false; }
-        });
-      if (next) return `read ${relative(root, resolve(directory, next))} and continue its matching task step`;
-    } catch { /* a saved read reference may no longer exist */ }
-  }
+  // Nunca derive a próxima ação do "próximo arquivo irmão" do último lido: arquivos vizinhos (contratos históricos, planos de
+  // outras demandas) não pertencem à demanda ativa. A ação vem dos critérios ainda sem evidência e do estado do gate.
   if (evidenceCount === 0 || evidenceSeq < editSeq) {
     return "run a validation relevant to the persisted changes and record its exact command with jev-decide evidence";
   }
@@ -317,7 +346,8 @@ export function officialJevAcceptance(command: string, result: any, isError: boo
     if (start < 0 || end <= start) continue;
     try {
       const report = JSON.parse(text.slice(start, end + 1));
-      if (report.verdict === "accept" && report.exitCode === 0 && report.changes?.diffHash === diffHash) return true;
+      // A autorização de publicação (phase "publish") nunca é aceite da entrega.
+      if (report.verdict === "accept" && report.exitCode === 0 && report.changes?.diffHash === diffHash && report.phase !== "publish" && report.deliveryAccepted !== false) return true;
     } catch { /* tool output was not a JEV delivery report */ }
   }
   return false;

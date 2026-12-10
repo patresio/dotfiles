@@ -14,6 +14,7 @@ import { join } from "node:path";
 
 import { decideContract, diffFloor } from "./contracts.ts";
 import { QUESTION_VERSIONS, sanitize, validateChoice, type Decision, type DecisionLayer } from "./decision-layer.ts";
+import { evaluateObligations, factIsAuthentic, planNextActions, type EvalPhase, type NextAction, type Obligation, type Phase, type RemoteFact } from "./obligations.ts";
 import { findReceipts } from "./receipts.ts";
 import { completionInput, type TaskState } from "./taskstate.ts";
 
@@ -119,9 +120,13 @@ export function changesFromState(s: TaskState, root: string): Changes {
   return { files: list, added: s.linesAdded, removed: s.linesRemoved, diffHash: createHash("sha256").update(files.sort().join("|") + `|${s.editSeq}`).digest("hex").slice(0, 16), base: "state" };
 }
 
-export type DeliveryInput = { goal: string; acceptance: string[]; scope: string[]; evidence: string[]; staleEvidence: boolean; latestFailed: boolean; /** diff em que a evidência foi registrada */ evidenceDiffHash?: string };
+export type DeliveryInput = { goal: string; acceptance: string[]; scope: string[]; evidence: string[]; staleEvidence: boolean; latestFailed: boolean; /** diff em que a evidência foi registrada */ evidenceDiffHash?: string;
+  /** Critérios (1-based) com verificação vinculada falhando no estado atual. */ failedCriteria?: number[];
+  /** Identidade da demanda: fatos remotos de outra demanda nunca valem. */ demandId?: string; remoteFacts?: RemoteFact[] };
 // Contexto do gate: onde ficam os recibos de revisão e qual repositório está sendo avaliado.
-export type DeliveryCtx = { stateDir: string; root: string; requireCriteria?: boolean };
+// phase "publish" = a autorização deste candidato para publicação (push/PR): critérios cujo fato é posterior à publicação ficam
+// adiados, nunca descartados. phase "final" (padrão) = aceite da entrega: todos os critérios.
+export type DeliveryCtx = { stateDir: string; root: string; requireCriteria?: boolean; phase?: EvalPhase; runGit?: (args: string[]) => string };
 
 export type DeliveryResult = {
   verdict: Verdict;
@@ -130,7 +135,14 @@ export type DeliveryResult = {
   advisories: string[];
   diffClass: string;
   completion: string;
-  criterionDiagnostics: Array<{ id: string; criterion: string; result: "MET" | "NOT_MET" | "UNVERIFIED"; examined: string[]; justification: string; missing?: string; judge?: { status: string; reason?: string } }>;
+  criterionDiagnostics: Array<{ id: string; criterion: string; result: "MET" | "NOT_MET" | "UNVERIFIED" | "DEFERRED"; examined: string[]; justification: string; missing?: string; judge?: { status: string; reason?: string };
+    phases?: Phase[]; obligations?: Array<{ predicate: string; phase: Phase; met: boolean; reason: string }>; fingerprint?: string }>;
+  /** "publish": autorização de publicação do candidato (NÃO é aceite da entrega). "final": aceite da entrega. */
+  phase: EvalPhase;
+  /** Verdadeiro só no aceite final com todos os critérios obrigatórios satisfeitos. */
+  deliveryAccepted: boolean;
+  deferred: string[];
+  nextActions: NextAction[];
   review: { required: boolean; satisfied: boolean; by?: string; receipt?: string };
   scope: { outOfScope: string[]; source: "jev" | "deterministic" };
   decisions: Record<string, { id: string; mode: string; status: string; answer: unknown; effective: unknown; appliedFromJev: boolean }>;
@@ -145,6 +157,20 @@ export const CRITICAL = new Set(["security_sensitive", "schema_change"]);
 const WORDS = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}_-]{3,}/gu) ?? []).filter((w) => !["the", "and", "for", "with", "from", "that", "this", "uma", "para", "com", "dos", "das", "que", "por", "como"].includes(w)))];
 const MAX_ROUNDS = Math.max(1, Math.min(6, Number(process.env.JEV_JUDGE_MAX_ROUNDS) || 4));
 const judgeBudget = () => Math.max(1, Number(process.env.JEV_JUDGE_BUDGET) || 60);
+
+// Artefatos que o próprio critério nomeia (caminho ou identificador de contrato). Existem no repositório mesmo sem fazer parte
+// do diff: um critério sobre contratos já preparados não pode depender de eles terem sido alterados nesta mudança.
+const ARTIFACT_PATH = /(?:^|[\s`"'(])((?:[\w.-]+\/)+[\w.-]+\.[A-Za-z0-9]{1,5})(?=$|[\s`"'),;:])/g;
+const ARTIFACT_ID = /\b(?:TC|PLAN|ADR|PRD|RFC|SPEC)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/g;
+export function referencedArtifacts(root: string, criterion: string, max = 8): string[] {
+  const paths = [...criterion.matchAll(ARTIFACT_PATH)].map((m) => m[1]);
+  const ids = [...new Set((criterion.match(ARTIFACT_ID) ?? []).map((x) => x.toLowerCase()))];
+  if (!paths.length && !ids.length) return [];
+  let tracked: string[] = [];
+  try { tracked = git(root, ["ls-files"]).split("\n").filter(Boolean); } catch { return []; }
+  const hit = tracked.filter((f) => !NO_CONTENT.test(f) && (paths.some((p) => f === p || f.endsWith(`/${p}`)) || ids.some((id) => f.toLowerCase().includes(id))));
+  return hit.sort().slice(0, max);
+}
 
 export function retrieveCriterionEvidence(root: string, changes: Changes, criterion: string, exclude: string[] = [], limit = 3) {
   if (changes.base === "state") {
@@ -165,8 +191,18 @@ export function retrieveCriterionEvidence(root: string, changes: Changes, criter
     const excerpt = sanitize(relevant.join("\n"), 300, "both");
     return { file: f.file, added: f.added, removed: f.removed, test: f.test, addedLines: excerpt, lines: relevant.slice(0, 1).map((l) => l.match(/@@.*\+(\d+)/)?.[1]).filter(Boolean).join(","), score };
   }).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
-  const files = ranked.slice(0, limit).map(({ score, ...f }) => f);
-  return { files, selected: ranked.slice(0, limit).map((f) => f.file), matched: ranked.filter((f) => f.score > 0).length, omitted: [...ranked.slice(limit).map((f) => f.file), ...changes.files.filter((f) => NO_CONTENT.test(f.file)).map((f) => f.file)] };
+  // Todo arquivo cujo CAMINHO casa com termos do critério entra na 1ª página (até 8): quatro contratos relevantes não cabem em 3.
+  const pathHits = ranked.filter((f) => terms.some((w) => f.file.toLowerCase().includes(w))).length;
+  const take = Math.max(limit, Math.min(8, pathHits));
+  // Artefatos nomeados pelo critério e fora do diff entram primeiro, com o conteúdo atual (não alterado) do arquivo.
+  const present = new Set([...exclude, ...changes.files.map((f) => f.file)]);
+  const referenced = referencedArtifacts(root, criterion).filter((f) => !present.has(f)).map((file) => {
+    let text = "";
+    try { text = readFileSync(join(root, file), "utf8").slice(0, 4000); } catch { /* arquivo removido do working tree */ }
+    return { file, added: 0, removed: 0, test: false, addedLines: sanitize(text, 300, "head"), lines: "referenced" };
+  });
+  const files = [...referenced, ...ranked.slice(0, take).map(({ score, ...f }) => f)];
+  return { files, selected: [...referenced.map((f) => f.file), ...ranked.slice(0, take).map((f) => f.file)], matched: ranked.filter((f) => f.score > 0).length, omitted: [...ranked.slice(take).map((f) => f.file), ...changes.files.filter((f) => NO_CONTENT.test(f.file)).map((f) => f.file)] };
 }
 
 export function deliveryInput(s: TaskState): DeliveryInput {
@@ -174,7 +210,8 @@ export function deliveryInput(s: TaskState): DeliveryInput {
   const c = completionInput(s);
   const compatible = lastOk?.diffHash ? s.evidence.filter((e) => e.ok && e.diffHash === lastOk.diffHash).slice(-8) : [];
   const evidence = compatible.map((e) => `${e.command} -> ok${e.summary ? ` (${e.summary})` : ""}`);
-  return { goal: c.goal, acceptance: c.criteria, scope: s.scope, evidence, staleEvidence: c.staleEvidence || (!!lastOk && !lastOk.diffHash), latestFailed: c.latestFailed, evidenceDiffHash: lastOk?.diffHash };
+  return { goal: c.goal, acceptance: c.criteria, scope: s.scope, evidence, staleEvidence: c.staleEvidence || (!!lastOk && !lastOk.diffHash), latestFailed: c.latestFailed, evidenceDiffHash: lastOk?.diffHash,
+    failedCriteria: c.failedCriteria, demandId: s.sessionId, remoteFacts: s.remoteFacts ?? [] };
 }
 
 export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInput, changes: Changes, ctx: DeliveryCtx): Promise<DeliveryResult> {
@@ -196,7 +233,16 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   const validReview = findReceipts(ctx.stateDir, { repo: ctx.root, base: changes.base, diffHash: changes.diffHash })[0];
   // Piso determinístico (o mesmo de antes do julgamento por critério): sem julgamento JEV aplicado (off, shadow, timeout, erro,
   // baixa confiança) vale a evidência verde ligada a este diff. O JEV em ACTIVE só pode acrescentar um veto ("incomplete") ou pedir mais contexto.
-  const floorOk = !staleEvidence && !input.latestFailed && currentEvidence.length > 0;
+  const globalFloorOk = !staleEvidence && !input.latestFailed && currentEvidence.length > 0;
+  const floorOk = globalFloorOk;
+  const phase: EvalPhase = ctx.phase ?? "final";
+  const sh = ctx.runGit ?? ((args: string[]) => git(ctx.root, args));
+  let head = "";
+  try { head = sh(["rev-parse", "HEAD"]).trim(); } catch { /* sem git */ }
+  let commitsAhead = 0;
+  if (head && changes.base && !["HEAD", "state"].includes(changes.base)) { try { commitsAhead = Number(sh(["rev-list", "--count", `${changes.base}..HEAD`]).trim()) || 0; } catch { /* base desconhecida */ } }
+  const factCtx = { demandId: input.demandId ?? "", head, facts: (input.remoteFacts ?? []).filter((f) => factIsAuthentic(ctx.stateDir, f)), commitsAhead };
+  const obligations: Obligation[] = [];
   const criterionDiagnostics: DeliveryResult["criterionDiagnostics"] = [];
   const completionDecisions: Decision<string>[] = [];
   const rawAnswers: string[] = []; // resposta bruta do JEV por critério (observabilidade em SHADOW); o veredito usa só o efetivo
@@ -205,6 +251,26 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   for (let index = 0; index < input.acceptance.length; index++) {
     const criterion = input.acceptance[index];
     const id = `c${index + 1}-${createHash("sha256").update(criterion).digest("hex").slice(0, 8)}`;
+    // Critério com predicado de estado Git (commit/push/merge/baseline): resolvido por fato tipado, sem julgador e sem o piso de
+    // evidência genérica. Teste local verde nunca prova push, merge ou baseline.
+    const obligation = evaluateObligations(criterion, phase, factCtx);
+    if (obligation.predicates.length) {
+      obligations.push(obligation);
+      // Critério misto (texto além do predicado Git): o fato prova só o predicado; o resto exige evidência verde atual e sem falha vinculada.
+      const allMet = obligation.predicates.every((p) => p.met) && floorOk && !(input.failedCriteria ?? []).includes(index + 1);
+      // Adia-se só a parte pós-publicação: predicados locais e a evidência local do critério precisam estar satisfeitos já na publicação.
+      const localOk = obligation.predicates.filter((p) => p.phase === "LOCAL_VALIDATION").every((p) => p.met) && floorOk && !(input.failedCriteria ?? []).includes(index + 1);
+      const result = obligation.deferred ? (localOk ? "DEFERRED" : "UNVERIFIED") : allMet ? "MET" : "UNVERIFIED";
+      const detail = obligation.predicates.map((p) => `${p.predicate}: ${p.reason}`).join("; ");
+      criterionDiagnostics.push({ id, criterion, result, examined: [], phases: obligation.phases,
+        obligations: obligation.predicates.map((p) => ({ predicate: p.predicate, phase: p.phase, met: p.met, reason: p.reason })),
+        justification: result === "MET" ? `Fatos verificados: ${detail}.` : result === "DEFERRED" ? `Adiado para depois da publicação (fase ${obligation.phases.at(-1)}); não é dispensado: ${detail}.` : `Fato obrigatório não verificado: ${detail}.`,
+        ...(result === "UNVERIFIED" ? { missing: obligation.predicates.filter((p) => !p.met).map((p) => `${p.predicate}: ${p.reason}`).join("; ") || "evidência verde atual e sem falha vinculada para a parte não-Git do critério" } : {}), judge: { status: "deterministic" } });
+      rawAnswers.push(allMet ? "complete" : "unverified");
+      layer.emit({ event: "completion_evidence", criterionId: id, criterion: sanitize(criterion, 240, "both"), rationale: sanitize(detail, 400, "both"), origin: "typed-fact", diffHash: changes.diffHash, result, judgeStatus: "deterministic", phases: obligation.phases });
+      continue;
+    }
+    const criterionFloorOk = floorOk && !(input.failedCriteria ?? []).includes(index + 1);
     const retrieved = retrieveCriterionEvidence(ctx.root, changes, criterion);
     const presented = new Set<string>();
     const presentedEvidence = new Set<string>();
@@ -265,7 +331,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
       const result = await layer.decide<string>({
         point: "completion_judge", inputKey: JSON.stringify(attemptState), inputChars: JSON.stringify(attemptState).length,
         obtain: () => layer.deps.classifyDirect({ q }, attemptState, { timeoutMs: layer.config.points.completion_judge.timeoutMs, model: layer.config.jevModel }),
-        validate: (raw) => validateChoice(raw, "q", ["complete", "incomplete", "unverified"]), deterministic: floorOk ? "complete" : "unverified", effect: "criterion-diagnostic",
+        validate: (raw) => validateChoice(raw, "q", ["complete", "incomplete", "unverified"]), deterministic: criterionFloorOk ? "complete" : "unverified", effect: "criterion-diagnostic",
         meta: { contract: "Completion Judge v2", criterionId: id, diffHash: changes.diffHash, recoveryAttempt: attempt },
       });
       criterionAttempts += 1;
@@ -284,23 +350,25 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     // NOT_MET só é afirmado quando todo o conjunto pertinente foi examinado; com fontes omitidas vira UNVERIFIED.
     if (chosen === "incomplete" && retrieved.omitted.length) chosen = "unverified";
     // Piso determinístico: sem evidência verde vinculada ao diff atual (ausente, antiga ou com falha) nenhum critério é MET.
-    if (!floorOk && chosen === "complete") chosen = "unverified";
+    if (!criterionFloorOk && chosen === "complete") chosen = "unverified";
     rawAnswers.push(answer === "complete" || answer === "incomplete" || answer === "unverified" ? answer : chosen);
     const mapped = chosen === "complete" ? "MET" : chosen === "incomplete" ? "NOT_MET" : "UNVERIFIED";
     const safeExamined = [...new Set([...presented, ...presentedEvidence, ...(presentedReview ? [presentedReview] : [])])];
     const justification = mapped === "MET" ? (appliedFromJev ? "O julgador encontrou suporte no contexto do diff atual e/ou evidência compatível." : `Sem julgamento JEV aplicado (${judgeStatus}); vale o piso determinístico: evidência verde vinculada ao diff atual.`)
       : mapped === "NOT_MET" ? "O contexto do diff atual demonstra que este critério não foi satisfeito."
-      : floorOk ? "Contexto insuficiente para determinar o atendimento; ausência de evidência não foi tratada como falha."
+      : criterionFloorOk ? "Contexto insuficiente para determinar o atendimento; ausência de evidência não foi tratada como falha."
       : "Sem evidência verde vinculada ao diff atual; o critério não pode ser verificado.";
     const missing = mapped !== "UNVERIFIED" ? undefined
       : retrieved.omitted.length ? `Fontes omitidas ou não recuperadas dentro do limite: ${retrieved.omitted.slice(0, 8).map(ledgerPath).join(", ")}` : "Evidência verificável e compatível com este diff.";
-    criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification, ...(missing ? { missing } : {}), judge: { status: judgeStatus, ...(judgeReason ? { reason: judgeReason } : {}) } });
+    // Entrada reproduzível da avaliação: mesmo fingerprint = mesmos insumos. O modelo é não determinístico; os insumos não precisam ser.
+    const evalFingerprint = createHash("sha256").update(JSON.stringify([criterion, changes.diffHash, [...currentEvidence].map((e) => String(e).split(" -> ")[0]).sort(), [...safeExamined].sort(), QUESTION_VERSIONS.completion_judge, layer.config.jevModel, validReview?.id ?? null])).digest("hex").slice(0, 16);
+    criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification, ...(missing ? { missing } : {}), judge: { status: judgeStatus, ...(judgeReason ? { reason: judgeReason } : {}) }, fingerprint: evalFingerprint });
     const omittedFiles = [...new Set([...retrieved.omitted, ...changes.files.filter((f) => NO_CONTENT.test(f.file) || f.omitted?.includes("segredo")).map((f) => f.file)])];
     const inputHash = createHash("sha256").update(JSON.stringify([criterion, changes.diffHash, currentEvidence.length, safeExamined])).digest("hex").slice(0, 16);
     layer.emit({ event: "completion_evidence", criterionId: id, criterion: sanitize(criterion, 240, "both"), rationale: sanitize(justification, 400, "both"),
       evidenceConsidered: currentEvidence.slice(-8).map((e) => `evidence#${createHash("sha256").update(String(e).split(" -> ")[0]).digest("hex").slice(0, 10)}`), evidenceMissing: missing ? sanitize(missing, 300, "both") : null,
       judgeVersion: QUESTION_VERSIONS.completion_judge, inputHash, decisionId: decisionId || null, confidence: confidence || null, appliedFromJev,
-      origin: mapped === "UNVERIFIED" && !floorOk ? "unverified-floor" : appliedFromJev ? "jev" : floorOk ? "deterministic-floor" : "unverified-floor", reviewReceipt: validReview?.id ?? null, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, judgeStatus, result: mapped });
+      origin: mapped === "UNVERIFIED" && !criterionFloorOk ? "unverified-floor" : appliedFromJev ? "jev" : criterionFloorOk ? "deterministic-floor" : "unverified-floor", reviewReceipt: validReview?.id ?? null, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, judgeStatus, result: mapped });
   }
   let aggregate = !currentEvidence.length || staleEvidence || input.latestFailed ? "unverified" : criterionDiagnostics.some((d) => d.result === "NOT_MET") ? "incomplete" : criterionDiagnostics.some((d) => d.result === "UNVERIFIED") ? "unverified" : "complete";
   const completion = completionDecisions[completionDecisions.length - 1] ?? await decideContract(layer, "completion_judge", {
@@ -324,6 +392,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     if (!input.evidence.length) reasons.push("sem evidência de verificação (teste/lint/build) registrada");
     else if (staleEvidence) reasons.push(input.evidenceDiffHash === undefined ? "a evidência não possui vínculo com o hash do diff atual" : "a evidência é anterior à última alteração do diff ou pertence a outro hash");
     if (input.latestFailed) reasons.push("a verificação mais recente falhou");
+    if (input.failedCriteria?.length) reasons.push(`verificação vinculada falhou para o(s) critério(s) ${input.failedCriteria.join(", ")}; a mesma verificação precisa passar de novo`);
     if (criterionDiagnostics.some((d) => d.result === "NOT_MET") && completionDecisions.some((d) => d.appliedFromJev)) reasons.push("critério de aceite não atendido: " + criterionDiagnostics.filter((d) => d.result === "NOT_MET").map((d) => d.id).join(", "));
     if (criterionDiagnostics.some((d) => d.result === "UNVERIFIED")) reasons.push("critério de aceite sem verificação suficiente: " + criterionDiagnostics.filter((d) => d.result === "UNVERIFIED").map((d) => d.id).join(", "));
   }
@@ -334,6 +403,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   if (changes.base !== "state" && collectChanges(ctx.root, { base: changes.base, maxFiles: 0 }).diffHash !== changes.diffHash) diffChangedDuringEvaluation = true;
   if (diffChangedDuringEvaluation) {
     for (const d of criterionDiagnostics) {
+      if (d.result === "DEFERRED") continue;
       d.result = "UNVERIFIED";
       d.justification = "O diff mudou durante a avaliação; decisões e evidências recuperadas foram invalidadas.";
       d.missing = "Reavaliar o diff estável com evidências vinculadas ao novo hash.";
@@ -360,8 +430,11 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   if (outOfScope.length) advisories.push(`${scopeFromJev ? "fora do escopo (JEV)" : "fora do escopo declarado"}: ${outOfScope.slice(0, 5).join(", ")}${outOfScope.length > 5 ? "…" : ""}`);
 
   const verdict: Verdict = incomplete ? "incomplete" : reviewMissing ? "review_required" : "accept";
+  const deferred = criterionDiagnostics.filter((d) => d.result === "DEFERRED").map((d) => d.id);
   const result: DeliveryResult = {
     verdict, exitCode: EXIT_CODE[verdict], reasons, advisories, diffClass, completion: completion.effective as string, criterionDiagnostics,
+    phase, deliveryAccepted: phase === "final" && verdict === "accept" && !deferred.length, deferred,
+    nextActions: planNextActions(input.demandId ?? "", obligations, phase === "publish" && verdict === "accept" || obligations.some((o) => o.predicates.some((p) => p.phase !== "LOCAL_VALIDATION" && p.met))),
     review, scope: { outOfScope, source: scopeFromJev ? "jev" : "deterministic" },
     decisions: { diff_triage: brief(triage), completion_judge: brief(completion) },
     changes: { files: changes.files.length, added: changes.added, removed: changes.removed, diffHash: changes.diffHash, base: changes.base },

@@ -33,6 +33,9 @@ const mac = (stateDir: string, r: Omit<Receipt, "mac">) => createHmac("sha256", 
 
 const reviewPassed = (s: string) => s.trim().split(/\r?\n/).at(-1)?.trim() === "REVIEW_RESULT: PASS" && !/^REVIEW_RESULT:\s*FAIL\s*$/m.test(s);
 
+/** Assinatura HMAC de um texto com a mesma chave 0600 dos recibos (fatos remotos assinados pelo verify-remote). */
+export const signText = (stateDir: string, text: string) => createHmac("sha256", key(stateDir)).update(text).digest("hex");
+
 const read = (f: string) => { try { return readFileSync(f); } catch { return null; } };
 
 // Emite o recibo só se a execução foi uma revisão bem-sucedida e deixou artefatos coerentes.

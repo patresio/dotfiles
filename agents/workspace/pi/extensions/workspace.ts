@@ -12,7 +12,7 @@ import { decideContract } from "../../jev/contracts.ts";
 import { filePathOf, LIMITS, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
-import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, LIMIT_REACHED_STALL_CEILING, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
+import { activityFingerprint, blockerFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, LIMIT_REACHED_STALL_CEILING, officialJevAcceptance, readCheckpoint, shouldWake, stallNudge, trackBlocker, materialStateKey, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type MaterialState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -251,7 +251,15 @@ export default function workspace(pi: ExtensionAPI) {
   function stateVersion() {
     const state = loadState(config.stateDir, taskId!, worktree);
     return createHash("sha256").update(JSON.stringify({ evidence: state.evidence, editSeq: state.editSeq,
-      goal: state.goal, acceptance: state.acceptance, scope: state.scope })).digest("hex");
+      goal: state.goal, acceptance: state.acceptance, scope: state.scope,
+      ...(state.remoteFacts?.length ? { remoteFacts: state.remoteFacts.map((fact) => fact.id) } : {}) })).digest("hex");
+  }
+
+  /** Condições materiais da demanda: candidato, evidência e fatos remotos. Leitura de arquivos e relógio não entram. */
+  function materialState(state: ReturnType<typeof loadState>): MaterialState {
+    const diffHash = currentDiffHash(worktree, state.baseSha);
+    return { diffHash, editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, diffHash),
+      remoteFactIds: (state.remoteFacts ?? []).map((fact) => fact.id) };
   }
 
   function terminalAcceptanceCurrent() {
@@ -321,6 +329,8 @@ export default function workspace(pi: ExtensionAPI) {
       activityKeys: [...activityKeys],
       activityCount,
       lastMaterialProgressAt: progress.advanced ? Date.now() : continuation?.lastMaterialProgressAt ?? continuation?.startedAt ?? Date.now(),
+      ...(continuation?.blockerKey ? { blockerKey: continuation.blockerKey, blockerStateKey: continuation.blockerStateKey, blockerRepeats: continuation.blockerRepeats ?? 0 } : {}),
+      ...(continuation?.unblockCondition && stopped ? { unblockCondition: continuation.unblockCondition } : {}),
       ...(stopped ? { stopReason: stopped.reason, ...(stopped.detail ? { stopDetail: stopped.detail } : {}), stoppedAt: continuation?.stoppedAt && !stop ? continuation.stoppedAt : Date.now() } : {}),
     };
     if (status === "ACCEPTED") continuation.nextAction = "demanda aceita pelo JEV; nenhuma continuação pendente";
@@ -397,7 +407,7 @@ export default function workspace(pi: ExtensionAPI) {
       autoContinueCount: continuation?.autoContinueCount ?? 0, noProgressCount: continuation?.noProgressCount ?? 0, stalledLimit: stalledContinues,
       compactionsWithoutProgress: continuation?.compactionsWithoutProgress ?? 0, compactionLimit: compactionsWithoutProgress,
       startedAt: continuation?.startedAt ?? Date.now(), now: Date.now(), budgetMs, lastMaterialProgressAt: continuation?.lastMaterialProgressAt,
-      nextAction: continuation?.nextAction, detail,
+      nextAction: continuation?.nextAction, detail, unblockCondition: continuation?.unblockCondition,
     };
   }
   function parkDemand(ctx: ExtensionContext, stop: { reason: StopReason; detail?: string }, noProgressCount?: number) {
@@ -436,10 +446,11 @@ export default function workspace(pi: ExtensionAPI) {
       });
       if (event.event === "delivery") {
         lastGateHash = (event.changes as any)?.diffHash;
-        acceptedHash = event.verdict === "accept" ? lastGateHash : undefined;
+        // Autorização de publicação (phase "publish") não é aceite da entrega.
+        acceptedHash = event.verdict === "accept" && event.phase !== "publish" ? lastGateHash : undefined;
         acceptedVersion = acceptedHash ? stateVersion() : undefined;
         // A blocking Stop has not called recordPending yet.
-        if (event.verdict === "accept") { persistedGateHash = lastGateHash; persistedVersion = stateVersion(); }
+        if (event.verdict === "accept" && event.phase !== "publish") { persistedGateHash = lastGateHash; persistedVersion = stateVersion(); }
       }
       if (event.event === "delivery_pending") { persistedGateHash = lastGateHash; persistedVersion = stateVersion(); }
     };
@@ -532,6 +543,12 @@ export default function workspace(pi: ExtensionAPI) {
       activityKeys.clear();
       for (const key of continuation?.activityKeys ?? []) activityKeys.add(key);
       activityCount = continuation?.activityCount ?? activityKeys.size;
+      // A logical blocker wakes by itself when the material state changed (new evidence, candidate, remote fact).
+      if (continuation && shouldWake(continuation, materialStateKey(materialState(loadState(config.stateDir, taskId, worktree))))) {
+        continuation.executionState = "RUNNING"; continuation.blockerRepeats = 0;
+        delete continuation.stopReason; delete continuation.stopDetail; delete continuation.stoppedAt; delete continuation.unblockCondition;
+        telemetry(ctx, "continuation_woken", { reason: "material_state_changed" });
+      }
       // A demand parked with an explicit reason stays parked across sessions until the user speaks again.
       const parked = continuation?.stopReason && ["BLOCKED", "STOPPED"].includes(continuation.executionState) ? continuation.executionState : undefined;
       checkpoint(ctx, parked ?? "RESUMING");
@@ -844,7 +861,22 @@ export default function workspace(pi: ExtensionAPI) {
     if (state?.acceptance.length && ctx.hasPendingMessages()) return;
     const next = state && continuation ? settleProgress(state) : undefined;
     progressSinceSettle = false;
-    const stop = state && next ? continuationStop(ctx, state, jevReason, next) : undefined;
+    let stop = state && next ? continuationStop(ctx, state, jevReason, next) : undefined;
+    // Mesmo bloqueio do gate sobre o mesmo candidato/evidência/fatos: a continuação não produz fato novo. Estaciona com a causa e a
+    // condição de retomada persistidas; ler outros arquivos não conta como mudança material.
+    let tracked: ReturnType<typeof trackBlocker> | undefined;
+    let fingerprint: ReturnType<typeof blockerFingerprint> | undefined;
+    if (state && continuation && state.acceptance.length && !stop) {
+      if (jevReason) {
+        fingerprint = blockerFingerprint(materialState(state), jevReason);
+        tracked = trackBlocker(continuation, fingerprint.key);
+        continuation.blockerKey = fingerprint.key; continuation.blockerStateKey = fingerprint.stateKey; continuation.blockerRepeats = tracked.repeats;
+        if (tracked.park) {
+          continuation.unblockCondition = `resolver o bloqueio do gate (${safeStopDetail(jevReason)?.slice(0, 160) ?? "ver jev-decide deliver"})`;
+          stop = { reason: "LOGICAL_BLOCKER", detail: safeStopDetail(`${tracked.repeats - 1} continuações sob o mesmo bloqueio: ${jevReason}`) };
+        }
+      } else if (continuation.blockerKey) { delete continuation.blockerKey; delete continuation.blockerStateKey; continuation.blockerRepeats = 0; }
+    }
     if (state && continuation && next && state.acceptance.length && !stop) {
       continuation.autoContinueCount = next.autoContinueCount;
       continuation.noProgressCount = next.noProgressCount;
