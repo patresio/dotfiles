@@ -13,7 +13,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { join } from "node:path";
 
 import { decideContract, diffFloor } from "./contracts.ts";
-import { sanitize, validateChoice, type Decision, type DecisionLayer } from "./decision-layer.ts";
+import { QUESTION_VERSIONS, sanitize, validateChoice, type Decision, type DecisionLayer } from "./decision-layer.ts";
 import { findReceipts } from "./receipts.ts";
 import { completionInput, type TaskState } from "./taskstate.ts";
 
@@ -143,6 +143,9 @@ const CODE_FILE = /\.(py|[cm]?[jt]sx?|go|rs|java|rb|php|sh|bash|zsh|kt|swift|cs|
 export const CRITICAL = new Set(["security_sensitive", "schema_change"]);
 
 const WORDS = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}_-]{3,}/gu) ?? []).filter((w) => !["the", "and", "for", "with", "from", "that", "this", "uma", "para", "com", "dos", "das", "que", "por", "como"].includes(w)))];
+const MAX_ROUNDS = Math.max(1, Math.min(6, Number(process.env.JEV_JUDGE_MAX_ROUNDS) || 4));
+const judgeBudget = () => Math.max(1, Number(process.env.JEV_JUDGE_BUDGET) || 60);
+
 export function retrieveCriterionEvidence(root: string, changes: Changes, criterion: string, exclude: string[] = [], limit = 3) {
   if (changes.base === "state") {
     return { files: [] as Array<{ file: string; added: number; removed: number; test: boolean; addedLines: string; lines: string }>, selected: [] as string[], matched: 0, omitted: changes.files.filter((f) => !NO_CONTENT.test(f.file)).map((f) => f.file) };
@@ -198,6 +201,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   const completionDecisions: Decision<string>[] = [];
   const rawAnswers: string[] = []; // resposta bruta do JEV por critério (observabilidade em SHADOW); o veredito usa só o efetivo
   let diffChangedDuringEvaluation = false;
+  let judgeCalls = 0;
   for (let index = 0; index < input.acceptance.length; index++) {
     const criterion = input.acceptance[index];
     const id = `c${index + 1}-${createHash("sha256").update(criterion).digest("hex").slice(0, 8)}`;
@@ -222,9 +226,19 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     let criterionAttempts = 0;
     let judgeStatus = "none";
     let judgeReason = "";
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const recovery = attempt === 0 ? retrieved : retrieveCriterionEvidence(ctx.root, changes, criterion, retrieved.selected);
-      const attemptFiles = attempt === 0 ? recovery.files : [...retrieved.files, ...recovery.files];
+    // Páginas de evidência são consumidas pelo julgador: cada rodada traz arquivos ainda não apresentados (até MAX_ROUNDS),
+    // enquanto o critério seguir não verificado, houver fonte omitida e o JEV estiver respondendo.
+    let seen = [...retrieved.selected];
+    let accumulated = [...retrieved.files];
+    for (let attempt = 0; attempt < MAX_ROUNDS; attempt++) {
+      const recovery = attempt === 0 ? retrieved : retrieveCriterionEvidence(ctx.root, changes, criterion, seen);
+      if (attempt > 0) {
+        if (!recovery.files.length) break; // nada novo para mostrar: repetir a pergunta não ajuda
+        seen = [...new Set([...seen, ...recovery.selected])];
+        accumulated = [...accumulated, ...recovery.files];
+      }
+      const attemptFiles = attempt === 0 ? recovery.files : accumulated;
+      if (judgeCalls >= judgeBudget()) { judgeStatus = "budget"; judgeReason = "orçamento de julgamentos da entrega esgotado"; retrieved.omitted = [...new Set([...retrieved.omitted, ...attemptFiles.map((f) => f.file)])]; chosen = "unverified"; break; }
       if (changes.base === "state") {
         retrieved.omitted = recovery.omitted;
         chosen = "unverified";
@@ -255,6 +269,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
         meta: { contract: "Completion Judge v2", criterionId: id, diffHash: changes.diffHash, recoveryAttempt: attempt },
       });
       criterionAttempts += 1;
+      judgeCalls += 1;
       judgeStatus = result.status;
       judgeReason = sanitize(result.reason ?? "", 120, "head");
       if (!["off", "killed", "mandatory"].includes(result.status)) {
@@ -264,11 +279,12 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
       }
       chosen = result.effective as typeof chosen; confidence = result.confidence ?? 0; status = result.status; answer = result.answer; decisionId = result.decisionId; appliedFromJev = result.appliedFromJev;
       completionDecisions.push(result);
-      if (chosen === "complete" || attempt === 1 || !retrieved.omitted.length || diffChangedDuringEvaluation || JUDGE_DOWN.has(result.status)) {
-        if (attempt === 1 && chosen === "incomplete" && retrieved.omitted.length) chosen = "unverified";
-        break;
-      }
+      if (chosen === "complete" || attempt === MAX_ROUNDS - 1 || !retrieved.omitted.length || diffChangedDuringEvaluation || JUDGE_DOWN.has(result.status)) break;
     }
+    // NOT_MET só é afirmado quando todo o conjunto pertinente foi examinado; com fontes omitidas vira UNVERIFIED.
+    if (chosen === "incomplete" && retrieved.omitted.length) chosen = "unverified";
+    // Piso determinístico: sem evidência verde vinculada ao diff atual (ausente, antiga ou com falha) nenhum critério é MET.
+    if (!floorOk && chosen === "complete") chosen = "unverified";
     rawAnswers.push(answer === "complete" || answer === "incomplete" || answer === "unverified" ? answer : chosen);
     const mapped = chosen === "complete" ? "MET" : chosen === "incomplete" ? "NOT_MET" : "UNVERIFIED";
     const safeExamined = [...new Set([...presented, ...presentedEvidence, ...(presentedReview ? [presentedReview] : [])])];
@@ -280,7 +296,11 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
       : retrieved.omitted.length ? `Fontes omitidas ou não recuperadas dentro do limite: ${retrieved.omitted.slice(0, 8).map(ledgerPath).join(", ")}` : "Evidência verificável e compatível com este diff.";
     criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification, ...(missing ? { missing } : {}), judge: { status: judgeStatus, ...(judgeReason ? { reason: judgeReason } : {}) } });
     const omittedFiles = [...new Set([...retrieved.omitted, ...changes.files.filter((f) => NO_CONTENT.test(f.file) || f.omitted?.includes("segredo")).map((f) => f.file)])];
-    layer.emit({ event: "completion_evidence", criterionId: id, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, judgeStatus, result: mapped });
+    const inputHash = createHash("sha256").update(JSON.stringify([criterion, changes.diffHash, currentEvidence.length, safeExamined])).digest("hex").slice(0, 16);
+    layer.emit({ event: "completion_evidence", criterionId: id, criterion: sanitize(criterion, 240, "both"), rationale: sanitize(justification, 400, "both"),
+      evidenceConsidered: currentEvidence.slice(-8).map((e) => `evidence#${createHash("sha256").update(String(e).split(" -> ")[0]).digest("hex").slice(0, 10)}`), evidenceMissing: missing ? sanitize(missing, 300, "both") : null,
+      judgeVersion: QUESTION_VERSIONS.completion_judge, inputHash, decisionId: decisionId || null, confidence: confidence || null, appliedFromJev,
+      origin: mapped === "UNVERIFIED" && !floorOk ? "unverified-floor" : appliedFromJev ? "jev" : floorOk ? "deterministic-floor" : "unverified-floor", reviewReceipt: validReview?.id ?? null, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, judgeStatus, result: mapped });
   }
   let aggregate = !currentEvidence.length || staleEvidence || input.latestFailed ? "unverified" : criterionDiagnostics.some((d) => d.result === "NOT_MET") ? "incomplete" : criterionDiagnostics.some((d) => d.result === "UNVERIFIED") ? "unverified" : "complete";
   const completion = completionDecisions[completionDecisions.length - 1] ?? await decideContract(layer, "completion_judge", {

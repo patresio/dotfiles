@@ -140,10 +140,10 @@ test("completion_judge recupera evidência após o 20º arquivo, diagnostica cri
   assert.ok(unclear.criterionDiagnostics[0].missing);
   const unclearLedger = events(s.stateDir).filter((e) => e.event === "completion_evidence" && e.criterionId === unclear.criterionDiagnostics[0].id).at(-1);
   assert.ok(unclearLedger && unclearLedger.diffHash === changes.diffHash && unclearLedger.omitted.length);
-  assert.equal(unclearLedger.attempts, 2, "registra tentativas locais do critério, não total acumulado");
+  assert.equal(unclearLedger.attempts, 4, "registra tentativas locais do critério (até 4 páginas), não total acumulado");
   const unclearStates = seen.slice(unclearStart).map((x) => x.state).filter((state) => state.criterion);
-  assert.equal(unclearStates.length, 2);
-  assert.ok(unclearStates[1].changes.length > unclearStates[0].changes.length, "segundo lote preserva o primeiro conjunto e adiciona fontes novas");
+  assert.equal(unclearStates.length, 4);
+  for (let i = 1; i < unclearStates.length; i++) assert.ok(unclearStates[i].changes.length > unclearStates[i - 1].changes.length, "cada lote preserva o anterior e adiciona fontes novas");
   const privateEvidence = await evaluate(layer, input({ acceptance: ["Acceptance coverage fulfilled"], evidence: ["PRIVATE_EVIDENCE_MARKER -> ok"] }), changes, ctx(s, r));
   assert.equal(privateEvidence.criterionDiagnostics[0].result, "MET");
   const ledger = JSON.stringify(events(s.stateDir));
@@ -917,4 +917,88 @@ test("artefatos untracked do pi-lens não entram no diff do gate", () => {
   const c = D.collectChanges(r);
   assert.ok(!c.files.some((f) => f.file.startsWith(".pi-lens")));
   assert.ok(c.files.some((f) => f.file === "app/a.py"));
+});
+
+// ---- F5: ledger por critério e regressões do Completion Judge -------------------------------------------------------
+const LEDGER_FIELDS = ["criterionId", "criterion", "rationale", "evidenceConsidered", "evidenceMissing", "presented", "omitted", "diffHash", "reviewReceipt", "judgeVersion", "inputHash", "decisionId", "origin", "result", "judgeStatus", "attempts"];
+const ledger = (s) => events(s.stateDir).filter((e) => e.event === "completion_evidence");
+
+test("ledger por critério: campos rastreáveis, sem segredo, e muitos critérios não são agregados em silêncio", async () => {
+  const files = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`src/m${i}.js`, "base\n"]));
+  const r = repo(files);
+  for (let i = 0; i < 6; i++) put(r, `src/m${i}.js`, `base\nfeature ${i}\n`);
+  const s = setup({ mode: "active" });
+  const secret = "gh" + "p_abcdefghijklmnopqrstuvwxyz0123456789";
+  const criteria = Array.from({ length: 30 }, (_, i) => (i === 0 ? `Feature 0 usa ${secret}` : `Feature ${i % 6} coberta, critério ${i}`));
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, st) { return ans(/critério 7\b/.test(st.criterion) ? "unverified" : "complete"); } });
+  const res = await evaluate(layer, input({ acceptance: criteria }), D.collectChanges(r), ctx(s, r));
+  assert.equal(res.criterionDiagnostics.length, 30);
+  const byResult = (x) => res.criterionDiagnostics.filter((d) => d.result === x).length;
+  assert.equal(byResult("UNVERIFIED"), 1, "o critério não verificado aparece individualmente");
+  assert.notEqual(res.verdict, "accept", "o agregado não esconde critério UNVERIFIED");
+  const evs = ledger(s);
+  assert.equal(evs.length, 30);
+  for (const f of LEDGER_FIELDS) assert.ok(f in evs[0], `campo ${f} no ledger`);
+  assert.equal(evs[0].judgeVersion, L.QUESTION_VERSIONS.completion_judge);
+  assert.match(evs[0].inputHash, /^[0-9a-f]{16}$/);
+  assert.ok(["jev", "deterministic-floor", "unverified-floor"].includes(evs[0].origin));
+  assert.doesNotMatch(JSON.stringify(events(s.stateDir)), new RegExp(secret), "o ledger não persiste o segredo do critério");
+});
+
+test("paginação consumida: evidência só suficiente na 3ª página é alcançada, e o ledger registra as rodadas", async () => {
+  const files = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`src/z${String(i).padStart(2, "0")}.js`, "base\n"]));
+  const r = repo(files);
+  for (let i = 0; i < 40; i++) put(r, `src/z${String(i).padStart(2, "0")}.js`, `base\nzebra rule ${i}\n`);
+  const s = setup({ mode: "active" });
+  const sizes = [];
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, st) { sizes.push(st.changes.length); return ans(st.changes.length >= 9 ? "complete" : "unverified"); } });
+  const res = await evaluate(layer, input({ acceptance: ["Regra zebra aplicada em todos os módulos"] }), D.collectChanges(r), ctx(s, r));
+  assert.equal(res.criterionDiagnostics[0].result, "MET");
+  assert.deepEqual(sizes, [3, 6, 9], "cada rodada mostra páginas novas, acumulando as anteriores");
+  assert.equal(ledger(s).at(-1).attempts, 3);
+});
+
+test("critério não atendido, sem evidência suficiente e evidência conflitante nunca viram accept", async () => {
+  const r = repo(); put(r, "app/a.py", "x = 2\n");
+  const changes = D.collectChanges(r);
+  const s = setup({ mode: "active" });
+  const mixed = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, st) { return ans(/ausente/.test(st.criterion) ? "incomplete" : "complete"); } });
+  const a = await evaluate(mixed, input({ acceptance: ["Comportamento presente", "Comportamento ausente"] }), changes, ctx(s, r));
+  assert.deepEqual(a.criterionDiagnostics.map((d) => d.result), ["MET", "NOT_MET"]);
+  assert.equal(a.verdict, "incomplete");
+  const none = await evaluate(mixed, input({ acceptance: ["Comportamento presente"], evidence: [] }), changes, ctx(s, r));
+  assert.equal(none.criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.equal(ledger(s).at(-1).origin, "unverified-floor");
+  const failing = await evaluate(mixed, input({ acceptance: ["Comportamento presente"], latestFailed: true }), changes, ctx(s, r));
+  assert.equal(failing.criterionDiagnostics[0].result, "UNVERIFIED", "juiz diz complete, mas a última verificação falhou");
+  assert.notEqual(failing.verdict, "accept");
+});
+
+test("avaliação interrompida pelo orçamento de julgamentos deixa o restante UNVERIFIED, com status registrado", async () => {
+  const r = repo(); put(r, "app/a.py", "x = 2\n");
+  const s = setup({ mode: "active" });
+  const layer = new L.DecisionLayer(s.config, deps({ complete: "complete" }));
+  process.env.JEV_JUDGE_BUDGET = "2";
+  try {
+    const res = await evaluate(layer, input({ acceptance: ["um critério", "dois critério", "três critério", "quatro critério"] }), D.collectChanges(r), ctx(s, r));
+    assert.deepEqual(res.criterionDiagnostics.map((d) => d.result), ["MET", "MET", "UNVERIFIED", "UNVERIFIED"]);
+    assert.equal(res.criterionDiagnostics[2].judge.status, "budget");
+    assert.notEqual(res.verdict, "accept");
+  } finally { delete process.env.JEV_JUDGE_BUDGET; }
+});
+
+test("reavaliação após correção: novo diff gera nova decisão e o ledger guarda as duas", async () => {
+  const r = repo(); put(r, "app/a.py", "x = 2\n");
+  const s = setup({ mode: "active" });
+  let ready = false;
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect() { return ans(ready ? "complete" : "unverified"); } });
+  const first = await evaluate(layer, input({ acceptance: ["Feature pronta"] }), D.collectChanges(r), ctx(s, r));
+  assert.equal(first.criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.notEqual(first.verdict, "accept");
+  ready = true; put(r, "app/a.py", "x = 3  # feature pronta\n");
+  const second = await evaluate(layer, input({ acceptance: ["Feature pronta"] }), D.collectChanges(r), ctx(s, r));
+  assert.equal(second.criterionDiagnostics[0].result, "MET");
+  const evs = ledger(s);
+  assert.notEqual(evs.at(-1).diffHash, evs[0].diffHash);
+  assert.equal(evs.at(-1).criterionId, evs[0].criterionId);
 });
