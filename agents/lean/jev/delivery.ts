@@ -26,6 +26,8 @@ export type Changes = { files: Change[]; added: number; removed: number; diffHas
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|\.test\.mjs$|(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)test-[^/]+\.sh$/;
 // Conteúdo nunca sai destes arquivos (só caminho e contagem): segredos, credenciais, dados e dumps (podem conter dados pessoais, inclusive de menores).
 const NO_CONTENT = /(^|\/)(\.env[^/]*|[^/]*\.(pem|key|p12|pfx|crt)|id_rsa[^/]*|[^/]*(secret|credential|token)[^/]*)$|\.(csv|tsv|xlsx?|sql|dump|jsonl?|ndjson|parquet|sqlite3?|db|log|lock|svg|png|jpe?g|webp|pdf)$|(^|\/)(fixtures?|seeds?|dumps?|data|samples?|uploads?)\//i;
+// Estados em que o classificador não produziu resposta utilizável: mais contexto não muda o resultado.
+const JUDGE_DOWN = new Set(["timeout", "error", "invalid", "off", "killed"]);
 const ledgerPath = (file: string) => NO_CONTENT.test(file) ? "[caminho sensível omitido]" : sanitize(file, 120, "head");
 
 // Raiz canônica do repositório (realpath do toplevel); sem git, o próprio diretório.
@@ -115,7 +117,7 @@ export type DeliveryResult = {
   advisories: string[];
   diffClass: string;
   completion: string;
-  criterionDiagnostics: Array<{ id: string; criterion: string; result: "MET" | "NOT_MET" | "UNVERIFIED"; examined: string[]; justification: string; missing?: string }>;
+  criterionDiagnostics: Array<{ id: string; criterion: string; result: "MET" | "NOT_MET" | "UNVERIFIED"; examined: string[]; justification: string; missing?: string; judge?: { status: string; reason?: string } }>;
   review: { required: boolean; satisfied: boolean; by?: string; receipt?: string };
   scope: { outOfScope: string[]; source: "jev" | "deterministic" };
   decisions: Record<string, { id: string; mode: string; status: string; answer: unknown; effective: unknown; appliedFromJev: boolean }>;
@@ -176,8 +178,12 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   // 2) Conclusão: critérios x diff sanitizado x evidências.
   const currentEvidence = staleEvidence ? [] : input.evidence;
   const validReview = findReceipts(ctx.stateDir, { repo: ctx.root, base: changes.base, diffHash: changes.diffHash })[0];
+  // Piso determinístico (o mesmo de antes do julgamento por critério): sem julgamento JEV aplicado (off, shadow, timeout, erro,
+  // baixa confiança) vale a evidência verde ligada a este diff. O JEV em ACTIVE só pode acrescentar um veto ("incomplete") ou pedir mais contexto.
+  const floorOk = !staleEvidence && !input.latestFailed && currentEvidence.length > 0;
   const criterionDiagnostics: DeliveryResult["criterionDiagnostics"] = [];
   const completionDecisions: Decision<string>[] = [];
+  const rawAnswers: string[] = []; // resposta bruta do JEV por critério (observabilidade em SHADOW); o veredito usa só o efetivo
   let diffChangedDuringEvaluation = false;
   for (let index = 0; index < input.acceptance.length; index++) {
     const criterion = input.acceptance[index];
@@ -201,6 +207,8 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     let decisionId = "";
     let appliedFromJev = false;
     let criterionAttempts = 0;
+    let judgeStatus = "none";
+    let judgeReason = "";
     for (let attempt = 0; attempt < 2; attempt++) {
       const recovery = attempt === 0 ? retrieved : retrieveCriterionEvidence(ctx.root, changes, criterion, retrieved.selected);
       const attemptFiles = attempt === 0 ? recovery.files : [...retrieved.files, ...recovery.files];
@@ -230,33 +238,42 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
       const result = await layer.decide<string>({
         point: "completion_judge", inputKey: JSON.stringify(attemptState), inputChars: JSON.stringify(attemptState).length,
         obtain: () => layer.deps.classifyDirect({ q }, attemptState, { timeoutMs: layer.config.points.completion_judge.timeoutMs, model: layer.config.jevModel }),
-        validate: (raw) => validateChoice(raw, "q", ["complete", "incomplete", "unverified"]), deterministic: "unverified", effect: "criterion-diagnostic",
+        validate: (raw) => validateChoice(raw, "q", ["complete", "incomplete", "unverified"]), deterministic: floorOk ? "complete" : "unverified", effect: "criterion-diagnostic",
         meta: { contract: "Completion Judge v2", criterionId: id, diffHash: changes.diffHash, recoveryAttempt: attempt },
       });
       criterionAttempts += 1;
+      judgeStatus = result.status;
+      judgeReason = sanitize(result.reason ?? "", 120, "head");
       if (!["off", "killed", "mandatory"].includes(result.status)) {
         for (const f of attemptState.changes) presented.add(`${ledgerPath(f.file)}${f.lines ? `:${f.lines}` : ""}`);
         for (const e of attemptState.evidence) presentedEvidence.add(`test/evidence#${createHash("sha256").update(e).digest("hex").slice(0, 10)} (${changes.diffHash})`);
         if (attemptState.review) presentedReview = `independent-review: ${attemptState.review.agent}/${attemptState.review.receiptId} (${changes.diffHash})`;
       }
-      chosen = (result.status === "ok" ? result.answer : result.effective) as typeof chosen; confidence = result.confidence ?? 0; status = result.status; answer = result.answer; decisionId = result.decisionId; appliedFromJev = result.appliedFromJev;
+      chosen = result.effective as typeof chosen; confidence = result.confidence ?? 0; status = result.status; answer = result.answer; decisionId = result.decisionId; appliedFromJev = result.appliedFromJev;
       completionDecisions.push(result);
-      if (chosen === "complete" || attempt === 1 || !retrieved.omitted.length || diffChangedDuringEvaluation) {
+      if (chosen === "complete" || attempt === 1 || !retrieved.omitted.length || diffChangedDuringEvaluation || JUDGE_DOWN.has(result.status)) {
         if (attempt === 1 && chosen === "incomplete" && retrieved.omitted.length) chosen = "unverified";
         break;
       }
     }
+    rawAnswers.push(answer === "complete" || answer === "incomplete" || answer === "unverified" ? answer : chosen);
     const mapped = chosen === "complete" ? "MET" : chosen === "incomplete" ? "NOT_MET" : "UNVERIFIED";
     const safeExamined = [...new Set([...presented, ...presentedEvidence, ...(presentedReview ? [presentedReview] : [])])];
-    criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification: mapped === "MET" ? "O julgador encontrou suporte no contexto do diff atual e/ou evidência compatível." : mapped === "NOT_MET" ? "O contexto do diff atual demonstra que este critério não foi satisfeito." : "Contexto insuficiente para determinar o atendimento; ausência de evidência não foi tratada como falha.", ...(mapped === "UNVERIFIED" ? { missing: retrieved.omitted.length ? `Fontes omitidas ou não recuperadas dentro do limite: ${retrieved.omitted.slice(0, 8).map(ledgerPath).join(", ")}` : "Evidência verificável e compatível com este diff." } : {}) });
+    const justification = mapped === "MET" ? (appliedFromJev ? "O julgador encontrou suporte no contexto do diff atual e/ou evidência compatível." : `Sem julgamento JEV aplicado (${judgeStatus}); vale o piso determinístico: evidência verde vinculada ao diff atual.`)
+      : mapped === "NOT_MET" ? "O contexto do diff atual demonstra que este critério não foi satisfeito."
+      : floorOk ? "Contexto insuficiente para determinar o atendimento; ausência de evidência não foi tratada como falha."
+      : "Sem evidência verde vinculada ao diff atual; o critério não pode ser verificado.";
+    const missing = mapped !== "UNVERIFIED" ? undefined
+      : retrieved.omitted.length ? `Fontes omitidas ou não recuperadas dentro do limite: ${retrieved.omitted.slice(0, 8).map(ledgerPath).join(", ")}` : "Evidência verificável e compatível com este diff.";
+    criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification, ...(missing ? { missing } : {}), judge: { status: judgeStatus, ...(judgeReason ? { reason: judgeReason } : {}) } });
     const omittedFiles = [...new Set([...retrieved.omitted, ...changes.files.filter((f) => NO_CONTENT.test(f.file) || f.omitted?.includes("segredo")).map((f) => f.file)])];
-    layer.emit({ event: "completion_evidence", criterionId: id, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, result: mapped });
+    layer.emit({ event: "completion_evidence", criterionId: id, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, judgeStatus, result: mapped });
   }
   let aggregate = !currentEvidence.length || staleEvidence || input.latestFailed ? "unverified" : criterionDiagnostics.some((d) => d.result === "NOT_MET") ? "incomplete" : criterionDiagnostics.some((d) => d.result === "UNVERIFIED") ? "unverified" : "complete";
   const completion = completionDecisions[completionDecisions.length - 1] ?? await decideContract(layer, "completion_judge", {
     goal: input.goal, criteria: [], evidence: currentEvidence, staleEvidence, latestFailed: input.latestFailed, changes: [],
   });
-  completion.answer = aggregate;
+  completion.answer = !floorOk ? "unverified" : rawAnswers.includes("incomplete") ? "incomplete" : rawAnswers.includes("unverified") ? "unverified" : "complete";
   completion.effective = aggregate;
   completion.appliedFromJev = completionDecisions.some((d) => d.appliedFromJev);
 

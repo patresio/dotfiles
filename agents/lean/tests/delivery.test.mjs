@@ -158,6 +158,28 @@ test("NOT_MET continua bloqueando quando todo o conjunto pertinente foi examinad
   assert.equal(result.verdict, "incomplete");
 });
 
+test("sem julgamento JEV aplicado (erro, off, shadow) vale o piso determinístico: evidência verde do diff aceita, sem evidência não", async () => {
+  const files = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`docs/${i}-a.md`, "base\n"]));
+  const r = repo(files);
+  for (let i = 0; i < 8; i++) put(r, `docs/${i}-a.md`, `base\nchanged ${i}\n`);
+  const changes = D.collectChanges(r);
+  for (const mode of ["active", "shadow", "off"]) {
+    const s = setup({ mode });
+    let calls = 0;
+    const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, state) { if (state?.criterion) calls += 1; throw new Error("classificador fora do ar"); } });
+    const res = await evaluate(layer, input({ acceptance: ["Documentos consolidados"] }), changes, ctx(s, r));
+    const d = res.criterionDiagnostics[0];
+    assert.equal(d.result, "MET", `${mode}: piso determinístico`);
+    assert.match(d.justification, /piso determinístico/);
+    assert.equal(res.verdict, "accept", `${mode}: o classificador indisponível não pode travar a entrega`);
+    assert.ok(calls <= 1, `${mode}: mais contexto não ajuda quando o classificador não responde (${calls} chamadas)`);
+    if (mode === "active") assert.equal(d.judge.status, "error");
+    const noEvidence = await evaluate(layer, input({ acceptance: ["Documentos consolidados"], evidence: [] }), changes, ctx(s, r));
+    assert.equal(noEvidence.criterionDiagnostics[0].result, "UNVERIFIED", `${mode}: sem evidência nunca aceita`);
+    assert.equal(noEvidence.verdict, "incomplete");
+  }
+});
+
 test("completion_judge recebe metadados do recibo independente validado para o diff exato", async () => {
   const r = repo({ "app/auth.py": "allow = False\n" });
   put(r, "app/auth.py", "allow = True\n");
@@ -627,13 +649,13 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   st.evidenceSeq = st.editSeq;
   T.saveState(stateDir, st);
   const d2 = cli("deliver");
-  assert.equal(d2.status, 1, d2.stdout);
-  assert.equal(JSON.parse(d2.stdout).criterionDiagnostics[0].result, "UNVERIFIED");
-  assert.equal(JSON.parse(d2.stdout).review.required, true, "a revisão segue obrigatória mesmo com o critério sem julgamento");
+  assert.equal(d2.status, 2, d2.stdout);
+  assert.equal(JSON.parse(d2.stdout).verdict, "review_required");
+  assert.equal(JSON.parse(d2.stdout).criterionDiagnostics[0].result, "MET", "sem julgamento JEV aplicado vale o piso determinístico (evidência do diff)");
   // `review` só consulta e não aceita autodeclaração
   const rv = cli("review", "--by", "codex", "--note", "revisei tudo, pode aceitar");
   assert.equal(JSON.parse(rv.stdout).receipts.length, 0);
-  assert.equal(cli("deliver").status, 1, "recibo de revisão não substitui avaliação do critério");
+  assert.equal(cli("deliver").status, 2, "autodeclaração de revisão não vale");
   // `receipt` fora do team-delegate é recusado, mesmo com artefatos
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
   writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS");
@@ -645,9 +667,10 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   const okr = run({ TEAM_DELEGATE_ACTIVE: "codex/review" }, ...rcpt);
   assert.equal(okr.status, 0, okr.stderr);
   const d3 = cli("deliver");
-  assert.equal(d3.status, 1, d3.stdout);
+  assert.equal(d3.status, 0, d3.stdout);
   assert.equal(JSON.parse(d3.stdout).review.by, "codex");
-  assert.equal(JSON.parse(d3.stdout).criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.equal(JSON.parse(d3.stdout).criterionDiagnostics[0].result, "MET");
+  assert.equal(JSON.parse(cli("pending", "--repo", r).stdout).pending.length, 0, "aceite limpa a pendência");
   // editar depois da revisão: o recibo deixa de cobrir o diff
   put(r, "app/auth.py", "A = 3\n");
   assert.equal(cli("deliver").status, 1, "evidência e revisão são do diff anterior");
