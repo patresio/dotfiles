@@ -47,30 +47,31 @@ export type ContinuityCheckpoint = {
   stoppedAt?: number;
 };
 
-export const DEFAULT_STALLED_CONTINUES = 10;
-export const DEFAULT_COMPACTIONS_WITHOUT_PROGRESS = 10;
+/** Stalled continuations after which the continuation prompt asks the agent to change approach (it never parks the demand). */
+export const STALL_NUDGE_AFTER = 10;
 export const MAX_ACTIVITY_KEYS = 2000;
 
 export type ContinuityLimits = { budgetMs: number; stalledContinues: number; compactionsWithoutProgress: number };
 
-function positiveInteger(value: string | undefined, fallback: number, max: number) {
-  if (value === undefined || value.trim() === "") return fallback;
+/** 0 / unset / invalid = guard off; a positive integer is an explicit opt-in limit. */
+function optInLimit(value: string | undefined) {
+  if (value === undefined || value.trim() === "") return 0;
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
 }
 
 /**
  * PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0 (default) = no time limit; a positive
  * safe integer is an explicit budget in ms. Invalid values fall back to no limit.
- * The no-progress guards always stay on (>= 1).
+ * The no-progress guards are opt-in too: 0 (default) never parks a demand.
  */
 export function continuityLimits(env: Record<string, string | undefined>): ContinuityLimits {
   const raw = env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS;
   const parsed = raw === undefined || raw.trim() === "" ? 0 : Number(raw);
   return {
     budgetMs: Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0,
-    stalledContinues: positiveInteger(env.PI_WORKSPACE_MAX_STALLED_CONTINUES, DEFAULT_STALLED_CONTINUES, 10_000),
-    compactionsWithoutProgress: positiveInteger(env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, DEFAULT_COMPACTIONS_WITHOUT_PROGRESS, 10_000),
+    stalledContinues: optInLimit(env.PI_WORKSPACE_MAX_STALLED_CONTINUES),
+    compactionsWithoutProgress: optInLimit(env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS),
   };
 }
 
@@ -128,7 +129,7 @@ export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq
 }
 
 export function withinNoProgressLimit(noProgressCount: number, limit: number) {
-  return noProgressCount < limit;
+  return limit === 0 || noProgressCount < limit;
 }
 
 /** budgetMs 0 means no time limit; a positive value is an explicit user-configured budget. */
@@ -219,6 +220,11 @@ export type StopFacts = {
   compactionsWithoutProgress: number; compactionLimit: number;
   startedAt: number; now: number; budgetMs: number; lastMaterialProgressAt?: number; nextAction?: string; detail?: string;
 };
+
+export function stallNudge(noProgressCount: number) {
+  if (noProgressCount < STALL_NUDGE_AFTER) return "";
+  return ` ATENÇÃO: ${noProgressCount} continuações seguidas sem progresso material. Mude de abordagem: execute concretamente o próximo critério ainda sem evidência, registre a evidência com jev-decide, ou rode jev-decide deliver e resolva os motivos reportados; se houver impedimento externo, diga qual.`;
+}
 
 export function describeStop(reason: StopReason, facts: StopFacts) {
   const headline: Record<StopReason, string> = {

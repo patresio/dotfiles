@@ -785,14 +785,14 @@ const settle = (f, extra = {}) => f.handlers.agent_before_settle({ outcome: "com
 const noLimitNotice = (f) => assert.ok(!f.notices.some((text) => /estacionada/.test(text)), f.notices.join("\n"));
 
 test("limits: no time cap by default, explicit budgets honored, no-progress guards stay on", () => {
-  assert.deepEqual(continuityLimits({}), { budgetMs: 0, stalledContinues: 10, compactionsWithoutProgress: 10 });
+  assert.deepEqual(continuityLimits({}), { budgetMs: 0, stalledContinues: 0, compactionsWithoutProgress: 0 });
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: "0" }).budgetMs, 0);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: String(72 * HOUR) }).budgetMs, 72 * HOUR);
   for (const invalid of ["-5", "abc", "1.5", "", "  ", "1e400"]) assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: invalid }).budgetMs, 0, invalid);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "25" }).stalledContinues, 25);
-  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "0" }).stalledContinues, 10);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "0" }).stalledContinues, 0);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "30" }).compactionsWithoutProgress, 30);
-  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "-1" }).compactionsWithoutProgress, 10);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "-1" }).compactionsWithoutProgress, 0);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 1000 * HOUR, 0), true);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR - 1, 2 * HOUR), true);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR, 2 * HOUR), false);
@@ -889,7 +889,8 @@ test("a large documentary audit survives many compactions while it keeps produci
   noLimitNotice(f);
 });
 
-test("repeated commands and re-reads are not progress: NO_MATERIAL_PROGRESS names the real cause", async () => {
+test("repeated commands and re-reads are not progress: an opted-in stall limit names the real cause", async () => {
+  useLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: 10 });
   const f = fixture(); const demand = await openDemand(f);
   await runTool(f, "read", { path: "docs/same.md" });
   assert.equal((await settle(f))?.continue, true);
@@ -1012,6 +1013,20 @@ test("every stop reason has a specific diagnostic with attempts, elapsed time, l
     if (reasons[i] !== "EXECUTION_BUDGET_EXHAUSTED") assert.ok(!/orçamento de tempo|limite configurado/.test(text), text);
   });
   assert.match(describeStop("NO_MATERIAL_PROGRESS", { ...facts, lastMaterialProgressAt: undefined }), /nenhum registrado/);
+});
+
+test("by default nothing parks a demand: 60 stalled settles and 30 empty compactions continue, with a change-of-approach nudge", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  let last;
+  for (let i = 0; i < 60; i++) { last = await settle(f); assert.equal(last?.continue, true, `settle ${i}`); }
+  assert.match(last.entries.at(-1).content, /ATENÇÃO: \d+ continuações seguidas sem progresso material\. Mude de abordagem/);
+  for (let i = 0; i < 30; i++) {
+    assert.notEqual((await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
+    await f.handlers.session_compact({}, f.ctx);
+  }
+  assert.notEqual(demand.checkpoint().executionState, "BLOCKED");
+  assert.equal(demand.checkpoint().stopReason, undefined);
+  noLimitNotice(f);
 });
 
 test("compaction without progress is its own reason and honors the explicit limit", async () => {
