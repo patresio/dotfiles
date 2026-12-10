@@ -194,7 +194,24 @@ export function isSimpleCommand(command: string): boolean {
   return !quote && c.length > 0;
 }
 
-export const verificationId = (command: string) => sha(command.trim().replace(/\s+/g, " "));
+/**
+ * Identidade da verificação = o que é verificado, não como o runner foi invocado: `python3 -m pytest X`, `uvx pytest X` e
+ * `uv run pytest X` são a mesma verificação. Só prefixos de invocação conhecidos são removidos; alvo e argumentos ficam.
+ */
+export function normalizeVerification(command: string): string {
+  let c = command.trim().replace(/\s+/g, " ");
+  for (let i = 0; i < 4; i += 1) {
+    const next = c
+      .replace(/^env (?:(?:-u \S+|[A-Za-z_][A-Za-z0-9_]*=\S*) )+/, "")
+      .replace(/^(?:uvx|npx|pnpm exec|poetry run|pipx run) /, "")
+      .replace(/^uv run (?:--\S+(?: \S+)? )*(?=\S)/, "")
+      .replace(/^python3? -m /, "");
+    if (next === c) break;
+    c = next;
+  }
+  return c;
+}
+export const verificationId = (command: string) => sha(normalizeVerification(command));
 
 // Resultado curto de um comando de verificação (contagem de testes, última linha útil); nunca a saída inteira.
 export function evidenceSummary(response: unknown): string {

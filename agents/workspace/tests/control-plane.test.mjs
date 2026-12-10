@@ -394,3 +394,17 @@ test("sem diff próprio, a fase publish também não autoriza com critério de e
   const res = await run(s, r, input({ acceptance: ["Commits e push para origin"] }), "publish", optimist());
   assert.equal(res.verdict, "incomplete");
 });
+
+test("a mesma verificação com outro runner supera a falha vinculada anterior; outro alvo não", () => {
+  const same = ["python3 -m pytest -q scripts/t.py -k a", "uvx pytest -q scripts/t.py -k a", "uv run --with pytest pytest -q scripts/t.py -k a", "env -u X pytest -q scripts/t.py -k a"];
+  assert.notEqual(T.verificationId("cd a && pytest -q t.py"), T.verificationId("cd b && pytest -q t.py"), "diretório diferente é outra verificação");
+  assert.equal(new Set(same.map(T.verificationId)).size, 1);
+  assert.notEqual(T.verificationId("pytest -q scripts/t.py -k a"), T.verificationId("pytest -q scripts/t.py -k b"));
+  const st = T.newState("d");
+  T.observe(st, { tool: "Bash", input: { command: "python3 -m pytest -q scripts/t.py -k a" }, failed: true, criteria: [3] });
+  assert.deepEqual(T.completionInput(st).failedCriteria, [3]);
+  T.observe(st, { tool: "Bash", input: { command: "pytest -q scripts/t.py -k b" }, failed: false, criteria: [3] });
+  assert.deepEqual(T.completionInput(st).failedCriteria, [3], "outro alvo não esconde a falha");
+  T.observe(st, { tool: "Bash", input: { command: "uvx pytest -q scripts/t.py -k a" }, failed: false, criteria: [3] });
+  assert.deepEqual(T.completionInput(st).failedCriteria, []);
+});
