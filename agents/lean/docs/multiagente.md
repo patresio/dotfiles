@@ -24,6 +24,24 @@ Somente os perfis do catálogo enxuto são usados; os combos legados `pi-main`, 
 | `worker`, `implementer`, `generalist` | `DEV` | sim, na própria worktree | implementação e testes do pedaço recebido |
 | `reviewer` | `REVIEW` | não | revisão consultiva em uma passada (`VERDICT`) |
 
+Papéis adicionais: `analyst` (REASON, causa raiz, somente leitura), `judge` (REVIEW, skill `completion-judge`, somente leitura), `doc-writer`, `refactorer`, `devops` (DEV, escrevem só no escopo recebido) e `pr-manager` (FAST; nunca publica sem autorização na tarefa).
+
+## Skills com script (ferramentas)
+
+| Skill | Script (somente leitura) | Para quê |
+|---|---|---|
+| `orchestrate` | `plan.mjs` | plano determinístico: modo, papéis, grupos de escopo e comandos `herdr-delegate` |
+| `completion-judge` | `judge-pack.mjs` | evidência por critério, paginada: o juiz lê diffs grandes página a página |
+| `review-pack` | `review-pack.mjs` | áreas de risco, testes ausentes e se o recibo independente é obrigatório |
+| `doc-sync` | `stale-docs.mjs` | documentos que citam o que mudou e não foram atualizados |
+| `refactor-safe` | `api-surface.mjs` | exports removidos/adicionados antes e depois do refactor |
+| `pr-flow` | `pr-body.mjs` | rascunho de descrição a partir dos commits reais; não publica |
+| `devops-preflight` | `preflight.mjs` | árvore, upstream, worktrees, links do runtime em worktree temporária, segredos no diff |
+
+## Orquestração automática
+
+No Pi, a extensão `workspace.ts` (`before_agent_start`) chama o planejador determinístico `jev/orchestration.ts` a cada prompt do usuário, sem modelo e sem alterar a demanda registrada; o hook `UserPromptSubmit` do JEV faz o mesmo nos outros runtimes (o Pi não dispara esse hook). Prompts curtos, comandos `/...`, notificações automáticas, o executor headless do grafo (`JEV_ORCHESTRATED`) e revisões do `team-delegate` ficam de fora. Se a demanda é moderada ou maior, toca áreas sensíveis ou várias áreas, o aviso traz `orquestracao=orchestrate` com papéis, skills e limite de workers; o agente segue o `orchestrator`. Demanda pequena recebe `direct` e nada muda. É um aviso, nunca permissão: o gate e as regras do projeto continuam valendo.
+
 A revisão independente que o gate exige (segurança, autorização, tenant, schema) **não** é o `reviewer`: só vale o recibo emitido por `team-delegate`.
 
 ## Fluxo

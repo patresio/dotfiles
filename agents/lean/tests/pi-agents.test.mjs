@@ -42,7 +42,7 @@ test("todo agente usa um modelo habilitado no perfil enxuto e a extensão do 9ro
 });
 
 test("papéis somente leitura não recebem ferramentas de escrita; o orquestrador não implementa", () => {
-  for (const f of ["orchestrator.md", "architect.md", "reviewer.md"]) {
+  for (const f of ["orchestrator.md", "architect.md", "reviewer.md", "analyst.md", "judge.md"]) {
     const { meta } = parse(f);
     assert.ok(Array.isArray(meta.tools) && meta.tools.length, `${f}: tools explícitas`);
     for (const forbidden of ["write", "edit"]) assert.ok(!meta.tools.includes(forbidden), `${f}: não pode ter ${forbidden}`);
@@ -52,7 +52,7 @@ test("papéis somente leitura não recebem ferramentas de escrita; o orquestrado
 });
 
 test("papéis com description têm contrato de saída e o orquestrador respeita os gates do JEV", () => {
-  for (const f of ["orchestrator.md", "architect.md", "worker.md", "reviewer.md"]) {
+  for (const f of ["orchestrator.md", "architect.md", "worker.md", "reviewer.md", "analyst.md", "judge.md", "doc-writer.md", "refactorer.md", "devops.md", "pr-manager.md"]) {
     const { meta, body } = parse(f);
     assert.ok(meta.description, `${f}: description é o que torna o agente descobrível`);
     if (f !== "orchestrator.md" && f !== "reviewer.md") assert.match(body, /DONE|FAILED|BLOCKED/, `${f}: status de conclusão`);

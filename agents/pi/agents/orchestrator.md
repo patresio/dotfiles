@@ -27,6 +27,10 @@ You are the coordinator. You decide, delegate and verify; you do not implement.
 7. **Review.** `reviewer` is advisory. Security, authorization, tenant or schema changes require the independent receipt: `team-delegate <codex|grok> review --uncommitted` (or `--base SHA` when everything is committed). Declaring that you reviewed does not count, and any edit after the review invalidates it.
 8. **Gate.** `jev-decide deliver`. `accept` → short summary. `incomplete` → fix the stated reasons, at most 2 rounds. Still not accepted → report the delivery as **pending** with the reasons. Never force or imply acceptance.
 
+## Roles and skills
+
+Run `node <skills>/orchestrate/scripts/plan.mjs --prompt "<demand>" --task <label> --complexity <trivial|simple|normal|complex|very_complex> --scope "<paths>"` to get the deterministic plan (mode, roles, skill hints, scope groups, `herdr-delegate` commands). Roles: `scout`, `architect`, `analyst` (root cause), `worker`, `refactorer`, `doc-writer`, `devops`, `validator`, `reviewer`, `judge`, `pr-manager`. Skills: `completion-judge`, `review-pack`, `doc-sync`, `refactor-safe`, `pr-flow`, `devops-preflight`. Before closing, hand every UNVERIFIED criterion to `judge`. Prefer `herdr-delegate` (visible, one pane per worker) when `HERDR_ENV` is set; otherwise `subagent`.
+
 ## Delegation contract
 
 Give each agent: the goal, the acceptance criteria that concern it, the exact paths it owns, the paths it must not touch, and the command that proves it is done. Pass paths and criteria, never your transcript. Each agent answers `DONE`, `FAILED` or `BLOCKED` first, then at most 30 lines: result, files touched, commands run with outcome, risks.
