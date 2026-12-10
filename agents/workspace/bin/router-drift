@@ -13,11 +13,11 @@ const fail = (m) => { console.error("router-drift: " + m); process.exit(2); };
 let specText, live, catalog;
 try {
   if (a.ssh) {
-    if (!/^[A-Za-z0-9._@-]+$/.test(a.ssh)) fail("host inválido");
-    specText = execFileSync("ssh", ["-o", "BatchMode=yes", a.ssh, "cat ~/.9router/combos.spec"], { encoding: "utf8", timeout: 30000 });
+    if (!/^[A-Za-z0-9._@][A-Za-z0-9._@-]*$/.test(a.ssh)) fail("host inválido"); // não pode começar com "-" (viraria opção do ssh)
+    specText = execFileSync("ssh", ["-o", "BatchMode=yes", "--", a.ssh, "cat ~/.9router/combos.spec"], { encoding: "utf8", timeout: 30000 });
     const py = 'import sqlite3,json,os;c=sqlite3.connect("file:"+os.path.expanduser("~/.9router/db/data.sqlite")+"?mode=ro",uri=True);print(json.dumps([{"name":n,"models":json.loads(m)} for n,m in c.execute("select name,models from combos")]))';
     // script por stdin: nada passa por interpretação do shell remoto
-    live = JSON.parse(execFileSync("ssh", ["-o", "BatchMode=yes", a.ssh, "python3", "-"], { input: py, encoding: "utf8", timeout: 30000 }));
+    live = JSON.parse(execFileSync("ssh", ["-o", "BatchMode=yes", "--", a.ssh, "python3", "-"], { input: py, encoding: "utf8", timeout: 30000 }));
   } else {
     if (!a.spec || !a.live) fail("informe --spec e --live (ou --ssh HOST)");
     specText = readFileSync(a.spec, "utf8"); live = JSON.parse(readFileSync(a.live, "utf8"));

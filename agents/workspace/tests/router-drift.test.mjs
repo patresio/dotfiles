@@ -44,3 +44,9 @@ test("CLI: combo legado declarado não conta como deriva; não declarado conta",
   writeFileSync(join(d, "leg"), "# vazio\n");
   assert.equal(spawnSync("node", [bin, "--spec", join(d, "s"), "--live", join(d, "l"), "--legacy", join(d, "leg")]).status, 1);
 });
+
+test("CLI: host ssh iniciado por hífen é recusado (injeção de opção)", () => {
+  const bin = new URL("../bin/router-drift", import.meta.url).pathname;
+  const r = spawnSync("node", [bin, "--ssh=-oProxyCommand=touch /tmp/x"], { encoding: "utf8" });
+  assert.equal(r.status, 2); assert.match(r.stderr, /host inválido/);
+});
