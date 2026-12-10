@@ -73,6 +73,7 @@ const deps = (byPoint = {}, seen = []) => ({
 });
 const events = (d) => L.readEvents(d);
 const input = (over = {}) => ({ goal: "g", acceptance: ["testes passam"], scope: [], evidence: ["node --test -> ok (3 pass)"], staleEvidence: false, latestFailed: false, ...over });
+const evaluate = (layer, value, changes, context) => D.evaluateDelivery(layer, { ...value, ...(value.evidence.length && value.evidenceDiffHash === undefined ? { evidenceDiffHash: changes.diffHash } : {}) }, changes, context);
 
 test("collectChanges: caminhos e linhas adicionadas, mas nunca conteúdo de segredo/dado, e redige o que sai", () => {
   const r = repo({ "app/a.py": "x = 1\n", "data/alunos.csv": "nome,cpf\n", ".env": "A=1\n" });
@@ -96,6 +97,170 @@ test("collectChanges: caminhos e linhas adicionadas, mas nunca conteúdo de segr
   assert.notEqual(D.collectChanges(r).diffHash, h1);
 });
 
+test("completion_judge recupera evidência após o 20º arquivo, diagnostica critério ausente e rejeita evidência de diff anterior", async () => {
+  const files = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`docs/${String(i).padStart(2, "0")}-filler.md`, "base\n"]));
+  files[".env"] = "PRIVATE_ENV_VALUE\n";
+  const r = repo(files);
+  for (let i = 0; i < 25; i++) put(r, `docs/${String(i).padStart(2, "0")}-filler.md`, `base\nchanged ${i}\n`);
+  put(r, ".env", "PRIVATE_ENV_VALUE_UPDATED\n");
+  put(r, "docs/zz-ACCEPTANCE-COVERAGE.md", "base\nAcceptance coverage fulfilled by the current implementation.\n");
+  const changes = D.collectChanges(r);
+  const required = changes.files.find((f) => f.file.endsWith("zz-ACCEPTANCE-COVERAGE.md"));
+  assert.ok(required && required.omitted && !required.excerpt, "comportamento anterior: evidência além do vigésimo arquivo não tinha trecho");
+  const s = setup({ mode: "active" });
+  const seen = [];
+  const layer = new L.DecisionLayer(s.config, {
+    ...deps(),
+    async classifyDirect(qs, state) {
+      seen.push({ qs, state });
+      const c = state.criterion ?? "";
+      const label = c.includes("coverage fulfilled") && state.changes.some((f) => f.file.endsWith("ACCEPTANCE-COVERAGE.md")) ? "complete" : c.includes("coverage fulfilled") ? "unverified" : "incomplete";
+      return ans(label);
+    },
+  });
+  const res = await evaluate(layer, input({ acceptance: ["Acceptance coverage fulfilled", "Unrelated migration requirement implemented"] }), changes, ctx(s, r));
+  assert.equal(res.criterionDiagnostics[0].result, "MET");
+  assert.equal(res.criterionDiagnostics[1].result, "UNVERIFIED", "NOT_MET não é provado enquanto restarem arquivos não examinados");
+  assert.equal(res.verdict, "incomplete", "contexto insuficiente continua pendente sem alegar que o trabalho não foi realizado");
+  assert.ok(seen.some((x) => x.state.changes?.some((f) => f.file.endsWith("ACCEPTANCE-COVERAGE.md"))), "recuperou evidência após o vigésimo arquivo");
+
+  const previousCount = seen.length;
+  const prior = await evaluate(layer, input({ acceptance: ["Acceptance coverage fulfilled"], evidenceDiffHash: "previous-diff", staleEvidence: false }), changes, ctx(s, r));
+  assert.equal(prior.completion, "unverified");
+  assert.equal(prior.verdict, "incomplete");
+  assert.ok(seen.slice(previousCount).filter((x) => x.state.changes).every((x) => x.state.evidence.length === 0), "evidência do diff anterior não foi apresentada ao julgador");
+
+  const unclearStart = seen.length;
+  const unclearLayer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, state) { seen.push({ qs, state }); return ans("unverified"); } });
+  const unclear = await evaluate(unclearLayer, input({ acceptance: ["criteria with no matching context"] }), changes, ctx(s, r));
+  assert.equal(unclear.criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.ok(unclear.criterionDiagnostics[0].missing);
+  const unclearLedger = events(s.stateDir).filter((e) => e.event === "completion_evidence" && e.criterionId === unclear.criterionDiagnostics[0].id).at(-1);
+  assert.ok(unclearLedger && unclearLedger.diffHash === changes.diffHash && unclearLedger.omitted.length);
+  assert.equal(unclearLedger.attempts, 2, "registra tentativas locais do critério, não total acumulado");
+  const unclearStates = seen.slice(unclearStart).map((x) => x.state).filter((state) => state.criterion);
+  assert.equal(unclearStates.length, 2);
+  assert.ok(unclearStates[1].changes.length > unclearStates[0].changes.length, "segundo lote preserva o primeiro conjunto e adiciona fontes novas");
+  const privateEvidence = await evaluate(layer, input({ acceptance: ["Acceptance coverage fulfilled"], evidence: ["PRIVATE_EVIDENCE_MARKER -> ok"] }), changes, ctx(s, r));
+  assert.equal(privateEvidence.criterionDiagnostics[0].result, "MET");
+  const ledger = JSON.stringify(events(s.stateDir));
+  assert.doesNotMatch(ledger, /PRIVATE_EVIDENCE_MARKER|\.env/, "o ledger não persiste resumo privado nem caminho sensível");
+});
+
+test("NOT_MET continua bloqueando quando todo o conjunto pertinente foi examinado", async () => {
+  const r = repo({ "app/a.py": "x = 1\n" });
+  put(r, "app/a.py", "x = 2\n");
+  const s = setup({ mode: "active" });
+  const changes = D.collectChanges(r);
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect() { return ans("incomplete"); } });
+  const result = await evaluate(layer, input({ acceptance: ["Required behavior is absent"] }), changes, ctx(s, r));
+  assert.equal(result.criterionDiagnostics[0].result, "NOT_MET", "sem fontes omitidas, o julgador pode registrar não atendido");
+  assert.equal(result.verdict, "incomplete");
+});
+
+test("completion_judge recebe metadados do recibo independente validado para o diff exato", async () => {
+  const r = repo({ "app/auth.py": "allow = False\n" });
+  put(r, "app/auth.py", "allow = True\n");
+  const s = setup({ mode: "active" });
+  const changes = D.collectChanges(r);
+  const issued = receipt(s, r, changes);
+  assert.equal(issued.ok, true);
+  const seen = [];
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, state) { seen.push(state); return ans("complete"); } });
+  const result = await evaluate(layer, input(), changes, ctx(s, r));
+  assert.equal(result.review.satisfied, true);
+  const completionContext = seen.find((state) => state.criterion);
+  assert.equal(completionContext.review.receiptId, issued.receipt.id);
+  assert.equal(completionContext.review.diffHash, changes.diffHash);
+  assert.equal(completionContext.review.result, "PASS");
+});
+
+test("deliveryInput descarta evidência sem hash e limita resumos ao hash mais recente conhecido", () => {
+  const state = T.newState("evidence-identity");
+  state.goal = "g";
+  state.acceptance = ["evidence criterion"];
+  state.evidence = [
+    { at: "t1", command: "old check", ok: true, seq: 1, diffHash: "old-hash", summary: "old" },
+    { at: "t2", command: "unbound check", ok: true, seq: 2, summary: "unknown" },
+  ];
+  const unbound = D.deliveryInput(state);
+  assert.deepEqual(unbound.evidence, []);
+  assert.equal(unbound.staleEvidence, true);
+  state.evidence.push({ at: "t3", command: "current check", ok: true, seq: 3, diffHash: "current-hash", summary: "current" });
+  const bound = D.deliveryInput(state);
+  assert.deepEqual(bound.evidence, ["current check -> ok (current)"]);
+  assert.equal(bound.evidenceDiffHash, "current-hash");
+});
+
+test("evaluateDelivery rejeita evidência sem identidade explícita do diff", async () => {
+  const r = repo(); put(r, "app/a.py", "x = 2\n");
+  const s = setup({ mode: "active" });
+  const seen = [];
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, state) { if (state.criterion) seen.push(state); return ans("complete"); } });
+  const result = await D.evaluateDelivery(layer, input(), D.collectChanges(r), ctx(s, r));
+  assert.equal(result.completion, "unverified");
+  assert.deepEqual(seen[0].evidence, [], "resumo sem identidade de diff não chega ao julgador");
+  assert.match(result.reasons.join(" "), /não possui vínculo com o hash/);
+});
+
+test("completion_judge invalida contexto se o diff mudar durante a chamada e respeita maxInputChars", async () => {
+  const r = repo({ "app/a.py": "x = 1\n", "tests/a.test.mjs": "assert.equal(1, 1)\n" });
+  put(r, "app/a.py", "x = 2\n");
+  const s = setup({ mode: "active" });
+  let changed = false;
+  const mutating = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect() {
+    if (!changed) { put(r, "app/a.py", "x = 3\n"); changed = true; }
+    return ans("complete");
+  } });
+  const changedResult = await evaluate(mutating, input(), D.collectChanges(r), ctx(s, r));
+  assert.equal(changedResult.completion, "unverified");
+  assert.equal(changedResult.criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.match(changedResult.reasons.join(" "), /diff mudou durante a avaliação/);
+
+  const bounded = setup({ mode: "active" });
+  bounded.config.points.completion_judge.maxInputChars = 64;
+  let calls = 0;
+  const constrained = new L.DecisionLayer(bounded.config, { ...deps(), async classifyDirect(qs, state) { if (state.criterion) calls++; return ans("complete"); } });
+  const tooLargeInput = input({ goal: "g".repeat(2000), acceptance: ["c".repeat(2000)] });
+  assert.equal(tooLargeInput.goal.length, 2000);
+  assert.equal(tooLargeInput.acceptance[0].length, 2000);
+  const tooLarge = await evaluate(constrained, tooLargeInput, D.collectChanges(r), ctx(bounded, r));
+  assert.equal(calls, 0, "contexto fixo acima do limite não é enviado ao modelo");
+  assert.equal(tooLarge.criterionDiagnostics[0].result, "UNVERIFIED");
+});
+
+test("revalidação do completion usa a base fixada da demanda, não HEAD móvel", async () => {
+  const r = repo({ "app/a.py": "x = 1\n", "tests/a.test.mjs": "assert.equal(1, 1)\n" });
+  const taskBase = sh(r, "rev-parse", "HEAD").trim();
+  put(r, "app/a.py", "x = 2\n");
+  sh(r, "add", "-A"); sh(r, "commit", "-qm", "intermediate task commit");
+  put(r, "app/a.py", "x = 3\n");
+  const changes = D.collectChanges(r, { base: taskBase });
+  assert.notEqual(changes.base, "HEAD");
+  const s = setup({ mode: "active" });
+  const layer = new L.DecisionLayer(s.config, deps({ complete: "complete" }));
+  const result = await evaluate(layer, input(), changes, ctx(s, r));
+  assert.equal(result.criterionDiagnostics[0].result, "MET");
+  assert.equal(result.completion, "complete");
+  assert.equal(result.reasons.some((reason) => /diff mudou durante a avaliação/.test(reason)), false);
+});
+
+test("hash sintético de estado não autoriza enviar arquivo inteiro como diff", async () => {
+  const r = repo({ "app/a.py": "confidential unrelated content\n" });
+  const state = T.newState("state-only");
+  state.editsByFile[join(r, "app/a.py")] = { n: 1, lastDigest: [] };
+  const changes = D.changesFromState(state, r);
+  const s = setup({ mode: "active" });
+  let criterionCalls = 0;
+  const layer = new L.DecisionLayer(s.config, { ...deps(), async classifyDirect(qs, inputState) { if (inputState.criterion) criterionCalls++; return ans("complete"); } });
+  const result = await evaluate(layer, input(), changes, ctx(s, r));
+  assert.equal(result.criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.equal(criterionCalls, 0);
+  const ledger = JSON.stringify(events(s.stateDir).filter((e) => e.event === "completion_evidence"));
+  assert.doesNotMatch(ledger, /confidential unrelated content/);
+  assert.match(ledger, /hash de estado não vincula/);
+});
+
 test("entrega aderente: critério + evidência verde + JEV complete => accept; o JEV recebe o diff sanitizado", async () => {
   const r = repo();
   put(r, "app/a.py", "x = 2\n");
@@ -103,7 +268,7 @@ test("entrega aderente: critério + evidência verde + JEV complete => accept; o
   const s = setup({ mode: "active" });
   const seen = [];
   const layer = new L.DecisionLayer(s.config, deps({ complete: "complete" }, seen));
-  const res = await D.evaluateDelivery(layer, input(), D.collectChanges(r), ctx(s, r));
+  const res = await evaluate(layer, input(), D.collectChanges(r), ctx(s, r));
   assert.equal(res.verdict, "accept");
   assert.equal(res.exitCode, 0);
   const sent = seen.find((x) => x.state.criteria);
@@ -116,14 +281,14 @@ test("entrega incompleta: JEV incomplete é CONSUMIDO em ACTIVE (bloqueia) e ign
   const r = repo();
   put(r, "app/a.py", "x = 2\n");
   const act = setup({ mode: "active" });
-  const a = await D.evaluateDelivery(new L.DecisionLayer(act.config, deps({ incomplete: "incomplete" })), input({ acceptance: ["testes passam", "mensagem em pt-BR"] }), D.collectChanges(r), ctx(act, r));
+  const a = await evaluate(new L.DecisionLayer(act.config, deps({ incomplete: "incomplete" })), input({ acceptance: ["testes passam", "mensagem em pt-BR"] }), D.collectChanges(r), ctx(act, r));
   assert.equal(a.verdict, "incomplete");
   assert.equal(a.exitCode, 1);
   assert.match(a.reasons.join(" "), /critério de aceite/);
   assert.match(D.blockMessage(a, "s", 1, 2), /confira cada critério/);
   assert.doesNotMatch(D.blockMessage(a, "s", 1, 2), /rode a verificação/, "evidência presente: a ação certa é cobrir o critério");
   const shd = setup({ mode: "shadow" });
-  const b = await D.evaluateDelivery(new L.DecisionLayer(shd.config, deps({ incomplete: "incomplete" })), input({ acceptance: ["x", "y"] }), D.collectChanges(r), ctx(shd, r));
+  const b = await evaluate(new L.DecisionLayer(shd.config, deps({ incomplete: "incomplete" })), input({ acceptance: ["x", "y"] }), D.collectChanges(r), ctx(shd, r));
   assert.equal(b.verdict, "accept", "SHADOW registra, não aplica");
   assert.equal(b.decisions.completion_judge.answer, "incomplete");
 });
@@ -134,7 +299,7 @@ test("piso determinístico: o JEV 'complete' nunca substitui evidência ausente,
   const s = setup({ mode: "active" });
   const layer = () => new L.DecisionLayer(s.config, deps({ complete: "complete" }));
   for (const over of [{ evidence: [] }, { staleEvidence: true }, { latestFailed: true }]) {
-    const res = await D.evaluateDelivery(layer(), input(over), D.collectChanges(r), ctx(s, r));
+    const res = await evaluate(layer(), input(over), D.collectChanges(r), ctx(s, r));
     assert.equal(res.verdict, "incomplete", JSON.stringify(over));
     assert.notEqual(res.completion, "complete");
   }
@@ -146,18 +311,18 @@ test("mudança crítica exige revisão com RECIBO para este diff, mesmo com o JE
   const s = setup({ mode: "active" });
   const mk = () => new L.DecisionLayer(s.config, deps({ routine: "routine", complete: "complete" }));
   const c1 = D.collectChanges(r);
-  const r1 = await D.evaluateDelivery(mk(), input(), c1, ctx(s, r));
-  assert.equal(r1.verdict, "review_required");
+  const r1 = await evaluate(mk(), input(), c1, ctx(s, r));
+  assert.equal(r1.verdict, "review_required", JSON.stringify(r1));
   assert.equal(r1.exitCode, 2);
   assert.equal(r1.diffClass, "security_sensitive", "piso determinístico vence o JEV");
   assert.match(r1.reasons.join(" "), /origem comprovada/);
   const ok = receipt(s, r, c1, { agent: "grok" });
   assert.ok(ok.ok, JSON.stringify(ok));
-  const r2 = await D.evaluateDelivery(mk(), input(), c1, ctx(s, r));
+  const r2 = await evaluate(mk(), input(), c1, ctx(s, r));
   assert.equal(r2.verdict, "accept");
   assert.equal(r2.review.by, "grok");
   put(r, "app/permissions.py", "ALLOW = ['admin', 'root']\n");
-  const r3 = await D.evaluateDelivery(mk(), input(), D.collectChanges(r), ctx(s, r));
+  const r3 = await evaluate(mk(), input(), D.collectChanges(r), ctx(s, r));
   assert.equal(r3.verdict, "review_required", "o recibo cobre outro diff");
 });
 
@@ -166,7 +331,7 @@ test("recibo: só vale se verdadeiro, íntegro e do mesmo repositório/base/diff
   put(r, "app/tenant.py", "T = 2\n");
   const s = setup({ mode: "shadow" });
   const c = D.collectChanges(r);
-  const verdict = async () => (await D.evaluateDelivery(new L.DecisionLayer(s.config, deps()), input(), c, ctx(s, r))).verdict;
+  const verdict = async () => (await evaluate(new L.DecisionLayer(s.config, deps()), input(), c, ctx(s, r))).verdict;
   // 1) a emissão recusa execução falha, escopo que não identifica o diff, agente inválido e artefatos incoerentes
   assert.equal(receipt(s, r, c, { rc: 1 }).ok, false);
   assert.equal(receipt(s, r, c, { scope: "commit" }).ok, false);
@@ -197,7 +362,7 @@ test("recibo: só vale se verdadeiro, íntegro e do mesmo repositório/base/diff
 test("critérios: mudança de código sem critérios não é aceita quando a política exige; doc-only e política frouxa passam", async () => {
   const r = repo({ "app/a.py": "x = 1\n", "docs/x.md": "# x\n" });
   const s = setup({ mode: "shadow" });
-  const run = (c, extra) => D.evaluateDelivery(new L.DecisionLayer(s.config, deps()), input({ acceptance: [] }), c, ctx(s, r, extra));
+  const run = (c, extra) => evaluate(new L.DecisionLayer(s.config, deps()), input({ acceptance: [] }), c, ctx(s, r, extra));
   put(r, "app/a.py", "x = 2\n");
   const code = D.collectChanges(r);
   const strict = await run(code, { requireCriteria: true });
@@ -214,7 +379,7 @@ test("evidência obsoleta: verde registrada em outro diff (mesmo sem o hook ver 
   const r = repo();
   put(r, "app/a.py", "x = 2\n");
   const s = setup({ mode: "active" });
-  const run = (over) => D.evaluateDelivery(new L.DecisionLayer(s.config, deps({ complete: "complete" })), input(over), D.collectChanges(r), ctx(s, r));
+  const run = (over) => evaluate(new L.DecisionLayer(s.config, deps({ complete: "complete" })), input(over), D.collectChanges(r), ctx(s, r));
   const hashNow = D.collectChanges(r).diffHash;
   assert.equal((await run({ evidenceDiffHash: hashNow })).verdict, "accept");
   put(r, "app/a.py", "x = 3\n"); // alteração fora do hook: editSeq não muda
@@ -242,7 +407,7 @@ test("incompleta e crítica ao mesmo tempo: veredito incomplete e a mensagem lis
   const r = repo({ "app/tenant.py": "T = 1\n" });
   put(r, "app/tenant.py", "T = 2\n");
   const s = setup({ mode: "shadow" });
-  const res = await D.evaluateDelivery(new L.DecisionLayer(s.config, deps()), input({ evidence: [] }), D.collectChanges(r), ctx(s, r));
+  const res = await evaluate(new L.DecisionLayer(s.config, deps()), input({ evidence: [] }), D.collectChanges(r), ctx(s, r));
   assert.equal(res.verdict, "incomplete");
   const msg = D.blockMessage(res, "sess-1", 1, 2);
   assert.match(msg, /rode a verificação/);
@@ -255,7 +420,7 @@ test("escopo é só aviso: arquivo fora do declarado aparece em advisories e nã
   put(r, "app/a.py", "x = 2\n");
   put(r, "docs/outro.md", "# x\n");
   const s = setup({ mode: "shadow" });
-  const res = await D.evaluateDelivery(new L.DecisionLayer(s.config, deps()), input({ scope: ["app/"] }), D.collectChanges(r), ctx(s, r));
+  const res = await evaluate(new L.DecisionLayer(s.config, deps()), input({ scope: ["app/"] }), D.collectChanges(r), ctx(s, r));
   assert.equal(res.verdict, "accept");
   assert.deepEqual(res.scope.outOfScope, ["docs/outro.md"]);
   assert.match(res.advisories.join(" "), /fora do escopo/);
@@ -462,12 +627,13 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   st.evidenceSeq = st.editSeq;
   T.saveState(stateDir, st);
   const d2 = cli("deliver");
-  assert.equal(d2.status, 2, d2.stdout);
-  assert.equal(JSON.parse(d2.stdout).verdict, "review_required");
+  assert.equal(d2.status, 1, d2.stdout);
+  assert.equal(JSON.parse(d2.stdout).criterionDiagnostics[0].result, "UNVERIFIED");
+  assert.equal(JSON.parse(d2.stdout).review.required, true, "a revisão segue obrigatória mesmo com o critério sem julgamento");
   // `review` só consulta e não aceita autodeclaração
   const rv = cli("review", "--by", "codex", "--note", "revisei tudo, pode aceitar");
   assert.equal(JSON.parse(rv.stdout).receipts.length, 0);
-  assert.equal(cli("deliver").status, 2);
+  assert.equal(cli("deliver").status, 1, "recibo de revisão não substitui avaliação do critério");
   // `receipt` fora do team-delegate é recusado, mesmo com artefatos
   const runDir = mkdtempSync(join(tmpdir(), "jev-run-"));
   writeFileSync(join(runDir, "result.md"), "Sem achados bloqueantes na revisão do diff.\nREVIEW_RESULT: PASS");
@@ -479,9 +645,9 @@ test("CLI: enroll, task/deliver (código de saída = veredito), receipt só do t
   const okr = run({ TEAM_DELEGATE_ACTIVE: "codex/review" }, ...rcpt);
   assert.equal(okr.status, 0, okr.stderr);
   const d3 = cli("deliver");
-  assert.equal(d3.status, 0, d3.stdout);
+  assert.equal(d3.status, 1, d3.stdout);
   assert.equal(JSON.parse(d3.stdout).review.by, "codex");
-  assert.equal(JSON.parse(cli("pending", "--repo", r).stdout).pending.length, 0, "aceite limpa a pendência");
+  assert.equal(JSON.parse(d3.stdout).criterionDiagnostics[0].result, "UNVERIFIED");
   // editar depois da revisão: o recibo deixa de cobrir o diff
   put(r, "app/auth.py", "A = 3\n");
   assert.equal(cli("deliver").status, 1, "evidência e revisão são do diff anterior");
@@ -611,7 +777,7 @@ test("excerpt limits never hide a security-sensitive file from the deterministic
   assert.equal(changes.files.length,2);
   assert.ok(changes.files.find(f=>f.file==='z/permissions.py').omitted);
   const s = setup();
-  const result = await D.evaluateDelivery(new L.DecisionLayer(s.config,deps()),input(),changes,ctx(s,r));
+  const result = await evaluate(new L.DecisionLayer(s.config,deps()),input(),changes,ctx(s,r));
   assert.equal(result.verdict,'review_required');
 });
 

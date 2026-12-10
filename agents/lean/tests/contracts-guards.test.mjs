@@ -237,14 +237,15 @@ test("hook: Stop sem evidência barra no máximo 2 vezes, respeita stop_hook_act
   assert.match(capped.systemMessage, /ENTREGA PENDENTE/);
   assert.ok(events(s.stateDir).some((e) => e.event === "delivery_pending"));
   assert.ok(events(s.stateDir).some((e) => e.guard === "stop" && e.action === "limit-reached"));
-  // com evidência verde depois da edição, libera
+  // evidência sem hash de diff não é vinculável, mesmo se a saída diz PASS
   const s2 = setup({ mode: "shadow", stop: "active" });
   const l2 = new L.DecisionLayer(s2.config, deps(() => "complete"));
   await H.handleHook(claudeEdit("/tmp/y.py"), s2.config, async () => l2);
   await H.handleHook(base({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "pytest backend" }, tool_use_id: "b1" }), s2.config, async () => l2);
-  const ok = await H.handleHook(base({ hook_event_name: "Stop", last_assistant_message: "ok" }), s2.config, async () => l2);
-  assert.equal(ok, null);
-  assert.ok(events(s2.stateDir).some((e) => e.guard === "stop" && e.action === "allow"));
+  const unbound = await H.handleHook(base({ hook_event_name: "Stop", last_assistant_message: "ok" }), s2.config, async () => l2);
+  assert.equal(unbound.decision, "block");
+  assert.match(unbound.reason, /evidência/);
+  assert.ok(events(s2.stateDir).some((e) => e.guard === "stop" && e.action === "block"));
 });
 
 test("hook: Stop em SHADOW nunca barra, só registra", async () => {

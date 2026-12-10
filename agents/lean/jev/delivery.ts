@@ -13,7 +13,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { join } from "node:path";
 
 import { decideContract, diffFloor } from "./contracts.ts";
-import { sanitize, type Decision, type DecisionLayer } from "./decision-layer.ts";
+import { sanitize, validateChoice, type Decision, type DecisionLayer } from "./decision-layer.ts";
 import { findReceipts } from "./receipts.ts";
 import { completionInput, type TaskState } from "./taskstate.ts";
 
@@ -26,6 +26,7 @@ export type Changes = { files: Change[]; added: number; removed: number; diffHas
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|\.test\.mjs$|(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)test-[^/]+\.sh$/;
 // Conteúdo nunca sai destes arquivos (só caminho e contagem): segredos, credenciais, dados e dumps (podem conter dados pessoais, inclusive de menores).
 const NO_CONTENT = /(^|\/)(\.env[^/]*|[^/]*\.(pem|key|p12|pfx|crt)|id_rsa[^/]*|[^/]*(secret|credential|token)[^/]*)$|\.(csv|tsv|xlsx?|sql|dump|jsonl?|ndjson|parquet|sqlite3?|db|log|lock|svg|png|jpe?g|webp|pdf)$|(^|\/)(fixtures?|seeds?|dumps?|data|samples?|uploads?)\//i;
+const ledgerPath = (file: string) => NO_CONTENT.test(file) ? "[caminho sensível omitido]" : sanitize(file, 120, "head");
 
 // Raiz canônica do repositório (realpath do toplevel); sem git, o próprio diretório.
 export function gitTop(dir: string): string {
@@ -66,7 +67,7 @@ export function collectChanges(root: string, opts: { base?: string; maxFiles?: n
   const files: Change[] = all.map((c, index) => {
     const test = TEST_FILE.test(c.file);
     if (NO_CONTENT.test(c.file)) return { ...c, test, omitted: "conteúdo omitido (segredo, dado ou binário)" };
-    if (index >= maxFiles) return { ...c, test, omitted: "conteúdo omitido (limite de contexto; metadados preservados para o piso determinístico)" };
+    if (index >= maxFiles) return { ...c, test, omitted: "conteúdo omitido (limite de contexto inicial; recuperável por critério)" };
     let raw = "";
     try {
       raw = untracked.some((u) => u.file === c.file)
@@ -103,7 +104,7 @@ export function changesFromState(s: TaskState, root: string): Changes {
   return { files: list, added: s.linesAdded, removed: s.linesRemoved, diffHash: createHash("sha256").update(files.sort().join("|") + `|${s.editSeq}`).digest("hex").slice(0, 16), base: "state" };
 }
 
-export type DeliveryInput = { goal: string; acceptance: string[]; scope: string[]; evidence: string[]; staleEvidence: boolean; latestFailed: boolean; /** diff em que a última evidência verde foi registrada (se conhecido) */ evidenceDiffHash?: string };
+export type DeliveryInput = { goal: string; acceptance: string[]; scope: string[]; evidence: string[]; staleEvidence: boolean; latestFailed: boolean; /** diff em que a evidência foi registrada */ evidenceDiffHash?: string };
 // Contexto do gate: onde ficam os recibos de revisão e qual repositório está sendo avaliado.
 export type DeliveryCtx = { stateDir: string; root: string; requireCriteria?: boolean };
 
@@ -114,6 +115,7 @@ export type DeliveryResult = {
   advisories: string[];
   diffClass: string;
   completion: string;
+  criterionDiagnostics: Array<{ id: string; criterion: string; result: "MET" | "NOT_MET" | "UNVERIFIED"; examined: string[]; justification: string; missing?: string }>;
   review: { required: boolean; satisfied: boolean; by?: string; receipt?: string };
   scope: { outOfScope: string[]; source: "jev" | "deterministic" };
   decisions: Record<string, { id: string; mode: string; status: string; answer: unknown; effective: unknown; appliedFromJev: boolean }>;
@@ -125,10 +127,36 @@ const brief = (d: Decision<any>) => ({ id: d.decisionId, mode: d.mode, status: d
 const CODE_FILE = /\.(py|[cm]?[jt]sx?|go|rs|java|rb|php|sh|bash|zsh|kt|swift|cs|c|cc|cpp|h)$/;
 export const CRITICAL = new Set(["security_sensitive", "schema_change"]);
 
+const WORDS = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}_-]{3,}/gu) ?? []).filter((w) => !["the", "and", "for", "with", "from", "that", "this", "uma", "para", "com", "dos", "das", "que", "por", "como"].includes(w)))];
+function retrieveCriterionEvidence(root: string, changes: Changes, criterion: string, exclude: string[] = []) {
+  if (changes.base === "state") {
+    return { files: [] as Array<{ file: string; added: number; removed: number; test: boolean; addedLines: string; lines: string }>, selected: [] as string[], omitted: changes.files.filter((f) => !NO_CONTENT.test(f.file)).map((f) => f.file) };
+  }
+  const terms = WORDS(criterion);
+  const selected = new Set(exclude);
+  const candidates = changes.files.filter((f) => !f.omitted?.includes("segredo") && !NO_CONTENT.test(f.file) && !selected.has(f.file));
+  const ranked = candidates.map((f) => {
+    let raw = "";
+    try {
+      try { git(root, ["ls-files", "--error-unmatch", f.file]); raw = git(root, ["diff", "-U2", changes.base, "--", f.file]).slice(0, 12000); }
+      catch { raw = git(root, ["--no-pager", "diff", "--no-index", "-U2", "/dev/null", f.file]).slice(0, 12000); }
+    } catch (e: any) { raw = String(e?.stdout ?? "").slice(0, 12000); }
+    const lines = raw.split("\n");
+    const score = terms.reduce((n, w) => n + ((f.file.toLowerCase().includes(w) ? 4 : 0) + (raw.toLowerCase().includes(w) ? 1 : 0)), 0) + (f.test && /test|valid|verif|pass/i.test(criterion) ? 5 : 0);
+    const relevant = lines.filter((l) => /^[+\- ]/.test(l) && !/^(\+\+\+|---)/.test(l));
+    const excerpt = sanitize(relevant.join("\n"), 300, "both");
+    return { file: f.file, added: f.added, removed: f.removed, test: f.test, addedLines: excerpt, lines: relevant.slice(0, 1).map((l) => l.match(/@@.*\+(\d+)/)?.[1]).filter(Boolean).join(","), score };
+  }).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  const files = ranked.slice(0, 3).map(({ score, ...f }) => f);
+  return { files, selected: ranked.slice(0, 3).map((f) => f.file), omitted: [...ranked.slice(3).map((f) => f.file), ...changes.files.filter((f) => NO_CONTENT.test(f.file)).map((f) => f.file)] };
+}
+
 export function deliveryInput(s: TaskState): DeliveryInput {
   const lastOk = [...s.evidence].reverse().find((e) => e.ok);
   const c = completionInput(s);
-  return { goal: c.goal, acceptance: c.criteria, scope: s.scope, evidence: c.evidence, staleEvidence: c.staleEvidence, latestFailed: c.latestFailed, evidenceDiffHash: lastOk?.diffHash };
+  const compatible = lastOk?.diffHash ? s.evidence.filter((e) => e.ok && e.diffHash === lastOk.diffHash).slice(-8) : [];
+  const evidence = compatible.map((e) => `${e.command} -> ok${e.summary ? ` (${e.summary})` : ""}`);
+  return { goal: c.goal, acceptance: c.criteria, scope: s.scope, evidence, staleEvidence: c.staleEvidence || (!!lastOk && !lastOk.diffHash), latestFailed: c.latestFailed, evidenceDiffHash: lastOk?.diffHash };
 }
 
 export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInput, changes: Changes, ctx: DeliveryCtx): Promise<DeliveryResult> {
@@ -143,13 +171,94 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
 
   // Evidência obsoleta: registrada antes da última edição (contagem do hook) OU em outro diff (hash, vale mesmo para
   // alterações feitas fora do hook, p.ex. por script ou commit).
-  const staleEvidence = input.staleEvidence || (input.evidenceDiffHash !== undefined && input.evidenceDiffHash !== changes.diffHash);
+  const staleEvidence = input.staleEvidence || (!!input.evidence.length && input.evidenceDiffHash !== changes.diffHash);
 
   // 2) Conclusão: critérios x diff sanitizado x evidências.
-  const completion = await decideContract(layer, "completion_judge", {
-    goal: input.goal, criteria: input.acceptance, evidence: input.evidence, staleEvidence, latestFailed: input.latestFailed,
-    changes: changes.files.map((f) => ({ file: f.file, added: f.added, removed: f.removed, excerpt: f.excerpt })),
+  const currentEvidence = staleEvidence ? [] : input.evidence;
+  const validReview = findReceipts(ctx.stateDir, { repo: ctx.root, base: changes.base, diffHash: changes.diffHash })[0];
+  const criterionDiagnostics: DeliveryResult["criterionDiagnostics"] = [];
+  const completionDecisions: Decision<string>[] = [];
+  let diffChangedDuringEvaluation = false;
+  for (let index = 0; index < input.acceptance.length; index++) {
+    const criterion = input.acceptance[index];
+    const id = `c${index + 1}-${createHash("sha256").update(criterion).digest("hex").slice(0, 8)}`;
+    const retrieved = retrieveCriterionEvidence(ctx.root, changes, criterion);
+    const presented = new Set<string>();
+    const presentedEvidence = new Set<string>();
+    let presentedReview: string | undefined;
+    const state = {
+      goal: sanitize(input.goal, 250, "both"), criteria: [sanitize(criterion, 350, "both")], criterion: sanitize(criterion, 350, "both"),
+      diffHash: changes.diffHash,
+      evidence: currentEvidence.slice(-4).map((e) => sanitize(e, 100, "head")),
+      review: validReview ? { agent: sanitize(validReview.agent, 40, "head"), receiptId: sanitize(validReview.id, 48, "head"), repo: sanitize(ctx.root, 300, "head"), base: sanitize(changes.base, 80, "head"), diffHash: changes.diffHash, result: "PASS" } : undefined,
+      omitted: [...retrieved.omitted, ...changes.files.filter((f) => NO_CONTENT.test(f.file) || f.omitted?.includes("segredo")).map((f) => f.file)].slice(0, 4).map(ledgerPath),
+    };
+    const q = { type: "choice", instructions: "Assess only this acceptance criterion against the current diff and matching passing evidence. If context is not enough, choose unverified; missing context is not proof of failure.", criteria: { complete: "MET: the current diff and/or matching evidence demonstrably satisfy the criterion.", incomplete: "NOT_MET: available current-diff evidence demonstrates the criterion is not satisfied.", unverified: "UNVERIFIED: available context cannot establish either result." } };
+    let chosen: "complete" | "incomplete" | "unverified" = "unverified";
+    let confidence = 0;
+    let status = "unverified";
+    let answer: unknown = null;
+    let decisionId = "";
+    let appliedFromJev = false;
+    let criterionAttempts = 0;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const recovery = attempt === 0 ? retrieved : retrieveCriterionEvidence(ctx.root, changes, criterion, retrieved.selected);
+      const attemptFiles = attempt === 0 ? recovery.files : [...retrieved.files, ...recovery.files];
+      if (changes.base === "state") {
+        retrieved.omitted = recovery.omitted;
+        chosen = "unverified";
+        break;
+      }
+      if (changes.base !== "state" && collectChanges(ctx.root, { base: changes.base, maxFiles: 0 }).diffHash !== changes.diffHash) {
+        diffChangedDuringEvaluation = true;
+        retrieved.omitted = [...new Set([...recovery.omitted, ...attemptFiles.map((f) => f.file)])];
+        chosen = "unverified";
+        break;
+      }
+      const attemptState: any = { ...state, changes: attemptFiles, recoveryAttempt: attempt };
+      const maxInput = layer.config.points.completion_judge.maxInputChars;
+      const pruned: string[] = [];
+      while (JSON.stringify(attemptState).length > maxInput && attemptState.changes.length) pruned.push(attemptState.changes.pop().file);
+      while (JSON.stringify(attemptState).length > maxInput && attemptState.evidence.length) attemptState.evidence.pop();
+      retrieved.omitted = [...new Set([...recovery.omitted, ...pruned])];
+      for (const f of attemptState.changes) presented.add(`${f.file}${f.lines ? `:${f.lines}` : ""}`);
+      if (JSON.stringify(attemptState).length > maxInput) {
+        retrieved.omitted = [...new Set([...retrieved.omitted, ...attemptFiles.map((f) => f.file)])];
+        chosen = "unverified";
+        break;
+      }
+      const result = await layer.decide<string>({
+        point: "completion_judge", inputKey: JSON.stringify(attemptState), inputChars: JSON.stringify(attemptState).length,
+        obtain: () => layer.deps.classifyDirect({ q }, attemptState, { timeoutMs: layer.config.points.completion_judge.timeoutMs, model: layer.config.jevModel }),
+        validate: (raw) => validateChoice(raw, "q", ["complete", "incomplete", "unverified"]), deterministic: "unverified", effect: "criterion-diagnostic",
+        meta: { contract: "Completion Judge v2", criterionId: id, diffHash: changes.diffHash, recoveryAttempt: attempt },
+      });
+      criterionAttempts += 1;
+      if (!["off", "killed", "mandatory"].includes(result.status)) {
+        for (const f of attemptState.changes) presented.add(`${ledgerPath(f.file)}${f.lines ? `:${f.lines}` : ""}`);
+        for (const e of attemptState.evidence) presentedEvidence.add(`test/evidence#${createHash("sha256").update(e).digest("hex").slice(0, 10)} (${changes.diffHash})`);
+        if (attemptState.review) presentedReview = `independent-review: ${attemptState.review.agent}/${attemptState.review.receiptId} (${changes.diffHash})`;
+      }
+      chosen = (result.status === "ok" ? result.answer : result.effective) as typeof chosen; confidence = result.confidence ?? 0; status = result.status; answer = result.answer; decisionId = result.decisionId; appliedFromJev = result.appliedFromJev;
+      completionDecisions.push(result);
+      if (chosen === "complete" || attempt === 1 || !retrieved.omitted.length || diffChangedDuringEvaluation) {
+        if (attempt === 1 && chosen === "incomplete" && retrieved.omitted.length) chosen = "unverified";
+        break;
+      }
+    }
+    const mapped = chosen === "complete" ? "MET" : chosen === "incomplete" ? "NOT_MET" : "UNVERIFIED";
+    const safeExamined = [...new Set([...presented, ...presentedEvidence, ...(presentedReview ? [presentedReview] : [])])];
+    criterionDiagnostics.push({ id, criterion, result: mapped, examined: safeExamined, justification: mapped === "MET" ? "O julgador encontrou suporte no contexto do diff atual e/ou evidência compatível." : mapped === "NOT_MET" ? "O contexto do diff atual demonstra que este critério não foi satisfeito." : "Contexto insuficiente para determinar o atendimento; ausência de evidência não foi tratada como falha.", ...(mapped === "UNVERIFIED" ? { missing: retrieved.omitted.length ? `Fontes omitidas ou não recuperadas dentro do limite: ${retrieved.omitted.slice(0, 8).map(ledgerPath).join(", ")}` : "Evidência verificável e compatível com este diff." } : {}) });
+    const omittedFiles = [...new Set([...retrieved.omitted, ...changes.files.filter((f) => NO_CONTENT.test(f.file) || f.omitted?.includes("segredo")).map((f) => f.file)])];
+    layer.emit({ event: "completion_evidence", criterionId: id, diffHash: changes.diffHash, presented: safeExamined.map((x) => sanitize(x, 180, "head")), omitted: omittedFiles.slice(0, 100).map((file) => ({ file: ledgerPath(file), reason: NO_CONTENT.test(file) ? "conteúdo sensível/dado/binário" : changes.base === "state" ? "hash de estado não vincula o conteúdo deste arquivo" : "fora dos lotes limitados recuperados" })), omittedCount: omittedFiles.length, omittedTruncated: omittedFiles.length > 100, attempts: criterionAttempts, result: mapped });
+  }
+  let aggregate = !currentEvidence.length || staleEvidence || input.latestFailed ? "unverified" : criterionDiagnostics.some((d) => d.result === "NOT_MET") ? "incomplete" : criterionDiagnostics.some((d) => d.result === "UNVERIFIED") ? "unverified" : "complete";
+  const completion = completionDecisions[completionDecisions.length - 1] ?? await decideContract(layer, "completion_judge", {
+    goal: input.goal, criteria: [], evidence: currentEvidence, staleEvidence, latestFailed: input.latestFailed, changes: [],
   });
+  completion.answer = aggregate;
+  completion.effective = aggregate;
+  completion.appliedFromJev = completionDecisions.some((d) => d.appliedFromJev);
 
   // 3) Escopo (apenas aviso).
   const scopeDecisions: Array<Decision<string>> = [];
@@ -163,20 +272,32 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   const noChange = changes.files.length === 0;
   if (!noChange) {
     if (!input.evidence.length) reasons.push("sem evidência de verificação (teste/lint/build) registrada");
-    else if (staleEvidence) reasons.push("a evidência é anterior à última alteração do diff");
+    else if (staleEvidence) reasons.push(input.evidenceDiffHash === undefined ? "a evidência não possui vínculo com o hash do diff atual" : "a evidência é anterior à última alteração do diff ou pertence a outro hash");
     if (input.latestFailed) reasons.push("a verificação mais recente falhou");
-    if (completion.effective === "incomplete" && completion.appliedFromJev) reasons.push("algum critério de aceite não está coberto pela mudança nem pelas evidências (julgamento JEV)");
-    if (completion.effective === "unverified" && !reasons.length) reasons.push("evidência ausente ou inválida para os critérios");
+    if (criterionDiagnostics.some((d) => d.result === "NOT_MET") && completionDecisions.some((d) => d.appliedFromJev)) reasons.push("critério de aceite não atendido: " + criterionDiagnostics.filter((d) => d.result === "NOT_MET").map((d) => d.id).join(", "));
+    if (criterionDiagnostics.some((d) => d.result === "UNVERIFIED")) reasons.push("critério de aceite sem verificação suficiente: " + criterionDiagnostics.filter((d) => d.result === "UNVERIFIED").map((d) => d.id).join(", "));
   }
   // Critérios de aceite são obrigatórios para mudança de código quando a política exige (perfil padrão): sem eles não há
   // o que verificar, e o JEV não pode inventar a cobertura.
   const codeChange = changes.files.some((f) => !f.test && CODE_FILE.test(f.file));
   if (!noChange && ctx.requireCriteria && codeChange && !input.acceptance.length) reasons.push("sem critérios de aceite declarados para mudança de código (jev-decide task --accept \"...\")");
+  if (changes.base !== "state" && collectChanges(ctx.root, { base: changes.base, maxFiles: 0 }).diffHash !== changes.diffHash) diffChangedDuringEvaluation = true;
+  if (diffChangedDuringEvaluation) {
+    for (const d of criterionDiagnostics) {
+      d.result = "UNVERIFIED";
+      d.justification = "O diff mudou durante a avaliação; decisões e evidências recuperadas foram invalidadas.";
+      d.missing = "Reavaliar o diff estável com evidências vinculadas ao novo hash.";
+    }
+    aggregate = "unverified";
+    completion.answer = aggregate;
+    completion.effective = aggregate;
+    layer.emit({ event: "completion_invalidated", diffHash: changes.diffHash, reason: "working_diff_changed_during_evaluation", criteria: criterionDiagnostics.map((d) => d.id) });
+    if (!noChange && !reasons.some((x) => x.includes("mudou durante a avaliação"))) reasons.push("o diff mudou durante a avaliação; critérios permanecem UNVERIFIED");
+  }
   const incomplete = reasons.length > 0;
-
   const needsReview = !noChange && CRITICAL.has(diffClass);
   // Revisão só vale com recibo emitido por team-delegate para ESTE diff (repositório, base e conteúdo); autodeclaração não conta.
-  const valid = needsReview ? findReceipts(ctx.stateDir, { repo: ctx.root, base: changes.base, diffHash: changes.diffHash })[0] : undefined;
+  const valid = needsReview && !diffChangedDuringEvaluation ? validReview : undefined;
   const review = { required: needsReview, satisfied: !needsReview || !!valid, ...(valid ? { by: valid.agent, receipt: valid.id } : {}) };
   const reviewMissing = needsReview && !valid;
   if (reviewMissing) {
@@ -187,7 +308,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
 
   const verdict: Verdict = incomplete ? "incomplete" : reviewMissing ? "review_required" : "accept";
   const result: DeliveryResult = {
-    verdict, exitCode: EXIT_CODE[verdict], reasons, advisories, diffClass, completion: completion.effective as string,
+    verdict, exitCode: EXIT_CODE[verdict], reasons, advisories, diffClass, completion: completion.effective as string, criterionDiagnostics,
     review, scope: { outOfScope, source: scopeFromJev ? "jev" : "deterministic" },
     decisions: { diff_triage: brief(triage), completion_judge: brief(completion) },
     changes: { files: changes.files.length, added: changes.added, removed: changes.removed, diffHash: changes.diffHash, base: changes.base },
@@ -199,7 +320,8 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
 export function blockMessage(r: DeliveryResult, sessionId: string, n: number, max: number): string {
   const todo: string[] = [];
   if (r.reasons.some((x) => x.startsWith("sem critérios"))) todo.push('declare objetivo, critérios e escopo: jev-decide task --goal "..." --accept "critério 1;critério 2" --scope "caminhos"');
-  if (r.reasons.some((x) => x.startsWith("algum critério"))) todo.push("confira cada critério de aceite declarado: implemente ou teste o que falta, ou declare explicitamente o que ficou de fora");
+  if (r.reasons.some((x) => x.startsWith("algum critério") || x.startsWith("critério de aceite não atendido"))) todo.push("confira cada critério de aceite declarado: implemente ou teste o que falta, ou declare explicitamente o que ficou de fora");
+  if (r.reasons.some((x) => x.startsWith("critério de aceite sem verificação suficiente") || x.includes("critérios permanecem UNVERIFIED"))) todo.push("recupere ou registre evidência verificável para cada critério ainda UNVERIFIED e reexecute o gate");
   if (r.reasons.some((x) => /^(sem evidência|a evidência|a verificação)/.test(x))) todo.push("rode a verificação afetada depois da última edição e reporte o resultado (ou declare o que não foi verificado)");
   if (r.review.required && !r.review.satisfied) todo.push(`rode a revisão independente sobre este diff: team-delegate <codex|grok> review ${r.changes.base === "HEAD" ? "--uncommitted" : `--base ${r.changes.base} (árvore limpa, tudo commitado)`} (o recibo é emitido sozinho; declarar a revisão não vale, e qualquer edição depois dela exige nova revisão). Se não puder, a entrega fica pendente (review_required)`);
   return `Conclusão barrada (${n}/${max}): ${r.reasons.join("; ")}. Faça: ${todo.join("; depois ")}.`;
