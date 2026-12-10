@@ -80,6 +80,10 @@ def plan(root, home):
     for p in sorted((root / "agents/skills").glob("*/SKILL.md")):
         for target in [".agents/skills", ".claude/skills"]:
             link(str(p.parent.relative_to(root)), f"{target}/{p.parent.name}")
+    # Agentes (pi-subagents/herdsman) e prompts do Pi: parte do contrato de instalação, sem passo manual.
+    for p in sorted((root / "agents/pi/agents").glob("*.md")):
+        link(str(p.relative_to(root)), f".pi/agent/agents/{p.name}")
+    link("agents/pi/prompts", ".pi/agent/prompts")  # diretório canônico compartilhado (mesmo vínculo do install.sh)
     for name in ["codex", "grok", "jev", "team"]:
         link(f"agents/workspace/claude/skills/{name}", f".claude/skills/{name}")
     for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "workspace-install", "workspace-backup"]:

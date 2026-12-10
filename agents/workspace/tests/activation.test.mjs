@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, unlinkSync, lstatSync, readlinkSync } from "node:fs";
+import { readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, unlinkSync, lstatSync, readlinkSync } from "node:fs";
 import { spawnSync, execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -285,4 +285,13 @@ test("rollback recupera destino movido se o processo cair antes de instalar o li
   const restored = f.run("--rollback", f.backup, "--sessions-closed");
   assert.equal(restored.status, 0, restored.stderr);
   assert.equal(readFileSync(target, "utf8"), "configuração anterior\n");
+});
+
+test("o plano instala todos os agentes do Pi e o diretório de prompts, sem passo manual", () => {
+  const home = mkdtempSync(join(tmpdir(), "ws003-agents-"));
+  const plan = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+  const targets = new Set(plan.entries.map((e) => e.target));
+  for (const f of readdirSync(join(root, "agents/pi/agents")).filter((n) => n.endsWith(".md"))) assert.ok(targets.has(join(home, ".pi/agent/agents", f)), `agente ${f}`);
+  for (const n of ["orchestrator", "architect", "analyst", "judge", "doc-writer", "refactorer", "devops", "pr-manager"]) assert.ok(targets.has(join(home, ".pi/agent/agents", `${n}.md`)), n);
+  assert.ok(targets.has(join(home, ".pi/agent/prompts")));
 });
