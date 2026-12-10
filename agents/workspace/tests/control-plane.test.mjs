@@ -381,3 +381,16 @@ test("o destino nomeado no critério restringe o fato: push só no remoto citado
   assert.equal(byId(await res(["Pull Request merge into main"], [push, merge]), "Pull Request").result, "UNVERIFIED", "merge em develop não satisfaz main");
   assert.equal(byId(await res(["Nova baseline oficial confirmada em main"], [push, merge, baseline]), "baseline").result, "UNVERIFIED");
 });
+
+test("sem diff próprio, critério de estado Git pendente continua bloqueando a aceitação", async () => {
+  const s = setup(); const r = repo({ "docs/a.md": "a\n" });
+  const res = await run(s, r, input({ acceptance: ["Commits e push para origin"], evidence: [] }), "final", optimist());
+  assert.equal(res.verdict, "incomplete"); assert.equal(res.deliveryAccepted, false);
+  assert.match(res.reasons.join(";"), /sem verificação suficiente/);
+});
+
+test("sem diff próprio, a fase publish também não autoriza com critério de estado Git pendente", async () => {
+  const s = setup(); const r = repo({ "docs/a.md": "a\n" });
+  const res = await run(s, r, input({ acceptance: ["Commits e push para origin"] }), "publish", optimist());
+  assert.equal(res.verdict, "incomplete");
+});

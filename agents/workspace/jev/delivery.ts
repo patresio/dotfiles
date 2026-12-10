@@ -396,6 +396,11 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     if (criterionDiagnostics.some((d) => d.result === "NOT_MET") && completionDecisions.some((d) => d.appliedFromJev)) reasons.push("critério de aceite não atendido: " + criterionDiagnostics.filter((d) => d.result === "NOT_MET").map((d) => d.id).join(", "));
     if (criterionDiagnostics.some((d) => d.result === "UNVERIFIED")) reasons.push("critério de aceite sem verificação suficiente: " + criterionDiagnostics.filter((d) => d.result === "UNVERIFIED").map((d) => d.id).join(", "));
   }
+  // Fato de estado Git pendente nunca é dispensado por "sem diff": a demanda pode ter só critérios de publicação/integração.
+  if (noChange) {
+    const typedUnmet = criterionDiagnostics.filter((d) => (d.result === "UNVERIFIED" || d.result === "DEFERRED") && d.judge?.status === "deterministic").map((d) => d.id);
+    if (typedUnmet.length) reasons.push("critério de aceite sem verificação suficiente: " + typedUnmet.join(", "));
+  }
   // Critérios de aceite são obrigatórios para mudança de código quando a política exige (perfil padrão): sem eles não há
   // o que verificar, e o JEV não pode inventar a cobertura.
   const codeChange = changes.files.some((f) => !f.test && CODE_FILE.test(f.file));
