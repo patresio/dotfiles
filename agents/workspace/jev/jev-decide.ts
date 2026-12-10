@@ -46,7 +46,7 @@ import { runEval } from "./eval.ts";
 import { handleHook } from "./hook.ts";
 import { currentSession, isEvidenceCommand, loadState, observe, saveState } from "./taskstate.ts";
 import { readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
-import { defaultRunner, verifyBaseline, verifyMerge, verifyPush, type RemoteFact } from "./obligations.ts";
+import { defaultRunner, factIsAuthentic, signFact, verifyBaseline, verifyMerge, verifyPush, type RemoteFact } from "./obligations.ts";
 import { clearPending, collectChanges, deliveryInput, evaluateDelivery, gitTop, listPending, recordPending } from "./delivery.ts";
 import { allReceipts, issueReceipt } from "./receipts.ts";
 import { realpathSync } from "node:fs";
@@ -386,7 +386,7 @@ async function main(): Promise<number> {
     if (!st.registeredAt || !st.goal) { console.error("jev-decide verify-remote: demanda ausente nesta sessão e worktree"); return 2; }
     const kind = arg("--kind", rest);
     const remote = arg("--remote", rest);
-    const facts = st.remoteFacts ?? [];
+    const facts = (st.remoteFacts ?? []).filter((f: RemoteFact) => factIsAuthentic(cfg.stateDir, f));
     const run = defaultRunner;
     let result;
     if (kind === "push") {
@@ -404,9 +404,10 @@ async function main(): Promise<number> {
     } else { console.error("jev-decide verify-remote: --kind push|merge|baseline"); return 2; }
     if (!result.ok) { out({ ok: false, kind, reason: result.reason }); return 1; }
     // Mesmo fato = mesmo id: reexecutar não duplica nem inventa nada novo.
-    st.remoteFacts = [...facts.filter((f: RemoteFact) => f.id !== result.fact.id), result.fact];
+    const signed = signFact(cfg.stateDir, result.fact);
+    st.remoteFacts = [...facts.filter((f: RemoteFact) => f.id !== signed.id), signed];
     if (!saveState(cfg.stateDir, st)) throw new Error("Não foi possível persistir o fato remoto; entrega pendente.");
-    out({ ok: true, fact: result.fact });
+    out({ ok: true, fact: signed });
     return 0;
   }
 

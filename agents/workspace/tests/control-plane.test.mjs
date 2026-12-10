@@ -121,7 +121,7 @@ test("T32: reprodução do incidente — fatos tipados em ordem fecham a entrega
   assert.equal(O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", merged: [] }).ok, false, "baseline exige fato de merge");
   const baseline = O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", merged: [merge.fact] });
   assert.equal(baseline.ok, true);
-  const facts = [push.fact, merge.fact, baseline.fact];
+  const facts = [push.fact, merge.fact, baseline.fact].map((f) => O.signFact(s.stateDir, f));
   const fin = await run(s, r, input({ acceptance: ACCEPT, remoteFacts: facts }), "final", optimist(), base);
   assert.equal(fin.verdict, "accept"); assert.equal(fin.deliveryAccepted, true);
   // T11: fatos de OUTRA demanda não valem
@@ -135,9 +135,12 @@ test("T12/T13: candidato alterado depois do push invalida o fato de push", async
   sh(r, "push", "-q", "origin", "docs/work");
   const push = O.verifyPush(O.defaultRunner, r, "demand-A", { branch: "docs/work" });
   const crit = ["Commits e push para origin"];
-  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [push.fact] }), "final", optimist(), base), "push").result, "MET");
+  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [O.signFact(s.stateDir, push.fact)] }), "final", optimist(), base), "push").result, "MET");
+  // fato sem assinatura (editado à mão no JSON) ou com conteúdo adulterado não conta
+  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [push.fact] }), "final", optimist(), base), "push").result, "UNVERIFIED", "sem assinatura");
+  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [{ ...O.signFact(s.stateDir, push.fact), candidate: "f".repeat(40) }] }), "final", optimist(), base), "push").result, "UNVERIFIED", "adulterado");
   put(r, "docs/late.md", "x\n"); sh(r, "add", "-A"); sh(r, "commit", "-qm", "late");
-  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [push.fact] }), "final", optimist(), base), "push").result, "UNVERIFIED");
+  assert.equal(byId(await run(s, r, input({ acceptance: crit, remoteFacts: [O.signFact(s.stateDir, push.fact)] }), "final", optimist(), base), "push").result, "UNVERIFIED");
 });
 
 test("T14/T15: falha vinculada a um critério bloqueia só esse critério; falha geral mais recente bloqueia tudo; rerun da mesma identidade supera", async () => {
@@ -303,4 +306,25 @@ test("T05/T29 pelo hook real: git push é autorizado com merge e baseline penden
   const stop = await H.handleHook(ev("h1", { hook_event_name: "Stop", last_assistant_message: "ok", stop_hook_active: false }), s.config, get);
   assert.equal(stop?.decision, "block");
   assert.match(stop.reason, /critério de aceite sem verificação suficiente/);
+});
+
+test("revisão: publicação não adia a parte local do critério misto, e fato antigo não vale após novo commit (merge/baseline incluídos)", async () => {
+  const s = setup(); const { r, base } = candidate();
+  const crit = ["Commits e push para origin"];
+  // sem evidência local: o critério misto não é adiado, é barrado
+  const noEv = await run(s, r, input({ acceptance: crit, evidence: [] }), "publish", optimist(), base);
+  assert.equal(byId(noEv, "push").result, "UNVERIFIED"); assert.equal(noEv.verdict, "incomplete");
+  // cadeia completa assinada, depois novo commit: nada vale
+  sh(r, "push", "-q", "origin", "docs/work");
+  const head = sh(r, "rev-parse", "HEAD").trim();
+  const push = O.verifyPush(O.defaultRunner, r, "demand-A", { branch: "docs/work" }).fact;
+  const merge = { ...push, kind: "merge", id: "m1", target: "develop", pr: 7, mergeSha: head };
+  const baseline = { ...push, kind: "baseline", id: "b1", target: "develop" };
+  const facts = [push, merge, baseline].map((f) => O.signFact(s.stateDir, f));
+  const all = ["Commits e push para origin", "Pull Request merge into official develop", "Nova baseline oficial confirmada"];
+  assert.equal((await run(s, r, input({ acceptance: all, remoteFacts: facts }), "final", optimist(), base)).deliveryAccepted, true);
+  put(r, "docs/late.md", "x\n"); sh(r, "add", "-A"); sh(r, "commit", "-qm", "late");
+  const after = await run(s, r, input({ acceptance: all, remoteFacts: facts }), "final", optimist(), base);
+  assert.equal(after.deliveryAccepted, false);
+  for (const t of ["push", "Pull Request", "baseline"]) assert.equal(byId(after, t).result, "UNVERIFIED", t);
 });

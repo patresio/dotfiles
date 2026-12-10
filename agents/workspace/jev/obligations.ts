@@ -10,7 +10,9 @@
 //   - fase `publish` (autorização de publicação) adia critérios com predicados de fases posteriores; fase `final` exige todos;
 //   - o julgador semântico NUNCA é consultado para critério com predicado de estado Git: o fato é determinístico.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+
+import { signText } from "./receipts.ts";
 
 export type Phase = "LOCAL_VALIDATION" | "PUBLICATION" | "INTEGRATION" | "POST_INTEGRATION";
 export type Predicate = "commit" | "push" | "merge" | "baseline";
@@ -21,7 +23,7 @@ export type EvalPhase = "publish" | "final";
 const TARGET = "(?:develop|main|master|staging|trunk)";
 const PREDICATES: Array<[Predicate, RegExp]> = [
   ["commit", /\bcommits?\b/i],
-  ["push", /\b(?:push(?:ed|es)?|empurr\w+)\b|\b(?:para|to|no|on)\s+(?:o\s+)?origin\b/i],
+  ["push", /\b(?:push(?:ed|es)?|empurr\w+|publish(?:ed)?|publicad[oa]s?)\b|\b(?:para|to|no|on)\s+(?:o\s+)?(?:origin|remot[eo])\b/i],
   ["merge", new RegExp(`\\b(?:pr|pull request)\\b[^.;]*\\b(?:merge\\w*|mescl\\w*|integra\\w*)\\b|\\b(?:merge\\w*|mescl\\w*|integra\\w*)\\b[^.;]*\\b${TARGET}\\b`, "i")],
   ["baseline", /\bbaseline\b|\bbase\s+oficial\b|\bnova\s+base\b/i],
 ];
@@ -59,7 +61,17 @@ export type RemoteFact = {
   mergeSha?: string;
   observed: string;
   exit: 0;
+  /** HMAC (chave dos recibos) do conteúdo do fato: fato sem assinatura válida não conta. */
+  mac?: string;
 };
+
+const factPayload = (f: RemoteFact) => JSON.stringify([f.id, f.kind, f.at, f.producer, f.demandId, f.repoIdentity, f.branch ?? null, f.target ?? null, f.candidate, f.remoteSha ?? null, f.pr ?? null, f.mergeSha ?? null, f.observed]);
+export const signFact = (stateDir: string, f: RemoteFact): RemoteFact => ({ ...f, mac: signText(stateDir, factPayload(f)) });
+export function factIsAuthentic(stateDir: string, f: RemoteFact): boolean {
+  if (!f.mac) return false;
+  const want = Buffer.from(signText(stateDir, factPayload(f))), got = Buffer.from(f.mac);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
 
 export type Runner = (cmd: string, args: string[], cwd: string) => { status: number | null; stdout: string; stderr: string };
 export const defaultRunner: Runner = (cmd, args, cwd) => {
@@ -128,15 +140,14 @@ export type FactContext = { demandId: string; head: string; facts: RemoteFact[];
 /** Um predicado só vale com fato tipado do mesmo candidato; evidência genérica nunca o satisfaz. */
 export function predicateStatus(p: Predicate, ctx: FactContext): PredicateStatus {
   const phase = PREDICATE_PHASE[p];
-  const mine = ctx.facts.filter((f) => f.demandId === ctx.demandId);
+  // Só vale fato do candidato ATUAL: novo commit invalida push, merge e baseline anteriores (falha fechado).
+  const mine = ctx.facts.filter((f) => f.demandId === ctx.demandId && f.candidate === ctx.head);
   const merged = mine.filter((f) => f.kind === "merge");
   const done = (met: boolean, reason: string): PredicateStatus => ({ predicate: p, phase, met, reason });
   if (p === "commit") return done(ctx.commitsAhead > 0, ctx.commitsAhead > 0 ? `${ctx.commitsAhead} commit(s) além da base` : "nenhum commit além da base da demanda");
   if (p === "push") {
-    const f = mine.find((x) => x.kind === "push" && x.candidate === ctx.head);
-    // Depois de integrado, o HEAD local pode ter avançado (pull); o fato do candidato publicado continua válido.
-    const viaMerge = mine.some((x) => x.kind === "push") && merged.some((m) => mine.some((x) => x.kind === "push" && x.candidate === m.candidate));
-    return done(!!f || viaMerge, f ? `push do candidato ${ctx.head.slice(0, 10)} verificado no remoto` : viaMerge ? "candidato publicado integrado (merge verificado)" : "sem fato de push verificado para o commit candidato atual");
+    const f = mine.find((x) => x.kind === "push");
+    return done(!!f, f ? `push do candidato ${ctx.head.slice(0, 10)} verificado no remoto` : "sem fato de push verificado para o commit candidato atual");
   }
   if (p === "merge") return done(merged.length > 0, merged.length ? `PR ${merged[0].pr} integrado em ${merged[0].target}` : "sem fato de merge verificado (jev-decide verify-remote --kind merge)");
   const b = mine.find((x) => x.kind === "baseline" && merged.some((m) => m.target === x.target && m.candidate === x.candidate));

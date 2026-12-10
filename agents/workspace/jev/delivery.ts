@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { decideContract, diffFloor } from "./contracts.ts";
 import { QUESTION_VERSIONS, sanitize, validateChoice, type Decision, type DecisionLayer } from "./decision-layer.ts";
-import { evaluateObligations, planNextActions, type EvalPhase, type NextAction, type Obligation, type Phase, type RemoteFact } from "./obligations.ts";
+import { evaluateObligations, factIsAuthentic, planNextActions, type EvalPhase, type NextAction, type Obligation, type Phase, type RemoteFact } from "./obligations.ts";
 import { findReceipts } from "./receipts.ts";
 import { completionInput, type TaskState } from "./taskstate.ts";
 
@@ -241,7 +241,7 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
   try { head = sh(["rev-parse", "HEAD"]).trim(); } catch { /* sem git */ }
   let commitsAhead = 0;
   if (head && changes.base && !["HEAD", "state"].includes(changes.base)) { try { commitsAhead = Number(sh(["rev-list", "--count", `${changes.base}..HEAD`]).trim()) || 0; } catch { /* base desconhecida */ } }
-  const factCtx = { demandId: input.demandId ?? "", head, facts: input.remoteFacts ?? [], commitsAhead };
+  const factCtx = { demandId: input.demandId ?? "", head, facts: (input.remoteFacts ?? []).filter((f) => factIsAuthentic(ctx.stateDir, f)), commitsAhead };
   const obligations: Obligation[] = [];
   const criterionDiagnostics: DeliveryResult["criterionDiagnostics"] = [];
   const completionDecisions: Decision<string>[] = [];
@@ -256,13 +256,16 @@ export async function evaluateDelivery(layer: DecisionLayer, input: DeliveryInpu
     const obligation = evaluateObligations(criterion, phase, factCtx);
     if (obligation.predicates.length) {
       obligations.push(obligation);
-      const allMet = obligation.predicates.every((p) => p.met);
-      const result = obligation.deferred ? "DEFERRED" : allMet ? "MET" : "UNVERIFIED";
+      // Critério misto (texto além do predicado Git): o fato prova só o predicado; o resto exige evidência verde atual e sem falha vinculada.
+      const allMet = obligation.predicates.every((p) => p.met) && floorOk && !(input.failedCriteria ?? []).includes(index + 1);
+      // Adia-se só a parte pós-publicação: predicados locais e a evidência local do critério precisam estar satisfeitos já na publicação.
+      const localOk = obligation.predicates.filter((p) => p.phase === "LOCAL_VALIDATION").every((p) => p.met) && floorOk && !(input.failedCriteria ?? []).includes(index + 1);
+      const result = obligation.deferred ? (localOk ? "DEFERRED" : "UNVERIFIED") : allMet ? "MET" : "UNVERIFIED";
       const detail = obligation.predicates.map((p) => `${p.predicate}: ${p.reason}`).join("; ");
       criterionDiagnostics.push({ id, criterion, result, examined: [], phases: obligation.phases,
         obligations: obligation.predicates.map((p) => ({ predicate: p.predicate, phase: p.phase, met: p.met, reason: p.reason })),
         justification: result === "MET" ? `Fatos verificados: ${detail}.` : result === "DEFERRED" ? `Adiado para depois da publicação (fase ${obligation.phases.at(-1)}); não é dispensado: ${detail}.` : `Fato obrigatório não verificado: ${detail}.`,
-        ...(result === "UNVERIFIED" ? { missing: obligation.predicates.filter((p) => !p.met).map((p) => `${p.predicate}: ${p.reason}`).join("; ") } : {}), judge: { status: "deterministic" } });
+        ...(result === "UNVERIFIED" ? { missing: obligation.predicates.filter((p) => !p.met).map((p) => `${p.predicate}: ${p.reason}`).join("; ") || "evidência verde atual e sem falha vinculada para a parte não-Git do critério" } : {}), judge: { status: "deterministic" } });
       rawAnswers.push(allMet ? "complete" : "unverified");
       layer.emit({ event: "completion_evidence", criterionId: id, criterion: sanitize(criterion, 240, "both"), rationale: sanitize(detail, 400, "both"), origin: "typed-fact", diffHash: changes.diffHash, result, judgeStatus: "deterministic", phases: obligation.phases });
       continue;
