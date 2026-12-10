@@ -12,6 +12,8 @@ export type AgentProbe = () => { names: Set<string>; cwds: Set<string> } | null;
 export type Acquire = { ok: true; recovered?: LockRecord; held?: boolean } | { ok: false; holder: LockRecord | null; reason: string };
 
 export const GRACE_MS = 180_000;
+// Sem Herdr para confirmar o worker, o pid da sessão que reservou não prova que o worker vive: limite de segurança.
+export const UNKNOWN_TTL_MS = 30 * 60_000;
 const INIT_MS = 10_000;
 
 export function lockRoot(env: NodeJS.ProcessEnv = process.env): string {
@@ -45,14 +47,14 @@ function read(dir: string): LockRecord | null | "initializing" {
   }
 }
 
-/** Órfão: o agente dono sumiu do Herdr (após a carência de inicialização) ou, sem Herdr, o processo que reservou morreu. */
+/** Órfão: o agente dono sumiu do Herdr (após a carência de inicialização) ou, sem Herdr, o processo que reservou morreu ou passaram 30 min (UNKNOWN_TTL_MS). */
 export function isStale(rec: LockRecord, probe: AgentProbe, now = Date.now()): boolean {
   const live = probe();
   if (live) {
     const present = live.names.has(rec.owner) || live.cwds.has(canonical(rec.worktree));
     return !present && now - rec.acquiredAt > GRACE_MS;
   }
-  return !pidAlive(rec.pid);
+  return !pidAlive(rec.pid) || now - rec.acquiredAt > UNKNOWN_TTL_MS;
 }
 
 export function acquire(o: { worktree: string; owner: string; kind?: string; pid?: number; probe?: AgentProbe; env?: NodeJS.ProcessEnv; mode?: "read" | "write"; reentrant?: boolean }): Acquire {

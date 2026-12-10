@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { acquire, release, list, gc, isStale, parseDelegate, GRACE_MS } from "../jev/worktree-lock.ts";
+import { acquire, release, list, gc, isStale, parseDelegate, GRACE_MS, UNKNOWN_TTL_MS } from "../jev/worktree-lock.ts";
 
 const mk = () => { const d = mkdtempSync(join(tmpdir(), "wl-")); const wt = join(d, "wt"); mkdirSync(wt); return { env: { ...process.env, WORKSPACE_LOCK_DIR: join(d, "locks") }, wt }; };
 const agents = (names, cwds = []) => () => ({ names: new Set(names), cwds: new Set(cwds) });
@@ -91,4 +91,12 @@ test("CLI: acquire/recusa (exit 3)/release", () => {
   assert.equal(run("acquire", "--worktree", wt, "--owner", "b").status, 3);
   assert.equal(run("release", "--worktree", wt, "--owner", "a").status, 0);
   assert.equal(run("acquire", "--worktree", wt, "--owner", "b").status, 0);
+});
+
+test("sem Herdr, sessão viva não segura o lock para sempre: expira em UNKNOWN_TTL_MS", () => {
+  const { env, wt } = mk();
+  acquire({ worktree: wt, owner: "a", env, probe: none });
+  const rec = list(env, none)[0];
+  assert.equal(isStale(rec, none, rec.acquiredAt + 1000), false);
+  assert.equal(isStale(rec, none, rec.acquiredAt + UNKNOWN_TTL_MS + 1), true);
 });

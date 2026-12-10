@@ -57,7 +57,7 @@ Cadeia real: prompt → `workspace.ts` (`before_agent_start`: triagem determiní
 - Biblioteca `agents/workspace/jev/worktree-lock.ts` e CLI `agents/workspace/bin/worktree-lock` (`acquire|release|status|list|gc`).
 - Atômico: `mkdir` do diretório do lock (nome = sha256 do caminho canônico via `realpath`, logo symlinks e caminhos relativos equivalem); `owner.json` com dono, tipo, pid e instante.
 - Leitura nunca trava (`--mode read`); escrita é exclusiva; o dono é reentrante.
-- Órfão: com Herdr, dono ausente de `herdr agent list` (nome e cwd) depois de 180 s de carência; sem Herdr, pid morto. Recuperação por `rename` atômico: numa corrida só um concorrente vence (teste com 12 processos: exatamente 1 vencedor).
+- Órfão: com Herdr, dono ausente de `herdr agent list` (nome e cwd) depois de 180 s de carência; sem Herdr, pid morto ou 30 min (limite de segurança). Recuperação por `rename` atômico: numa corrida só um concorrente vence (teste com 12 processos: exatamente 1 vencedor).
 - Integração determinística: o hook `tool_call` de `workspace.ts` interpreta comandos `herdr-delegate` e **bloqueia** a delegação se a worktree já tem outro escritor vivo (`--prepare-only` não escreve, não trava). O `devops-preflight` reporta locks órfãos (`worktree-locks`). O `herdr-delegate` externo não foi modificado.
 - Limite residual: quem chama `herdr-delegate` fora de uma sessão Pi com `workspace.ts` (shell puro) não passa pelo hook; nesse caso use `worktree-lock acquire` antes. Proteger isso exigiria alterar o script externo, deixado fora do escopo.
 
