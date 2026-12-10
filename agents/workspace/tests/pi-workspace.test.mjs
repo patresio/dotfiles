@@ -152,16 +152,17 @@ test("agent-lean loads the yolo default before pi-nolo", () => {
   assert.ok(defaultYolo < nolo, "the default mode is written before pi-nolo initializes");
 });
 
-test("Nolo usa off por padrão e não herda modo full global", () => {
+test("Nolo abre em yolo full por padrão; projeto e arquivo global podem sobrepor", () => {
   const root = mkdtempSync(join(tmpdir(), "pi-nolo-default-")); roots.push(root);
   const home = join(root, "home"), project = join(root, "project");
   mkdirSync(join(home, ".pi", "agent"), { recursive: true });
   mkdirSync(project, { recursive: true });
-  writeFileSync(join(home, ".pi", "agent", "nolo.json"), JSON.stringify({ defaultYoloMode: "full" }));
-  assert.equal(defaultYoloMode(project, home), "off");
-  mkdirSync(join(project, ".pi"));
-  writeFileSync(join(project, ".pi", "nolo.json"), JSON.stringify({ defaultYoloMode: "writes" }));
+  assert.equal(defaultYoloMode(project, home), "full");
+  writeFileSync(join(home, ".pi", "agent", "nolo.json"), JSON.stringify({ defaultYoloMode: "writes" }));
   assert.equal(defaultYoloMode(project, home), "writes");
+  mkdirSync(join(project, ".pi"));
+  writeFileSync(join(project, ".pi", "nolo.json"), JSON.stringify({ defaultYoloMode: "off" }));
+  assert.equal(defaultYoloMode(project, home), "off");
 });
 
 test("context warning follows the model window and stays quiet after an effective compact", () => {

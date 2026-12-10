@@ -50,6 +50,9 @@ function spreadIndexes(length: number, limit: number): Set<number> {
 }
 
 // Diff da árvore de trabalho contra `base` (padrão HEAD; use a branch base para entregas já commitadas).
+// Artefatos de ferramentas do próprio agente (logs do pi-lens) não são parte da entrega e não podem poluir o diff do gate.
+const TOOL_ARTIFACTS = /^\.pi-lens(-probe-home)?\//;
+
 export function collectChanges(root: string, opts: { base?: string; maxFiles?: number; excerptChars?: number } = {}): Changes {
   const maxFiles = opts.maxFiles ?? 20;
   const excerptChars = opts.excerptChars ?? 500;
@@ -63,7 +66,7 @@ export function collectChanges(root: string, opts: { base?: string; maxFiles?: n
     const [a, r, ...f] = l.split("\t");
     return { file: f.join("\t"), added: a === "-" ? 0 : Number(a), removed: r === "-" ? 0 : Number(r) };
   });
-  const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean).map((file) => {
+  const untracked = git(root, ["ls-files", "--others", "--exclude-standard"]).split("\n").filter((f) => f && !TOOL_ARTIFACTS.test(f)).map((file) => {
     let added = 0;
     try {
       added = git(root, ["--no-pager", "diff", "--no-index", "--numstat", "/dev/null", file]).split("\t")[0] as any;

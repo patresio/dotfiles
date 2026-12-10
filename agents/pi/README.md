@@ -59,7 +59,7 @@ terminal/herdr/plugins.sh                          # plugins do herdr (versões 
 O pi-nolo 1.5.0 sempre abre em `nolo` (pede confirmação) e não lê nenhum padrão.
 `packages/nolo-default-yolo.ts` grava o modo inicial na sessão nova, com o
 `defaultYoloMode` de `.pi/nolo.json` do projeto. Sem um modo explícito no projeto,
-fica `off`; o arquivo global privado não pode ativar `full` implicitamente. Ele é um **pacote** listado antes de `npm:pi-nolo` em
+fica `full` (yolo, decisão do usuário); `nolo.json` do projeto ou global pode escolher `off`/`writes`. O `destructive-guard.ts` continua confirmando operações destrutivas. Ele é um **pacote** listado antes de `npm:pi-nolo` em
 `settings.json` porque pacotes carregam antes de `extensions/` e o nolo lê o modo no
 `session_start`. Sessão retomada mantém o que você escolheu com `/yolo`.
 

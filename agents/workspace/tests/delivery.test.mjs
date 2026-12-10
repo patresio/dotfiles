@@ -911,3 +911,10 @@ test('an inconclusive review never issues an approval receipt', () => {
   assert.equal(result.ok,false);
   assert.match(result.reason,/inconclusiva/);
 });
+
+test("artefatos untracked do pi-lens não entram no diff do gate", () => {
+  const r = repo(); put(r, "app/a.py", "x = 2\n"); put(r, ".pi-lens-probe-home/log.txt", "noise\n");
+  const c = D.collectChanges(r);
+  assert.ok(!c.files.some((f) => f.file.startsWith(".pi-lens")));
+  assert.ok(c.files.some((f) => f.file === "app/a.py"));
+});
