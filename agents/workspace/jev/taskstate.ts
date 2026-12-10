@@ -342,11 +342,15 @@ export function observe(s: TaskState, o: Observed): Signal[] {
  */
 export function failureScope(s: TaskState): { global: boolean; criteria: number[] } {
   const lastIndexOk = new Map<string, number>();
-  s.evidence.forEach((e, i) => { if (e.ok && e.verification) lastIndexOk.set(e.verification, i); });
+  // A identidade é recalculada do comando registrado: registros gravados antes de uma mudança da normalização continuam comparáveis.
+  // Comando salvo truncado (120) não é recalculável sem colidir com outro de mesmo prefixo: usa o hash gravado (falha fechado).
+  const identity = (e: TaskState["evidence"][number]) => e.command && e.command.length < 120 ? verificationId(e.command) : e.verification;
+  s.evidence.forEach((e, i) => { const id = identity(e); if (e.ok && id) lastIndexOk.set(id, i); });
   const criteria = new Set<number>();
   s.evidence.forEach((e, i) => {
     if (e.ok || !e.criteria?.length || e.seq !== s.editSeq) return; // só falha do estado atual; falha antiga é histórico
-    if (e.verification && (lastIndexOk.get(e.verification) ?? -1) > i) return;
+    const id = identity(e);
+    if (id && (lastIndexOk.get(id) ?? -1) > i) return;
     e.criteria.forEach((c) => criteria.add(c));
   });
   const last = s.evidence[s.evidence.length - 1];
