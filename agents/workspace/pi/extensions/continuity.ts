@@ -140,7 +140,7 @@ export function withinExecutionBudget(startedAt: number, now: number, budgetMs: 
 
 const INVESTIGATION_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const DELEGATION_TOOL = /subagent|delegate|herdr|worker/i;
-const DELEGATION_COMMAND = /\b(?:team-delegate|herdr|jev-run)\b/;
+const DELEGATION_COMMAND = /\b(?:team-delegate|herdr)\b/;
 
 function digest(value: string) {
   return createHash("sha256").update(value).digest("hex").slice(0, 16);
