@@ -351,3 +351,17 @@ shutil.copytree(src,dst,symlinks=False,ignore=shutil.ignore_patterns('workspace.
 p=os.path.join(dst,'destructive-guard.ts');print(os.path.isfile(p) and not os.path.islink(p), os.path.getsize(p)>1000)`, join(root, "agents/workspace/pi/extensions")], { encoding: "utf8" });
   assert.equal(out.trim(), "True True");
 });
+
+test("o patch versionado do pi-9router-ext aplica e reverte de forma exata sobre a versão fixada", () => {
+  const patch = join(root, "agents/workspace/pi/patches/pi-9router-ext+0.2.4.patch");
+  const lock = JSON.parse(readFileSync(join(root, "agents/workspace/pi/npm/package-lock.json"), "utf8"));
+  assert.equal(lock.packages["node_modules/pi-9router-ext"].version, "0.2.4", "o patch é da versão fixada no lock");
+  const installed = join(root, "agents/workspace/pi/npm/node_modules/pi-9router-ext/src/index.ts");
+  if (!existsSync(installed)) return; // sem dependências instaladas neste checkout
+  const dir = mkdtempSync(join(tmpdir(), "p9-")); mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/index.ts"), readFileSync(installed));
+  const marked = readFileSync(installed, "utf8").includes("WORKSPACE_PATCH");
+  const sh = (args) => spawnSync("patch", ["-p1", "-d", dir, "-s", ...args], { input: readFileSync(patch), encoding: "utf8" });
+  if (marked) assert.equal(sh(["-R", "--dry-run"]).status, 0, "já aplicado: a reversão simulada precisa funcionar");
+  else { assert.equal(sh(["--forward"]).status, 0); assert.match(readFileSync(join(dir, "src/index.ts"), "utf8"), /PI_9ROUTER_STARTUP_TIMEOUT_MS/); }
+});

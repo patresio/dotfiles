@@ -9,6 +9,18 @@ case "$1" in
   --deps)
     for O in "$D/agents/pi/extensions" "$D/agents/workspace/pi/npm" "$D/agents/workspace/orchestrator"; do
       npm ci --prefix "$O" --no-audit --no-fund
+    done
+    # Correções locais versionadas de pacotes de terceiros (agents/workspace/pi/patches/<pacote>+<versão>.patch): idempotentes e
+    # estritas. Versão diferente da fixada ou patch que não aplica = erro explícito, nunca arquivo instalado editado à mão.
+    for P in "$D"/agents/workspace/pi/patches/*.patch; do
+      [ -e "$P" ] || continue
+      B="$(basename "$P" .patch)"; NAME="${B%%+*}"; VER="${B##*+}"
+      PKG="$D/agents/workspace/pi/npm/node_modules/$NAME"
+      [ -d "$PKG" ] || { echo "workspace-install: pacote do patch ausente: $NAME" >&2; exit 1; }
+      INST="$(node -p "require('$PKG/package.json').version")"
+      [ "$INST" = "$VER" ] || { echo "workspace-install: $NAME está na $INST e o patch é da $VER: reavalie o patch" >&2; exit 1; }
+      if patch -p1 -d "$PKG" --dry-run -R -s <"$P" >/dev/null 2>&1; then echo "patch $B: já aplicado"
+      else patch -p1 -d "$PKG" --forward -s <"$P" && echo "patch $B: aplicado"; fi
     done ;;
   *) echo 'uso: workspace-install [--plan | --activate --sessions-closed | --rollback DIR --sessions-closed | --doctor | --pi-only | --deps]' >&2; exit 64 ;;
 esac

@@ -1,0 +1,48 @@
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -116,7 +116,12 @@
+ const MODEL_METADATA_URL = "https://models.dev/api.json";
+ const MODEL_METADATA_TTL_MS = 24 * 60 * 60 * 1000;
+ const REQUEST_TIMEOUT_MS = 30_000;
+-const STARTUP_DISCOVERY_TIMEOUT_MS = 5_000;
++// WORKSPACE_PATCH: o timeout de startup é configurável e limitado (PI_9ROUTER_STARTUP_TIMEOUT_MS, 3 s a 60 s; padrão 15 s).
++// O /v1/models do servidor leva ~2 s e passa de 4,5 s sob concorrência: 5 s fixos derrubavam a descoberta fria.
++const STARTUP_DISCOVERY_TIMEOUT_MS = (() => {
++	const raw = Number(process.env.PI_9ROUTER_STARTUP_TIMEOUT_MS);
++	return Number.isFinite(raw) && raw > 0 ? Math.min(60_000, Math.max(3_000, Math.trunc(raw))) : 15_000;
++})();
+ 
+ const CUSTOM_TYPE_CONFIG = "9router-config";
+ const CUSTOM_TYPE_LAST_ROUTE = "9router-last-route";
+@@ -1034,9 +1039,19 @@
+ 
+ 	async function refreshModels(discoveryConfig: NineRouterConfig, generation: number, signal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): Promise<NineRouterModel[]> {
+ 		try {
++			// WORKSPACE_PATCH: uma nova tentativa (backoff 1 s) para falha transitória do catálogo; autenticação não é repetida.
++			// Os metadados (models.dev) são cosméticos: a falha deles é avisada, mas não derruba a descoberta dos modelos.
+ 			const [models, metadataIndex] = await Promise.all([
+-				fetchModels(discoveryConfig, signal, timeoutMs),
+-				fetchModelMetadataIndex(signal, timeoutMs),
++				fetchModels(discoveryConfig, signal, timeoutMs).catch(async (err) => {
++					if (isAuthError(err) || signal?.aborted) throw err;
++					console.warn(`[pi-9router-ext] discovery attempt 1 failed (${conciseConnectionMessage(err)}); retrying once`);
++					await new Promise((resolve) => setTimeout(resolve, 1_000));
++					return fetchModels(discoveryConfig, signal, timeoutMs);
++				}),
++				fetchModelMetadataIndex(signal, timeoutMs).catch((err) => {
++					console.warn(`[pi-9router-ext] model metadata unavailable (${conciseConnectionMessage(err)}); continuing without it`);
++					return new Map() as ModelMetadataIndex;
++				}),
+ 			]);
+ 			if (models.length === 0) {
+ 				throw new Error("no models returned by /v1/models");
+@@ -1104,6 +1119,9 @@
+ 		discoveredWebRoutes = cachedDiscovery.webRoutes ?? [];
+ 		discoveredWebRoutesIdentity = Array.isArray(cachedDiscovery.webRoutes) ? configIdentity(config) : undefined;
+ 		modelMetadataIndex = readCachedModelMetadataIndex();
++		// WORKSPACE_PATCH: catálogo vindo do cache nunca é silencioso quando está velho.
++		const cacheAgeH = (Date.now() - cachedDiscovery.ts) / 3_600_000;
++		if (cacheAgeH > 24) console.warn(`[pi-9router-ext] using cached catalog aged ${Math.round(cacheAgeH)}h; refreshing in background`);
+ 		registerNineRouterProvider(pi, config, discoveredModels, modelMetadataIndex);
+ 		setProviderRegistration(config);
+ 		startBackgroundDiscovery("startup");

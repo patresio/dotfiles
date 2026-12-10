@@ -327,6 +327,9 @@ def doctor(root, home):
         add("pi:destructive-guard", guard_ok, f"destructive-guard installed as a regular file identical to the versioned source: {guard_ok}")
         nolo = home / ".pi/agent/packages/nolo-default-yolo.ts"
         add("pi:nolo-package", nolo.is_file() and nolo.resolve() == (root / "agents/pi/packages/nolo-default-yolo.ts").resolve(), f"default-off Nolo package linked to versioned source: {nolo.is_file() and nolo.resolve() == (root / 'agents/pi/packages/nolo-default-yolo.ts').resolve()}")
+        ext9 = home / ".pi/agent/npm/node_modules/pi-9router-ext/src/index.ts"
+        patched = ext9.is_file() and "WORKSPACE_PATCH" in ext9.read_text(encoding="utf-8", errors="replace")
+        add("pi:9router-discovery-patch", patched, f"pi-9router-ext carries the versioned discovery patch (agents/workspace/pi/patches): {patched}; apply with workspace-install --deps and activate")
         profiles = home / ".pi/agent/model-profiles.json"
         add("9router:profiles", profiles.is_file(), f"private model catalog {'present' if profiles.is_file() else 'missing'}; contents are not displayed")
     except (OSError, json.JSONDecodeError) as exc:
