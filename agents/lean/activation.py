@@ -35,6 +35,21 @@ def effective_target(path):
     return path.parent.resolve(strict=False) / path.name
 
 
+def sibling_worktrees(root):
+    """Outras worktrees do mesmo repositório: um destino que resolve para elas altera a fonte de outro checkout."""
+    try:
+        out = git(root, "worktree", "list", "--porcelain")
+    except Exception:
+        return []
+    found = []
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            other = Path(line[len("worktree "):]).resolve(strict=False)
+            if other != Path(root).resolve(strict=False):
+                found.append(other)
+    return found
+
+
 def within(path, parent):
     path, parent = Path(path), Path(parent)
     return path == parent or parent in path.parents
@@ -187,6 +202,10 @@ def prepare_operations(snapshot, backup):
                 raise RuntimeError(f"sobreposição em overlay interno: {source} -> {destination}")
         if not e["skip"] and within(target, root):
             raise RuntimeError(f"destino efetivo dentro do checkout de origem: {target}")
+        if not e["skip"]:
+            for other in sibling_worktrees(root):
+                if within(target, other):
+                    raise RuntimeError(f"destino efetivo dentro de outra worktree do mesmo repositório ({other}): {target}; ative a partir dessa worktree ou substitua o link legado do HOME")
         if fingerprint(target) != e["before"]:
             raise RuntimeError(f"destino mudou durante o plano: {target}")
         prepared.append(e)

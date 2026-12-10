@@ -107,6 +107,23 @@ test("diretório packages simbólico para a origem é reconhecido como destino e
   assert.equal(readFileSync(sourceFile, "utf8"), original);
 });
 
+test("packages simbólico para OUTRA worktree do mesmo repositório é recusado e a fonte alheia fica intacta", () => {
+  const f = fixture();
+  const other = join(dirname(f.repo), "other-worktree");
+  execFileSync("git", ["-C", f.repo, "worktree", "add", "-q", other, "-b", "other-wt"]);
+  const otherFile = join(other, "agents/pi/packages/nolo-default-yolo.ts");
+  const original = readFileSync(otherFile, "utf8");
+  const targetDir = join(f.home, ".pi/agent/packages");
+  mkdirSync(dirname(targetDir), { recursive: true });
+  symlinkSync(join(other, "agents/pi/packages"), targetDir, "dir");
+  const active = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.notEqual(active.status, 0);
+  assert.match(active.stderr, /outra worktree do mesmo repositório/);
+  assert.equal(lstatSync(otherFile).isFile(), true, "o arquivo versionado da outra worktree continua regular");
+  assert.equal(readFileSync(otherFile, "utf8"), original);
+  assert.equal(execFileSync("git", ["-C", other, "status", "--porcelain"], { encoding: "utf8" }), "");
+});
+
 test("link de destino já equivalente à fonte é preservado como no-op", () => {
   const f = fixture();
   const source = join(f.repo, "agents/skills/impeccable");
