@@ -278,8 +278,11 @@ def doctor(root, home):
     """Read-only workspace health summary. Never calls JEV gate commands."""
     checks = []
 
-    def add(name, ok, detail):
-        checks.append({"check": name, "status": "PASS" if ok else "FAIL", "detail": detail})
+    def add(name, ok, detail, category="install"):
+        # category: install = defeito de instalação (FAIL); external-prereq = pré-requisito privado/externo ausente (WARN, ação do dono);
+        # optional = componente opcional ausente (WARN, não crítico). Serviço indisponível e config inválida usam FAIL com o motivo no detail.
+        status = "PASS" if ok else ("FAIL" if category == "install" else "WARN")
+        checks.append({"check": name, "status": status, "category": category, "detail": detail})
 
     def executable(name, version_args=None):
         path = shutil.which(name)
@@ -338,12 +341,12 @@ def doctor(root, home):
         patched = ext9.is_file() and "WORKSPACE_PATCH" in ext9.read_text(encoding="utf-8", errors="replace")
         add("pi:9router-discovery-patch", patched, f"pi-9router-ext carries the versioned discovery patch (agents/workspace/pi/patches): {patched}; apply with workspace-install --deps and activate")
         profiles = home / ".pi/agent/model-profiles.json"
-        add("9router:profiles", profiles.is_file(), f"private model catalog {'present' if profiles.is_file() else 'missing'}; contents are not displayed")
+        add("9router:profiles", profiles.is_file(), f"private model catalog {'present' if profiles.is_file() else 'missing (external prerequisite: provide ~/.pi/agent/model-profiles.json)'}; contents are not displayed", "external-prereq")
     except (OSError, json.JSONDecodeError) as exc:
         add("pi:config", False, f"unreadable or invalid settings ({type(exc).__name__})")
 
     herdr_config = home / ".config/herdr"
-    add("herdr:config", herdr_config.is_dir(), f"configuration directory {'present' if herdr_config.is_dir() else 'missing'}")
+    add("herdr:config", herdr_config.is_dir(), f"configuration directory {'present' if herdr_config.is_dir() else 'missing (optional: Herdr is only needed for visible workers)'}", "optional")
 
     for name in ("jev-decide", "jev-run", "team-delegate", "workspace-install", "workspace-backup"):
         target = home / ".local/bin" / name
@@ -381,8 +384,8 @@ def doctor(root, home):
     add("symlinks", not broken, f"broken={len(broken)}" + (f"; {', '.join(broken[:8])}" if broken else ""))
 
     print(json.dumps({"readOnly": True, "sourceRoot": str(root), "home": str(home), "checks": checks,
-                      "summary": {"passed": sum(c["status"] == "PASS" for c in checks), "failed": sum(c["status"] == "FAIL" for c in checks)}}, indent=2))
-    return 0 if all(c["status"] == "PASS" for c in checks) else 1
+                      "summary": {"passed": sum(c["status"] == "PASS" for c in checks), "failed": sum(c["status"] == "FAIL" for c in checks), "warnings": sum(c["status"] == "WARN" for c in checks)}}, indent=2))
+    return 0 if all(c["status"] in ("PASS", "WARN") for c in checks) else 1
 
 
 def activate(snapshot, backup):

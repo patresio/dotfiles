@@ -376,3 +376,14 @@ test("ativação aposenta os links órfãos dos overlays do herdsman e preserva 
   assert.ok(retired.some((t) => t.endsWith("agents/scout.md")), "link órfão aposentado");
   assert.ok(!retired.some((t) => t.endsWith("agents/ship.md")), "arquivo do usuário preservado");
 });
+
+test("doctor distingue pré-requisito externo/opcional ausente (WARN) de defeito de instalação (FAIL)", () => {
+  const f = fixture();
+  const r = f.run("--doctor");
+  const out = JSON.parse(r.stdout);
+  const byName = Object.fromEntries(out.checks.map((c) => [c.check, c]));
+  assert.equal(byName["herdr:config"].category, "optional");
+  assert.equal(byName["9router:profiles"]?.category ?? "external-prereq", "external-prereq");
+  for (const c of out.checks) if (c.status === "WARN") assert.notEqual(c.category, "install");
+  assert.ok("warnings" in out.summary);
+});
