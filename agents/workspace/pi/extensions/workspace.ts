@@ -9,10 +9,10 @@ import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
 import { decideContract } from "../../jev/contracts.ts";
-import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
+import { filePathOf, LIMITS, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
-import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
+import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, LIMIT_REACHED_STALL_CEILING, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -385,6 +385,10 @@ export default function workspace(pi: ExtensionAPI) {
     const { budgetMs, stalledContinues } = limits();
     if (!withinExecutionBudget(continuation.startedAt, Date.now(), budgetMs)) return { reason: "EXECUTION_BUDGET_EXHAUSTED" };
     if (!withinNoProgressLimit(progress.noProgressCount, stalledContinues)) return { reason: "NO_MATERIAL_PROGRESS" };
+    // JEV stopped forcing continuations (limit-reached) and the agent keeps stalling: bounded, not endless.
+    if (state.stopBlocks >= LIMITS.maxStopBlocks && progress.noProgressCount >= LIMIT_REACHED_STALL_CEILING) {
+      return { reason: "NO_MATERIAL_PROGRESS", detail: `JEV limit-reached (${state.stopBlocks} bloqueios) e ${progress.noProgressCount} continuações sem progresso; rode a revisão/verificação exigida (team-delegate) ou retome com uma instrução` };
+    }
     return undefined;
   }
   function stopFacts(detail?: string) {

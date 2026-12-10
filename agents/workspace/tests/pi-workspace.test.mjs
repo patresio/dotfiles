@@ -12,7 +12,7 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { activityFingerprint, canAutoResolveJevBlock, checkpointPath, classifyJevBlock, classifyProviderFailure, continuityLimits, describeStop, recordActivity, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { LIMIT_REACHED_STALL_CEILING, activityFingerprint, canAutoResolveJevBlock, checkpointPath, classifyJevBlock, classifyProviderFailure, continuityLimits, describeStop, recordActivity, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 const LIMIT_VARS = ["PI_WORKSPACE_MAX_AUTO_CONTINUE_MS", "PI_WORKSPACE_MAX_STALLED_CONTINUES", "PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS"];
@@ -1015,10 +1015,10 @@ test("every stop reason has a specific diagnostic with attempts, elapsed time, l
   assert.match(describeStop("NO_MATERIAL_PROGRESS", { ...facts, lastMaterialProgressAt: undefined }), /nenhum registrado/);
 });
 
-test("by default nothing parks a demand: 60 stalled settles and 30 empty compactions continue, with a change-of-approach nudge", async () => {
+test("by default nothing parks a demand: stalled settles below the limit-reached ceiling and 30 empty compactions continue, with a change-of-approach nudge", async () => {
   const f = fixture(); const demand = await openDemand(f);
   let last;
-  for (let i = 0; i < 60; i++) { last = await settle(f); assert.equal(last?.continue, true, `settle ${i}`); }
+  for (let i = 0; i < LIMIT_REACHED_STALL_CEILING - 5; i++) { last = await settle(f); assert.equal(last?.continue, true, `settle ${i}`); }
   assert.match(last.entries.at(-1).content, /ATENÇÃO: \d+ continuações seguidas sem progresso material\. Mude de abordagem/);
   for (let i = 0; i < 30; i++) {
     assert.notEqual((await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx))?.cancel, true);
@@ -1099,9 +1099,43 @@ test("ACCEPT after a very long productive run ends the continuation and stays te
   } finally { clock.restore(); }
 });
 
-test("a settle without continuity state never parks a demand with a fake blocker", async () => {
-  const f = fixture(); await openDemand(f);
-  const settleOnce = await settle(f);
-  assert.equal(settleOnce?.continue, true);
+test("a project without gates has no continuity state: settle ends quietly and never parks with a fake EXTERNAL_BLOCKER", async () => {
+  const f = fixture();
+  const policy = JSON.parse(readFileSync(f.configPath, "utf8")); policy.projects = {};
+  writeFileSync(f.configPath, JSON.stringify(policy));
+  await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Audit the fixture docs | every document is analysed | docs/**", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.equal(cfg.projectMatched, false);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo), undefined, "no continuity state exists");
+  assert.ok(loadState(cfg.stateDir, id, f.repo).acceptance.length > 0, "the demand itself has criteria");
+  const outcome = await settle(f);
+  assert.ok(!outcome?.continue, "nothing to continue without continuity state");
   assert.ok(!f.notices.some((text) => /EXTERNAL_BLOCKER|estacionada/.test(text)), f.notices.join("\n"));
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo), undefined, "settle must not fabricate a BLOCKED checkpoint");
+});
+
+test("JEV limit-reached with a stalled agent parks at a conservative ceiling instead of looping forever", async () => {
+  const f = fixture(); const demand = await openDemand(f, "Read the ordered fixture docs | report exact codes | docs/**");
+  const state = loadState(demand.cfg.stateDir, demand.id, f.repo); state.stopBlocks = 2; saveState(demand.cfg.stateDir, state);
+  let continued = 0, outcome;
+  for (let i = 0; i < LIMIT_REACHED_STALL_CEILING + 5; i++) { outcome = await settle(f); if (outcome?.continue) continued++; else break; }
+  assert.equal(outcome, undefined);
+  assert.ok(continued >= LIMIT_REACHED_STALL_CEILING - 1 && continued <= LIMIT_REACHED_STALL_CEILING, `continued ${continued}`);
+  assert.equal(demand.checkpoint().stopReason, "NO_MATERIAL_PROGRESS");
+  assert.match(f.notices.at(-1), /limit-reached/);
+  // progress (a new read) restarts the window: the ceiling applies only while the agent stalls
+  f.handlers.input({ text: "continue a demanda" }, f.ctx);
+  await runTool(f, "read", { path: "docs/new.md" });
+  assert.equal((await settle(f))?.continue, true);
+});
+
+test("the limit-reached ceiling never applies while the agent makes progress", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  for (let i = 1; i <= LIMIT_REACHED_STALL_CEILING * 2; i++) {
+    await runTool(f, "read", { path: `docs/p-${i}.md` });
+    assert.equal((await settle(f))?.continue, true, `turn ${i}`);
+  }
+  assert.equal(demand.checkpoint().stopReason, undefined);
 });

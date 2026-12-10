@@ -47,6 +47,13 @@ export type ContinuityCheckpoint = {
   stoppedAt?: number;
 };
 
+/**
+ * Conservative hard ceiling used only when the JEV already stopped forcing continuations (limit-reached)
+ * and the agent still makes no material progress, e.g. it never runs the required review. Independent of
+ * PI_WORKSPACE_MAX_STALLED_CONTINUES; any material progress restarts the count.
+ */
+export const LIMIT_REACHED_STALL_CEILING = 30;
+
 /** Stalled continuations after which the continuation prompt asks the agent to change approach (it never parks the demand). */
 export const STALL_NUDGE_AFTER = 10;
 export const MAX_ACTIVITY_KEYS = 2000;
