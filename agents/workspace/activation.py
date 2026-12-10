@@ -105,6 +105,11 @@ def plan(root, home):
     private_catalog = home / ".pi/agent-lean/model-profiles.json"
     if private_catalog.is_file():
         entries.append({"target": str(home / ".pi/agent/model-profiles.json"), "source": str(private_catalog), "mode": "private-copy"})
+    # Compatibilidade de transição: links `lean-*` criados antes da renomeação para workspace-* são aposentados (com backup/rollback).
+    for legacy in ["lean-install", "lean-backup"]:
+        link_path = home / ".local/bin" / legacy
+        if link_path.is_symlink() and "/agents/lean/bin/" in os.readlink(link_path):
+            entries.append({"target": str(link_path), "mode": "retire"})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n@{root}/agents/workspace/claude/INSTRUCOES.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
@@ -367,6 +372,16 @@ def activate(snapshot, backup):
                 raise RuntimeError(f"destino mudou durante o plano: {target}")
             target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_name(target.name + ".activate-" + uuid.uuid4().hex)
+            if e["mode"] == "retire":
+                prior = backup / "before" / str(slot)
+                operation = {"target": str(target), "slot": slot, "before": e["before"], "after": "absent", "phase": "prepared"}
+                manifest["applied"].append(operation)
+                write_manifest(backup, manifest)
+                if target.exists() or target.is_symlink():
+                    target.rename(prior)
+                operation["phase"] = "applied"
+                write_manifest(backup, manifest)
+                continue
             if e["mode"] == "link":
                 temporary.symlink_to(e["source"])
             elif e["mode"] == "source-copy":

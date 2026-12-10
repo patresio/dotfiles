@@ -295,3 +295,18 @@ test("o plano instala todos os agentes do Pi e o diretório de prompts, sem pass
   for (const n of ["orchestrator", "architect", "analyst", "judge", "doc-writer", "refactorer", "devops", "pr-manager"]) assert.ok(targets.has(join(home, ".pi/agent/agents", `${n}.md`)), n);
   assert.ok(targets.has(join(home, ".pi/agent/prompts")));
 });
+
+test("links lean-* de uma instalação anterior à renomeação são aposentados com backup e restaurados no rollback", () => {
+  const f = fixture();
+  mkdirSync(join(f.home, ".local/bin"), { recursive: true });
+  const legacy = join(f.home, ".local/bin/lean-install"), keep = join(f.home, ".local/bin/lean-backup");
+  symlinkSync("/antigo/dotfiles/agents/lean/bin/lean-install", legacy);
+  symlinkSync("/outro/lugar/lean-backup", keep); // não aponta para agents/lean/bin: não é nosso, fica
+  const done = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(existsSync(legacy) || lstatSync(legacy, { throwIfNoEntry: false }) !== undefined, false, "link legado aposentado");
+  assert.equal(readlinkSync(keep), "/outro/lugar/lean-backup", "link que não é nosso permanece");
+  const back = f.run("--rollback", f.backup, "--sessions-closed");
+  assert.equal(back.status, 0, back.stderr);
+  assert.equal(readlinkSync(legacy), "/antigo/dotfiles/agents/lean/bin/lean-install", "rollback restaura o link legado");
+});
