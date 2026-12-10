@@ -39,6 +39,9 @@ jobs:
       - name: Instalador (dry-run)
         run: ./install.sh --profile desktop --dry-run --yes
       - name: Suíte raiz
+        # Estes seis auditam o ambiente instalado (fzf, atuin, tmux, starship, ls-colors em HOME real): rodam só localmente.
+        env:
+          DOTFILES_TEST_SKIP: test-bootstrap-audit test-fzf-audit test-keybind-runtime test-ls-colors-audit test-starship-audit test-tmux-audit
         run: bash tests/run-tests.sh
       - name: Suíte do workspace
         run: env -u JEV_TASK_ID bash agents/workspace/tests/run-tests.sh
