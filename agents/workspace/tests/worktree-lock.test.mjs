@@ -100,3 +100,10 @@ test("sem Herdr, sessão viva não segura o lock para sempre: expira em UNKNOWN_
   assert.equal(isStale(rec, none, rec.acquiredAt + 1000), false);
   assert.equal(isStale(rec, none, rec.acquiredAt + UNKNOWN_TTL_MS + 1), true);
 });
+
+test("outro agente na mesma pasta não prolonga o lock de um dono que sumiu", () => {
+  const { env, wt } = mk();
+  acquire({ worktree: wt, owner: "a", env, probe: agents(["a"]) });
+  const rec = list(env, agents(["a"]))[0];
+  assert.equal(isStale(rec, agents(["outro"], [wt]), rec.acquiredAt + GRACE_MS + 1), true);
+});

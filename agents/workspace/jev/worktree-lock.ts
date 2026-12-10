@@ -51,7 +51,8 @@ function read(dir: string): LockRecord | null | "initializing" {
 export function isStale(rec: LockRecord, probe: AgentProbe, now = Date.now()): boolean {
   const live = probe();
   if (live) {
-    const present = live.names.has(rec.owner) || live.cwds.has(canonical(rec.worktree));
+    // O dono é o worker pelo nome (o mesmo critério que o herdr-delegate usa); outro agente na pasta não prolonga o lock.
+    const present = live.names.has(rec.owner);
     return !present && now - rec.acquiredAt > GRACE_MS;
   }
   return !pidAlive(rec.pid) || now - rec.acquiredAt > UNKNOWN_TTL_MS;
