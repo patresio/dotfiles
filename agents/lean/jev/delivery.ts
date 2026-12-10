@@ -130,9 +130,9 @@ const CODE_FILE = /\.(py|[cm]?[jt]sx?|go|rs|java|rb|php|sh|bash|zsh|kt|swift|cs|
 export const CRITICAL = new Set(["security_sensitive", "schema_change"]);
 
 const WORDS = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}_-]{3,}/gu) ?? []).filter((w) => !["the", "and", "for", "with", "from", "that", "this", "uma", "para", "com", "dos", "das", "que", "por", "como"].includes(w)))];
-function retrieveCriterionEvidence(root: string, changes: Changes, criterion: string, exclude: string[] = []) {
+export function retrieveCriterionEvidence(root: string, changes: Changes, criterion: string, exclude: string[] = [], limit = 3) {
   if (changes.base === "state") {
-    return { files: [] as Array<{ file: string; added: number; removed: number; test: boolean; addedLines: string; lines: string }>, selected: [] as string[], omitted: changes.files.filter((f) => !NO_CONTENT.test(f.file)).map((f) => f.file) };
+    return { files: [] as Array<{ file: string; added: number; removed: number; test: boolean; addedLines: string; lines: string }>, selected: [] as string[], matched: 0, omitted: changes.files.filter((f) => !NO_CONTENT.test(f.file)).map((f) => f.file) };
   }
   const terms = WORDS(criterion);
   const selected = new Set(exclude);
@@ -149,8 +149,8 @@ function retrieveCriterionEvidence(root: string, changes: Changes, criterion: st
     const excerpt = sanitize(relevant.join("\n"), 300, "both");
     return { file: f.file, added: f.added, removed: f.removed, test: f.test, addedLines: excerpt, lines: relevant.slice(0, 1).map((l) => l.match(/@@.*\+(\d+)/)?.[1]).filter(Boolean).join(","), score };
   }).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
-  const files = ranked.slice(0, 3).map(({ score, ...f }) => f);
-  return { files, selected: ranked.slice(0, 3).map((f) => f.file), omitted: [...ranked.slice(3).map((f) => f.file), ...changes.files.filter((f) => NO_CONTENT.test(f.file)).map((f) => f.file)] };
+  const files = ranked.slice(0, limit).map(({ score, ...f }) => f);
+  return { files, selected: ranked.slice(0, limit).map((f) => f.file), matched: ranked.filter((f) => f.score > 0).length, omitted: [...ranked.slice(limit).map((f) => f.file), ...changes.files.filter((f) => NO_CONTENT.test(f.file)).map((f) => f.file)] };
 }
 
 export function deliveryInput(s: TaskState): DeliveryInput {
@@ -338,7 +338,7 @@ export function blockMessage(r: DeliveryResult, sessionId: string, n: number, ma
   const todo: string[] = [];
   if (r.reasons.some((x) => x.startsWith("sem critérios"))) todo.push('declare objetivo, critérios e escopo: jev-decide task --goal "..." --accept "critério 1;critério 2" --scope "caminhos"');
   if (r.reasons.some((x) => x.startsWith("algum critério") || x.startsWith("critério de aceite não atendido"))) todo.push("confira cada critério de aceite declarado: implemente ou teste o que falta, ou declare explicitamente o que ficou de fora");
-  if (r.reasons.some((x) => x.startsWith("critério de aceite sem verificação suficiente") || x.includes("critérios permanecem UNVERIFIED"))) todo.push("recupere ou registre evidência verificável para cada critério ainda UNVERIFIED e reexecute o gate");
+  if (r.reasons.some((x) => x.startsWith("critério de aceite sem verificação suficiente") || x.includes("critérios permanecem UNVERIFIED"))) todo.push("recupere ou registre evidência verificável para cada critério ainda UNVERIFIED (skill completion-judge: `node <skills>/completion-judge/scripts/judge-pack.mjs --repo . --criterion \"...\" --page 1`) e reexecute o gate");
   if (r.reasons.some((x) => /^(sem evidência|a evidência|a verificação)/.test(x))) todo.push("rode a verificação afetada depois da última edição e reporte o resultado (ou declare o que não foi verificado)");
   if (r.review.required && !r.review.satisfied) todo.push(`rode a revisão independente sobre este diff: team-delegate <codex|grok> review ${r.changes.base === "HEAD" ? "--uncommitted" : `--base ${r.changes.base} (árvore limpa, tudo commitado)`} (o recibo é emitido sozinho; declarar a revisão não vale, e qualquer edição depois dela exige nova revisão). Se não puder, a entrega fica pendente (review_required)`);
   return `Conclusão barrada (${n}/${max}): ${r.reasons.join("; ")}. Faça: ${todo.join("; depois ")}.`;

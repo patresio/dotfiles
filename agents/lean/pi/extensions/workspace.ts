@@ -7,6 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
 import { handleHook } from "../../jev/hook.ts";
+import { describePlan, planOrchestration } from "../../jev/orchestration.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
@@ -98,6 +99,15 @@ export function conservativeRoutedModel(selected: any, upstream: any) {
   const maxTokens = Math.min(selected.maxTokens, upstream.maxTokens, contextWindow);
   if (contextWindow === selected.contextWindow && maxTokens === selected.maxTokens) return undefined;
   return { ...selected, contextWindow, maxTokens };
+}
+
+const AUTOMATED_PROMPT = /^\s*(<system-reminder|<task-notification|<command-|\[SYSTEM NOTIFICATION)|NOT USER INPUT/;
+export function orchestrationAdvice(prompt: string, scope: string[] = [], env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (env.JEV_ORCHESTRATED === "1" || env.TEAM_DELEGATE_ACTIVE) return undefined;
+  const text = (prompt ?? "").trim();
+  if (text.length < 16 || text.startsWith("/") || AUTOMATED_PROMPT.test(text)) return undefined;
+  const plan = planOrchestration({ prompt: text, scope, herdr: !!env.HERDR_ENV });
+  return plan.mode === "orchestrate" ? `[ORQUESTRACAO AUTOMATICA]\n${describePlan(plan)}` : undefined;
 }
 
 export default function workspace(pi: ExtensionAPI) {
@@ -538,8 +548,13 @@ export default function workspace(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
     if (event.messageType !== "user") return;
     const selected = await resumePending(ctx, event.prompt);
-    if (!selected) return;
-    return { message: { customType: "workspace-demand-resumed", content: `Contexto operacional recuperado: demanda ${selected.sessionId}; worktree efetiva ${selected.repo}. A extensão encaminha ferramentas para essa worktree e mantém a identidade JEV original.`, display: false } };
+    const notes: string[] = [];
+    if (selected) notes.push(`Contexto operacional recuperado: demanda ${selected.sessionId}; worktree efetiva ${selected.repo}. A extensão encaminha ferramentas para essa worktree e mantém a identidade JEV original.`);
+    // Orquestração automática: planejador determinístico (sem modelo, sem alterar a demanda). O aviso orienta; não concede permissão.
+    const advice = orchestrationAdvice(event.prompt, taskId ? loadState(config.stateDir, taskId, worktree).scope : []);
+    if (advice) notes.push(advice);
+    if (!notes.length) return;
+    return { message: { customType: selected ? "workspace-demand-resumed" : "workspace-orchestration", content: notes.join("\n\n"), display: false } };
   });
   pi.on("input", (event, ctx) => {
     // Preserve explicit requests to repeat without classifying the user's prompt.

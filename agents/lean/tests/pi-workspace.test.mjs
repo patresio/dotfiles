@@ -698,3 +698,20 @@ test("fork in the same worktree gets isolated task state and keeps that binding 
   await f.handlers.session_start({ reason: "resume" }, f.ctx);
   assert.equal(process.env.PI_WORKSPACE_TASK_ID, forkId);
 });
+
+test("orquestração automática: demanda ampla recebe o plano no turno; pedido curto, comando e notificação não", async () => {
+  const wide = "migrar o schema do tenant, corrigir a autorização do pagamento, documentar a mudança e cobrir com testes";
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  const r = await f.handlers.before_agent_start({ messageType: "user", prompt: wide }, f.ctx);
+  assert.match(r.message.content, /\[ORQUESTRACAO AUTOMATICA\]/);
+  assert.match(r.message.content, /orquestracao=orchestrate/);
+  assert.match(r.message.content, /revisão independente obrigatória/);
+  assert.equal(r.message.display, false);
+  for (const prompt of ["ajustar um texto", "/demand algo", "<task-notification>fim</task-notification> migrar schema, autorização, documentação e testes"]) {
+    assert.equal(await f.handlers.before_agent_start({ messageType: "user", prompt }, f.ctx), undefined, prompt);
+  }
+  const { orchestrationAdvice } = await import("../pi/extensions/workspace.ts");
+  assert.equal(orchestrationAdvice(wide, [], { JEV_ORCHESTRATED: "1" }), undefined, "executor headless do grafo não se auto-orquestra");
+  assert.equal(orchestrationAdvice(wide, [], { TEAM_DELEGATE_ACTIVE: "codex/review" }), undefined);
+  assert.match(orchestrationAdvice(wide, [], { HERDR_ENV: "1" }), /herdr-delegate/);
+});

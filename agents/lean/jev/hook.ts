@@ -16,6 +16,7 @@ import {
   type Config, type Decision,
 } from "./decision-layer.ts";
 import { commitDelivered, resetLedger, retrieve, type Strategy } from "./context-retrieval.ts";
+import { describePlan, planOrchestration } from "./orchestration.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { discoverSkills } from "./shared.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
@@ -256,7 +257,10 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     const ids = ["task_classification", "skill_selection", "agent_router", "complexity_judge", "model_router", "reasoning_router", "memory_retrieval"];
     if (!anyOn(ids)) {
       saveState(config.stateDir, state);
-      return null;
+      // Sem classificador do JEV ligado, o planejador determinístico ainda orienta a orquestração.
+      if (ORCHESTRATED) return null;
+      const plan = planOrchestration({ prompt: n.prompt, scope: state.scope, herdr: !!process.env.HERDR_ENV });
+      return plan.mode === "orchestrate" && CAPS[n.agent].injectPrompt ? out("UserPromptSubmit", `[ORQUESTRACAO AUTOMATICA]\n${describePlan(plan)}`) : null;
     }
     const layer = await layerFor();
     const skills = discoverSkills((process.env.JEV_CONSULT_SKILL_DIRS ?? join(process.env.HOME ?? "", ".claude/skills")).split(":"), 48);
@@ -295,6 +299,15 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     }
     if (applied(agent) && agent.effective !== "claude_direct") lines.push(`agent_suggested=${agent.effective} (via team-delegate; você decide)`);
     if (applied(cx)) lines.push(`complexity=${cx.effective}${["complex", "very_complex"].includes(cx.effective) ? " (planeje antes de editar)" : ""}`);
+    // Orquestração automática: planejador determinístico (sem modelo) decide se o agente `orchestrator` entra.
+    if (!ORCHESTRATED && !["research", "review"].includes(String(route.task.effective?.task ?? ""))) {
+      const plan = planOrchestration({
+        task: applied(route.task) ? route.task.effective?.task : undefined,
+        complexity: applied(cx) ? String(cx.effective) : undefined,
+        prompt: n.prompt, scope: state.scope, herdr: !!process.env.HERDR_ENV,
+      });
+      if (plan.mode === "orchestrate") lines.push(describePlan(plan));
+    }
     const rel = (mems as Array<{ m: any; d: Decision<string> }>).filter((x) => x.d.effective === "relevant" && x.d.appliedFromJev);
     if (rel.length) lines.push(`memory_relevant: ${rel.map((x) => x.m.path).join(", ")} (leia só se necessário)`);
     // Tarefa mecânica não recebe documentação (determinístico a partir da classificação ACTIVE).

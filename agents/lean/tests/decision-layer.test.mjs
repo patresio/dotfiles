@@ -341,6 +341,14 @@ test("hook ACTIVE (autorizado): injeta advisory e registra aplicação", () => {
   assert.ok(ev.filter((e) => e.event === "application" && ["task_classification", "skill_selection"].includes(e.point)).every((a) => a.applied === true));
 });
 
+test("hook ACTIVE: demanda moderada de depuração recebe o plano de orquestração; pesquisa não", () => {
+  const { stdout } = runHook("active", true, "o checkout às vezes cobra duas vezes; descubra a causa, corrija a autorização do pagamento e documente a mudança");
+  const ctx = JSON.parse(stdout).hookSpecificOutput.additionalContext;
+  assert.match(ctx, /orquestracao=orchestrate/);
+  assert.match(ctx, /analyst/, "depuração entra com o analista");
+  assert.match(ctx, /orchestrator/);
+});
+
 test("hook ACTIVE sem allowActive: rebaixado, nada injetado", () => {
   const { stdout, ev } = runHook("active", false, "o checkout às vezes cobra duas vezes; descubra a causa");
   assert.equal(stdout.trim(), "");
