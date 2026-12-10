@@ -80,7 +80,7 @@ export function describePlan(p: Plan): string {
     parts.push(`skills: ${p.skills.join(", ")}`);
     if (p.independentReview) parts.push("revisão independente obrigatória (team-delegate)");
     parts.push(p.herdr ? "workers visíveis: herdr-delegate; um por worktree" : "sem Herdr: use subagent síncrono (nunca async)");
-    parts.push("conduza você mesmo como coordenador (skill orchestrate): worker único = `subagent` agent worker (síncrono); paralelos ou visíveis = `herdr-delegate` pelo bash; o agente `orchestrator` só no /orquestrar; não rode plan.mjs com complexidade inventada; decisão final é do gate jev-decide deliver");
+    parts.push("conduza você mesmo como coordenador (skill orchestrate): worker único = `subagent` agent worker com `async: false` explícito; paralelos ou visíveis = `herdr-delegate` pelo bash; o agente `orchestrator` só no /orquestrar; não rode plan.mjs com complexidade inventada; decisão final é do gate jev-decide deliver");
   }
   return parts.join(" | ");
 }

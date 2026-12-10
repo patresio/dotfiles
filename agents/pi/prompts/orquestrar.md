@@ -1,10 +1,12 @@
 ---
-description: Conduzir uma demanda de código com o time de agentes (orquestrador → especialistas → gate)
+description: Conduzir uma demanda de código orquestrando o time de agentes (coordenação → especialistas → gate)
 argument-hint: "<demanda>"
 ---
 Demanda: $@
 
-Use o agente `orchestrator` (subagent) com esta demanda. Ele registra a demanda no JEV, dimensiona,
-delega a `scout`/`architect`/`worker`/`validator`/`reviewer` só quando houver ganho, e fecha com
-`jev-decide deliver`. Se o gate não aceitar, a entrega fica pendente e você diz isso no resumo.
-Não publique, faça merge nem push sem autorização explícita nesta tarefa.
+O usuário pediu orquestração explicitamente: conduza você mesmo, como coordenador, seguindo a skill `orchestrate`
+(mesmo que o plano determinístico indique `direct`). Registre a demanda no JEV, dimensione, delegue só quando houver
+ganho — worker único ou peças sequenciais: ferramenta `subagent` com `agent: "worker"` e **`async: false` explícito**;
+peças paralelas ou visíveis (máx. 4): `herdr-delegate` pelo bash, um por worktree — e feche com `jev-decide deliver`.
+Nunca use `async: true` (filhos assíncronos não resolvem os modelos `9router/*`). Se o gate não aceitar, a entrega fica
+pendente e você diz isso no resumo. Não publique, faça merge nem push sem autorização explícita nesta tarefa.
