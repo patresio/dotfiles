@@ -1,10 +1,10 @@
-import { test, after } from "node:test";
+import { test, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import workspace, { conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
+import workspace, { safeStopDetail, conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
 import { currentSession, loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
@@ -12,9 +12,13 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { canAutoResolveJevBlock, checkpointPath, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { activityFingerprint, canAutoResolveJevBlock, checkpointPath, classifyJevBlock, classifyProviderFailure, continuityLimits, describeStop, recordActivity, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
+const LIMIT_VARS = ["PI_WORKSPACE_MAX_AUTO_CONTINUE_MS", "PI_WORKSPACE_MAX_STALLED_CONTINUES", "PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS"];
+const savedLimits = Object.fromEntries(LIMIT_VARS.map((name) => [name, process.env[name]]));
+function useLimits(values) { for (const [name, value] of Object.entries(values)) process.env[name] = String(value); }
+afterEach(() => { for (const name of LIMIT_VARS) { if (savedLimits[name] === undefined) delete process.env[name]; else process.env[name] = savedLimits[name]; } });
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
 
 test("continuation next action comes from missing artifacts, evidence state, then the JEV gate", () => {
@@ -243,6 +247,7 @@ test("9Router upstream header metadata lowers only the current session model", a
 });
 
 test("real task CLI, serialized hooks, bounded gate continuations and task correlation", async () => {
+  useLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: 3 });
   const f = fixture();
   await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Improve value | test passes | app.js", f.ctx);
@@ -256,6 +261,8 @@ test("real task CLI, serialized hooks, bounded gate continuations and task corre
   await f.handlers.tool_execution_end({ ...call, isError: false, result: { content: [{ type: "text", text: "PRIVATE_CONTENT" }] } }, f.ctx);
   const boundary = { outcome: "completed", entries: [] };
   assert.equal((await f.handlers.agent_before_settle(boundary, f.ctx))?.continue, true);
+  assert.equal((await f.handlers.agent_before_settle(boundary, f.ctx))?.continue, true);
+  // the first settle after progress is not a stall; three stalled settles reach the limit of 3
   assert.equal((await f.handlers.agent_before_settle(boundary, f.ctx))?.continue, true);
   assert.equal(await f.handlers.agent_before_settle(boundary, f.ctx), undefined);
   assert.equal(loadState(cfg.stateDir, id).stopBlocks, 2);
@@ -303,7 +310,8 @@ test("active incomplete demand auto continues after a final response and honors 
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
 });
 
-test("a JEV block cannot bypass the total execution time budget", async () => {
+test("a JEV block cannot bypass an explicit execution time budget", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 4 * 60 * 60 * 1000 });
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Process fixture documents | app.js updated; smoke.test.mjs exists and tests pass | app.js,smoke.test.mjs", f.ctx);
   const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
@@ -315,6 +323,7 @@ test("a JEV block cannot bypass the total execution time budget", async () => {
   assert.equal(outcome, undefined);
   const cfg = loadConfig(f.configPath, f.repo);
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "BLOCKED");
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).stopReason, "EXECUTION_BUDGET_EXHAUSTED");
 });
 
 test("productive continuation count is telemetry; stalled loops and total runtime remain bounded", () => {
@@ -377,6 +386,7 @@ test("official ACCEPT at the no-progress threshold wins over the guard", async (
 });
 
 test("official ACCEPT after compaction stays terminal and incomplete tasks still use the guard", async () => {
+  useLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 4 });
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Read the ordered fixture docs | report both exact codes | docs/**", f.ctx);
   const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
@@ -398,6 +408,7 @@ test("official ACCEPT after compaction stays terminal and incomplete tasks still
 });
 
 test("native compaction stops after repeated attempts without material JEV progress", async () => {
+  useLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 4 });
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Complete a fixture task | validation passes | app.js", f.ctx);
   const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
@@ -419,11 +430,12 @@ test("native compaction stops after repeated attempts without material JEV progr
 });
 
 test("agent_settled preserves BLOCKED after the no-progress guard parks a demand", async () => {
+  useLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: 3 });
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Complete the fixture task | validation passes | app.js", f.ctx);
   const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
   const cfg = loadConfig(f.configPath, f.repo);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     assert.equal((await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx))?.continue, true);
   }
   assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
@@ -745,4 +757,329 @@ test("exclusões da orquestração automática: comandos, notificações, headle
   assert.equal(orchestrationAdvice(big, [], { TEAM_DELEGATE_ACTIVE: "1" }), undefined, "delegado externo");
   assert.equal(orchestrationAdvice("[TAREFA DELEGADA] " + big, ["api/a.py", "web/b.ts", "docs/c.md"], {}), undefined, "worker não reorquestra (sem recursão)");
   assert.equal(orchestrationAdvice("Corrija o typo no README.md", [], {}), undefined, "pedido simples");
+});
+
+// ---- Continuity without an arbitrary time cap ----------------------------------
+
+const HOUR = 60 * 60 * 1000;
+function simulatedClock() {
+  const real = Date.now; let now = real();
+  Date.now = () => now;
+  return { advance(ms) { now += ms; }, restore() { Date.now = real; } };
+}
+let toolSeq = 0;
+async function runTool(f, toolName, input, result = "ok") {
+  const call = { toolName, toolCallId: `fixture-tool-${++toolSeq}`, input };
+  assert.equal((await f.handlers.tool_call(call, f.ctx))?.block, undefined);
+  await f.handlers.tool_execution_end({ ...call, isError: false, result }, f.ctx);
+}
+async function openDemand(f, text = "Audit the fixture docs | every document is analysed | docs/**") {
+  await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler(text, f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const cfg = loadConfig(f.configPath, f.repo);
+  const state = loadState(cfg.stateDir, id, f.repo); state.stopBlocks = 2; saveState(cfg.stateDir, state);
+  return { id, cfg, checkpoint: () => readCheckpoint(cfg.stateDir, id, f.repo) };
+}
+const settle = (f, extra = {}) => f.handlers.agent_before_settle({ outcome: "completed", entries: [], ...extra }, f.ctx);
+const noLimitNotice = (f) => assert.ok(!f.notices.some((text) => /estacionada/.test(text)), f.notices.join("\n"));
+
+test("limits: no time cap by default, explicit budgets honored, no-progress guards stay on", () => {
+  assert.deepEqual(continuityLimits({}), { budgetMs: 0, stalledContinues: 10, compactionsWithoutProgress: 10 });
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: "0" }).budgetMs, 0);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: String(72 * HOUR) }).budgetMs, 72 * HOUR);
+  for (const invalid of ["-5", "abc", "1.5", "", "  ", "1e400"]) assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: invalid }).budgetMs, 0, invalid);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "25" }).stalledContinues, 25);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "0" }).stalledContinues, 10);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "30" }).compactionsWithoutProgress, 30);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "-1" }).compactionsWithoutProgress, 10);
+  assert.equal(withinExecutionBudget(1_000, 1_000 + 1000 * HOUR, 0), true);
+  assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR - 1, 2 * HOUR), true);
+  assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR, 2 * HOUR), false);
+});
+
+test("material progress: unique investigation counts, repetition and duplicate evidence do not", () => {
+  const read = (path) => activityFingerprint("read", { path }, "text");
+  assert.notEqual(read("a.md"), read("b.md"));
+  assert.equal(read("a.md"), read("a.md"));
+  assert.equal(activityFingerprint("bash", { command: "rg  foo  src" }, "x"), activityFingerprint("bash", { command: "rg foo src" }, "y"));
+  assert.equal(activityFingerprint("ask_user", { question: "q1" }, "a"), undefined);
+  assert.equal(activityFingerprint("todo", { item: "x" }, "ok"), undefined);
+  assert.equal(activityFingerprint("bash", { command: "echo step 7" }, "step 7"), undefined);
+  assert.equal(activityFingerprint("bash", { command: "rg foo src" }, ""), undefined);
+  assert.equal(activityFingerprint("write", { path: "a", content: "x" }, "ok"), undefined);
+  assert.equal(activityFingerprint("bash", { command: "jev-decide evidence --cmd 'node --test'" }, "ok"), undefined);
+  const worker = (result) => activityFingerprint("subagent", { agent: "scout", task: "audit" }, result);
+  assert.notEqual(worker("result 1"), worker("result 2"));
+  assert.equal(worker("result 1"), worker("result 1"));
+  const herdr = (result) => activityFingerprint("bash", { command: "herdr pane read 2" }, result);
+  assert.notEqual(herdr("progress 10%"), herdr("done"));
+  const keys = new Set();
+  assert.equal(recordActivity(keys, read("a.md")), true);
+  assert.equal(recordActivity(keys, read("a.md")), false);
+  assert.equal(recordActivity(keys, undefined), false);
+  for (let i = 0; i < 20; i++) recordActivity(keys, `k${i}`, 5);
+  assert.equal(keys.size, 5);
+  const evidence = [{ command: "node --test t.mjs", ok: true, diffHash: "d" }, { command: "jev-decide evidence --cmd \"node --test t.mjs\"", ok: true, diffHash: "d" }];
+  assert.equal(validEvidenceCount(evidence, "d"), 1);
+  assert.notEqual(nextProgress({ lastProgressKey: "0:-1:0", autoContinueCount: 0, noProgressCount: 0 }, 0, -1, 0, 1).key, "0:-1:0");
+  assert.equal(nextProgress({ lastProgressKey: "0:-1:0", autoContinueCount: 0, noProgressCount: 0 }, 0, -1, 0, 0).advanced, false);
+});
+
+test("a productive demand runs 100 continuations over 50 simulated hours without any time limit", async () => {
+  const clock = simulatedClock();
+  try {
+    const f = fixture(); const demand = await openDemand(f);
+    for (let turn = 1; turn <= 100; turn++) {
+      await runTool(f, "read", { path: `docs/part-${turn}.md` });
+      clock.advance(30 * 60 * 1000);
+      const outcome = await settle(f);
+      assert.equal(outcome?.continue, true, `turn ${turn}`);
+    }
+    const checkpoint = demand.checkpoint();
+    assert.equal(checkpoint.autoContinueCount, 100);
+    assert.equal(checkpoint.executionState, "RESUMING");
+    assert.equal(checkpoint.noProgressCount, 0);
+    assert.ok(Date.now() - checkpoint.startedAt >= 50 * HOUR);
+    assert.equal(checkpoint.stopReason, undefined);
+    noLimitNotice(f);
+  } finally { clock.restore(); }
+});
+
+test("investigation without edits is progress: reads, searches, commands, and worker results", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  let turn = 0;
+  const steps = [
+    ["read", { path: "docs/spec.md" }], ["grep", { pattern: "TODO", path: "docs" }], ["find", { pattern: "*.md", path: "docs" }],
+    ["bash", { command: "git log --oneline -5" }], ["bash", { command: "rg -n handler agents" }], ["ls", { path: "docs" }],
+  ];
+  for (const [tool, input] of steps) { await runTool(f, tool, input); assert.equal((await settle(f))?.continue, true, `${tool} ${++turn}`); }
+  // worker results arrive: same delegation call, new result each time
+  for (let i = 1; i <= 15; i++) {
+    await runTool(f, "subagent", { agent: "scout", task: "audit docs" }, `findings batch ${i}`);
+    assert.equal((await settle(f))?.continue, true, `worker ${i}`);
+  }
+  for (let i = 1; i <= 12; i++) {
+    await runTool(f, "bash", { command: "herdr pane read 2" }, `worker output ${i}`);
+    assert.equal((await settle(f))?.continue, true, `herdr ${i}`);
+  }
+  const checkpoint = demand.checkpoint();
+  assert.equal(loadState(demand.cfg.stateDir, demand.id, f.repo).editSeq, 0);
+  assert.equal(checkpoint.noProgressCount, 0);
+  assert.equal(checkpoint.activityCount, 6 + 15 + 12);
+  noLimitNotice(f);
+});
+
+test("a large documentary audit survives many compactions while it keeps producing progress", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  for (let doc = 1; doc <= 40; doc++) {
+    await runTool(f, "read", { path: `docs/${doc}.md` });
+    const before = await f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 90000 } }, f.ctx);
+    assert.notEqual(before?.cancel, true, `compaction ${doc}`);
+    await f.handlers.session_compact({ reason: "threshold", willRetry: false }, f.ctx);
+    assert.equal((await settle(f))?.continue, true, `turn ${doc}`);
+  }
+  const checkpoint = demand.checkpoint();
+  assert.equal(checkpoint.compactionsWithoutProgress, 0);
+  assert.equal(checkpoint.taskId, demand.id);
+  assert.match(checkpoint.goal, /Audit the fixture docs/);
+  assert.deepEqual(checkpoint.acceptance, ["every document is analysed"]);
+  assert.equal(checkpoint.readFiles.length, 40);
+  assert.equal(checkpoint.executionState, "RESUMING");
+  noLimitNotice(f);
+});
+
+test("repeated commands and re-reads are not progress: NO_MATERIAL_PROGRESS names the real cause", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  await runTool(f, "read", { path: "docs/same.md" });
+  assert.equal((await settle(f))?.continue, true);
+  const activity = demand.checkpoint().activityCount;
+  // The same read again: the loop guard may block it, and if it runs it adds no progress.
+  for (let i = 0; i < 2; i++) {
+    const call = { toolName: "read", toolCallId: `repeat-${++toolSeq}`, input: { path: "docs/same.md" } };
+    if (!(await f.handlers.tool_call(call, f.ctx))?.block) await f.handlers.tool_execution_end({ ...call, isError: false, result: "ok" }, f.ctx);
+  }
+  let continued = 0, outcome;
+  for (let i = 0; i < 30; i++) {
+    outcome = await settle(f);
+    if (outcome?.continue) continued++; else break;
+  }
+  assert.equal(outcome, undefined);
+  assert.equal(continued, 9);
+  const checkpoint = demand.checkpoint();
+  assert.equal(checkpoint.activityCount, activity);
+  assert.equal(checkpoint.executionState, "BLOCKED");
+  assert.equal(checkpoint.stopReason, "NO_MATERIAL_PROGRESS");
+  assert.equal(checkpoint.noProgressCount, 10);
+  const notice = f.notices.at(-1);
+  assert.match(notice, /\[NO_MATERIAL_PROGRESS\]/);
+  assert.match(notice, /Continuações: \d+; tempo decorrido: .*último progresso material: .*próxima ação:/);
+  assert.ok(!/limite configurado/.test(notice));
+  const ledger = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse).findLast((row) => row.event === "continuation_limited");
+  assert.equal(ledger.reason, "NO_MATERIAL_PROGRESS");
+});
+
+test("an explicit time budget still parks the demand with EXECUTION_BUDGET_EXHAUSTED, and resume restarts the window", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 2 * HOUR });
+  const clock = simulatedClock();
+  try {
+    const f = fixture(); const demand = await openDemand(f);
+    await runTool(f, "read", { path: "docs/one.md" });
+    clock.advance(HOUR);
+    assert.equal((await settle(f))?.continue, true);
+    await runTool(f, "read", { path: "docs/two.md" });
+    clock.advance(HOUR + 1);
+    assert.equal(await settle(f), undefined);
+    let checkpoint = demand.checkpoint();
+    assert.equal(checkpoint.executionState, "BLOCKED");
+    assert.equal(checkpoint.stopReason, "EXECUTION_BUDGET_EXHAUSTED");
+    assert.ok(checkpoint.blockers[0].startsWith("EXECUTION_BUDGET_EXHAUSTED"));
+    assert.match(f.notices.at(-1), /\[EXECUTION_BUDGET_EXHAUSTED\].*2h00m/);
+    f.handlers.input({ text: "retome a demanda" }, f.ctx);
+    checkpoint = demand.checkpoint();
+    assert.equal(checkpoint.executionState, "RUNNING");
+    assert.equal(checkpoint.stopReason, undefined);
+    await runTool(f, "read", { path: "docs/three.md" });
+    assert.equal((await settle(f))?.continue, true);
+  } finally { clock.restore(); }
+});
+
+test("manual stop, provider limit, and external failure are recorded with their own reason", async () => {
+  const stopped = fixture(); const stoppedDemand = await openDemand(stopped);
+  stopped.handlers.input({ text: "pare" }, stopped.ctx);
+  assert.equal(await settle(stopped), undefined);
+  assert.equal(stoppedDemand.checkpoint().executionState, "STOPPED");
+  assert.equal(stoppedDemand.checkpoint().stopReason, "USER_STOPPED");
+  assert.ok(!stopped.notices.some((text) => /limite configurado/.test(text)));
+
+  const aborted = fixture(); const abortedDemand = await openDemand(aborted);
+  assert.equal(await aborted.handlers.agent_before_settle({ outcome: "aborted", entries: [] }, aborted.ctx), undefined);
+  await aborted.handlers.agent_settled({ aborted: true }, aborted.ctx);
+  assert.equal(abortedDemand.checkpoint().executionState, "STOPPED");
+  assert.equal(abortedDemand.checkpoint().stopReason, "USER_STOPPED");
+  aborted.handlers.input({ text: "continue a demanda" }, aborted.ctx);
+  assert.equal(abortedDemand.checkpoint().executionState, "RUNNING");
+
+  const limited = fixture(); const limitedDemand = await openDemand(limited);
+  const failed = (errorMessage) => ({ outcome: "error", entries: [], context: { llmMessages: [{ role: "user" }, { role: "assistant", errorMessage }] } });
+  assert.equal(await limited.handlers.agent_before_settle(failed("429 Too Many Requests: usage limit reached"), limited.ctx), undefined);
+  assert.equal(limitedDemand.checkpoint().stopReason, "PROVIDER_LIMIT");
+  assert.match(limited.notices.at(-1), /\[PROVIDER_LIMIT\]/);
+
+  const external = fixture(); const externalDemand = await openDemand(external);
+  await external.handlers.agent_before_settle(failed("ECONNREFUSED 127.0.0.1:20128"), external.ctx);
+  assert.equal(externalDemand.checkpoint().stopReason, "EXTERNAL_BLOCKER");
+  assert.equal(classifyProviderFailure("rate limit exceeded"), "PROVIDER_LIMIT");
+  assert.equal(classifyProviderFailure("socket hang up"), "EXTERNAL_BLOCKER");
+});
+
+test("a compaction failure without retry parks the demand with a visible reason", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  await f.handlers.session_compact_failed({ reason: "429 rate limit exceeded", willRetry: false, aborted: false }, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "BLOCKED");
+  assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
+  assert.match(f.notices.at(-1), /\[PROVIDER_LIMIT\]/);
+});
+
+test("stop details never carry credentials or URLs", async () => {
+  const text = safeStopDetail("401 from https://api.example.invalid/v1?key=abc api_key=sk-SECRET Authorization: Bearer tok123");
+  assert.ok(!/SECRET|tok123|example\.invalid|abc/.test(text), text);
+  const f = fixture(); const demand = await openDemand(f);
+  await f.handlers.agent_before_settle({ outcome: "error", entries: [], context: { llmMessages: [{ role: "assistant", errorMessage: "429 rate limit token=sk-LEAK at https://h.invalid/x" }] } }, f.ctx);
+  const saved = JSON.stringify(demand.checkpoint()) + f.notices.join("\n") + readFileSync(f.telemetryFile, "utf8");
+  assert.ok(!/sk-LEAK|h\.invalid/.test(saved));
+  assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
+});
+
+test("JEV blocks are classified: authorization versus a block that cannot be resolved automatically", () => {
+  assert.equal(classifyJevBlock("confirmação obrigatória antes da publicação", ["publique"]), "WAITING_AUTHORIZATION");
+  assert.equal(classifyJevBlock("autorização explícita necessária", ["x"]), "WAITING_AUTHORIZATION");
+  assert.equal(classifyJevBlock("review_required: revisão independente com recibo", ["testes passam"]), "JEV_NON_RESOLVABLE_BLOCK");
+  assert.equal(classifyJevBlock("review_required: revisão independente com recibo", ["revisão independente com recibo"]), undefined);
+  assert.equal(classifyJevBlock("Faça: rode a verificação afetada", ["testes"]), undefined);
+  assert.equal(classifyJevBlock(undefined, ["x"]), undefined);
+});
+
+test("every stop reason has a specific diagnostic with attempts, elapsed time, last progress and next action", () => {
+  const facts = { autoContinueCount: 42, noProgressCount: 10, stalledLimit: 10, compactionsWithoutProgress: 11, compactionLimit: 10,
+    startedAt: 1_000, now: 1_000 + 3 * HOUR, budgetMs: 2 * HOUR, lastMaterialProgressAt: 1_000 + 2 * HOUR, nextAction: "rode os testes", detail: "detalhe" };
+  const reasons = ["EXECUTION_BUDGET_EXHAUSTED", "NO_MATERIAL_PROGRESS", "COMPACTION_WITHOUT_PROGRESS", "USER_STOPPED", "WAITING_AUTHORIZATION", "EXTERNAL_BLOCKER", "PROVIDER_LIMIT", "JEV_NON_RESOLVABLE_BLOCK"];
+  const texts = reasons.map((reason) => describeStop(reason, facts));
+  assert.equal(new Set(texts.map((text) => text.split(":")[1].split("—")[0])).size, reasons.length);
+  texts.forEach((text, i) => {
+    assert.ok(text.includes(`[${reasons[i]}]`));
+    assert.match(text, /Continuações: 42; tempo decorrido: 3h00m; último progresso material: há 1h00m\. .*próxima ação: rode os testes\./);
+    if (reasons[i] !== "EXECUTION_BUDGET_EXHAUSTED") assert.ok(!/orçamento de tempo|limite configurado/.test(text), text);
+  });
+  assert.match(describeStop("NO_MATERIAL_PROGRESS", { ...facts, lastMaterialProgressAt: undefined }), /nenhum registrado/);
+});
+
+test("compaction without progress is its own reason and honors the explicit limit", async () => {
+  useLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 2 });
+  const f = fixture(); const demand = await openDemand(f);
+  const compact = () => f.handlers.session_before_compact({ reason: "threshold", willRetry: false, preparation: { tokensBefore: 9000 } }, f.ctx);
+  for (let i = 0; i < 2; i++) { assert.equal(await compact(), undefined); await f.handlers.session_compact({}, f.ctx); }
+  assert.equal((await compact())?.cancel, true);
+  assert.equal(demand.checkpoint().stopReason, "COMPACTION_WITHOUT_PROGRESS");
+  assert.match(f.notices.at(-1), /\[COMPACTION_WITHOUT_PROGRESS\]/);
+});
+
+test("a parked demand resumes through the official path with id, criteria, evidence and history intact", async () => {
+  useLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: 2 });
+  const f = fixture(); const demand = await openDemand(f, "Audit the fixture docs | every document is analysed; report exists | docs/**");
+  await runTool(f, "read", { path: "docs/1.md" });
+  assert.equal((await settle(f))?.continue, true);
+  assert.equal((await settle(f))?.continue, true);
+  assert.equal(await settle(f), undefined);
+  const parked = demand.checkpoint();
+  assert.equal(parked.stopReason, "NO_MATERIAL_PROGRESS");
+  // a legacy checkpoint (written before these fields existed) must still load
+  for (const key of ["activityKeys", "activityCount", "lastMaterialProgressAt", "stopReason", "stopDetail", "stoppedAt"]) delete parked[key];
+  writeCheckpoint(demand.cfg.stateDir, parked);
+  const legacy = demand.checkpoint();
+  assert.equal(legacy.activityCount, 0);
+  f.handlers.input({ text: "retome a próxima ação da demanda" }, f.ctx);
+  const resumed = demand.checkpoint();
+  assert.equal(resumed.taskId, demand.id);
+  assert.equal(resumed.executionState, "RUNNING");
+  assert.equal(resumed.noProgressCount, 0);
+  assert.deepEqual(resumed.acceptance, ["every document is analysed", "report exists"]);
+  assert.deepEqual(resumed.readFiles, ["docs/1.md"]);
+  // a fresh session resumes the very same demand instead of registering a new one
+  await f.handlers.session_start({}, f.ctx);
+  assert.equal(demand.checkpoint().taskId, demand.id);
+  assert.equal(f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId, demand.id);
+  await runTool(f, "read", { path: "docs/2.md" });
+  assert.equal((await settle(f))?.continue, true);
+});
+
+test("a demand parked with an explicit reason stays parked in a new session until the user speaks", async () => {
+  const f = fixture(); const demand = await openDemand(f);
+  f.handlers.input({ text: "pare" }, f.ctx);
+  assert.equal(demand.checkpoint().stopReason, "USER_STOPPED");
+  await f.handlers.session_start({}, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "STOPPED");
+  assert.equal(demand.checkpoint().stopReason, "USER_STOPPED");
+  assert.equal(await settle(f), undefined);
+  f.handlers.input({ text: "continue a demanda" }, f.ctx);
+  assert.equal(demand.checkpoint().executionState, "RUNNING");
+  assert.equal(demand.checkpoint().stopReason, undefined);
+});
+
+test("ACCEPT after a very long productive run ends the continuation and stays terminal", async () => {
+  const clock = simulatedClock();
+  try {
+    const f = fixture(); const demand = await openDemand(f, "Read the ordered fixture docs | report exact codes | docs/**");
+    for (let turn = 1; turn <= 30; turn++) {
+      await runTool(f, "read", { path: `docs/step-${turn}.md` });
+      clock.advance(HOUR);
+      assert.equal((await settle(f))?.continue, true);
+    }
+    assert.equal((await deliverThroughPiTool(f, demand.id)).verdict, "accept");
+    const end = await settle(f, { continue: true });
+    assert.equal(end?.continue, false);
+    assert.equal(demand.checkpoint().executionState, "ACCEPTED");
+    assert.equal(demand.checkpoint().stopReason, undefined);
+    noLimitNotice(f);
+  } finally { clock.restore(); }
 });

@@ -4,6 +4,11 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 export type ContinuityState = "RUNNING" | "CHECKPOINTING" | "COMPACTING" | "RESUMING" | "RECOVERING" | "WAITING_INPUT" | "BLOCKED" | "ACCEPTED" | "STOPPED";
 
+export type StopReason = "EXECUTION_BUDGET_EXHAUSTED" | "NO_MATERIAL_PROGRESS" | "COMPACTION_WITHOUT_PROGRESS" | "USER_STOPPED"
+  | "WAITING_AUTHORIZATION" | "EXTERNAL_BLOCKER" | "PROVIDER_LIMIT" | "JEV_NON_RESOLVABLE_BLOCK";
+
+export type ProgressSnapshot = { editSeq: number; evidenceSeq: number; evidenceCount: number; activityCount?: number };
+
 export type ContinuityCheckpoint = {
   version: 1;
   taskId: string;
@@ -16,8 +21,8 @@ export type ContinuityCheckpoint = {
   executionState: ContinuityState;
   acceptedDiffHash?: string;
   acceptedStateVersion?: string;
-  progress: { editSeq: number; evidenceSeq: number; evidenceCount: number };
-  lastCompactionProgress: { editSeq: number; evidenceSeq: number; evidenceCount: number };
+  progress: ProgressSnapshot;
+  lastCompactionProgress: ProgressSnapshot;
   relevantFiles: string[];
   readFiles: string[];
   lastReadPath?: string;
@@ -33,7 +38,41 @@ export type ContinuityCheckpoint = {
   compactionsWithoutProgress: number;
   lastProgressKey: string;
   stoppedByUser: boolean;
+  /** Unique investigation fingerprints (reads, searches, commands, worker results); bounded. */
+  activityKeys?: string[];
+  activityCount?: number;
+  lastMaterialProgressAt?: number;
+  stopReason?: StopReason;
+  stopDetail?: string;
+  stoppedAt?: number;
 };
+
+export const DEFAULT_STALLED_CONTINUES = 10;
+export const DEFAULT_COMPACTIONS_WITHOUT_PROGRESS = 10;
+export const MAX_ACTIVITY_KEYS = 2000;
+
+export type ContinuityLimits = { budgetMs: number; stalledContinues: number; compactionsWithoutProgress: number };
+
+function positiveInteger(value: string | undefined, fallback: number, max: number) {
+  if (value === undefined || value.trim() === "") return fallback;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
+}
+
+/**
+ * PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0 (default) = no time limit; a positive
+ * safe integer is an explicit budget in ms. Invalid values fall back to no limit.
+ * The no-progress guards always stay on (>= 1).
+ */
+export function continuityLimits(env: Record<string, string | undefined>): ContinuityLimits {
+  const raw = env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS;
+  const parsed = raw === undefined || raw.trim() === "" ? 0 : Number(raw);
+  return {
+    budgetMs: Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0,
+    stalledContinues: positiveInteger(env.PI_WORKSPACE_MAX_STALLED_CONTINUES, DEFAULT_STALLED_CONTINUES, 10_000),
+    compactionsWithoutProgress: positiveInteger(env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, DEFAULT_COMPACTIONS_WITHOUT_PROGRESS, 10_000),
+  };
+}
 
 export function checkpointPath(stateDir: string, taskId: string, worktree: string) {
   const key = createHash("sha256").update(`${taskId}\0${resolve(worktree)}`).digest("hex");
@@ -50,6 +89,8 @@ export function readCheckpoint(stateDir: string, taskId: string, worktree: strin
     value.readFiles ??= [];
     value.compactionsWithoutProgress ??= 0;
     value.startedAt ??= Date.now();
+    value.activityKeys = Array.isArray(value.activityKeys) ? value.activityKeys.filter((key: unknown) => typeof key === "string") : [];
+    value.activityCount = Number.isSafeInteger(value.activityCount) ? value.activityCount : value.activityKeys.length;
     if (!Number.isSafeInteger(value.startedAt) || value.startedAt <= 0) return undefined;
     return value as ContinuityCheckpoint;
   } catch { return undefined; }
@@ -75,8 +116,8 @@ export function writeCheckpoint(stateDir: string, checkpoint: ContinuityCheckpoi
   return path;
 }
 
-export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq: number, evidenceSeq: number, evidenceCount: number) {
-  const key = `${editSeq}:${evidenceSeq}:${evidenceCount}`;
+export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq: number, evidenceSeq: number, evidenceCount: number, activityCount = 0) {
+  const key = activityCount > 0 ? `${editSeq}:${evidenceSeq}:${evidenceCount}:${activityCount}` : `${editSeq}:${evidenceSeq}:${evidenceCount}`;
   const advanced = !previous || previous.lastProgressKey !== key;
   return {
     key,
@@ -90,18 +131,110 @@ export function withinNoProgressLimit(noProgressCount: number, limit: number) {
   return noProgressCount < limit;
 }
 
+/** budgetMs 0 means no time limit; a positive value is an explicit user-configured budget. */
 export function withinExecutionBudget(startedAt: number, now: number, budgetMs: number) {
-  return Number.isSafeInteger(startedAt) && Number.isSafeInteger(now) && Number.isSafeInteger(budgetMs)
-    && startedAt > 0 && now >= startedAt && budgetMs > 0 && now - startedAt < budgetMs;
+  if (!Number.isSafeInteger(budgetMs) || budgetMs < 0) return false;
+  if (budgetMs === 0) return true;
+  return Number.isSafeInteger(startedAt) && Number.isSafeInteger(now) && startedAt > 0 && now >= startedAt && now - startedAt < budgetMs;
+}
+
+const INVESTIGATION_TOOLS = new Set(["read", "grep", "find", "ls"]);
+const DELEGATION_TOOL = /subagent|delegate|herdr|worker/i;
+const DELEGATION_COMMAND = /\b(?:team-delegate|herdr)\b/;
+
+function digest(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 16);
+}
+
+function resultText(result: unknown): string {
+  if (typeof result === "string") return result;
+  const content = (result as any)?.content;
+  if (Array.isArray(content)) return content.map((part: any) => (part?.type === "text" ? String(part.text ?? "") : "")).join("\n");
+  try { return JSON.stringify(result ?? ""); } catch { return ""; }
+}
+
+/**
+ * Objective fingerprint of a successful investigation step. Repeating the same
+ * read/search/command yields the same fingerprint (no new progress); a new file,
+ * query, command, or a delegated worker result yields a new one. Edits and JEV
+ * evidence are excluded: editSeq/evidenceCount already track them.
+ */
+export function activityFingerprint(toolName: string, input: unknown, result: unknown): string | undefined {
+  const args = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  if (toolName === "edit" || toolName === "write") return undefined;
+  if (toolName === "bash") {
+    const command = typeof args.command === "string" ? args.command.trim().replace(/\s+/g, " ") : "";
+    if (!command || /jev-decide\s+(?:evidence|task|deliver)\b/.test(command)) return undefined;
+    // No-op commands and commands that print nothing investigate nothing.
+    if (/^(?:true|false|:|echo|printf|sleep|date|pwd|clear)\b/.test(command) || !resultText(result).trim()) return undefined;
+    return digest(DELEGATION_COMMAND.test(command) ? `bash\0${command}\0${resultText(result)}` : `bash\0${command}`);
+  }
+  if (INVESTIGATION_TOOLS.has(toolName)) return digest(`${toolName}\0${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`);
+  if (DELEGATION_TOOL.test(toolName)) return digest(`${toolName}\0${JSON.stringify(args)}\0${resultText(result)}`);
+  // Auxiliary or interaction tools are neither investigation nor delegation: never material progress.
+  return undefined;
+}
+
+/**
+ * Adds a fingerprint to the bounded set; returns true when it was new. Oldest entries are evicted first,
+ * so repetition is detected within the last `cap` distinct activities. A cycle must therefore perform
+ * `cap` distinct steps before it can repeat one, which is itself material work, and the guards below
+ * (stall, compaction, budget, provider) keep applying to everything else.
+ */
+export function recordActivity(keys: Set<string>, key: string | undefined, cap = MAX_ACTIVITY_KEYS) {
+  if (!key || keys.has(key)) return false;
+  keys.add(key);
+  while (keys.size > cap) keys.delete(keys.values().next().value as string);
+  return true;
+}
+
+export function classifyJevBlock(reason: string | undefined, acceptance: string[]): StopReason | undefined {
+  if (!reason) return undefined;
+  if (/confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return "WAITING_AUTHORIZATION";
+  if (/review_required|revisão independente|revisao independente/i.test(reason)
+    && !acceptance.some((criterion) => /review_required|revisão independente|revisao independente|team-delegate/i.test(criterion))) return "JEV_NON_RESOLVABLE_BLOCK";
+  return undefined;
 }
 
 export function canAutoResolveJevBlock(reason: string | undefined, acceptance: string[]) {
-  if (!reason) return true;
-  if (/confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return false;
-  if (/review_required|revisão independente|revisao independente/i.test(reason)) {
-    return acceptance.some((criterion) => /review_required|revisão independente|revisao independente|team-delegate/i.test(criterion));
-  }
-  return true;
+  return classifyJevBlock(reason, acceptance) === undefined;
+}
+
+const PROVIDER_LIMIT = /rate.?limit|quota|usage limit|too many requests|\b429\b|insufficient (?:credit|balance|quota)|billing|limit reached|exceeded your/i;
+
+/** Classifies a failed agent run: a real provider limit versus any other external blocker. */
+export function classifyProviderFailure(message: string | undefined): StopReason {
+  return message && PROVIDER_LIMIT.test(message) ? "PROVIDER_LIMIT" : "EXTERNAL_BLOCKER";
+}
+
+export function formatDuration(ms: number) {
+  if (!Number.isFinite(ms) || ms < 0) return "desconhecido";
+  const total = Math.floor(ms / 1000);
+  const hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), seconds = total % 60;
+  return hours ? `${hours}h${String(minutes).padStart(2, "0")}m` : minutes ? `${minutes}m${String(seconds).padStart(2, "0")}s` : `${seconds}s`;
+}
+
+export type StopFacts = {
+  autoContinueCount: number; noProgressCount: number; stalledLimit: number;
+  compactionsWithoutProgress: number; compactionLimit: number;
+  startedAt: number; now: number; budgetMs: number; lastMaterialProgressAt?: number; nextAction?: string; detail?: string;
+};
+
+export function describeStop(reason: StopReason, facts: StopFacts) {
+  const headline: Record<StopReason, string> = {
+    EXECUTION_BUDGET_EXHAUSTED: `orçamento de tempo configurado esgotado (${formatDuration(facts.budgetMs)}; PI_WORKSPACE_MAX_AUTO_CONTINUE_MS)`,
+    NO_MATERIAL_PROGRESS: `${facts.noProgressCount} continuações seguidas sem progresso material (limite ${facts.stalledLimit}; PI_WORKSPACE_MAX_STALLED_CONTINUES)`,
+    COMPACTION_WITHOUT_PROGRESS: `${facts.compactionsWithoutProgress} compactações seguidas sem progresso material (limite ${facts.compactionLimit}; PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS)`,
+    USER_STOPPED: "interrupção solicitada pelo usuário",
+    WAITING_AUTHORIZATION: "aguardando autorização/confirmação obrigatória",
+    EXTERNAL_BLOCKER: "impedimento externo",
+    PROVIDER_LIMIT: "limite de uso do provider atingido",
+    JEV_NON_RESOLVABLE_BLOCK: "bloqueio do JEV que não pode ser resolvido automaticamente",
+  };
+  const progress = facts.lastMaterialProgressAt ? `há ${formatDuration(facts.now - facts.lastMaterialProgressAt)}` : "nenhum registrado";
+  return `Continuidade automática estacionada [${reason}]: ${headline[reason]}${facts.detail ? ` — ${facts.detail}` : ""}. `
+    + `Continuações: ${facts.autoContinueCount}; tempo decorrido: ${formatDuration(facts.now - facts.startedAt)}; último progresso material: ${progress}. `
+    + `Demanda preservada como pendente; próxima ação: ${facts.nextAction ?? "retome a demanda"}.`;
 }
 
 export function deriveNextAction(acceptance: string[], worktree: string, editSeq: number, evidenceSeq: number, evidenceCount: number,
