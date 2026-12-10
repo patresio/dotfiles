@@ -52,6 +52,7 @@ export type RemoteFact = {
   /** Demanda e repositório a que o fato pertence: nunca atravessa demandas. */
   demandId: string;
   repoIdentity: string;
+  remote?: string;
   branch?: string;
   target?: string;
   /** Commit candidato (HEAD observado) a que o fato se refere. */
@@ -65,7 +66,7 @@ export type RemoteFact = {
   mac?: string;
 };
 
-const factPayload = (f: RemoteFact) => JSON.stringify([f.id, f.kind, f.at, f.producer, f.demandId, f.repoIdentity, f.branch ?? null, f.target ?? null, f.candidate, f.remoteSha ?? null, f.pr ?? null, f.mergeSha ?? null, f.observed]);
+const factPayload = (f: RemoteFact) => JSON.stringify([f.id, f.kind, f.at, f.producer, f.demandId, f.repoIdentity, f.remote ?? null, f.branch ?? null, f.target ?? null, f.candidate, f.remoteSha ?? null, f.pr ?? null, f.mergeSha ?? null, f.observed]);
 export const signFact = (stateDir: string, f: RemoteFact): RemoteFact => ({ ...f, mac: signText(stateDir, factPayload(f)) });
 export function factIsAuthentic(stateDir: string, f: RemoteFact): boolean {
   if (!f.mac) return false;
@@ -117,7 +118,7 @@ export function verifyPush(run: Runner, root: string, demandId: string, o: { rem
   const remoteSha = ls.stdout.split(/\s+/)[0] ?? "";
   if (!remoteSha) return { ok: false, reason: `branch ${o.branch} inexistente no remoto` };
   if (remoteSha !== head) return { ok: false, reason: `o remoto ${o.branch} está em ${remoteSha.slice(0, 10)}, o candidato é ${head.slice(0, 10)}` };
-  return { ok: true, fact: { id: factId(["push", demandId, repoIdentity, o.branch, head]), kind: "push", at: new Date().toISOString(), producer: "jev-decide verify-remote", demandId, repoIdentity, branch: o.branch, candidate: head, remoteSha, observed: `git ls-remote ${remote} refs/heads/${o.branch} = ${remoteSha}`, exit: 0 } };
+  return { ok: true, fact: { id: factId(["push", demandId, repoIdentity, o.branch, head]), kind: "push", at: new Date().toISOString(), producer: "jev-decide verify-remote", demandId, repoIdentity, remote, branch: o.branch, candidate: head, remoteSha, observed: `git ls-remote ${remote} refs/heads/${o.branch} = ${remoteSha}`, exit: 0 } };
 }
 
 export function verifyMerge(run: Runner, root: string, demandId: string, o: { pr: number; target: string; remote?: string; pushed: RemoteFact[] }): VerifyResult {
@@ -163,29 +164,32 @@ export function verifyBaseline(run: Runner, root: string, demandId: string, o: {
 // ---------- Avaliação determinística de predicados ----------
 export type PredicateStatus = { predicate: Predicate; phase: Phase; met: boolean; reason: string };
 
-export type FactContext = { demandId: string; head: string; facts: RemoteFact[]; commitsAhead: number };
+export type FactContext = { /** texto do critério: destino nomeado (remoto, branch) restringe quais fatos valem */ criterion?: string; demandId: string; head: string; facts: RemoteFact[]; commitsAhead: number };
 
 /** Um predicado só vale com fato tipado do mesmo candidato; evidência genérica nunca o satisfaz. */
 export function predicateStatus(p: Predicate, ctx: FactContext): PredicateStatus {
   const phase = PREDICATE_PHASE[p];
   // Só vale fato do candidato ATUAL: novo commit invalida push, merge e baseline anteriores (falha fechado).
   const mine = ctx.facts.filter((f) => f.demandId === ctx.demandId && f.candidate === ctx.head);
-  const merged = mine.filter((f) => f.kind === "merge");
+  const targets = [...(ctx.criterion ?? "").matchAll(new RegExp(`\\b${TARGET}\\b`, "gi"))].map((m) => m[0].toLowerCase());
+  const onTarget = (f: RemoteFact) => !targets.length || (!!f.target && targets.includes(f.target.toLowerCase()));
+  const merged = mine.filter((f) => f.kind === "merge" && onTarget(f));
   const done = (met: boolean, reason: string): PredicateStatus => ({ predicate: p, phase, met, reason });
   if (p === "commit") return done(ctx.commitsAhead > 0, ctx.commitsAhead > 0 ? `${ctx.commitsAhead} commit(s) além da base` : "nenhum commit além da base da demanda");
   if (p === "push") {
-    const f = mine.find((x) => x.kind === "push");
+    const named = ctx.criterion?.match(/\b(origin|upstream)\b/i)?.[1]?.toLowerCase();
+    const f = mine.find((x) => x.kind === "push" && (!named || x.remote === named));
     return done(!!f, f ? `push do candidato ${ctx.head.slice(0, 10)} verificado no remoto` : "sem fato de push verificado para o commit candidato atual");
   }
   if (p === "merge") return done(merged.length > 0, merged.length ? `PR ${merged[0].pr} integrado em ${merged[0].target}` : "sem fato de merge verificado (jev-decide verify-remote --kind merge)");
-  const b = mine.find((x) => x.kind === "baseline" && merged.some((m) => m.target === x.target && m.candidate === x.candidate));
+  const b = mine.find((x) => x.kind === "baseline" && onTarget(x) && merged.some((m) => m.target === x.target && m.candidate === x.candidate));
   return done(!!b, b ? `${b.target} oficial contém a entrega (${b.remoteSha?.slice(0, 10)})` : "sem fato de baseline oficial verificado (jev-decide verify-remote --kind baseline)");
 }
 
 export type Obligation = { criterion: string; phases: Phase[]; predicates: PredicateStatus[]; deferred: boolean };
 
 export function evaluateObligations(criterion: string, phase: EvalPhase, ctx: FactContext): Obligation {
-  const predicates = criterionPredicates(criterion).map((p) => predicateStatus(p, ctx));
+  const predicates = criterionPredicates(criterion).map((p) => predicateStatus(p, { ...ctx, criterion }));
   // Na autorização de publicação só pesam os predicados locais; os posteriores ficam adiados, nunca descartados.
   const deferred = phase === "publish" && predicates.some((s) => s.phase !== "LOCAL_VALIDATION");
   return { criterion, phases: criterionPhases(criterion), predicates, deferred };

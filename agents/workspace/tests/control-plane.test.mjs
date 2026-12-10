@@ -366,3 +366,18 @@ test("merge em remoto GitHub exige URL do PR em github.com/<oficial>/pull/", () 
   for (const url of [undefined, "https://example.com/Patrese-Tech/base11/pull/7", "https://github.com/patresio/base11/pull/7"]) assert.equal(O.verifyMerge(gh(url), r, "demand-A", { pr: 7, target: "develop", pushed: [push] }).ok, false, String(url));
   assert.equal(O.verifyMerge(gh("https://github.com/Patrese-Tech/base11/pull/7"), r, "demand-A", { pr: 7, target: "develop", pushed: [push] }).ok, true);
 });
+
+test("o destino nomeado no critério restringe o fato: push só no remoto citado, merge/baseline só na branch citada", async () => {
+  const s = setup(); const { r, base } = candidate(); sh(r, "push", "-q", "origin", "docs/work");
+  const push = O.verifyPush(O.defaultRunner, r, "demand-A", { branch: "docs/work" }).fact;
+  assert.equal(push.remote, "origin");
+  const sign = (f) => O.signFact(s.stateDir, f);
+  const merge = { ...push, kind: "merge", id: "m", target: "develop", pr: 7, mergeSha: push.candidate };
+  const baseline = { ...push, kind: "baseline", id: "b", target: "develop" };
+  const res = (acceptance, facts) => run(s, r, input({ acceptance, remoteFacts: facts.map(sign) }), "final", optimist(), base);
+  assert.equal(byId(await res(["Commits e push para origin"], [push]), "push").result, "MET");
+  assert.equal(byId(await res(["Commits e push para upstream"], [push]), "push").result, "UNVERIFIED", "push em origin não satisfaz upstream");
+  assert.equal(byId(await res(["Pull Request merge into official develop"], [push, merge]), "Pull Request").result, "MET");
+  assert.equal(byId(await res(["Pull Request merge into main"], [push, merge]), "Pull Request").result, "UNVERIFIED", "merge em develop não satisfaz main");
+  assert.equal(byId(await res(["Nova baseline oficial confirmada em main"], [push, merge, baseline]), "baseline").result, "UNVERIFIED");
+});
