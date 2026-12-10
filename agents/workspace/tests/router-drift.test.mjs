@@ -50,3 +50,11 @@ test("CLI: host ssh iniciado por hífen é recusado (injeção de opção)", () 
   const r = spawnSync("node", [bin, "--ssh=-oProxyCommand=touch /tmp/x"], { encoding: "utf8" });
   assert.equal(r.status, 2); assert.match(r.stderr, /host inválido/);
 });
+
+test("plano escapa aspas simples nos literais SQL", () => {
+  const sp = parseSpec("X'; DROP TABLE combos;--: a/1 > b/'2\n");
+  const p = plan(sp, compare(sp, []));
+  assert.equal(p.length, 1);
+  assert.match(p[0], /WHERE name='X''; DROP TABLE combos;--'/);
+  assert.match(p[0], /b\/''2/);
+});

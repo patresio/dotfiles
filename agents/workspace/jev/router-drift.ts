@@ -40,5 +40,6 @@ export function compare(spec: Combo[], live: Combo[], catalog?: Set<string>): Dr
 // Plano de reconciliação em dry-run: o que mudaria o servidor para a spec. Nunca executado por esta ferramenta.
 export function plan(spec: Combo[], drift: Drift[]): string[] {
   const names = new Set(drift.filter((d) => ["missing_live", "order", "extra_model", "missing_model"].includes(d.kind)).map((d) => d.combo));
-  return spec.filter((s) => names.has(s.name)).map((s) => `UPDATE combos SET models='${JSON.stringify(s.models)}' WHERE name='${s.name}'  -- aplicar só com backup e autorização`);
+  const q = (v: string) => `'${v.replace(/'/g, "''")}'`; // literal SQL seguro: aspas simples dobradas
+  return spec.filter((s) => names.has(s.name)).map((s) => `UPDATE combos SET models=${q(JSON.stringify(s.models))} WHERE name=${q(s.name)}  -- aplicar só com backup e autorização`);
 }
