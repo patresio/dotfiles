@@ -87,6 +87,24 @@ function identity(run: Runner, root: string, remote: string): string | undefined
   return r.status === 0 ? r.stdout.trim().replace(/\.git$/, "").replace(/^git@([^:]+):/, "https://$1/") : undefined;
 }
 
+/** "owner/repo" de uma URL de remoto GitHub (ssh ou https); undefined se não for reconhecível. */
+export function repoSlug(url: string | undefined): string | undefined {
+  const m = url?.match(/github\.com[:/]+([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/);
+  return m?.[1];
+}
+
+/**
+ * Remoto OFICIAL de integração: `upstream` quando existe (origin é o fork de publicação), senão `origin`.
+ * Merge e baseline só valem no oficial; push em origin nunca prova integração.
+ */
+export function authoritativeRemote(run: Runner, root: string): string {
+  return git(run, root, ["remote", "get-url", "upstream"]).status === 0 ? "upstream" : "origin";
+}
+function guardOfficial(run: Runner, root: string, remote: string): string | undefined {
+  const official = authoritativeRemote(run, root);
+  return remote !== official ? `o remoto ${remote} não é o oficial de integração (${official}); push/merge em fork não prova integração` : undefined;
+}
+
 export type VerifyResult = { ok: true; fact: RemoteFact } | { ok: false; reason: string };
 
 export function verifyPush(run: Runner, root: string, demandId: string, o: { remote?: string; branch: string }): VerifyResult {
@@ -103,22 +121,32 @@ export function verifyPush(run: Runner, root: string, demandId: string, o: { rem
 }
 
 export function verifyMerge(run: Runner, root: string, demandId: string, o: { pr: number; target: string; remote?: string; pushed: RemoteFact[] }): VerifyResult {
-  const repoIdentity = identity(run, root, o.remote ?? "origin");
-  if (!repoIdentity) return { ok: false, reason: "remoto inexistente" };
-  const view = run("gh", ["pr", "view", String(o.pr), "--json", "state,baseRefName,headRefOid,mergeCommit,url"], root);
+  const remote = o.remote ?? authoritativeRemote(run, root);
+  const wrong = guardOfficial(run, root, remote);
+  if (wrong) return { ok: false, reason: wrong };
+  const repoIdentity = identity(run, root, remote);
+  const remoteUrl = git(run, root, ["remote", "get-url", remote]).stdout.trim();
+  const githubSlug = repoSlug(remoteUrl);
+  const slug = githubSlug ?? remoteUrl; // remoto não-GitHub só existe em fixtures; o gh real exige owner/repo
+  if (!repoIdentity || !slug) return { ok: false, reason: "remoto oficial inexistente" };
+  const view = run("gh", ["pr", "view", String(o.pr), "--repo", slug, "--json", "state,baseRefName,headRefOid,mergeCommit,url"], root);
   if (view.status !== 0) return { ok: false, reason: `gh pr view falhou: ${view.stderr.trim().slice(0, 120)}` };
   let pr: any;
   try { pr = JSON.parse(view.stdout); } catch { return { ok: false, reason: "resposta do gh ilegível" }; }
   if (pr.state !== "MERGED") return { ok: false, reason: `PR ${o.pr} está ${pr.state}, não MERGED` };
   if (pr.baseRefName !== o.target) return { ok: false, reason: `PR ${o.pr} integrou em ${pr.baseRefName}, esperado ${o.target}` };
-  const pushed = o.pushed.find((f) => f.kind === "push" && f.demandId === demandId && f.repoIdentity === repoIdentity && f.candidate === pr.headRefOid);
+  if (githubSlug && pr.url && !String(pr.url).includes(`/${githubSlug}/`)) return { ok: false, reason: `o PR pertence a outro repositório (${pr.url}), esperado ${slug}` };
+  // O push foi no fork de publicação (origin); o PR integra no oficial. A ligação é o commit candidato, não o repositório.
+  const pushed = o.pushed.find((f) => f.kind === "push" && f.demandId === demandId && f.candidate === pr.headRefOid);
   if (!pushed) return { ok: false, reason: "o PR não é do candidato publicado desta demanda (nenhum fato de push com este commit)" };
   const mergeSha = pr.mergeCommit?.oid;
   return { ok: true, fact: { id: factId(["merge", demandId, o.pr, pr.headRefOid, mergeSha]), kind: "merge", at: new Date().toISOString(), producer: "jev-decide verify-remote", demandId, repoIdentity, target: o.target, candidate: pr.headRefOid, pr: o.pr, ...(mergeSha ? { mergeSha } : {}), observed: `gh pr view ${o.pr}: MERGED into ${pr.baseRefName} (${pr.url ?? ""})`, exit: 0 } };
 }
 
 export function verifyBaseline(run: Runner, root: string, demandId: string, o: { target: string; remote?: string; merged: RemoteFact[] }): VerifyResult {
-  const remote = o.remote ?? "origin";
+  const remote = o.remote ?? authoritativeRemote(run, root);
+  const wrong = guardOfficial(run, root, remote);
+  if (wrong) return { ok: false, reason: wrong };
   const repoIdentity = identity(run, root, remote);
   if (!repoIdentity) return { ok: false, reason: "remoto inexistente" };
   const merge = o.merged.find((f) => f.kind === "merge" && f.demandId === demandId && f.repoIdentity === repoIdentity && f.target === o.target);

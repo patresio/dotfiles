@@ -328,3 +328,32 @@ test("revisão: publicação não adia a parte local do critério misto, e fato 
   assert.equal(after.deliveryAccepted, false);
   for (const t of ["push", "Pull Request", "baseline"]) assert.equal(byId(after, t).result, "UNVERIFIED", t);
 });
+
+test("identidade remota: push no fork (origin) não prova integração; merge e baseline só valem no remoto oficial (upstream) com --repo explícito", async () => {
+  const { r } = candidate();
+  const official = mkdtempSync(join(tmpdir(), "cp-upstream-")); sh(official, "init", "-q", "--bare", "-b", "develop");
+  sh(r, "remote", "add", "upstream", official); sh(r, "push", "-q", "upstream", "develop:develop");
+  sh(r, "push", "-q", "origin", "docs/work");
+  const head = sh(r, "rev-parse", "HEAD").trim();
+  assert.equal(O.authoritativeRemote(O.defaultRunner, r), "upstream");
+  assert.equal(O.repoSlug("git@github.com:Patrese-Tech/base11.git"), "Patrese-Tech/base11");
+  assert.equal(O.repoSlug("https://github.com/patresio/base11"), "patresio/base11");
+  const push = O.verifyPush(O.defaultRunner, r, "demand-A", { branch: "docs/work" });
+  assert.equal(push.ok, true);
+  assert.match(push.fact.repoIdentity, /cp-origin-/, "o push é do fork de publicação");
+  const calls = [];
+  const gh = (cmd, args, cwd) => { if (cmd === "gh") { calls.push(args); return { status: 0, stderr: "", stdout: JSON.stringify({ state: "MERGED", baseRefName: "develop", headRefOid: head, mergeCommit: { oid: head }, url: "https://example.test/x" }) }; } return O.defaultRunner(cmd, args, cwd); };
+  // merge/baseline contra o fork são recusados, mesmo que o PR conste como MERGED lá
+  const viaFork = O.verifyMerge(gh, r, "demand-A", { pr: 7, target: "develop", remote: "origin", pushed: [push.fact] });
+  assert.equal(viaFork.ok, false); assert.match(viaFork.reason, /não é o oficial/);
+  assert.equal(O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", remote: "origin", merged: [] }).ok, false);
+  // padrão = oficial; o gh recebe --repo; o fato aponta para o remoto oficial, e a ligação com o push é o commit candidato
+  const merge = O.verifyMerge(gh, r, "demand-A", { pr: 7, target: "develop", pushed: [push.fact] });
+  assert.equal(merge.ok, true);
+  assert.ok(calls[0].includes("--repo") && calls[0][calls[0].indexOf("--repo") + 1] === official);
+  assert.match(merge.fact.repoIdentity, /cp-upstream-/);
+  // o baseline do oficial só fecha quando o oficial de fato contém a entrega
+  assert.equal(O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", merged: [merge.fact] }).ok, false, "upstream/develop ainda não contém o candidato");
+  sh(r, "push", "-q", "upstream", "docs/work:develop");
+  assert.equal(O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", merged: [merge.fact] }).ok, true);
+});
