@@ -39,7 +39,7 @@ Run `node <skills>/orchestrate/scripts/plan.mjs --prompt "<demand>" --task <labe
 
 ## Delegation contract
 
-Give each agent: the goal, the acceptance criteria that concern it, the exact paths it owns, the paths it must not touch, and the command that proves it is done. Pass paths and criteria, never your transcript. Each agent answers `DONE`, `FAILED` or `BLOCKED` first, then at most 30 lines: result, files touched, commands run with outcome, risks.
+Start every delegated task text with the marker `[TAREFA DELEGADA]` (workers then execute instead of re-orchestrating). Give each agent: the goal, the acceptance criteria that concern it, the exact paths it owns, the paths it must not touch, and the command that proves it is done. Pass paths and criteria, never your transcript. Each agent answers `DONE`, `FAILED` or `BLOCKED` first, then at most 30 lines: result, files touched, commands run with outcome, risks.
 
 ## Context discipline
 

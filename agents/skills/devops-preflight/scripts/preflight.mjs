@@ -28,6 +28,9 @@ try {
   const raw = process.env.JEV_PREFLIGHT_HERDR_AGENTS ?? run("herdr", "agent", "list");
   const agents = raw ? (JSON.parse(raw)?.result?.agents ?? []) : [];
   const orphans = agents.filter((a) => a.cwd && !existsSync(a.cwd)).map((a) => `${a.pane_id}:${a.cwd}`);
+  const byCwd = new Map(); for (const a of agents) if (a.cwd) byCwd.set(a.cwd, [...(byCwd.get(a.cwd) ?? []), a.pane_id]);
+  const shared = [...byCwd].filter(([, panes]) => panes.length > 1).map(([cwd, panes]) => `${cwd}: ${panes.join("+")}`);
+  add("herdr-worktree-exclusiva", shared.length === 0, shared.length ? `mais de um agente na mesma worktree (um escritor por worktree): ${shared.join("; ")}` : "ok");
   add("herdr-agentes", orphans.length === 0, orphans.length ? `agentes apontam para diretório removido (feche o pane antes de remover a worktree): ${orphans.join("; ")}` : "ok");
 } catch { add("herdr-agentes", true, "herdr indisponível; ignorado"); }
 const ci = (run("git", "ls-files", ".github/workflows", ".gitlab-ci.yml", "Jenkinsfile") ?? "").split("\n").filter(Boolean);

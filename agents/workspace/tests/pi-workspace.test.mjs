@@ -733,3 +733,16 @@ test("orquestração automática: demanda ampla recebe o plano no turno; pedido 
   assert.equal(orchestrationAdvice(wide, [], { TEAM_DELEGATE_ACTIVE: "codex/review" }), undefined);
   assert.match(orchestrationAdvice(wide, [], { HERDR_ENV: "1" }), /herdr-delegate/);
 });
+
+test("exclusões da orquestração automática: comandos, notificações, headless, workers delegados, pedidos simples", async () => {
+  const { orchestrationAdvice } = await import("../pi/extensions/workspace.ts");
+  const big = "Implemente a autenticação com tenant, migre o schema, atualize a documentação e escreva testes para api e web, e valide tudo";
+  assert.match(orchestrationAdvice(big, ["api/a.py", "web/b.ts", "docs/c.md"], {}) ?? "", /ORQUESTRACAO/, "controle: pedido grande orquestra");
+  assert.equal(orchestrationAdvice("/orquestrar " + big, [], {}), undefined, "comando interno");
+  assert.equal(orchestrationAdvice("<task-notification>" + big, [], {}), undefined, "notificação automática");
+  assert.equal(orchestrationAdvice("[SYSTEM NOTIFICATION - NOT USER INPUT] " + big, [], {}), undefined);
+  assert.equal(orchestrationAdvice(big, [], { JEV_ORCHESTRATED: "1" }), undefined, "executor headless do orquestrador");
+  assert.equal(orchestrationAdvice(big, [], { TEAM_DELEGATE_ACTIVE: "1" }), undefined, "delegado externo");
+  assert.equal(orchestrationAdvice("[TAREFA DELEGADA] " + big, ["api/a.py", "web/b.ts", "docs/c.md"], {}), undefined, "worker não reorquestra (sem recursão)");
+  assert.equal(orchestrationAdvice("Corrija o typo no README.md", [], {}), undefined, "pedido simples");
+});

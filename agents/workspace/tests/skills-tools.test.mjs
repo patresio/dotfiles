@@ -121,3 +121,12 @@ test("preflight acusa agente Herdr apontando para worktree removida", () => {
   assert.match(r.stdout, /w1:p1/);
   assert.doesNotMatch(r.stdout, /w1:p2/);
 });
+
+test("preflight acusa dois agentes Herdr na mesma worktree", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pf-herdr2-"));
+  spawnSync("git", ["init", "-q", dir]);
+  const fixture = JSON.stringify({ result: { agents: [{ pane_id: "w1:p1", cwd: dir }, { pane_id: "w1:p3", cwd: dir }] } });
+  const r = spawnSync("node", ["--no-warnings", join(skills, "devops-preflight/scripts/preflight.mjs"), "--repo", dir], { encoding: "utf8", env: { ...process.env, JEV_PREFLIGHT_HERDR_AGENTS: fixture } });
+  assert.match(r.stdout, /herdr-worktree-exclusiva/);
+  assert.match(r.stdout, /w1:p1\+w1:p3/);
+});

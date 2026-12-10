@@ -34,8 +34,12 @@ export function partitionScope(paths: string[]): string[][] {
   return [...groups.values()];
 }
 
+// Toda tarefa enviada a um worker começa com este marcador: o worker executa e não reorquestra (evita recursão).
+export const DELEGATED_MARKER = "[TAREFA DELEGADA]";
+
 export function planOrchestration(i: { task?: string; complexity?: string; prompt?: string; scope?: string[]; herdr?: boolean }): Plan {
   const prompt = i.prompt ?? "";
+  if (prompt.includes(DELEGATED_MARKER)) return { skills: [], groups: [], maxWorkers: 1, independentReview: false, herdr: !!i.herdr, mode: "direct", reason: "tarefa delegada: execute, não reorquestre", roles: [] };
   const groups = partitionScope(i.scope ?? []);
   const sensitive = SENSITIVE.test(prompt);
   const skills = SKILL_HINTS.filter(([re]) => re.test(prompt)).map(([, s]) => s);
