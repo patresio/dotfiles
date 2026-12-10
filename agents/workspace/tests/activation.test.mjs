@@ -362,9 +362,12 @@ test("o patch versionado do pi-9router-ext aplica e reverte de forma exata sobre
   writeFileSync(join(dir, "src/index.ts"), readFileSync(installed));
   const marked = readFileSync(installed, "utf8").includes("WORKSPACE_PATCH");
   const sh = (args) => spawnSync("patch", ["-p1", "-d", dir, "-s", ...args], { input: readFileSync(patch), encoding: "utf8" });
-  // Já aplicado: com a mesma revisão do patch a reversão simulada funciona; uma revisão anterior instalada (antes do próximo
-  // `workspace-install --deps`, que reinstala e reaplica) não é falha deste checkout.
-  if (marked) { if (sh(["-R", "--dry-run"]).status !== 0) assert.match(readFileSync(installed, "utf8"), /WORKSPACE_PATCH/, "instalado traz revisão anterior do patch"); }
+  // Já aplicado: a reversão simulada precisa funcionar, e o instalado precisa trazer a mesma revisão do patch (mesmo número de marcadores).
+  if (marked) {
+    const markers = (t) => (t.match(/WORKSPACE_PATCH/g) ?? []).length;
+    assert.equal(markers(readFileSync(installed, "utf8")), markers(readFileSync(patch, "utf8")), "instalado em revisão diferente do patch: rode workspace-install --deps");
+    assert.equal(sh(["-R", "--dry-run"]).status, 0, "já aplicado: a reversão simulada precisa funcionar");
+  }
   else { assert.equal(sh(["--forward"]).status, 0); assert.match(readFileSync(join(dir, "src/index.ts"), "utf8"), /PI_9ROUTER_STARTUP_TIMEOUT_MS/); }
 });
 
