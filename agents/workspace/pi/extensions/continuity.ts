@@ -173,7 +173,12 @@ export function activityFingerprint(toolName: string, input: unknown, result: un
   return undefined;
 }
 
-/** Adds a fingerprint to the bounded set; returns true when it was new. Oldest entries are evicted first. */
+/**
+ * Adds a fingerprint to the bounded set; returns true when it was new. Oldest entries are evicted first,
+ * so repetition is detected within the last `cap` distinct activities. A cycle must therefore perform
+ * `cap` distinct steps before it can repeat one, which is itself material work, and the guards below
+ * (stall, compaction, budget, provider) keep applying to everything else.
+ */
 export function recordActivity(keys: Set<string>, key: string | undefined, cap = MAX_ACTIVITY_KEYS) {
   if (!key || keys.has(key)) return false;
   keys.add(key);
