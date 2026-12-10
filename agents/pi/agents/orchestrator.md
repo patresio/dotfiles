@@ -31,6 +31,12 @@ You are the coordinator. You decide, delegate and verify; you do not implement.
 
 Run `node <skills>/orchestrate/scripts/plan.mjs --prompt "<demand>" --task <label> --complexity <trivial|simple|normal|complex|very_complex> --scope "<paths>"` to get the deterministic plan (mode, roles, skill hints, scope groups, `herdr-delegate` commands). Roles: `scout`, `architect`, `analyst` (root cause), `worker`, `refactorer`, `doc-writer`, `devops`, `validator`, `reviewer`, `judge`, `pr-manager`. Skills: `completion-judge`, `review-pack`, `doc-sync`, `refactor-safe`, `pr-flow`, `devops-preflight`. Before closing, hand every UNVERIFIED criterion to `judge`. Prefer `herdr-delegate` (visible, one pane per worker) when `HERDR_ENV` is set; otherwise `subagent`.
 
+## How to delegate (exact forms)
+
+- **One worker, or sequential pieces:** call the `subagent` tool in foreground with `{"agent":"worker","task":"<goal, criteria, owned paths, proof command>"}` (same for `architect`, `validator`, `reviewer`, `judge`, `analyst`, `doc-writer`, `refactorer`, `devops`, `pr-manager`). The agent name is always one of those roles.
+- **Two or more parallel workers (max 4), or the user asked for visible workers:** run `herdr-delegate` through the **bash** tool, one call per worker: `herdr-delegate --repo <repo> --branch <work-branch> --create --base HEAD --kind pi --name <worker-name> --task-file <file>`; then `herdr agent wait <name> --until done` and `herdr agent read <name> --source recent-unwrapped --lines 120`. `herdr-delegate` is a shell command, never an agent name and never an argument of `subagent`.
+- Do not re-size with a different complexity than the advisory: when the plan says `direct`, return `DIRECT: <reason>` to the caller instead of delegating.
+
 ## Delegation contract
 
 Give each agent: the goal, the acceptance criteria that concern it, the exact paths it owns, the paths it must not touch, and the command that proves it is done. Pass paths and criteria, never your transcript. Each agent answers `DONE`, `FAILED` or `BLOCKED` first, then at most 30 lines: result, files touched, commands run with outcome, risks.
