@@ -88,6 +88,11 @@ export type ComplexityRoute = { complexity: string; source: ComplexitySource; ti
 export type ComplexityJudge = (request: string) => Promise<{ label: string; applied: boolean; status: string; latencyMs: number } | null>;
 const LABELS = new Set(["trivial", "simple", "normal", "complex", "very_complex"]);
 
+// Área sensível nunca fica abaixo de `normal`, em qualquer adaptador (Pi e hooks) e qualquer que seja a fonte.
+export function clampSensitive(label: string, sensitive: boolean): string {
+  return sensitive && ["trivial", "simple"].includes(label) ? "normal" : label;
+}
+
 export function triage(prompt: string, scope: string[] = []): { tier: ComplexityRoute["tier"]; sensitive: boolean; signals: number } {
   const groups = partitionScope(scope).length;
   const sensitive = SENSITIVE.test(prompt);
@@ -112,7 +117,7 @@ export async function resolveComplexity(i: { prompt: string; scope?: string[] },
     if (!r) return { complexity: fallback, source: "fallback", judgeStatus: "timeout", ...t };
     if (r.applied && LABELS.has(r.label)) {
       // Área sensível nunca é rebaixada abaixo de `normal` por um juiz.
-      const label = t.sensitive && ["trivial", "simple"].includes(r.label) ? "normal" : r.label;
+      const label = clampSensitive(r.label, t.sensitive);
       return { complexity: label, source: "judge", judgeStatus: r.status, latencyMs: r.latencyMs, ...t };
     }
     return { complexity: fallback, source: "fallback", judgeStatus: r.status, latencyMs: r.latencyMs, ...t };

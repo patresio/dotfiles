@@ -16,7 +16,7 @@ import {
   type Config, type Decision,
 } from "./decision-layer.ts";
 import { commitDelivered, resetLedger, retrieve, retrievalScopeId, type Strategy } from "./context-retrieval.ts";
-import { describePlan, planOrchestration, triage, type ComplexitySource } from "./orchestration.ts";
+import { clampSensitive, describePlan, planOrchestration, triage, type ComplexitySource } from "./orchestration.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { discoverSkills } from "./shared.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
@@ -303,7 +303,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     }
     if (applied(agent) && agent.effective !== "claude_direct") lines.push(`agent_suggested=${agent.effective} (via team-delegate; você decide)`);
     // Fonte da complexidade: determinístico (claro), juiz (ambíguo e aplicado) ou fallback rastreável.
-    const cxJudge = cx && applied(cx) ? String(cx.effective) : undefined;
+    const cxJudge = cx && applied(cx) ? clampSensitive(String(cx.effective), cxTier.sensitive) : undefined;
     const cxLabel = cxJudge ?? (cxTier.tier === "complex" ? "complex" : cxTier.tier === "simple" ? "simple" : cxTier.sensitive || cxTier.signals >= 2 ? "normal" : "simple");
     const cxSource: ComplexitySource = cxJudge ? "judge" : cxTier.tier === "ambiguous" ? "fallback" : "deterministic";
     layer.emit({ event: "orchestration_route", agent: n.agent, complexity: cxLabel, source: cxSource, tier: cxTier.tier, sensitive: cxTier.sensitive, judgeStatus: cx?.status ?? null, latencyMs: cx?.latencyMs ?? null });

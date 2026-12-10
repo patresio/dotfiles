@@ -310,3 +310,44 @@ test("links lean-* de uma instalação anterior à renomeação são aposentados
   assert.equal(back.status, 0, back.stderr);
   assert.equal(readlinkSync(legacy), "/antigo/dotfiles/agents/lean/bin/lean-install", "rollback restaura o link legado");
 });
+
+test("rollback preserva edição posterior que o fingerprint antigo não via (diretório vazio, link quebrado, symlink de diretório)", () => {
+  for (const mutate of [
+    (dir) => mkdirSync(join(dir, "pasta-vazia")),
+    (dir) => symlinkSync("/nao/existe", join(dir, "quebrado")),
+    (dir) => symlinkSync(tmpdir(), join(dir, "para-diretorio")),
+  ]) {
+    const f = fixture();
+    assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
+    mutate(join(f.home, ".pi/agent/extensions"));
+    const back = f.run("--rollback", f.backup, "--sessions-closed");
+    assert.notEqual(back.status, 0, "a edição posterior não pode ser descartada em silêncio");
+    assert.match(back.stderr, /edição posterior preservada/);
+  }
+});
+
+test("manifest anterior (sem fingerprintVersion) continua revertendo com o algoritmo legado", () => {
+  const f = fixture();
+  assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
+  const file = join(f.backup, "manifest.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(manifest.fingerprintVersion, 2);
+  delete manifest.fingerprintVersion;
+  writeFileSync(file, JSON.stringify(manifest));
+  // Reescreve os fingerprints como o algoritmo legado (v1) os teria gravado.
+  execFileSync("python3", ["-c", `import importlib.util,json,sys;from pathlib import Path
+spec=importlib.util.spec_from_file_location('act',sys.argv[1]);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+d=json.load(open(sys.argv[2]))
+for e in d['applied']: e['after']=m._fingerprint_v1(Path(e['target']))
+json.dump(d,open(sys.argv[2],'w'))`, helper, file]);
+  const back = f.run("--rollback", f.backup, "--sessions-closed");
+  assert.equal(back.status, 0, back.stderr);
+});
+
+test("a cópia de extensões instalada contém o destructive-guard como arquivo real (yolo padrão não o dispensa)", () => {
+  const out = execFileSync("python3", ["-c", `import shutil,sys,tempfile,os
+src=sys.argv[1];dst=os.path.join(tempfile.mkdtemp(),'extensions')
+shutil.copytree(src,dst,symlinks=False,ignore=shutil.ignore_patterns('workspace.ts','continuity.ts','pi-rtk-optimizer','herdr-agent-state.ts'))
+p=os.path.join(dst,'destructive-guard.ts');print(os.path.isfile(p) and not os.path.islink(p), os.path.getsize(p)>1000)`, join(root, "agents/workspace/pi/extensions")], { encoding: "utf8" });
+  assert.equal(out.trim(), "True True");
+});

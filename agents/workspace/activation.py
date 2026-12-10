@@ -14,7 +14,8 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.DEVNULL, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).decode().strip()
 
 
-def fingerprint(path):
+def _fingerprint_v1(path):
+    """Algoritmo legado (manifests anteriores): não vê symlinks de diretório, links quebrados nem diretórios vazios."""
     if path.is_symlink():
         return "link:" + os.readlink(path)
     if path.is_file():
@@ -25,6 +26,31 @@ def fingerprint(path):
             if p.is_file():
                 digest.update(str(p.relative_to(path)).encode())
                 digest.update(p.read_bytes())
+        return digest.hexdigest()
+    return "absent"
+
+
+def fingerprint(path, version=2):
+    """v2: tipo, caminho e destino textual de cada symlink (sem dereferenciar), diretórios vazios e conteúdo dos arquivos."""
+    if version == 1:
+        return _fingerprint_v1(path)
+    if path.is_symlink():
+        return "link:" + os.readlink(path)
+    if path.is_file():
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    if path.is_dir():
+        digest = hashlib.sha256()
+        for root, dirs, files in os.walk(path, followlinks=False):
+            for name in sorted(dirs + files):
+                p = Path(root) / name
+                rel = str(p.relative_to(path))
+                if p.is_symlink():
+                    digest.update(b"l:" + rel.encode() + b"->" + os.readlink(p).encode() + b"\0")
+                elif p.is_dir():
+                    digest.update(b"d:" + rel.encode() + b"\0")
+                else:
+                    digest.update(b"f:" + rel.encode() + b"\0")
+                    digest.update(p.read_bytes())
         return digest.hexdigest()
     return "absent"
 
@@ -118,6 +144,7 @@ def plan(root, home):
         private = home / relative
         if private.exists() or private.is_symlink():
             extension_copies[Path(relative).name] = str(private.resolve())
+    # destructive-guard.ts é symlink na fonte; copytree(symlinks=False) o instala como arquivo real (verificado por `pi:destructive-guard` no doctor).
     source_copy("agents/workspace/pi/extensions", ".pi/agent/extensions",
                 exclude=("workspace.ts", "continuity.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
                 links={"workspace.ts": str(root / "agents/workspace/pi/extensions/workspace.ts")}, copies=extension_copies)
@@ -139,6 +166,7 @@ def write_manifest(backup, manifest):
 
 
 def restore(manifest, backup, validate=True):
+    fv = manifest.get("fingerprintVersion", 1)  # manifests anteriores usam o algoritmo legado
     for e in reversed(manifest["applied"]):
         target = Path(e["target"])
         prior = backup / "before" / str(e["slot"])
@@ -147,12 +175,12 @@ def restore(manifest, backup, validate=True):
             # the replacement. Fingerprints distinguish each recoverable state.
             if prior.exists() or prior.is_symlink():
                 if target.exists() or target.is_symlink():
-                    if fingerprint(target) != e["after"]:
+                    if fingerprint(target, fv) != e["after"]:
                         raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
             elif target.exists() or target.is_symlink():
-                if fingerprint(target) not in (e["before"], e["after"]):
+                if fingerprint(target, fv) not in (e["before"], e["after"]):
                     raise RuntimeError(f"destino mudou durante recuperação; preservado para inspeção: {target}")
-        if validate and e["phase"] == "applied" and fingerprint(target) != e["after"]:
+        if validate and e["phase"] == "applied" and fingerprint(target, fv) != e["after"]:
             raise RuntimeError(f"edição posterior preservada; rollback manual necessário: {target}")
     for e in reversed(manifest["applied"]):
         target = Path(e["target"])
@@ -160,7 +188,7 @@ def restore(manifest, backup, validate=True):
         if e["phase"] == "prepared":
             has_prior = prior.exists() or prior.is_symlink()
             if target.exists() or target.is_symlink():
-                current = fingerprint(target)
+                current = fingerprint(target, fv)
                 if current == e["after"]:
                     quarantine = backup / "deactivated" / str(e["slot"])
                     quarantine.parent.mkdir(parents=True, exist_ok=True)
@@ -292,6 +320,11 @@ def doctor(root, home):
         extension_root = home / ".pi/agent/extensions"
         workspace = extension_root / "workspace.ts"
         add("pi:extensions", extension_root.is_dir() and workspace.exists(), f"configured directory and workspace extension present: {extension_root.is_dir() and workspace.exists()}")
+        # O Pi abre em yolo `full` por padrão: o guard de operações destrutivas precisa estar instalado e idêntico à fonte.
+        guard = extension_root / "destructive-guard.ts"
+        guard_src = root / "agents/pi/extensions/destructive-guard.ts"
+        guard_ok = guard.is_file() and guard_src.is_file() and guard.read_bytes() == guard_src.read_bytes()
+        add("pi:destructive-guard", guard_ok, f"destructive-guard installed as a regular file identical to the versioned source: {guard_ok}")
         nolo = home / ".pi/agent/packages/nolo-default-yolo.ts"
         add("pi:nolo-package", nolo.is_file() and nolo.resolve() == (root / "agents/pi/packages/nolo-default-yolo.ts").resolve(), f"default-off Nolo package linked to versioned source: {nolo.is_file() and nolo.resolve() == (root / 'agents/pi/packages/nolo-default-yolo.ts').resolve()}")
         profiles = home / ".pi/agent/model-profiles.json"
@@ -362,7 +395,7 @@ def activate(snapshot, backup):
                 raise RuntimeError(f"lockfile/dependências Pi inválidas; execute workspace-install --deps ({type(exc).__name__})") from exc
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     (backup / "before").mkdir(mode=0o700)
-    manifest = {"snapshot": snapshot, "applied": []}
+    manifest = {"snapshot": snapshot, "fingerprintVersion": 2, "applied": []}
     try:
         for slot, e in enumerate(operations):
             if e["skip"]:

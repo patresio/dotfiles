@@ -75,3 +75,13 @@ test("sem recursão nem julgamento duplicado: uma consulta por prompt e nenhuma 
   assert.equal(orchestrationExcluded("[TAREFA DELEGADA] " + PROMPTS.ambiguos[0]), true);
   assert.equal(orchestrationExcluded(PROMPTS.ambiguos[0], { JEV_ORCHESTRATED: "1" }), true);
 });
+
+test("paridade Pi/hook: o piso de área sensível é a mesma função nos dois adaptadores", async () => {
+  const { clampSensitive } = await import("../jev/orchestration.ts");
+  assert.equal(clampSensitive("simple", true), "normal");
+  assert.equal(clampSensitive("trivial", true), "normal");
+  assert.equal(clampSensitive("complex", true), "complex");
+  assert.equal(clampSensitive("simple", false), "simple");
+  const hook = readFileSync(new URL("../jev/hook.ts", import.meta.url), "utf8");
+  assert.match(hook, /clampSensitive\(String\(cx\.effective\), cxTier\.sensitive\)/, "o hook aplica o piso ao resultado do juiz");
+});
