@@ -135,7 +135,7 @@ export function verifyMerge(run: Runner, root: string, demandId: string, o: { pr
   try { pr = JSON.parse(view.stdout); } catch { return { ok: false, reason: "resposta do gh ilegível" }; }
   if (pr.state !== "MERGED") return { ok: false, reason: `PR ${o.pr} está ${pr.state}, não MERGED` };
   if (pr.baseRefName !== o.target) return { ok: false, reason: `PR ${o.pr} integrou em ${pr.baseRefName}, esperado ${o.target}` };
-  if (githubSlug && pr.url && !String(pr.url).includes(`/${githubSlug}/`)) return { ok: false, reason: `o PR pertence a outro repositório (${pr.url}), esperado ${slug}` };
+  if (githubSlug && !String(pr.url ?? "").toLowerCase().startsWith(`https://github.com/${githubSlug.toLowerCase()}/pull/`)) return { ok: false, reason: `a URL do PR (${pr.url ?? "ausente"}) não pertence a github.com/${githubSlug}` };
   // O push foi no fork de publicação (origin); o PR integra no oficial. A ligação é o commit candidato, não o repositório.
   const pushed = o.pushed.find((f) => f.kind === "push" && f.demandId === demandId && f.candidate === pr.headRefOid);
   if (!pushed) return { ok: false, reason: "o PR não é do candidato publicado desta demanda (nenhum fato de push com este commit)" };

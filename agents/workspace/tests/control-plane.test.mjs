@@ -357,3 +357,12 @@ test("identidade remota: push no fork (origin) não prova integração; merge e 
   sh(r, "push", "-q", "upstream", "docs/work:develop");
   assert.equal(O.verifyBaseline(O.defaultRunner, r, "demand-A", { target: "develop", merged: [merge.fact] }).ok, true);
 });
+
+test("merge em remoto GitHub exige URL do PR em github.com/<oficial>/pull/", () => {
+  const { r } = candidate();
+  sh(r, "remote", "add", "upstream", "git@github.com:Patrese-Tech/base11.git"); sh(r, "push", "-q", "origin", "docs/work");
+  const push = O.verifyPush(O.defaultRunner, r, "demand-A", { branch: "docs/work" }).fact;
+  const gh = (url) => (cmd, args, cwd) => cmd === "gh" ? { status: 0, stderr: "", stdout: JSON.stringify({ state: "MERGED", baseRefName: "develop", headRefOid: push.candidate, mergeCommit: { oid: push.candidate }, ...(url ? { url } : {}) }) } : O.defaultRunner(cmd, args, cwd);
+  for (const url of [undefined, "https://example.com/Patrese-Tech/base11/pull/7", "https://github.com/patresio/base11/pull/7"]) assert.equal(O.verifyMerge(gh(url), r, "demand-A", { pr: 7, target: "develop", pushed: [push] }).ok, false, String(url));
+  assert.equal(O.verifyMerge(gh("https://github.com/Patrese-Tech/base11/pull/7"), r, "demand-A", { pr: 7, target: "develop", pushed: [push] }).ok, true);
+});
