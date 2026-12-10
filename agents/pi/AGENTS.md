@@ -20,7 +20,7 @@
 
 ## Delegação visível no herdr
 
-Subagentes internos (pi-herdsman, pi-subagents) rodam headless e não aparecem
+Subagentes internos (pi-subagents) rodam headless e não aparecem
 como agentes próprios na sidebar. Quando um trabalho precisar de acompanhamento
 individual, delegue com `herdr-delegate`, que abre a worktree no herdr e inicia
 o worker em pane próprio:

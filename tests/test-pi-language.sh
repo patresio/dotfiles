@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Garante que o Pi roda com mensagens em inglês: o pi-herdsman depende do texto
-# em inglês do git para reconhecer pastas sem repositório.
+# Garante que o Pi roda com mensagens em inglês: o pi-subagents reconhece falhas de
+# resolução de modelo pelo texto em inglês do Pi (`Model ... not found`).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
