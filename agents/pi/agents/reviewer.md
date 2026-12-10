@@ -3,9 +3,6 @@ name: reviewer
 description: Independent reviewer for correctness, regressions, security, architecture, and missing tests.
 model: 9router/REVIEW
 thinking: low
-# Sem a extensão do 9router o filho não acha o modelo: o pi-herdsman 0.55 abre
-# com --no-extensions e o pi-subagents não herda extensões em primeiro plano.
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - bash

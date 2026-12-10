@@ -746,3 +746,35 @@ test("exclusões da orquestração automática: comandos, notificações, headle
   assert.equal(orchestrationAdvice("[TAREFA DELEGADA] " + big, ["api/a.py", "web/b.ts", "docs/c.md"], {}), undefined, "worker não reorquestra (sem recursão)");
   assert.equal(orchestrationAdvice("Corrija o typo no README.md", [], {}), undefined, "pedido simples");
 });
+
+test("herdr-delegate pela sessão Pi: o segundo escritor na mesma worktree é bloqueado, outra worktree passa, prepare-only não trava", async () => {
+  const f = fixture();
+  const lockDir = mkdtempSync(join(tmpdir(), "wl-hook-"));
+  const saved = { d: process.env.WORKSPACE_LOCK_DIR, a: process.env.WORKSPACE_LOCK_AGENTS };
+  try {
+    process.env.WORKSPACE_LOCK_DIR = lockDir;
+    process.env.WORKSPACE_LOCK_AGENTS = JSON.stringify({ result: { agents: [{ name: "w1", cwd: "/x" }, { name: "w2", cwd: "/y" }] } });
+    const call = (command, id) => f.handlers.tool_call({ toolName: "bash", toolCallId: id, input: { command } }, f.ctx);
+    const base = `herdr-delegate --repo ${f.repo} --branch feat/lock`;
+    assert.equal((await call(`${base} --kind pi --name w1 --task t`, "l1"))?.block, undefined);
+    const second = await call(`${base} --kind codex --name w2 --task t`, "l2");
+    assert.equal(second?.block, true); assert.match(second.reason, /worktree ocupada por w1/);
+    assert.equal((await call(`${base}-outra --kind pi --name w3 --task t`, "l3"))?.block, undefined, "outra worktree");
+    assert.equal((await call(`${base} --kind pi --name w9 --prepare-only`, "l4"))?.block, undefined, "prepare-only não escreve");
+    const same = await call(`${base} --kind pi --name w1 --task t`, "l5");
+    assert.equal(same?.block, true, "mesmo nome com worker vivo não reentra");
+    // delegação que falhou (isError) libera o lock; a que teve sucesso o mantém
+    await call(`${base}-falha --kind pi --name wf --task t`, "l7");
+    await f.handlers.tool_result?.({ toolName: "bash", toolCallId: "l7", isError: true, content: [] }, f.ctx);
+    assert.equal((await call(`${base}-falha --kind pi --name wg --task t`, "l8"))?.block, undefined, "lock liberado após falha");
+    await f.handlers.tool_result?.({ toolName: "bash", toolCallId: "l3", isError: false, content: [] }, f.ctx);
+    assert.equal((await call(`${base}-outra --kind pi --name w4 --task t`, "l9"))?.block, true, "sucesso mantém o lock");
+    // chamada barrada por outra política não pode deixar lock órfão
+    const f2 = fixture(); process.env.JEV_ORCHESTRATED = "1";
+    try { await f2.handlers.tool_call({ toolName: "bash", toolCallId: "l6", input: { command: `herdr-delegate --repo ${f2.repo} --branch feat/orfao --name wx --task t` } }, f2.ctx); } finally { delete process.env.JEV_ORCHESTRATED; }
+    const { list } = await import("../jev/worktree-lock.ts");
+    assert.equal(list(process.env, () => ({ names: new Set(["w1", "w3"]), cwds: new Set() })).some((l) => l.owner === "wx"), false, "bloqueio por política não deixa lock");
+  } finally {
+    for (const [k, v] of [["WORKSPACE_LOCK_DIR", saved.d], ["WORKSPACE_LOCK_AGENTS", saved.a]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});

@@ -31,13 +31,14 @@ function parse(file) {
 
 const files = readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
 
-test("todo agente usa um modelo habilitado no perfil enxuto e a extensão do 9router", () => {
+test("todo agente usa um modelo habilitado; o filho assíncrono herda as extensões ambientes (inclui o 9router) ou lista a extensão por caminho", () => {
   assert.ok(allowedModels.size >= 4);
   for (const f of files) {
     const { meta } = parse(f);
     assert.equal(meta.name, f.replace(/\.md$/, ""), `${f}: name deve casar com o arquivo`);
     assert.ok(allowedModels.has(meta.model), `${f}: modelo ${meta.model} fora de enabledModels (${[...allowedModels].join(", ")})`);
-    assert.match(String(meta.extensions), /pi-9router-ext/, `${f}: sem pi-9router-ext o filho não acha o modelo`);
+    // Sem `extensions` o filho assíncrono carrega as extensões ambientes e resolve 9router/*; com a linha, ela precisa nomear a extensão.
+    if (meta.extensions !== undefined) assert.match(String(meta.extensions), /pi-9router-ext/, `${f}: extensions explícito precisa incluir o 9router`);
   }
 });
 
@@ -66,4 +67,15 @@ test("papéis com description têm contrato de saída e o orquestrador respeita 
 test("todo agente versionado é instalado pelo manifesto de links", () => {
   const links = readFileSync(join(root, "manifests/links.conf"), "utf8");
   for (const f of files) assert.ok(links.includes(`agents/pi/agents/${f}:$HOME/.pi/agent/agents/${f}`), `${f}: ausente em manifests/links.conf`);
+});
+
+test("frontmatter dos agentes: extensions nunca usa sintaxe de lista YAML (o pi-subagents lê como texto e o filho assíncrono perde o provider 9router)", () => {
+  const dir = new URL("../../pi/agents/", import.meta.url).pathname;
+  const herdsmanOverlay = /^# Sobreposição só para o pi-herdsman/m;
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+    const text = readFileSync(join(dir, file), "utf8");
+    if (herdsmanOverlay.test(text)) continue; // overlays do pi-herdsman têm contrato próprio
+    const line = text.match(/^extensions:\s*(.*)$/m)?.[1];
+    if (line !== undefined) assert.doesNotMatch(line, /^\[/, `${file}: extensions com colchetes vira o caminho literal "${line}"`);
+  }
 });

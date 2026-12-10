@@ -3,7 +3,6 @@ name: architect
 description: Read-only software architect. Produces a design note with decision, alternatives, file ownership, risks and test plan before implementation of cross-module, schema, security or tenant changes.
 model: 9router/REASON
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - grep

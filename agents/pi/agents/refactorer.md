@@ -3,7 +3,6 @@ name: refactorer
 description: Behavior-preserving refactoring specialist. Locks behavior with tests, changes in small steps and verifies the public surface did not shrink (refactor-safe skill).
 model: 9router/DEV
 thinking: low
-extensions: ["npm:pi-9router-ext"]
 tools:
   - read
   - write
