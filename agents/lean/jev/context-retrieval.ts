@@ -5,9 +5,10 @@
 //    em ACTIVE vale a resposta do JEV; em SHADOW/OFF vale o ranking determinístico.
 // 3) Os trechos selecionados são relidos do arquivo (linhas originais) e entregues com referência.
 //    Nada é gerado por modelo: o JEV só escolhe entre trechos que já existem.
-// Fontes obrigatórias nunca vão ao JEV nem são filtradas. Trechos já entregues na sessão não voltam
+// Fontes obrigatórias nunca vão ao JEV nem são filtradas. Trechos já entregues no projeto/agente/sessão não voltam
 // (a menos que o arquivo tenha mudado). `retrieveFull` devolve tudo sem seleção.
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -196,6 +197,17 @@ export function securityFloor(c: Candidate, topK = DEFAULTS.securityTopK): "usef
 
 // ---------- Livro-razão de entregas (por sessão) ----------
 type Ledger = { delivered: Record<string, string>; deliveries: number };
+// O livro-razão acompanha uma identidade de agente em um repositório, não apenas um ID de sessão.
+// IDs nativos podem coincidir entre runtimes ou repositórios; o hash evita também gravar caminhos/nomes no filename.
+export function retrievalScopeId(repo: string, agent: string, sessionId: string): string {
+  let canonicalRepo = repo;
+  try {
+    canonicalRepo = execFileSync("git", ["-C", repo, "rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    try { canonicalRepo = realpathSync(repo); } catch { /* o chamador pode estar em um repo ainda sem arquivos */ }
+  }
+  return `scope-${createHash("sha256").update(JSON.stringify([canonicalRepo, agent, sessionId])).digest("hex")}`;
+}
 const ledgerFile = (stateDir: string, sid: string) => join(stateDir, "retrieval", `${createHash("sha256").update(sid).digest("hex").slice(0, 32)}.json`);
 export function readLedger(stateDir: string, sid: string): Ledger {
   try {

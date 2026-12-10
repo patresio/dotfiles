@@ -47,11 +47,11 @@ Pré-requisito: o repositório precisa estar habilitado (`jev-decide enroll DIR`
 | revisões independentes | 2 |
 | timeout do executor / verificação / gate / revisão | 600 s / 300 s / 120 s / 480 s |
 | turnos por tentativa | 25 (lista `executor.maxTurnsByAttempt`) |
-| limite contábil da demanda | US$ 2,00 (custo reportado pelo Pi; bloqueia novas tentativas após exceder) |
+| orçamento medido da demanda | US$ 2,00; custo ausente é `unknown`, nunca zero, e interrompe novas tentativas automáticas |
 | prazo total | 2400 s |
 | `recursionLimit` do LangGraph | 40 |
 
-Processos são mortos pelo grupo (`SIGKILL`) ao estourar o timeout e interrompidos (`SIGTERM`) ao atingir 25 turnos; esse limite de turnos é aplicado ao fluxo JSON do Pi. Valor desconhecido ou fora de faixa é erro, não é ignorado. O CLI Pi não oferece corte financeiro por execução; o limite de US$ 2 é contábil e só interrompe novas tentativas depois da resposta. O controle de consumo efetivo é o combo DEV já autorizado no 9Router, junto do prazo, turnos, tentativas e retry configurado no perfil. Se a rota não reportar custo, o resumo não consegue confirmar o teto financeiro.
+Processos são mortos pelo grupo (`SIGKILL`) ao estourar o timeout e interrompidos (`SIGTERM`) ao atingir 25 turnos; esse limite de turnos é aplicado ao fluxo JSON do Pi. Valor desconhecido ou fora de faixa é erro, não é ignorado. A CLI Pi não oferece corte financeiro por chamada: o orçamento de US$ 2 só pode ser contabilizado depois da resposta, portanto não garante um teto rígido para uma chamada individual. Se o provedor não reportar custo, o runtime registra `costKnown: false` e não inicia novas tentativas; não inventa custo zero. O controle de consumo disponível é o combo DEV configurado, o prazo, os turnos, as tentativas e o retry do perfil.
 
 ## Persistência e retomada
 

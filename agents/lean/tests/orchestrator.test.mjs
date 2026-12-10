@@ -166,6 +166,16 @@ test("orçamento acumulado esgotado interrompe as correções e termina pendente
   assert.ok(json.costUsd >= 1.0);
 });
 
+test("custo indisponível fica desconhecido e interrompe retries automáticos", async () => {
+  const sd = stateDir(), a = fake({ verdicts: [verdict("incomplete")], executorCost: null });
+  const { json } = await lastJson(sd, () => start(sd, a));
+  assert.equal(json.status, "pending");
+  assert.equal(a.calls.execute, 1);
+  assert.match(json.stopReason, /custo do executor indisponível/);
+  const events = readFileSync(join(sd, "orchestrator/events.jsonl"), "utf8");
+  assert.match(events, /"costKnown":false/);
+});
+
 test("sem nenhuma alteração numa demanda de código NÃO é aceite nem encerramento: volta ao executor e, esgotado, fica pendente; pesquisa pura é closed", async () => {
   let sd = stateDir();
   const a = fake({ verdicts: [verdict("accept", { files: 0 })] });

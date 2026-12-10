@@ -11,6 +11,7 @@
 //   jev-decide deliver [--session ID] [--repo DIR] [--base REF] [--json]   avalia a entrega; sai 0 accept | 1 incomplete | 2 review_required
 //   jev-decide review [--repo DIR] [--base REF]       mostra os recibos de revisão (emitidos pelo team-delegate) e se cobrem o diff atual
 //   jev-decide evidence [--session ID] --cmd "<teste/lint/build>" [--repo DIR] [--timeout S]   executa e registra a evidência (amarrada ao diff)
+//   jev-decide diagnose [--session ID] [--repo DIR]  diagnóstico por critério, somente leitura, sem alterar o gate
 //   jev-decide pending [--repo DIR] [--all]                      entregas que terminaram sem aceite
 //   jev-decide enroll DIR [--profile NOME]                      ativa o perfil global no repositório (overlay em projects)
 //   jev-decide retrieve --task TEXTO [--repo DIR] [--strategy det|jev] [--session ID] [--json]
@@ -38,8 +39,9 @@ import { localProjectsPath,
   sha256,
 } from "./decision-layer.ts";
 import { auditInconsistencies, auditRelevance } from "./doc-audit.ts";
-import { commitDelivered, retrieve, retrieveFull, type Strategy } from "./context-retrieval.ts";
+import { commitDelivered, retrieve, retrieveFull, retrievalScopeId, type Strategy } from "./context-retrieval.ts";
 import { contractTable } from "./contracts.ts";
+import { diagnoseCompletion } from "./completion-diagnostic.ts";
 import { runEval } from "./eval.ts";
 import { handleHook } from "./hook.ts";
 import { currentSession, isEvidenceCommand, loadState, observe, saveState } from "./taskstate.ts";
@@ -60,6 +62,7 @@ Comandos:
   route        classificar uma solicitação recebida por stdin
   task         registrar ou atualizar a demanda atual
   evidence     executar e registrar uma verificação
+  diagnose     diagnóstico somente leitura da conclusão por critério
   deliver      avaliar a entrega e atualizar pendências
   review       consultar recibos que cobrem o diff
   pending      listar entregas pendentes
@@ -72,12 +75,36 @@ Use "jev-decide <comando> --help" para ver a sintaxe do comando.`;
 function commandHelp(command?: string): string {
   switch (command) {
     case "deliver": return `Uso: jev-decide deliver [--session ID] [--repo DIR] [--base REF] [--json]\nAvalia critérios, escopo, evidências e revisão para o diff atual.`;
+    case "diagnose": return `Uso: jev-decide diagnose [--session ID] [--repo DIR]\nDiagnóstico somente leitura da conclusão por critério.`;
     case "evidence": return `Uso: jev-decide evidence [--session ID] --cmd "<teste/lint/build>" [--repo DIR] [--timeout SEGUNDOS]\nExecuta uma verificação reconhecida e vincula o resultado ao diff.`;
     case "task": return `Uso: jev-decide task [--new | --session ID] --goal "..." --accept "critério 1;critério 2" [--scope "caminhos"] [--repo DIR]\nRegistra ou atualiza a demanda identificada.`;
     case "review": return `Uso: jev-decide review [--repo DIR] [--base REF]\nConsulta recibos de revisão que cobrem o diff atual.`;
     case "pending": return `Uso: jev-decide pending [--repo DIR] [--all]\nLista entregas pendentes.`;
     default: return HELP;
   }
+}
+
+function validateOptions(args: string[], valueOptions: string[], flagOptions: string[]): string | null {
+  const values = new Set(valueOptions);
+  const flags = new Set(flagOptions);
+  for (let i = 0; i < args.length; i += 1) {
+    const option = args[i];
+    if (!option.startsWith("-")) return `argumento posicional inesperado: ${option}`;
+    if (flags.has(option)) continue;
+    if (!values.has(option)) return `argumento inválido: ${option}`;
+    if (!args[i + 1] || args[i + 1].startsWith("-")) return `falta valor para ${option}`;
+    i += 1;
+  }
+  return null;
+}
+
+function validateHelpArguments(cmd: string | undefined, args: string[]): string | null {
+  const clean = args.filter((arg) => arg !== "--help" && arg !== "-h");
+  if (cmd === "task") return validateOptions(clean, ["--session", "--repo", "--goal", "--accept", "--scope", "--constraints"], ["--new"]);
+  if (cmd === "diagnose") return validateOptions(clean, ["--session", "--repo"], []);
+  if (cmd === "deliver") return validateOptions(clean, ["--session", "--repo", "--base"], ["--json"]);
+  if (cmd === "evidence") return validateOptions(clean, ["--session", "--repo", "--cmd", "--timeout"], []);
+  return null;
 }
 
 function skillsCatalog() {
@@ -93,7 +120,10 @@ function sessionId(rest: string[], stateDir: string, repo: string): string {
 
 async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2);
+  // Ajuda é resolvida antes de carregar configuração, estado ou qualquer dependência mutável.
   if (cmd === "help" || cmd === "--help" || cmd === "-h" || rest.includes("--help") || rest.includes("-h")) {
+    const invalid = cmd === "help" ? null : validateHelpArguments(cmd, rest);
+    if (invalid) { console.error(`jev-decide ${cmd}: ${invalid}`); return 2; }
     const topic = cmd === "help" ? rest[0] : cmd?.startsWith("-") ? undefined : cmd;
     console.log(commandHelp(topic));
     return 0;
@@ -179,6 +209,12 @@ async function main(): Promise<number> {
 
   if (cmd === "task") {
     // jev-decide task --session ID --goal "..." --accept "a;b" --scope "p1,p2"
+    const invalid = validateOptions(rest, ["--session", "--repo", "--goal", "--accept", "--scope", "--constraints"], ["--new"]);
+    if (invalid) { console.error(`jev-decide task: ${invalid}`); return 2; }
+    if (rest.includes("--new") && rest.includes("--session")) {
+      console.error("jev-decide task: --new e --session são incompatíveis; escolha a identidade explicitamente");
+      return 2;
+    }
     const cfg0 = loadConfig(undefined, process.cwd());
     const sid = rest.includes("--new") ? `task-${randomUUID()}` : sessionId(rest, cfg0.stateDir, arg("--repo", rest) ?? process.cwd());
     if (!sid) {
@@ -215,12 +251,39 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  if (cmd === "diagnose") {
+    const invalid = validateOptions(rest, ["--session", "--repo"], []);
+    if (invalid) { console.error(`jev-decide diagnose: ${invalid}`); return 2; }
+    const repo = arg("--repo", rest) ?? process.cwd();
+    const cfg = loadConfig(undefined, repo);
+    const sid = sessionId(rest, cfg.stateDir, repo);
+    const repoKey = gitTop(repo);
+    const state = loadState(cfg.stateDir, sid, repoKey);
+    if (!state.registeredAt) {
+      console.error("jev-decide diagnose: demanda ausente nesta sessão e worktree; nenhum julgamento foi executado");
+      return 2;
+    }
+    const changes = collectChanges(repo, { base: state.baseSha });
+    const layer = new DecisionLayer(cfg, await realDeps());
+    layer.sessionId = sid;
+    layer.agent = process.env.PI_WORKSPACE_TASK_ID ? "pi" : process.env.CODEX_THREAD_ID ? "codex" : process.env.CLAUDE_SESSION_ID ? "claude" : "cli";
+    const result = await diagnoseCompletion(layer, { ...deliveryInput(state), diffHash: changes.diffHash, requireCriteria: cfg.requireCriteria, changes: changes.files });
+    out(result);
+    return 0;
+  }
+
   if (cmd === "deliver") {
     // Veredito da entrega a partir do estado da sessão (critérios, escopo, evidências, revisões) e do diff atual.
+    const invalid = validateOptions(rest, ["--session", "--repo", "--base"], ["--json"]);
+    if (invalid) { console.error(`jev-decide deliver: ${invalid}`); return 2; }
     const repo = arg("--repo", rest) ?? process.cwd();
     const cfg = loadConfig(undefined, repo);
     const sid = sessionId(rest, cfg.stateDir, repo);
     const st = loadState(cfg.stateDir, sid, gitTop(repo));
+    if (!st.registeredAt || !st.goal) {
+      console.error("jev-decide deliver: demanda ausente nesta sessão e worktree; informe a identidade correta ou registre a demanda antes da entrega");
+      return 2;
+    }
     const layer = new DecisionLayer(cfg, await realDeps());
     layer.sessionId = sid;
     layer.agent = "cli";
@@ -279,11 +342,18 @@ async function main(): Promise<number> {
     // Executa UMA verificação reconhecida (teste/lint/build) e a registra como evidência da sessão, amarrada ao diff atual.
     // Quem executa é o jev-decide: o agente não "declara" que testou.
     const repo = arg("--repo", rest) ?? process.cwd();
+    const invalid = validateOptions(rest, ["--session", "--repo", "--cmd", "--timeout"], []);
+    if (invalid) { console.error(`jev-decide evidence: ${invalid}`); return 2; }
     const cfg = loadConfig(undefined, repo);
     const sid = sessionId(rest, cfg.stateDir, repo);
     const command = arg("--cmd", rest) ?? "";
     if (!sid || !command) {
       console.error('uso: jev-decide evidence [--session ID] --cmd "<comando de teste/lint/build>" [--repo DIR] [--timeout SEGUNDOS]');
+      return 2;
+    }
+    const st = loadState(cfg.stateDir, sid, gitTop(repo));
+    if (!st.registeredAt || !st.goal) {
+      console.error("jev-decide evidence: demanda ausente nesta sessão e worktree; nenhuma verificação foi executada");
       return 2;
     }
     if (!isEvidenceCommand(command)) {
@@ -295,7 +365,6 @@ async function main(): Promise<number> {
     const t = spawnSync("timeout", ["--kill-after=3", String(timeoutS), "bash", "-c", command], { cwd: repo, encoding: "utf8", maxBuffer: 8_000_000 });
     const timedOut = t.status === 124 || t.status === 137;
     const failed = timedOut || t.status !== 0;
-    const st = loadState(cfg.stateDir, sid, gitTop(repo));
     observe(st, { tool: "Bash", input: { command }, failed, response: timedOut ? `timeout após ${timeoutS}s` : `${t.stdout ?? ""}\n${t.stderr ?? ""}` });
     const last = st.evidence[st.evidence.length - 1];
     try {
@@ -368,11 +437,16 @@ async function main(): Promise<number> {
     const boundSession = arg("--session", rest) || process.env.PI_WORKSPACE_TASK_ID || process.env.JEV_TASK_ID || process.env.CODEX_THREAD_ID || process.env.CLAUDE_SESSION_ID || currentSession(config.stateDir, gitTop(repo));
     const retrievalSession = boundSession || `query-${randomUUID()}`;
     const record = !!boundSession && !rest.includes("--no-record");
+    const retrievalAgent = process.env.PI_WORKSPACE_TASK_ID ? "pi"
+      : process.env.CODEX_THREAD_ID ? "codex"
+        : process.env.CLAUDE_SESSION_ID ? "claude"
+          : process.env.GROK_SESSION_ID ? "grok" : "cli";
+    const ledgerSession = retrievalScopeId(repo, retrievalAgent, retrievalSession);
     const strategy = (arg("--strategy", rest) ?? (process.env.JEV_RETRIEVAL === "jev" ? "jev" : "det")) as Strategy;
     const layer = new DecisionLayer(config, await realDeps());
     layer.sessionId = retrievalSession;
-    const r = await retrieve(layer, { repo, task, sessionId: retrievalSession, strategy: strategy === "jev" ? "jev" : "det", record });
-    if (r.block && record) commitDelivered(config.stateDir, retrievalSession, r);
+    const r = await retrieve(layer, { repo, task, sessionId: ledgerSession, strategy: strategy === "jev" ? "jev" : "det", record });
+    if (r.block && record) commitDelivered(config.stateDir, ledgerSession, r);
     if (rest.includes("--json")) out(r);
     else console.log(r.block || "(nenhum trecho novo relevante; use --path para ler o documento inteiro)");
     return 0;
@@ -390,7 +464,7 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  console.error("uso: jev-decide status|route|hook|outcome|report|kill|audit-docs|baseline|retrieve|deliver|review|enroll");
+  console.error("uso: jev-decide status|route|hook|outcome|report|kill|audit-docs|baseline|retrieve|diagnose|deliver|review|enroll");
   return 2;
 }
 

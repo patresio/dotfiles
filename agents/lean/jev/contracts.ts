@@ -31,6 +31,12 @@ export type Contract<I = any> = {
 
 const labelsOf = (c: Contract) => Object.keys(c.criteria);
 const list = (xs: string[] | undefined, n: number, each: number) => (xs ?? []).slice(0, n).map((x) => sanitize(String(x), each, "head"));
+const spread = (length: number, limit: number) => {
+  if (length === 0 || limit <= 0) return new Set<number>();
+  if (length <= limit) return new Set(Array.from({ length }, (_, i) => i));
+  if (limit === 1) return new Set([length - 1]);
+  return new Set(Array.from({ length: limit }, (_, i) => Math.round(i * (length - 1) / (limit - 1))));
+};
 
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.py$/;
 const SOURCE_FILE = /\.(py|tsx?|jsx?)$/;
@@ -165,16 +171,81 @@ export const CONTRACTS: Record<string, Contract> = {
     id: "completion_judge",
     title: "Completion Judge",
     event: "Stop",
-    instructions: "Given the changed files and the passing evidence recorded after the last edit, is every acceptance criterion demonstrably met?",
+    instructions: "Given the criteria, changed files and passing evidence, is every criterion demonstrably met? If evidence is missing, stale or failed, or the provided context reports omissions that may matter, choose unverified; do not infer a gap from unseen material.",
     criteria: { complete: "Every criterion is covered by the change and by passing evidence recorded after the last edit.", incomplete: "At least one criterion is not covered by the change or by any evidence.", unverified: "Evidence is missing, stale or failing." },
     rank: ["complete", "incomplete", "unverified"],
-    // `changes`: diff já sanitizado (delivery.ts): caminhos, contagens e linhas adicionadas só de arquivos de código.
-    state: (i: { goal: string; criteria: string[]; evidence: string[]; changes?: Array<{ file: string; added: number; removed: number; excerpt?: string }> }, m) => ({
-      goal: sanitize(i.goal, 300, "both"),
-      criteria: list(i.criteria, 12, 200),
-      changes: (i.changes ?? []).slice(0, 20).map((c) => ({ file: sanitize(c.file, 160, "head"), added: c.added, removed: c.removed, ...(c.excerpt ? { addedLines: sanitize(c.excerpt, Math.max(120, Math.floor(m / 8)), "head") } : {}) })),
-      evidence: list(i.evidence, 12, 200),
-    }),
+    // Metadados e conteúdo respeitam o orçamento do classificador. O piso determinístico
+    // ainda recebe todos os caminhos; o contexto semântico informa explicitamente omissões.
+    state: (i: { goal: string; criteria: string[]; evidence: string[]; staleEvidence?: boolean; latestFailed?: boolean; evidenceDiffHash?: string; diffHash?: string; changes?: Array<{ file: string; added: number; removed: number; excerpt?: string }> }, m) => {
+      const changes = i.changes ?? [];
+      const sourceCriteria = i.criteria ?? [];
+      const sourceEvidence = i.evidence ?? [];
+      const criteria = list(sourceCriteria, 12, 200);
+      const evidence = list(sourceEvidence, 12, 200);
+      const state: Record<string, any> = {
+        goal: sanitize(i.goal, 300, "both"),
+        criteria,
+        changedFileCount: changes.length,
+        files: [],
+        representativeDiff: [],
+        evidence,
+        evidenceStatus: i.latestFailed ? "failed" : i.staleEvidence || (i.evidenceDiffHash !== undefined && i.evidenceDiffHash !== i.diffHash) ? "stale" : evidence.length ? "present" : "missing",
+        context: {
+          maxInputChars: m,
+          complete: true,
+          omitted: {
+            criteria: Math.max(0, sourceCriteria.length - criteria.length) + sourceCriteria.filter((x) => String(x).length > 200).length,
+            evidence: Math.max(0, sourceEvidence.length - evidence.length) + sourceEvidence.filter((x) => String(x).length > 200).length,
+            files: 0,
+            excerpts: 0,
+            goal: false,
+          },
+        },
+      };
+      const length = () => JSON.stringify(state).length;
+      const fits = () => length() <= m;
+
+      // Evidências e objetivo são limitados depois dos critérios, que não podem desaparecer
+      // silenciosamente. Se critérios sozinhos não cabem, o classificador não será chamado.
+      while (!fits() && state.evidence.length) {
+        state.evidence.pop();
+        state.context.omitted.evidence += 1;
+      }
+      while (!fits() && state.goal.length > 0) {
+        state.goal = state.goal.slice(0, Math.floor(state.goal.length / 2));
+        state.context.omitted.goal = true;
+      }
+      if (!fits()) {
+        return {
+          changedFileCount: changes.length,
+          context: {
+            maxInputChars: m,
+            complete: false,
+            reason: "budget",
+            omitted: { criteria: sourceCriteria.length, evidence: sourceEvidence.length, files: changes.length, excerpts: changes.filter((c) => c.excerpt).length },
+          },
+        };
+      }
+
+      for (let limit = Math.min(20, changes.length); limit >= 0; limit -= 1) {
+        const indexes = spread(changes.length, limit);
+        state.files = changes.filter((_, index) => indexes.has(index)).map((c) => ({ file: sanitize(c.file, 160, "both"), added: c.added, removed: c.removed }));
+        state.context.omitted.files = changes.length - state.files.length;
+        if (fits()) break;
+      }
+      const presented = new Set(state.files.map((f: any) => f.file));
+      const sampled = changes.filter((c) => c.excerpt && presented.has(sanitize(c.file, 160, "both")));
+      const excerptChars = Math.max(80, Math.floor(m / 48));
+      const excerptCount = changes.filter((c) => c.excerpt).length;
+      for (let limit = Math.min(20, sampled.length); limit >= 0; limit -= 1) {
+        const indexes = spread(sampled.length, limit);
+        state.representativeDiff = sampled.filter((_, index) => indexes.has(index)).map((c) => ({ file: sanitize(c.file, 160, "both"), addedLines: sanitize(c.excerpt!, excerptChars, "head") }));
+        state.context.omitted.excerpts = excerptCount - state.representativeDiff.length;
+        if (fits()) break;
+      }
+      state.context.complete = Object.values(state.context.omitted).every((value: any) => value === false || value === 0);
+      return state;
+    },
     deterministic: (i: { evidence: string[]; staleEvidence: boolean; latestFailed?: boolean }) => (!i.evidence?.length || i.staleEvidence || i.latestFailed ? "unverified" : "complete"),
     floor: (i: { evidence: string[]; staleEvidence: boolean; latestFailed?: boolean }) => (!i.evidence?.length || i.staleEvidence || i.latestFailed ? "unverified" : null),
     // Sem critério de aceite declarado não há o que cobrir: o JEV não é consultado e vale a regra determinística.
@@ -258,7 +329,10 @@ export function decideContract(layer: DecisionLayer, id: string, input: any): Pr
   if (!c) throw new Error(`contrato desconhecido: ${id}`);
   const cfg = resolvePoint(layer.config, c.id);
   const state = c.state(input, cfg.maxInputChars);
-  const short = c.short?.(input) ?? null;
+  const contextShort = c.id === "completion_judge" && (state as any).context?.complete === false
+    ? { value: "unverified", reason: "o contexto semântico omitiu critérios, evidências ou partes do diff por limite de entrada" }
+    : null;
+  const short = contextShort ?? c.short?.(input) ?? null;
   const q = { type: "choice", instructions: c.instructions, criteria: c.criteria };
   return layer.decide<string>({
     point: c.id,

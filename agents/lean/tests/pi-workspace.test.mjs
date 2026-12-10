@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import workspace, { conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
-import { loadState, saveState } from "../jev/taskstate.ts";
+import { currentSession, loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
 import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
@@ -90,6 +90,23 @@ test("Pi runtime is explicit; shadow classifications are removed without weakeni
   assert.equal(result.points.task_classification.mode, "off");
   assert.equal(cfg.points.task_classification.mode, "shadow");
   assert.deepEqual(result.guards, cfg.guards);
+});
+
+test("orchestrated Pi session does not replace or add an interactive session pointer", async () => {
+  const f = fixture();
+  const previousOrchestrated = process.env.JEV_ORCHESTRATED;
+  const previousTaskId = process.env.PI_WORKSPACE_TASK_ID;
+  process.env.JEV_ORCHESTRATED = "1";
+  process.env.PI_WORKSPACE_TASK_ID = "orchestrated-task";
+  try {
+    await f.handlers.session_start({}, f.ctx);
+    assert.equal(currentSession(loadConfig(f.configPath, f.repo).stateDir, f.repo), null);
+  } finally {
+    if (previousOrchestrated === undefined) delete process.env.JEV_ORCHESTRATED;
+    else process.env.JEV_ORCHESTRATED = previousOrchestrated;
+    if (previousTaskId === undefined) delete process.env.PI_WORKSPACE_TASK_ID;
+    else process.env.PI_WORKSPACE_TASK_ID = previousTaskId;
+  }
 });
 
 test("profiles require validated mappings, discovered limits and supported reasoning", () => {

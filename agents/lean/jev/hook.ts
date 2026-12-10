@@ -15,7 +15,7 @@ import {
   DecisionLayer, decideRoute, killed, resolvePoint, sanitize, sha256,
   type Config, type Decision,
 } from "./decision-layer.ts";
-import { commitDelivered, resetLedger, retrieve, type Strategy } from "./context-retrieval.ts";
+import { commitDelivered, resetLedger, retrieve, retrievalScopeId, type Strategy } from "./context-retrieval.ts";
 import { describePlan, planOrchestration } from "./orchestration.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { discoverSkills } from "./shared.ts";
@@ -172,6 +172,8 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
   if (n.event === "Other" || killed(config)) return null;
   const root = repoRoot(n.cwd);
   const repoKey = gitTop(root);
+  // repoKey é a raiz Git canônica; cwd em uma subpasta compartilha o mesmo ledger.
+  const retrievalSession = retrievalScopeId(repoKey, n.agent, n.sessionId);
   if (n.event !== "UserPromptSubmit" || n.prompt) {
     const key = `${sha256(repoKey)}|${n.agent}|${n.sessionId}|${n.event}|${n.toolUseId || sha256(n.prompt + n.lastMessage + JSON.stringify(n.toolInput)).slice(0, 16)}`;
     // O mesmo evento vindo de dois runtimes/configs (ex.: Grok lendo .claude) vale uma vez só.
@@ -206,7 +208,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     if (n.agent === "pi") state.treeSig = piTreeSignature(root, state.baseSha);
     saveState(config.stateDir, state);
     // Compactação ou /clear removem do contexto o que já foi entregue: os trechos voltam a ser elegíveis.
-    if (n.source === "compact" || n.source === "clear") resetLedger(config.stateDir, n.sessionId);
+    if (n.source === "compact" || n.source === "clear") resetLedger(config.stateDir, retrievalSession);
     // Skills versionadas do projeto (.agents/skills) visíveis ao Claude/Grok em qualquer worktree:
     // symlinks em .claude/skills (diretório ignorado pelo git), só para o que ainda não existe.
     try {
@@ -278,7 +280,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     // Prompt automático (notificação de tarefa, lembrete do sistema, comando) não é pergunta do usuário: sem recuperação.
     const automated = /^\s*(<system-reminder|<task-notification|<command-|\[SYSTEM NOTIFICATION)|NOT USER INPUT/.test(n.prompt);
     const retP = strategy && !automated && n.prompt.length >= 40
-      ? retrieve(layer, { repo: root, task: n.prompt, sessionId: n.sessionId, strategy }).catch(() => null)
+      ? retrieve(layer, { repo: root, task: n.prompt, sessionId: retrievalSession, strategy }).catch(() => null)
       : Promise.resolve(null);
     const [route, agent, cx, , , mems, ret] = await Promise.all([...pending, memP, retP]);
     state.memoryDone = true;
@@ -313,7 +315,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     // Tarefa mecânica não recebe documentação (determinístico a partir da classificação ACTIVE).
     const mechanical = applied(route.task) && route.task.effective?.task === "mechanical";
     const retrieved = ret && !mechanical && ret.block ? ret.block : "";
-    if (retrieved && ret) commitDelivered(config.stateDir, n.sessionId, ret); // só conta como entregue o que vai ao agente
+    if (retrieved && ret) commitDelivered(config.stateDir, retrievalSession, ret); // só conta como entregue o que vai ao agente
     if (retrieved) {
       const i = lines.findIndex((l) => l.startsWith("memory_relevant:"));
       if (i >= 0) lines.splice(i, 1); // o conteúdo já está no bloco: ponteiro redundante

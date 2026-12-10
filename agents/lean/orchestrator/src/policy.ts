@@ -14,7 +14,7 @@ export type Policy = {
   verifyTimeoutSec: number;
   judgeTimeoutSec: number;
   reviewTimeoutSec: number;
-  /** teto de gasto acumulado do executor na demanda (USD) */
+  /** limiar observado de custo do executor (USD), verificado após a resposta; não limita uma chamada individual */
   totalBudgetUsd: number;
   /** prazo total da demanda (s), medido a partir do start */
   wallClockSec: number;

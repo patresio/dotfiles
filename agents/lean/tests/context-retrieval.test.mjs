@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const L = await import("../jev/decision-layer.ts");
 const R = await import("../jev/context-retrieval.ts");
+const H = await import("../jev/hook.ts");
 const cli = join(here, "..", "jev", "jev-decide.ts");
 
 const AUTH = `# ADR-012 — Platform\n\n## Decisão\n\n### Acesso\n\nEscrita em recursos do tenant é negada a roles de PLATFORM. A autorização do tenant deriva da membership ativa, nunca do browser.\n\n### Notas\n\nTexto sobre cores da marca e tipografia.\n`;
@@ -214,7 +215,7 @@ function runHook(strategyEnv, extra = {}) {
     input: JSON.stringify({ cwd: repo, session_id: "hk", hook_event_name: event, ...payload }), encoding: "utf8",
     env: { ...process.env, HOME: home, JEV_DECISIONS_CONFIG: s.cfgPath, JEV_CONSULT_MOCK_RESULT: fixture, JEV_HOOK_ALL_PROJECTS: "1", JEV_CRG_SYNC: "0", ...(strategyEnv ? { JEV_RETRIEVAL: strategyEnv } : {}), ...extra },
   });
-  return { run, s };
+  return { run, s, repo };
 }
 
 test("hook: entrega o texto original no UserPromptSubmit, não repete e respeita JEV_RETRIEVAL=off", () => {
@@ -228,6 +229,16 @@ test("hook: entrega o texto original no UserPromptSubmit, não repete e respeita
   assert.ok(run("UserPromptSubmit", { prompt: `${TASK} (depois da compactação)` }).includes("Escrita em recursos do tenant é negada"), "após compactação volta a ser elegível");
   const off = runHook("off").run("UserPromptSubmit", { prompt: TASK });
   assert.ok(!off.includes("JEV CONTEXT RETRIEVAL"), "off = fluxo atual");
+});
+
+test("hook iniciado numa subpasta mantém a identidade e o ledger da raiz Git", () => {
+  const { run, repo } = runHook("det");
+  execFileSync("git", ["-C", repo, "init", "-q"]);
+  const first = JSON.parse(run("UserPromptSubmit", { prompt: TASK }));
+  assert.ok(first.hookSpecificOutput.additionalContext.includes("Escrita em recursos do tenant é negada"));
+
+  const nested = run("UserPromptSubmit", { cwd: join(repo, "docs"), prompt: `${TASK} (consulta complementar)` });
+  assert.ok(!nested.includes("Escrita em recursos do tenant é negada"), "a subpasta consulta o ledger da raiz já atendida");
 });
 
 test("sem trecho essential nada é entregue (a documentação não responde à pergunta)", async () => {
@@ -308,4 +319,57 @@ test("revisão #7: sessões 'a/b' e 'a_b' têm livros-razão distintos", () => {
   R.commitDelivered(config.stateDir, "a/b", { delivered: [{ id: "x#L1-2", hash: "h" }] });
   assert.deepEqual(R.readLedger(config.stateDir, "a_b").delivered, {});
   assert.equal(R.readLedger(config.stateDir, "a/b").delivered["x#L1-2"], "h");
+});
+
+test("livro-razão separa repositório e agente mesmo quando o ID de sessão coincide", async () => {
+  const repos = [0, 1].map(() => {
+    const repo = mkdtempSync(join(tmpdir(), "jev-ledger-scope-"));
+    execFileSync("git", ["-C", repo, "init", "-q"]);
+    mkdirSync(join(repo, "docs"));
+    writeFileSync(join(repo, "docs/context.md"), "# Contexto\n\nArquitetura e critérios locais do projeto.\n");
+    return repo;
+  });
+  const { config } = setup();
+  const layer = new L.DecisionLayer(config, fake(() => "essential"));
+  const scope = (repo, agent) => R.retrievalScopeId(repo, agent, "same-session");
+  const select = (repo, agent) => R.retrieve(layer, { repo, task: "arquitetura critérios projeto", sessionId: scope(repo, agent), strategy: "det" });
+
+  assert.equal(scope(repos[0], "pi"), scope(join(repos[0], "docs"), "pi"), "cwd em subpasta usa a identidade da raiz Git");
+
+  const piA = await select(repos[0], "pi");
+  assert.ok(piA.delivered.length);
+  R.commitDelivered(config.stateDir, scope(repos[0], "pi"), piA);
+  assert.equal((await select(repos[0], "pi")).delivered.length, 0, "dedupe continua dentro da mesma identidade");
+  const codexA = await select(repos[0], "codex");
+  assert.ok(codexA.delivered.length, "outro agente recebe seu próprio contexto");
+  R.commitDelivered(config.stateDir, scope(repos[0], "codex"), codexA);
+  const piB = await select(repos[1], "pi");
+  assert.ok(piB.delivered.length, "outro projeto recebe seu próprio contexto");
+  R.commitDelivered(config.stateDir, scope(repos[1], "pi"), piB);
+
+  R.resetLedger(config.stateDir, scope(repos[0], "pi"));
+  assert.ok((await select(repos[0], "pi")).delivered.length, "reset local reabre o contexto apenas para essa identidade");
+  assert.equal((await select(repos[0], "codex")).delivered.length, 0, "reset do Pi não limpa o livro-razão do Codex");
+  assert.equal((await select(repos[1], "pi")).delivered.length, 0, "reset no projeto A não limpa o projeto B");
+});
+
+test("compactação no hook do Pi limpa somente seu livro-razão", async () => {
+  const repoA = repoFixture(), repoB = repoFixture();
+  const { config, stateDir } = setup();
+  const scopes = [
+    R.retrievalScopeId(repoA, "pi", "same"),
+    R.retrievalScopeId(repoA, "codex", "same"),
+    R.retrievalScopeId(repoB, "pi", "same"),
+  ];
+  for (const sid of scopes) R.writeLedger(stateDir, sid, { delivered: { "doc#L1-2": "hash" }, deliveries: 1 });
+  const previous = process.env.JEV_CRG_SYNC;
+  process.env.JEV_CRG_SYNC = "0";
+  try {
+    await H.handleHook({ runtime: "pi", hook_event_name: "SessionStart", session_id: "same", cwd: repoA, source: "compact" }, config, async () => { throw new Error("não deve chamar modelo"); });
+  } finally {
+    if (previous === undefined) delete process.env.JEV_CRG_SYNC; else process.env.JEV_CRG_SYNC = previous;
+  }
+  assert.deepEqual(R.readLedger(stateDir, scopes[0]), { delivered: {}, deliveries: 0 });
+  assert.equal(R.readLedger(stateDir, scopes[1]).delivered["doc#L1-2"], "hash");
+  assert.equal(R.readLedger(stateDir, scopes[2]).delivered["doc#L1-2"], "hash");
 });

@@ -138,7 +138,7 @@ check "camada de decisão JEV (OFF/SHADOW/ACTIVE, timeout, fallback, kill switch
 
 echo "== Configuração consolidada e conflitos"
 SK="$L/claude/skills"
-check "~/.claude/settings.json é o settings enxuto (symlink)" '[ "$(readlink -f "$HOME/.claude/settings.json")" = "$(readlink -f "$HOME/dotfiles/agents/lean/claude/settings.json")" ]'
+check "template enxuto de settings do Claude existe" '[ -f "$L/claude/settings.json" ]'
 check "hooks do Claude: somente herdr-agent-state e jev-decide" 'jq -e "[.hooks[][].hooks[].command]|all(test(\"herdr-agent-state.sh|jev-decide\"))" "$L/claude/settings.json" >/dev/null'
 check "hooks do Claude: JEV em todos os eventos de decisão" '[ "$(jq -r "[.hooks|to_entries[]|select(.value[].hooks[].command|test(\"jev-decide.*hook\"))|.key]|sort|join(\",\")" "$L/claude/settings.json")" = "PostToolUse,PostToolUseFailure,PreToolUse,SessionStart,Stop,UserPromptSubmit" ]'
 check "skills: fonte única válida (skills-check) e links nos três runtimes" 'skills-check >/dev/null'

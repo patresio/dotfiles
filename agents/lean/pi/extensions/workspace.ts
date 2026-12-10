@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration } from "../../jev/orchestration.ts";
-import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
+import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
-import { resetLedger } from "../../jev/context-retrieval.ts";
+import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
 import { canAutoResolveJevBlock, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +30,42 @@ function boundedInteger(value: string | undefined, fallback: number, min: number
 export function contextWarningThreshold(contextWindow?: number): number {
   if (typeof contextWindow !== "number" || !Number.isFinite(contextWindow) || contextWindow <= 0) return CONTEXT_WARNING_FALLBACK;
   return Math.floor(contextWindow * CONTEXT_WARNING_RATIO);
+}
+
+const ORCHESTRATED_TOOLS = new Set(["read", "edit", "write", "grep", "find", "ls"]);
+function inside(parent: string, candidate: string): boolean {
+  const rel = relative(parent, candidate);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+function canonicalTarget(root: string, rawPath: string): string | null {
+  const requested = resolve(root, rawPath);
+  let existing = requested;
+  while (!existsSync(existing)) {
+    const parent = dirname(existing);
+    if (parent === existing) return null;
+    existing = parent;
+  }
+  try { return resolve(realpathSync(existing), relative(existing, requested)); }
+  catch { return null; }
+}
+
+export function orchestratedToolBlockReason(toolName: string, input: Record<string, unknown>, cwd: string, scope: string[]): string | null {
+  if (!ORCHESTRATED_TOOLS.has(toolName)) return `tool ${toolName} não permitido no executor orquestrado`;
+  let root: string;
+  try { root = realpathSync(gitTop(cwd)); }
+  catch { return "raiz Git indisponível para o executor orquestrado"; }
+  const rawPath = filePathOf(input);
+  if (!rawPath && (toolName === "edit" || toolName === "write")) return "caminho de edição ausente no executor orquestrado";
+  const target = canonicalTarget(root, rawPath);
+  if (!target || !inside(root, target)) return "acesso fora da raiz Git bloqueado no executor orquestrado";
+  if (toolName !== "edit" && toolName !== "write") return null;
+  const scopes = scope.flatMap((item) => {
+    const scoped = canonicalTarget(root, item);
+    return scoped && inside(root, scoped) ? [scoped] : [];
+  });
+  if (!scopes.some((scoped) => inside(scoped, target))) return "edição fora do escopo registrado bloqueada no executor orquestrado";
+  return null;
 }
 
 // No model aliases or inferred capabilities: the validated catalog owns the mapping.
@@ -430,7 +466,7 @@ export default function workspace(pi: ExtensionAPI) {
       process.env.PI_WORKSPACE_TASK_ID = taskId;
       continuation = undefined;
       stoppedByUser = false;
-      setCurrentSession(config.stateDir, worktree, taskId, "pi");
+      if (!orchestrated) setCurrentSession(config.stateDir, worktree, taskId, "pi");
       continuation = readCheckpoint(config.stateDir, taskId, worktree);
       stoppedByUser = continuation?.stoppedByUser ?? false;
       lastCompletedAction = continuation?.lastAction;
@@ -447,7 +483,7 @@ export default function workspace(pi: ExtensionAPI) {
   pi.on("session_start", async (event, ctx) => { await bindSession(ctx, event.reason === "fork"); });
   pi.on("session_tree", async (_event, ctx) => {
     await bindSession(ctx);
-    if (taskId) resetLedger(config.stateDir, taskId);
+    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
   });
 
   pi.registerCommand("demand", {
@@ -541,6 +577,11 @@ export default function workspace(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (event, ctx) => {
     routeToolToWorktree(event);
+    if (process.env.JEV_ORCHESTRATED === "1") {
+      const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
+      const reason = orchestratedToolBlockReason(event.toolName, event.input as Record<string, unknown>, ctx.cwd, state?.scope ?? []);
+      if (reason) return { block: true, reason: `Blocked by orchestrated-executor policy: ${reason}.` };
+    }
     inputs.set(event.toolCallId, event.input);
     const result: any = await hook(ctx, "PreToolUse", { tool_name: event.toolName, tool_input: event.input, tool_use_id: event.toolCallId });
     if (result?.hookSpecificOutput?.permissionDecision === "deny") return { block: true, reason: result.hookSpecificOutput.permissionDecisionReason };
@@ -667,7 +708,7 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("session_compact", (_event, ctx) => {
     contextWarned = false;
-    if (taskId) resetLedger(config.stateDir, taskId);
+    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
     telemetry(ctx, "compaction");
     if (taskId && continuation) {
       const state = loadState(config.stateDir, taskId, worktree);
