@@ -10,14 +10,14 @@ import { handleHook } from "../../jev/hook.ts";
 import { loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger } from "../../jev/context-retrieval.ts";
-import { continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
+import { canAutoResolveJevBlock, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const CONTEXT_WARNING_RATIO = 0.75;
 const CONTEXT_WARNING_FALLBACK = 80_000;
-const MAX_AUTO_CONTINUES = boundedInteger(process.env.PI_WORKSPACE_MAX_AUTO_CONTINUES, 40, 1, 200);
+const MAX_AUTO_CONTINUE_MS = boundedInteger(process.env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS, 4 * 60 * 60 * 1000, 60_000, 24 * 60 * 60 * 1000);
 const MAX_AUTO_CONTINUES_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_STALLED_CONTINUES, 3, 1, 10);
 const MAX_COMPACTIONS_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, 4, 1, 10);
 
@@ -249,6 +249,7 @@ export default function workspace(pi: ExtensionAPI) {
       evidence: state.evidence.map(({ command, ok, seq, diffHash }) => ({ command: redact(command), ok, seq, ...(diffHash ? { diffHash } : {}) })),
       restrictions: state.constraints.map(redact),
       previousSessionId: ctx.sessionManager.getSessionId(),
+      startedAt: continuation?.startedAt ?? Date.now(),
       autoContinueCount: continuation?.autoContinueCount ?? 0,
       noProgressCount: progress.advanced ? 0 : continuation?.noProgressCount ?? 0,
       compactionsWithoutProgress: continuation?.compactionsWithoutProgress ?? 0,
@@ -302,7 +303,11 @@ export default function workspace(pi: ExtensionAPI) {
     if (["BLOCKED", "STOPPED", "WAITING_INPUT", "ACCEPTED"].includes(continuation.executionState)) return false;
     const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
     const next = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
-    return next.autoContinueCount <= MAX_AUTO_CONTINUES && next.noProgressCount < MAX_AUTO_CONTINUES_WITHOUT_PROGRESS;
+    // Turn count is telemetry. Productive work may span many turns; a
+    // separate elapsed-time budget bounds total runtime, while this limit
+    // detects short loops that stop making material progress.
+    return withinExecutionBudget(continuation.startedAt, Date.now(), MAX_AUTO_CONTINUE_MS)
+      && withinNoProgressLimit(next.noProgressCount, MAX_AUTO_CONTINUES_WITHOUT_PROGRESS);
   }
   function stillAccepted(ctx: ExtensionContext) {
     return !!acceptedHash && !!acceptedVersion && !!taskId && stateVersion() === acceptedVersion
@@ -674,7 +679,8 @@ export default function workspace(pi: ExtensionAPI) {
     const result: any = await hook(ctx, "Stop", { tool_use_id: `pi-settle-${++boundarySeq}` });
     if (stillAccepted(ctx)) { markAccepted(ctx, acceptedHash!); return acceptedBoundary(ctx, event); }
     const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
-    if (result?.decision === "block" || (state && mayContinue(ctx, state))) {
+    if (state && mayContinue(ctx, state)
+      && canAutoResolveJevBlock(result?.decision === "block" ? result.reason : undefined, state.acceptance)) {
       const next = state ? nextProgress(continuation, state.editSeq, state.evidenceSeq,
         validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha))) : undefined;
       if (continuation && next) {

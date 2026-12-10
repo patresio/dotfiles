@@ -12,7 +12,7 @@ import { recordPending } from "../jev/delivery.ts";
 import { summarize } from "../pi/usage.mjs";
 import settings from "../pi/settings.json" with { type: "json" };
 import { defaultYoloMode } from "../../pi/packages/nolo-default-yolo.ts";
-import { checkpointPath, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
+import { canAutoResolveJevBlock, checkpointPath, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint } from "../pi/extensions/continuity.ts";
 
 const roots = [];
 after(() => { for (const path of roots) rmSync(path, { recursive: true, force: true }); });
@@ -283,6 +283,40 @@ test("active incomplete demand auto continues after a final response and honors 
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
   assert.equal(await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx), undefined);
   assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "STOPPED");
+});
+
+test("a JEV block cannot bypass the total execution time budget", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  await f.commands.demand.handler("Process fixture documents | app.js updated; smoke.test.mjs exists and tests pass | app.js,smoke.test.mjs", f.ctx);
+  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
+  const realNow = Date.now;
+  Date.now = () => realNow() + 5 * 60 * 60 * 1000;
+  let outcome;
+  try { outcome = await f.handlers.agent_before_settle({ outcome: "completed", entries: [] }, f.ctx); }
+  finally { Date.now = realNow; }
+  assert.equal(outcome, undefined);
+  const cfg = loadConfig(f.configPath, f.repo);
+  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo).executionState, "BLOCKED");
+});
+
+test("productive continuation count is telemetry; stalled loops and total runtime remain bounded", () => {
+  let previous;
+  for (let turn = 1; turn <= 45; turn++) {
+    const progress = nextProgress(previous, turn, 0, 0);
+    assert.equal(progress.advanced, true);
+    assert.ok(withinNoProgressLimit(progress.noProgressCount, 3));
+    previous = { ...previous, lastProgressKey: progress.key, autoContinueCount: progress.autoContinueCount, noProgressCount: progress.noProgressCount };
+  }
+  assert.equal(previous.autoContinueCount, 45);
+  const stalled = nextProgress(previous, 45, 0, 0);
+  assert.equal(stalled.noProgressCount, 1);
+  assert.ok(withinNoProgressLimit(stalled.noProgressCount, 3));
+  assert.equal(withinNoProgressLimit(3, 3), false);
+  assert.equal(withinExecutionBudget(1_000, 1_000 + 4 * 60 * 60 * 1000 - 1, 4 * 60 * 60 * 1000), true);
+  assert.equal(withinExecutionBudget(1_000, 1_000 + 4 * 60 * 60 * 1000, 4 * 60 * 60 * 1000), false);
+  assert.equal(canAutoResolveJevBlock("review_required: revisão independente com recibo", ["revisão independente com recibo"]), true);
+  assert.equal(canAutoResolveJevBlock("review_required: revisão independente com recibo", ["testes passam"]), false);
+  assert.equal(canAutoResolveJevBlock("confirmação obrigatória antes da publicação", ["publique"]), false);
 });
 
 test("official JEV ACCEPT cancels an already scheduled continuation and remains terminal", async () => {

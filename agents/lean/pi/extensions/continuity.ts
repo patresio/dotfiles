@@ -27,6 +27,7 @@ export type ContinuityCheckpoint = {
   evidence: Array<{ command: string; ok: boolean; seq: number; diffHash?: string }>;
   restrictions: string[];
   previousSessionId: string;
+  startedAt: number;
   autoContinueCount: number;
   noProgressCount: number;
   compactionsWithoutProgress: number;
@@ -48,6 +49,8 @@ export function readCheckpoint(stateDir: string, taskId: string, worktree: strin
     value.lastCompactionProgress ??= { ...value.progress };
     value.readFiles ??= [];
     value.compactionsWithoutProgress ??= 0;
+    value.startedAt ??= Date.now();
+    if (!Number.isSafeInteger(value.startedAt) || value.startedAt <= 0) return undefined;
     return value as ContinuityCheckpoint;
   } catch { return undefined; }
 }
@@ -81,6 +84,24 @@ export function nextProgress(previous: ContinuityCheckpoint | undefined, editSeq
     autoContinueCount: (previous?.autoContinueCount ?? 0) + 1,
     noProgressCount: advanced ? 0 : (previous?.noProgressCount ?? 0) + 1,
   };
+}
+
+export function withinNoProgressLimit(noProgressCount: number, limit: number) {
+  return noProgressCount < limit;
+}
+
+export function withinExecutionBudget(startedAt: number, now: number, budgetMs: number) {
+  return Number.isSafeInteger(startedAt) && Number.isSafeInteger(now) && Number.isSafeInteger(budgetMs)
+    && startedAt > 0 && now >= startedAt && budgetMs > 0 && now - startedAt < budgetMs;
+}
+
+export function canAutoResolveJevBlock(reason: string | undefined, acceptance: string[]) {
+  if (!reason) return true;
+  if (/confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return false;
+  if (/review_required|revisão independente|revisao independente/i.test(reason)) {
+    return acceptance.some((criterion) => /review_required|revisão independente|revisao independente|team-delegate/i.test(criterion));
+  }
+  return true;
 }
 
 export function deriveNextAction(acceptance: string[], worktree: string, editSeq: number, evidenceSeq: number, evidenceCount: number,
