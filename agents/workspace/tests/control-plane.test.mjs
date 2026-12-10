@@ -410,3 +410,11 @@ test("a mesma verificação com outro runner supera a falha vinculada anterior; 
   T.observe(st, { tool: "Bash", input: { command: "uvx pytest -q scripts/t.py -k a" }, failed: false, criteria: [3] });
   assert.deepEqual(T.completionInput(st).failedCriteria, []);
 });
+
+test("falha gravada com identidade antiga continua superável pela mesma verificação (identidade recalculada do comando)", () => {
+  const st = T.newState("d");
+  st.evidence.push({ at: "t", command: "python3 -m pytest -q t.py -k a", ok: false, seq: 0, verification: "hash-antigo-qualquer", criteria: [3] });
+  assert.deepEqual(T.completionInput(st).failedCriteria, [3]);
+  T.observe(st, { tool: "Bash", input: { command: "uvx pytest -q t.py -k a" }, failed: false, criteria: [3] });
+  assert.deepEqual(T.completionInput(st).failedCriteria, []);
+});
