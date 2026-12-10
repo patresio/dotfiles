@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 export type ContinuityState = "RUNNING" | "CHECKPOINTING" | "COMPACTING" | "RESUMING" | "RECOVERING" | "WAITING_INPUT" | "BLOCKED" | "ACCEPTED" | "STOPPED";
 
 export type StopReason = "EXECUTION_BUDGET_EXHAUSTED" | "NO_MATERIAL_PROGRESS" | "COMPACTION_WITHOUT_PROGRESS" | "USER_STOPPED"
-  | "WAITING_AUTHORIZATION" | "EXTERNAL_BLOCKER" | "PROVIDER_LIMIT" | "JEV_NON_RESOLVABLE_BLOCK";
+  | "WAITING_AUTHORIZATION" | "EXTERNAL_BLOCKER" | "PROVIDER_LIMIT" | "JEV_NON_RESOLVABLE_BLOCK"; // JEV_NON_RESOLVABLE_BLOCK is kept for old checkpoints and explicit opt-in use
 
 export type ProgressSnapshot = { editSeq: number; evidenceSeq: number; evidenceCount: number; activityCount?: number };
 
@@ -46,6 +46,13 @@ export type ContinuityCheckpoint = {
   stopDetail?: string;
   stoppedAt?: number;
 };
+
+/**
+ * Conservative hard ceiling used only when the JEV already stopped forcing continuations (limit-reached)
+ * and the agent still makes no material progress, e.g. it never runs the required review. Independent of
+ * PI_WORKSPACE_MAX_STALLED_CONTINUES; any material progress restarts the count.
+ */
+export const LIMIT_REACHED_STALL_CEILING = 30;
 
 /** Stalled continuations after which the continuation prompt asks the agent to change approach (it never parks the demand). */
 export const STALL_NUDGE_AFTER = 10;
@@ -192,8 +199,7 @@ export function recordActivity(keys: Set<string>, key: string | undefined, cap =
 export function classifyJevBlock(reason: string | undefined, acceptance: string[]): StopReason | undefined {
   if (!reason) return undefined;
   if (/confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return "WAITING_AUTHORIZATION";
-  if (/review_required|revisão independente|revisao independente/i.test(reason)
-    && !acceptance.some((criterion) => /review_required|revisão independente|revisao independente|team-delegate/i.test(criterion))) return "JEV_NON_RESOLVABLE_BLOCK";
+  // review_required is not a stop: the continuation carries the JEV reason so the agent obtains the review itself.
   return undefined;
 }
 

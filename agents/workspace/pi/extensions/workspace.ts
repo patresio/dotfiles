@@ -9,10 +9,10 @@ import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
 import { decideContract } from "../../jev/contracts.ts";
-import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
+import { filePathOf, LIMITS, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
-import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
+import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, LIMIT_REACHED_STALL_CEILING, officialJevAcceptance, readCheckpoint, stallNudge, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
@@ -385,6 +385,10 @@ export default function workspace(pi: ExtensionAPI) {
     const { budgetMs, stalledContinues } = limits();
     if (!withinExecutionBudget(continuation.startedAt, Date.now(), budgetMs)) return { reason: "EXECUTION_BUDGET_EXHAUSTED" };
     if (!withinNoProgressLimit(progress.noProgressCount, stalledContinues)) return { reason: "NO_MATERIAL_PROGRESS" };
+    // JEV stopped forcing continuations (limit-reached) and the agent keeps stalling: bounded, not endless.
+    if (state.stopBlocks >= LIMITS.maxStopBlocks && progress.noProgressCount >= LIMIT_REACHED_STALL_CEILING) {
+      return { reason: "NO_MATERIAL_PROGRESS", detail: `JEV limit-reached (${state.stopBlocks} bloqueios) e ${progress.noProgressCount} continuações sem progresso; rode a revisão/verificação exigida (team-delegate) ou retome com uma instrução` };
+    }
     return undefined;
   }
   function stopFacts(detail?: string) {
@@ -862,10 +866,8 @@ export default function workspace(pi: ExtensionAPI) {
         content: `Retome a demanda existente (${taskId}). Objetivo original: ${continuation?.goal}. Critérios originais: ${continuation?.acceptance.join("; ")}. Progresso persistido: ${continuation?.relevantFiles.slice(-8).join(", ") || "nenhum arquivo registrado"}. Próxima ação: ${instruction}. Preserve os critérios e não repita etapas concluídas.${stallNudge(continuation?.noProgressCount ?? 0)}`, display: true,
       }], continue: true };
     }
-    if (state?.acceptance.length && !stoppedByUser) {
-      parkDemand(ctx, stop ?? { reason: "EXTERNAL_BLOCKER", detail: "checkpoint de continuidade indisponível" },
-        stop?.reason === "NO_MATERIAL_PROGRESS" ? next?.noProgressCount : undefined);
-    }
+    // Park only for a real, named cause; without continuity state there is nothing to park.
+    if (state?.acceptance.length && !stoppedByUser && stop) parkDemand(ctx, stop, stop.reason === "NO_MATERIAL_PROGRESS" ? next?.noProgressCount : undefined);
     if (result?.systemMessage) ctx.ui.notify(result.systemMessage, "warning");
   });
   pi.on("agent_settled", (_event, ctx) => {
