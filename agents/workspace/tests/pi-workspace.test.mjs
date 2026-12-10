@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import workspace, { conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
+import workspace, { safeStopDetail, conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
 import { loadConfig, POINTS } from "../jev/decision-layer.ts";
 import { currentSession, loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
@@ -979,6 +979,16 @@ test("a compaction failure without retry parks the demand with a visible reason"
   assert.equal(demand.checkpoint().executionState, "BLOCKED");
   assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
   assert.match(f.notices.at(-1), /\[PROVIDER_LIMIT\]/);
+});
+
+test("stop details never carry credentials or URLs", async () => {
+  const text = safeStopDetail("401 from https://api.example.invalid/v1?key=abc api_key=sk-SECRET Authorization: Bearer tok123");
+  assert.ok(!/SECRET|tok123|example\.invalid|abc/.test(text), text);
+  const f = fixture(); const demand = await openDemand(f);
+  await f.handlers.agent_before_settle({ outcome: "error", entries: [], context: { llmMessages: [{ role: "assistant", errorMessage: "429 rate limit token=sk-LEAK at https://h.invalid/x" }] } }, f.ctx);
+  const saved = JSON.stringify(demand.checkpoint()) + f.notices.join("\n") + readFileSync(f.telemetryFile, "utf8");
+  assert.ok(!/sk-LEAK|h\.invalid/.test(saved));
+  assert.equal(demand.checkpoint().stopReason, "PROVIDER_LIMIT");
 });
 
 test("JEV blocks are classified: authorization versus a block that cannot be resolved automatically", () => {

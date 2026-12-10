@@ -118,6 +118,12 @@ export function redactCheckpointText(text: string) {
     .replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[redacted]");
 }
 
+/** Stop details can quote provider errors or JEV text: redact secrets and URLs, bound the length. */
+export function safeStopDetail(text: string | undefined) {
+  if (!text) return undefined;
+  return redactCheckpointText(text).replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "[url]").replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
+}
+
 function currentDiffHash(worktree: string, base?: string) {
   try { return collectChanges(worktree, { base }).diffHash; } catch { return ""; }
 }
@@ -370,7 +376,7 @@ export default function workspace(pi: ExtensionAPI) {
     if (!continuation || !taskId || !state.acceptance.length) return undefined;
     if (stoppedByUser) return { reason: "USER_STOPPED" };
     const blocked = classifyJevBlock(jevReason, state.acceptance);
-    if (blocked) return { reason: blocked, detail: jevReason };
+    if (blocked) return { reason: blocked, detail: safeStopDetail(jevReason) };
     if (["BLOCKED", "STOPPED", "WAITING_INPUT"].includes(continuation.executionState)) {
       return continuation.stopReason ? { reason: continuation.stopReason, detail: continuation.stopDetail }
         : { reason: continuation.executionState === "STOPPED" ? "USER_STOPPED" : "EXTERNAL_BLOCKER",
@@ -792,7 +798,7 @@ export default function workspace(pi: ExtensionAPI) {
     const failure = classifyProviderFailure(String(event.reason ?? ""));
     if (event.willRetry) checkpoint(ctx, "RECOVERING");
     else {
-      const detail = `compactação falhou${event.reason ? ` (${event.reason})` : ""}`;
+      const detail = safeStopDetail(`compactação falhou${event.reason ? ` (${event.reason})` : ""}`);
       checkpoint(ctx, "BLOCKED", { reason: failure, detail });
       if (taskId) ctx.ui.notify(describeStop(failure, stopFacts(detail)), "warning");
     }
@@ -808,7 +814,7 @@ export default function workspace(pi: ExtensionAPI) {
         }
         else {
           const last = [...(event.context?.llmMessages ?? [])].reverse().find((message: any) => message?.role === "assistant") as any;
-          const detail = String(last?.errorMessage ?? "").slice(0, 200) || "execução do agente falhou";
+          const detail = safeStopDetail(String(last?.errorMessage ?? "")) ?? "execução do agente falhou";
           const reason = classifyProviderFailure(detail);
           checkpoint(ctx, "BLOCKED", { reason, detail });
           telemetry(ctx, "continuation_stopped", { reason, outcome: "error", detail });
