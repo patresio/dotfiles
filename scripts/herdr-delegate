@@ -263,10 +263,10 @@ if ! start_out="$(herdr agent start "$name" --kind "$kind" --pane "$pane_id" --t
   die 1 "herdr agent start falhou: $start_out"
 fi
 
+delegated=true # o worker existe: se o prompt falhar ele segue vivo e dono da worktree (órfão é recuperado pelo lock)
 prompt_args=(agent prompt "$name" "$task")
 [[ "$wait" == true ]] && prompt_args+=(--wait --timeout "$timeout")
 prompt_out="$(h "${prompt_args[@]}")"
-delegated=true
 restore_focus
 
 if [[ "$wait" == true ]]; then
