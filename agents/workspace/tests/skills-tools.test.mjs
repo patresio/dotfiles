@@ -111,3 +111,13 @@ test("skills novas passam na validação da especificação Agent Skills", () =>
     assert.doesNotMatch(text, new RegExp(`${n}:`), `${n} com problema: ${text.slice(0, 400)}`);
   }
 });
+
+test("preflight acusa agente Herdr apontando para worktree removida", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pf-herdr-"));
+  spawnSync("git", ["init", "-q", dir]);
+  const fixture = JSON.stringify({ result: { agents: [{ pane_id: "w1:p1", cwd: join(dir, "removida") }, { pane_id: "w1:p2", cwd: dir }] } });
+  const r = spawnSync("node", ["--no-warnings", join(skills, "devops-preflight/scripts/preflight.mjs"), "--repo", dir], { encoding: "utf8", env: { ...process.env, JEV_PREFLIGHT_HERDR_AGENTS: fixture } });
+  assert.match(r.stdout, /herdr-agentes/);
+  assert.match(r.stdout, /w1:p1/);
+  assert.doesNotMatch(r.stdout, /w1:p2/);
+});

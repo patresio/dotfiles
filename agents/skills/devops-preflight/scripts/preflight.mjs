@@ -23,6 +23,13 @@ add("worktrees", true, `${wt.length}: ${wt.join(", ")}`);
 const bin = join(homedir(), ".local/bin"); const stray = [];
 if (existsSync(bin)) for (const e of readdirSync(bin)) { const p = join(bin, e); try { if (lstatSync(p).isSymbolicLink()) { const real = realpathSync(p); const top = wt.find((w) => real.startsWith(w + "/")); if (top && top !== wt[0]) stray.push(`${e} → ${top}`); } } catch { stray.push(`${e} quebrado`); } }
 add("runtime-links", stray.length === 0, stray.length ? `apontam para worktree temporária ou quebrados: ${stray.slice(0, 6).join("; ")}` : "ok");
+// Agentes Herdr cujo diretório já não existe (worktree removida com o pane ainda aberto). JEV_PREFLIGHT_HERDR_AGENTS permite fixture.
+try {
+  const raw = process.env.JEV_PREFLIGHT_HERDR_AGENTS ?? run("herdr", "agent", "list");
+  const agents = raw ? (JSON.parse(raw)?.result?.agents ?? []) : [];
+  const orphans = agents.filter((a) => a.cwd && !existsSync(a.cwd)).map((a) => `${a.pane_id}:${a.cwd}`);
+  add("herdr-agentes", orphans.length === 0, orphans.length ? `agentes apontam para diretório removido (feche o pane antes de remover a worktree): ${orphans.join("; ")}` : "ok");
+} catch { add("herdr-agentes", true, "herdr indisponível; ignorado"); }
 const ci = (run("git", "ls-files", ".github/workflows", ".gitlab-ci.yml", "Jenkinsfile") ?? "").split("\n").filter(Boolean);
 add("ci-config", true, ci.length ? `${ci.length} arquivo(s)` : "nenhuma configuração de CI versionada");
 const diffText = run("git", "diff", a.base) ?? "";

@@ -1,4 +1,5 @@
 {
+  "asyncByDefault": false,
   "authorityPolicy": {
     "spawnBudgetGrant": "auto",
     "projectOpen": "auto",
