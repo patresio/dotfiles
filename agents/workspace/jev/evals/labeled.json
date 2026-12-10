@@ -930,5 +930,59 @@
       "excerpt": "## 1. Contexto\n\nO DATA_MODEL.md atual define `AthletePhysicalAssessment` como uma tabela onde cada novo registro substitui o anterior ou atualiza campos existentes. Isso é insuficiente para acompanhamento longitudinal.\n\nGil Vicente (241002) avalia Sub-19 com momentos M1 a M5 por temporada. Cada teste é um registro distinto. Comparar evolução exige histórico completo.\n\n---\n",
       "expected": "irrelevant"
     }
+  ],
+  "complexity_judge": [
+    {
+      "request": "renomeie a variável tmp para total nesta função",
+      "expected": "trivial"
+    },
+    {
+      "request": "corrija o typo 'recieve' para 'receive' no README",
+      "expected": "trivial"
+    },
+    {
+      "request": "formate o arquivo src/util.js com o prettier",
+      "expected": "trivial"
+    },
+    {
+      "request": "adicione o campo email opcional no DTO de usuário e atualize o teste",
+      "expected": "simple"
+    },
+    {
+      "request": "troque o timeout padrão de 30 para 60 segundos na configuração",
+      "expected": "simple"
+    },
+    {
+      "request": "adicione um log de erro ao capturar a exceção de upload",
+      "expected": "simple"
+    },
+    {
+      "request": "implemente o endpoint de listagem de pedidos com paginação, filtros e testes",
+      "expected": "normal"
+    },
+    {
+      "request": "adicione cache na consulta de relatórios e invalide quando o pedido mudar",
+      "expected": "normal"
+    },
+    {
+      "request": "crie um comando de CLI que exporta usuários em CSV com filtros e testes",
+      "expected": "normal"
+    },
+    {
+      "request": "migre a autenticação de sessão para tokens preservando a compatibilidade e as integrações existentes",
+      "expected": "complex"
+    },
+    {
+      "request": "refatore o módulo de cobrança para suportar múltiplos provedores de pagamento com reconciliação",
+      "expected": "complex"
+    },
+    {
+      "request": "redesenhe a arquitetura multi-tenant separando dados por schema, com migração online sem downtime e rollback",
+      "expected": "very_complex"
+    },
+    {
+      "request": "substitua o motor de workflows por um orquestrador distribuído mantendo as execuções em andamento",
+      "expected": "very_complex"
+    }
   ]
 }
