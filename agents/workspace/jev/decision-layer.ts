@@ -43,7 +43,7 @@ export type PointId = (typeof POINTS)[number];
 // e a deduplicação separam as versões.
 // doc_relevance v2: uma pergunta por trecho, vários trechos por chamada (lote).
 // completion_judge v2: recebe também o diff sanitizado (cobertura de cada critério pela mudança e pela evidência).
-export const QUESTION_VERSIONS = { ...Object.fromEntries(POINTS.map((p) => [p, "1"])), doc_relevance: "2", completion_judge: "2" } as Record<PointId, string>;
+export const QUESTION_VERSIONS = { ...Object.fromEntries(POINTS.map((p) => [p, "1"])), doc_relevance: "2", completion_judge: "2", scope_guard: "2" } as Record<PointId, string>;
 
 // Só decisões reversíveis e de baixo risco, cujo efeito é consultivo/registro, podem chegar a ACTIVE.
 // Modelo, raciocínio, filtro de tool result e design ficam de fora: o runtime não permite aplicá-los

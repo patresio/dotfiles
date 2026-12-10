@@ -454,3 +454,25 @@ test("shell que altera a árvore git (script Python) conta como edição e progr
   await sh("ls", "t4");
   assert.equal(T.loadState(cfg.stateDir, "tr").editSeq, 1, "sem mudança: nada novo");
 });
+
+test("scope_guard: fora dos caminhos declarados nunca é in_scope, mesmo que o classificador diga (piso adjacent); out_of_scope é preservado", async () => {
+  const C = await import("../jev/contracts.ts");
+  const c = C.CONTRACTS.scope_guard;
+  const input = { goal: "g", scope: ["backend/core/domains/athletes/"], file: "backend/core/tests/test_athletes.py" };
+  assert.equal(C.applyFloor(c, input, "in_scope"), "adjacent");
+  assert.equal(C.applyFloor(c, input, "adjacent"), "adjacent");
+  assert.equal(C.applyFloor(c, input, "out_of_scope"), "out_of_scope", "o piso nunca esconde out_of_scope");
+  assert.equal(C.applyFloor(c, { ...input, file: "backend/core/domains/athletes/api.py" }, "in_scope"), "in_scope");
+  assert.equal(C.applyFloor(c, { ...input, scope: [] }, "in_scope"), "in_scope", "sem escopo declarado: nada a afirmar");
+});
+
+test("scope_guard: prefixo de nome não declara o teste do mesmo nome; diretório declarado cobre seus testes", async () => {
+  const C = await import("../jev/contracts.ts");
+  const c = C.CONTRACTS.scope_guard;
+  const base = { goal: "g" };
+  assert.equal(C.applyFloor(c, { ...base, scope: ["frontend/src/components/Button"], file: "frontend/src/components/Button.test.tsx" }, "in_scope"), "adjacent");
+  assert.equal(c.short({ scope: ["frontend/src/components/Button"], file: "frontend/src/components/Button.tsx" })?.value, "in_scope");
+  assert.equal(c.short({ scope: ["frontend/src/components/Button"], file: "frontend/src/components/Button.test.tsx" }), null);
+  assert.equal(c.short({ scope: ["backend/athletes/"], file: "backend/athletes/tests/test_api.py" })?.value, "in_scope");
+  assert.equal(c.short({ scope: ["frontend/src/components/Button.test"], file: "frontend/src/components/Button.test.tsx" })?.value, "in_scope");
+});
