@@ -12,21 +12,15 @@ import { decideContract } from "../../jev/contracts.ts";
 import { filePathOf, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
 import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
-import { canAutoResolveJevBlock, continuationInstruction, deriveNextAction, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState } from "./continuity.ts";
+import { activityFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, officialJevAcceptance, readCheckpoint, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const CONTEXT_WARNING_RATIO = 0.75;
 const CONTEXT_WARNING_FALLBACK = 80_000;
-const MAX_AUTO_CONTINUE_MS = boundedInteger(process.env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS, 4 * 60 * 60 * 1000, 60_000, 24 * 60 * 60 * 1000);
-const MAX_AUTO_CONTINUES_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_STALLED_CONTINUES, 3, 1, 10);
-const MAX_COMPACTIONS_WITHOUT_PROGRESS = boundedInteger(process.env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, 4, 1, 10);
-
-function boundedInteger(value: string | undefined, fallback: number, min: number, max: number) {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
-}
+// Limits are read when used so an explicit PI_WORKSPACE_* setting applies without a reload.
+const limits = () => continuityLimits(process.env);
 
 export function contextWarningThreshold(contextWindow?: number): number {
   if (typeof contextWindow !== "number" || !Number.isFinite(contextWindow) || contextWindow <= 0) return CONTEXT_WARNING_FALLBACK;
@@ -176,6 +170,10 @@ export default function workspace(pi: ExtensionAPI) {
   let nextActionOverride: string | undefined;
   let lastReadPath: string | undefined;
   const readFiles = new Set<string>();
+  const activityKeys = new Set<string>();
+  let activityCount = 0;
+  // Set whenever a checkpoint observes material progress; consumed by the next settle boundary.
+  let progressSinceSettle = false;
 
   function worktreePaths(root: string): string[] {
     try {
@@ -265,14 +263,15 @@ export default function workspace(pi: ExtensionAPI) {
     return current;
   }
 
-  function checkpoint(ctx: ExtensionContext, status: ContinuityState) {
+  function checkpoint(ctx: ExtensionContext, status: ContinuityState, stop?: { reason: StopReason; detail?: string }) {
     if (!taskId || !config.projectMatched || !worktree) return;
     if (terminalAcceptanceCurrent()) status = "ACCEPTED";
     const state = loadState(config.stateDir, taskId, worktree);
     const diffHash = currentDiffHash(worktree, state.baseSha);
     const currentVersion = stateVersion();
     const evidenceCount = validEvidenceCount(state.evidence, diffHash);
-    const progress = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
+    const progress = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount, activityCount);
+    if (progress.advanced) progressSinceSettle = true;
     const head = (args: string[]) => {
       try { return execFileSync("git", args, { cwd: worktree, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
       catch { return "unknown"; }
@@ -280,6 +279,9 @@ export default function workspace(pi: ExtensionAPI) {
     const latestEvidence = state.evidence.at(-1);
     const redact = redactCheckpointText;
     const relevantFiles = [...new Set([...Object.keys(state.editsByFile ?? {}), ...readFiles])].sort();
+    // The recorded reason survives re-checkpointing while parked and is dropped once the demand runs again.
+    const stopped = stop ?? (status === "STOPPED" ? { reason: "USER_STOPPED" as StopReason }
+      : status === "BLOCKED" && continuation?.stopReason ? { reason: continuation.stopReason, detail: continuation.stopDetail } : undefined);
     const nextAction = nextActionOverride ?? deriveNextAction(state.acceptance, worktree, state.editSeq, state.evidenceSeq,
       evidenceCount, lastReadPath, [...readFiles]);
     continuation = {
@@ -293,14 +295,14 @@ export default function workspace(pi: ExtensionAPI) {
       acceptance: state.acceptance.map(redact),
       executionState: status,
       ...(status === "ACCEPTED" ? { acceptedDiffHash: diffHash, acceptedStateVersion: currentVersion } : {}),
-      progress: { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
-      lastCompactionProgress: continuation?.lastCompactionProgress ?? { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount },
+      progress: { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount, activityCount },
+      lastCompactionProgress: continuation?.lastCompactionProgress ?? { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount, activityCount },
       relevantFiles,
       readFiles: [...readFiles].sort(),
       ...(lastReadPath ? { lastReadPath } : {}),
       lastAction: latestEvidence?.command ?? lastCompletedAction ?? (state.editSeq ? "alterações persistidas na worktree" : "demanda registrada; nenhuma alteração observada"),
       nextAction,
-      blockers: stoppedByUser ? ["interrupção manual solicitada"] : [],
+      blockers: stopped ? [stopped.detail ? `${stopped.reason}: ${stopped.detail}` : stopped.reason] : stoppedByUser ? ["interrupção manual solicitada"] : [],
       evidence: state.evidence.map(({ command, ok, seq, diffHash }) => ({ command: redact(command), ok, seq, ...(diffHash ? { diffHash } : {}) })),
       restrictions: state.constraints.map(redact),
       previousSessionId: ctx.sessionManager.getSessionId(),
@@ -310,6 +312,10 @@ export default function workspace(pi: ExtensionAPI) {
       compactionsWithoutProgress: continuation?.compactionsWithoutProgress ?? 0,
       lastProgressKey: progress.key,
       stoppedByUser,
+      activityKeys: [...activityKeys],
+      activityCount,
+      lastMaterialProgressAt: progress.advanced ? Date.now() : continuation?.lastMaterialProgressAt ?? continuation?.startedAt ?? Date.now(),
+      ...(stopped ? { stopReason: stopped.reason, ...(stopped.detail ? { stopDetail: stopped.detail } : {}), stoppedAt: continuation?.stoppedAt && !stop ? continuation.stoppedAt : Date.now() } : {}),
     };
     if (status === "ACCEPTED") continuation.nextAction = "demanda aceita pelo JEV; nenhuma continuação pendente";
     try { writeCheckpoint(config.stateDir, continuation); }
@@ -353,16 +359,46 @@ export default function workspace(pi: ExtensionAPI) {
     return { entries, continue: false };
   }
 
-  function mayContinue(ctx: ExtensionContext, state: ReturnType<typeof loadState>) {
-    if (!continuation || !taskId || !state.acceptance.length || stoppedByUser || stillAccepted(ctx) || ctx.hasPendingMessages()) return false;
-    if (["BLOCKED", "STOPPED", "WAITING_INPUT", "ACCEPTED"].includes(continuation.executionState)) return false;
-    const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
-    const next = nextProgress(continuation, state.editSeq, state.evidenceSeq, evidenceCount);
-    // Turn count is telemetry. Productive work may span many turns; a
-    // separate elapsed-time budget bounds total runtime, while this limit
-    // detects short loops that stop making material progress.
-    return withinExecutionBudget(continuation.startedAt, Date.now(), MAX_AUTO_CONTINUE_MS)
-      && withinNoProgressLimit(next.noProgressCount, MAX_AUTO_CONTINUES_WITHOUT_PROGRESS);
+  /** Why automatic continuation must not proceed, or undefined when it may. Turn count is telemetry only. */
+  function settleProgress(state: ReturnType<typeof loadState>) {
+    const next = nextProgress(continuation, state.editSeq, state.evidenceSeq,
+      validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)), activityCount);
+    const advanced = progressSinceSettle || next.advanced;
+    return { ...next, advanced, noProgressCount: advanced ? 0 : (continuation?.noProgressCount ?? 0) + 1 };
+  }
+  function continuationStop(ctx: ExtensionContext, state: ReturnType<typeof loadState>, jevReason: string | undefined, progress: { noProgressCount: number }): { reason: StopReason; detail?: string } | undefined {
+    if (!continuation || !taskId || !state.acceptance.length) return undefined;
+    if (stoppedByUser) return { reason: "USER_STOPPED" };
+    const blocked = classifyJevBlock(jevReason, state.acceptance);
+    if (blocked) return { reason: blocked, detail: jevReason };
+    if (["BLOCKED", "STOPPED", "WAITING_INPUT"].includes(continuation.executionState)) {
+      return continuation.stopReason ? { reason: continuation.stopReason, detail: continuation.stopDetail }
+        : { reason: continuation.executionState === "STOPPED" ? "USER_STOPPED" : "EXTERNAL_BLOCKER",
+          detail: continuation.executionState === "WAITING_INPUT" ? "aguardando nova entrada do usuário" : undefined };
+    }
+    const { budgetMs, stalledContinues } = limits();
+    if (!withinExecutionBudget(continuation.startedAt, Date.now(), budgetMs)) return { reason: "EXECUTION_BUDGET_EXHAUSTED" };
+    if (!withinNoProgressLimit(progress.noProgressCount, stalledContinues)) return { reason: "NO_MATERIAL_PROGRESS" };
+    return undefined;
+  }
+  function stopFacts(detail?: string) {
+    const { budgetMs, stalledContinues, compactionsWithoutProgress } = limits();
+    return {
+      autoContinueCount: continuation?.autoContinueCount ?? 0, noProgressCount: continuation?.noProgressCount ?? 0, stalledLimit: stalledContinues,
+      compactionsWithoutProgress: continuation?.compactionsWithoutProgress ?? 0, compactionLimit: compactionsWithoutProgress,
+      startedAt: continuation?.startedAt ?? Date.now(), now: Date.now(), budgetMs, lastMaterialProgressAt: continuation?.lastMaterialProgressAt,
+      nextAction: continuation?.nextAction, detail,
+    };
+  }
+  function parkDemand(ctx: ExtensionContext, stop: { reason: StopReason; detail?: string }, noProgressCount?: number) {
+    // The checkpoint must reflect the attempt that triggered the guard.
+    if (continuation && noProgressCount !== undefined) continuation.noProgressCount = noProgressCount;
+    checkpoint(ctx, stop.reason === "USER_STOPPED" ? "STOPPED" : "BLOCKED", stop);
+    const facts = stopFacts(stop.detail);
+    telemetry(ctx, "continuation_limited", { reason: stop.reason, detail: stop.detail ?? null, autoContinueCount: facts.autoContinueCount,
+      noProgressCount: facts.noProgressCount, compactionsWithoutProgress: facts.compactionsWithoutProgress,
+      elapsedMs: facts.now - facts.startedAt, lastMaterialProgressAt: facts.lastMaterialProgressAt ?? null, nextAction: facts.nextAction ?? null });
+    ctx.ui.notify(describeStop(stop.reason, facts), "warning");
   }
   function stillAccepted(ctx: ExtensionContext) {
     return !!acceptedHash && !!acceptedVersion && !!taskId && stateVersion() === acceptedVersion
@@ -483,7 +519,11 @@ export default function workspace(pi: ExtensionAPI) {
       lastReadPath = continuation?.lastReadPath;
       readFiles.clear();
       for (const path of continuation?.readFiles ?? []) readFiles.add(path);
+      activityKeys.clear();
+      for (const key of continuation?.activityKeys ?? []) activityKeys.add(key);
+      activityCount = continuation?.activityCount ?? activityKeys.size;
       checkpoint(ctx, "RESUMING");
+      progressSinceSettle = false;
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
@@ -519,6 +559,8 @@ export default function workspace(pi: ExtensionAPI) {
       nextActionOverride = undefined;
       lastReadPath = undefined;
       readFiles.clear();
+      activityKeys.clear();
+      activityCount = 0;
       acceptedHash = undefined;
       acceptedVersion = undefined;
       lastGateHash = undefined;
@@ -630,15 +672,19 @@ export default function workspace(pi: ExtensionAPI) {
       return;
     }
     if (!stoppedByUser && continuation?.executionState === "BLOCKED") {
+      // An explicit user turn restarts the guards' windows; a spent time budget starts a fresh one.
+      if (continuation.stopReason === "EXECUTION_BUDGET_EXHAUSTED") continuation.startedAt = Date.now();
       continuation.executionState = "RUNNING";
       continuation.compactionsWithoutProgress = 0;
-      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)) };
+      continuation.noProgressCount = 0;
+      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)), activityCount };
       checkpoint(ctx, "RUNNING");
     }
   });
   pi.on("tool_execution_end", async (event, ctx) => {
     const input = inputs.get(event.toolCallId);
     inputs.delete(event.toolCallId);
+    if (!event.isError && taskId && recordActivity(activityKeys, activityFingerprint(event.toolName, input, event.result))) activityCount++;
     if (!event.isError && input && typeof input === "object") {
       const path = (input as any).path;
       if (typeof path === "string") {
@@ -715,13 +761,14 @@ export default function workspace(pi: ExtensionAPI) {
       const evidenceCount = validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha));
       const materiallyAdvanced = state.editSeq > baseline.editSeq
         || state.evidenceSeq > baseline.evidenceSeq
-        || evidenceCount > baseline.evidenceCount;
+        || evidenceCount > baseline.evidenceCount
+        || activityCount > (baseline.activityCount ?? 0);
       continuation.compactionsWithoutProgress = materiallyAdvanced ? 0 : (continuation.compactionsWithoutProgress ?? 0) + 1;
-      if (continuation.compactionsWithoutProgress > MAX_COMPACTIONS_WITHOUT_PROGRESS) {
-        checkpoint(ctx, "BLOCKED");
-        telemetry(ctx, "compaction_guard", { reason: "no_material_progress", consecutive: continuation.compactionsWithoutProgress,
+      if (continuation.compactionsWithoutProgress > limits().compactionsWithoutProgress) {
+        checkpoint(ctx, "BLOCKED", { reason: "COMPACTION_WITHOUT_PROGRESS" });
+        telemetry(ctx, "compaction_guard", { reason: "COMPACTION_WITHOUT_PROGRESS", consecutive: continuation.compactionsWithoutProgress,
           tokensBefore: event.preparation.tokensBefore, willRetry: event.willRetry });
-        ctx.ui.notify("Compactação repetida sem progresso persistido; a demanda foi preservada e estacionada para evitar um loop.", "warning");
+        ctx.ui.notify(describeStop("COMPACTION_WITHOUT_PROGRESS", stopFacts()), "warning");
         return { cancel: true };
       }
     }
@@ -733,18 +780,34 @@ export default function workspace(pi: ExtensionAPI) {
     telemetry(ctx, "compaction");
     if (taskId && continuation) {
       const state = loadState(config.stateDir, taskId, worktree);
-      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)) };
+      continuation.lastCompactionProgress = { editSeq: state.editSeq, evidenceSeq: state.evidenceSeq, evidenceCount: validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha)), activityCount };
     }
     checkpoint(ctx, "RESUMING");
   });
   pi.on("session_compact_failed", (event, ctx) => {
     // Pi may retry after overflow or a truncated response. Preserve the
     // checkpoint, but leave its native retry path runnable.
-    checkpoint(ctx, event.willRetry ? "RECOVERING" : "BLOCKED");
+    const failure = classifyProviderFailure(String(event.reason ?? ""));
+    if (event.willRetry) checkpoint(ctx, "RECOVERING");
+    else checkpoint(ctx, "BLOCKED", { reason: failure, detail: `compactação falhou${event.reason ? ` (${event.reason})` : ""}` });
     telemetry(ctx, "compaction_failed", { reason: event.reason, aborted: event.aborted, willRetry: event.willRetry, fromExtension: event.fromExtension });
   });
   pi.on("agent_before_settle", async (event, ctx) => {
-    if (event.outcome !== "completed") return;
+    if (event.outcome !== "completed") {
+      // A failed or aborted run is not a time/progress limit: record why it ended.
+      if (taskId && continuation && loadState(config.stateDir, taskId, worktree).acceptance.length && !terminalAcceptanceCurrent()) {
+        if (event.outcome === "aborted") telemetry(ctx, "continuation_stopped", { reason: "USER_STOPPED", outcome: "aborted" });
+        else {
+          const last = [...(event.context?.llmMessages ?? [])].reverse().find((message: any) => message?.role === "assistant") as any;
+          const detail = String(last?.errorMessage ?? "").slice(0, 200) || "execução do agente falhou";
+          const reason = classifyProviderFailure(detail);
+          checkpoint(ctx, "BLOCKED", { reason, detail });
+          telemetry(ctx, "continuation_stopped", { reason, outcome: "error", detail });
+          ctx.ui.notify(describeStop(reason, stopFacts(detail)), "warning");
+        }
+      }
+      return;
+    }
     const accepted = acceptedBoundary(ctx, event);
     if (accepted) return accepted;
     if (stoppedByUser) { checkpoint(ctx, "STOPPED"); return; }
@@ -756,24 +819,27 @@ export default function workspace(pi: ExtensionAPI) {
     const result: any = await hook(ctx, "Stop", { tool_use_id: `pi-settle-${++boundarySeq}` });
     if (stillAccepted(ctx)) { markAccepted(ctx, acceptedHash!); return acceptedBoundary(ctx, event); }
     const state = taskId ? loadState(config.stateDir, taskId, worktree) : undefined;
-    if (state && mayContinue(ctx, state)
-      && canAutoResolveJevBlock(result?.decision === "block" ? result.reason : undefined, state.acceptance)) {
-      const next = state ? nextProgress(continuation, state.editSeq, state.evidenceSeq,
-        validEvidenceCount(state.evidence, currentDiffHash(worktree, state.baseSha))) : undefined;
-      if (continuation && next) {
-        continuation.autoContinueCount = next.autoContinueCount;
-        continuation.noProgressCount = next.noProgressCount;
-        continuation.lastProgressKey = next.key;
-        continuation.executionState = "RESUMING";
-        continuation.nextAction = state!.evidenceSeq < state!.editSeq
-          ? "executar as validações pendentes da demanda"
-          : "retomar a demanda existente pelo próximo critério ainda sem evidência";
-      }
+    const jevReason = result?.decision === "block" ? result.reason : undefined;
+    // A queued user message will drive the next turn; that is neither a stop nor a limit.
+    if (state?.acceptance.length && ctx.hasPendingMessages()) return;
+    const next = state && continuation ? settleProgress(state) : undefined;
+    progressSinceSettle = false;
+    const stop = state && next ? continuationStop(ctx, state, jevReason, next) : undefined;
+    if (state && continuation && next && state.acceptance.length && !stop) {
+      continuation.autoContinueCount = next.autoContinueCount;
+      continuation.noProgressCount = next.noProgressCount;
+      continuation.lastProgressKey = next.key;
+      if (next.advanced) continuation.lastMaterialProgressAt = Date.now();
+      continuation.executionState = "RESUMING";
+      continuation.nextAction = state.evidenceSeq < state.editSeq
+        ? "executar as validações pendentes da demanda"
+        : "retomar a demanda existente pelo próximo critério ainda sem evidência";
       checkpoint(ctx, "RESUMING");
-      const instruction = continuationInstruction(continuation?.nextAction, result?.decision === "block" ? result.reason : undefined);
+      const instruction = continuationInstruction(continuation?.nextAction, jevReason);
       if (result?.decision !== "block") telemetry(ctx, "continuation", {
         autoContinueCount: continuation?.autoContinueCount ?? 0,
         noProgressCount: continuation?.noProgressCount ?? 0,
+        activityCount,
       });
       return { entries: [...event.entries, {
         type: "custom_message" as const, customType: result?.decision === "block" ? "workspace-gate" : "workspace-continuation",
@@ -781,9 +847,8 @@ export default function workspace(pi: ExtensionAPI) {
       }], continue: true };
     }
     if (state?.acceptance.length && !stoppedByUser) {
-      checkpoint(ctx, "BLOCKED");
-      telemetry(ctx, "continuation_limited", { autoContinueCount: continuation?.autoContinueCount ?? 0, noProgressCount: continuation?.noProgressCount ?? 0 });
-      ctx.ui.notify("Continuidade automática estacionada pelo limite configurado; demanda preservada como pendente.", "warning");
+      parkDemand(ctx, stop ?? { reason: "EXTERNAL_BLOCKER", detail: "checkpoint de continuidade indisponível" },
+        stop?.reason === "NO_MATERIAL_PROGRESS" ? next?.noProgressCount : undefined);
     }
     if (result?.systemMessage) ctx.ui.notify(result.systemMessage, "warning");
   });
