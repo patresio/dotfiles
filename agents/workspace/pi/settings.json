@@ -14,6 +14,7 @@
   "packages": [
     "~/.pi/agent/npm/node_modules/pi-9router-ext",
     "~/.pi/agent/npm/node_modules/pi-mcp-adapter",
+    "~/.pi/agent/npm/node_modules/pi-subagents",
     "~/.pi/agent/packages/nolo-default-yolo.ts",
     "~/.pi/agent/npm/node_modules/pi-nolo",
     "~/.pi/agent/npm/node_modules/pi-rtk-optimizer",
