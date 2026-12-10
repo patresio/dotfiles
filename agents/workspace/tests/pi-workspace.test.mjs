@@ -763,6 +763,12 @@ test("herdr-delegate pela sessão Pi: o segundo escritor na mesma worktree é bl
     assert.equal((await call(`${base} --kind pi --name w9 --prepare-only`, "l4"))?.block, undefined, "prepare-only não escreve");
     const same = await call(`${base} --kind pi --name w1 --task t`, "l5");
     assert.equal(same?.block, true, "mesmo nome com worker vivo não reentra");
+    // delegação que falhou (isError) libera o lock; a que teve sucesso o mantém
+    await call(`${base}-falha --kind pi --name wf --task t`, "l7");
+    await f.handlers.tool_result?.({ toolName: "bash", toolCallId: "l7", isError: true, content: [] }, f.ctx);
+    assert.equal((await call(`${base}-falha --kind pi --name wg --task t`, "l8"))?.block, undefined, "lock liberado após falha");
+    await f.handlers.tool_result?.({ toolName: "bash", toolCallId: "l3", isError: false, content: [] }, f.ctx);
+    assert.equal((await call(`${base}-outra --kind pi --name w4 --task t`, "l9"))?.block, true, "sucesso mantém o lock");
     // chamada barrada por outra política não pode deixar lock órfão
     const f2 = fixture(); process.env.JEV_ORCHESTRATED = "1";
     try { await f2.handlers.tool_call({ toolName: "bash", toolCallId: "l6", input: { command: `herdr-delegate --repo ${f2.repo} --branch feat/orfao --name wx --task t` } }, f2.ctx); } finally { delete process.env.JEV_ORCHESTRATED; }
