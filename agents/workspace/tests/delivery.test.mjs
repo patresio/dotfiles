@@ -792,3 +792,18 @@ test("isProtectedPublication: branch protegida, force, merge e branch atual sem 
   sh(r, "checkout", "-q", "-b", "feat/z");
   for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
 });
+
+test("publicação protegida é negada também quando a avaliação da entrega falha; push comum segue livre", async () => {
+  const r = repo({ "app/a.py": "x = 1\n" });
+  const s = setup({ stop: "active" });
+  const layer = new L.DecisionLayer(s.config, deps());
+  layer.emit = (e) => { if (e.event === "delivery") throw new Error("falha simulada na avaliação"); };
+  const get = async () => layer;
+  const ev = (o) => ({ session_id: "fail1", cwd: r, ...o });
+  put(r, "app/a.py", "x = 2\n");
+  await H.handleHook(ev({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(r, "app/a.py"), new_string: "x = 2" }, tool_use_id: "e" }), s.config, async () => new L.DecisionLayer(s.config, deps()));
+  const push = (cmd, id) => H.handleHook(ev({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: cmd }, tool_use_id: id }), s.config, get);
+  assert.equal((await push("git push origin main", "f1"))?.hookSpecificOutput?.permissionDecision, "deny");
+  assert.equal((await push("gh pr merge 9", "f2"))?.hookSpecificOutput?.permissionDecision, "deny");
+  assert.equal(await push("git push origin feat/livre", "f3"), null, "push comum não é preso por falha do gate");
+});

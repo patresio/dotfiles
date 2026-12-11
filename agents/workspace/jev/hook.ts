@@ -243,7 +243,8 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
           recordPending(config.stateDir, { sessionId: n.sessionId, repo: repoKey, verdict: d.verdict, reasons: d.reasons, at: new Date().toISOString(), diffHash: d.changes.diffHash, goal: state.goal, via: "delivery-gate" });
         }
       } catch {
-        // sem git ou falha na avaliação: o gate falha aberto
+        // sem git ou falha na avaliação: push comum falha aberto; publicação protegida NUNCA (nega, sem aceite verificável)
+        if (isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root)) verdictText = "a entrega não pôde ser avaliada; publicação ou integração protegida exige avaliação aceita.";
       }
       if (verdictText) {
         state.deliveryDenials = (state.deliveryDenials ?? 0) + 1;
