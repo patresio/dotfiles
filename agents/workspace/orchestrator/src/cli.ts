@@ -10,6 +10,8 @@
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
 //   jev-run docs-deps [--root DIR] [--paths p1,p2]                   grafo de documentos: ausentes, ciclos, estado de cada um
 //   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
+//   jev-run docs-dispatch ID [--base REF] [--apply]                 workers do 1º grupo pronto via herdr-delegate (idempotente: detecta branch, worktree e PR)
+//   jev-run docs-route DECISAO.json [--apply]                       decisão do `event` -> comando (achados voltam ao worker original via herdr agent prompt)
 //   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID marca INTEGRATED
 //   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
 //   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
@@ -25,9 +27,10 @@ import { loadConfig } from "../../jev/decision-layer.ts";
 import { loadState } from "../../jev/taskstate.ts";
 import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
-import { allocateId, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
+import { allocateId, approve, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
 import { handleEvent } from "./events.ts";
 import { buildQueue, writeQueue } from "./mergequeue.ts";
+import { planDispatch, routeDecision, type Probe } from "./dispatch.ts";
 import { realForge } from "./forge.ts";
 import { buildGraph, PARKED, sessionOf } from "./graph.ts";
 import { mergePolicy, type Policy } from "./policy.ts";
@@ -36,7 +39,7 @@ const EXIT: Record<string, number> = { accepted: 0, merged: 0, pending: 1, abort
 const flag = (n: string, a: string[]) => (a.includes(n) ? a[a.indexOf(n) + 1] : undefined);
 const flags = (n: string, a: string[]) => a.flatMap((x, i) => (x === n ? [a[i + 1]] : []));
 
-export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void };
+export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void; probe?: Probe; launcher?: (cmd: string[]) => Promise<{ code: number | null; out?: string; err?: string }> };
 
 // Um repositório só tem uma execução ativa por vez (worktree única por tarefa): trava por caminho, com detecção de dono morto.
 function canonicalRepo(repo: string): string {
@@ -127,7 +130,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     out(r);
     return r.ok ? 0 : 1;
   }
-  if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue"].includes(cmd ?? "")) {
+  if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue", "docs-dispatch"].includes(cmd ?? "")) {
     const root = resolve(flag("--root", rest) ?? process.cwd());
     const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
     const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
@@ -152,11 +155,14 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       if (!d) { console.error(`jev-run ${cmd}: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
       const by = flag("--by", rest);
       if (cmd === "docs-approve") {
-        // Aprovação é ato humano e só sai de DRAFT: nunca reabre INTEGRATED nem reativa REJECTED/SUPERSEDED.
+        // Aprovação é ato humano, só sai de DRAFT e fica presa à revisão exata aprovada; nunca reabre INTEGRATED nem reativa REJECTED/SUPERSEDED.
         if (!by) { console.error("jev-run docs-approve: informe --by LOGIN (o proprietário)"); return 64; }
-        if (d.status !== "DRAFT") { console.error(`jev-run docs-approve: ${arg} está ${d.status}; só DRAFT é aprovado`); return 1; }
-        setStatus(resolve(root, d.file), "APPROVED");
-        out({ id: arg, status: "APPROVED", by });
+        // Quem aprova vem do overlay PRIVADO do projeto (docflow.owners), nunca do repositório nem do pedido: sem lista, falha fechado.
+        const owners = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.owners ?? [];
+        if (!owners.includes(by)) { console.error(`jev-run docs-approve: "${by}" não é proprietário autorizado deste projeto (overlay privado: projects.json → docflow.owners)`); return 1; }
+        const r = approve(resolve(root, d.file), by);
+        if (!r.ok) { console.error(`jev-run docs-approve: ${arg} ${r.reason}`); return 1; }
+        out({ id: arg, status: "APPROVED", by, revision: r.revision });
         return 0;
       }
       if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
@@ -165,6 +171,28 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });
       return 0;
     }
+    if (cmd === "docs-dispatch") {
+      if (!docs.some((d) => d.id === arg)) { console.error(`jev-run docs-dispatch: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const plan = resolvePlan(docs, arg);
+      if (!plan.ok) { out({ plan, dispatch: [], note: "plano não executável (aprovação, ausente ou ciclo)" }); return 1; }
+      const repo = canonicalRepo(root);
+      const g = async (a: string[]) => (await import("./adapters.ts")).run("git", ["-C", repo, ...a], { timeoutMs: 20_000 });
+      const base = flag("--base", rest) ?? (await g(["symbolic-ref", "--short", "HEAD"])).stdout.trim() ?? "main";
+      const probe: Probe = o.probe ?? {
+        branch: async (prefix) => (await g(["for-each-ref", "--format=%(refname:short)", `refs/heads/${prefix}*`])).stdout.split("\n").filter(Boolean)[0] ?? null,
+        pr: async (b) => { const r = await (await import("./adapters.ts")).run("gh", ["pr", "list", "--head", b, "--state", "all", "--json", "number,state", "--limit", "1"], { cwd: repo, timeoutMs: 30_000 }); try { return JSON.parse(r.stdout)[0] ?? null; } catch { return null; } },
+      };
+      const dp = await planDispatch({ repo, base, docs, plan, worktreeRoot: process.env.HERDR_DELEGATE_ROOT ?? "/backup/workingtrees", stateDir: o.stateDir, probe, repoName: repo.split("/").pop()! });
+      const results: any[] = [];
+      if (rest.includes("--apply")) {
+        // Lança os workers independentes de uma vez (cada herdr-delegate retorna após iniciar o agente); o lock de escritor do herdr-delegate protege a worktree.
+        const launch = (cmd: string[]) => (o.launcher ?? (async (c: string[]) => { const r = await (await import("./adapters.ts")).run(c[0], c.slice(1), { cwd: repo, timeoutMs: 180_000 }); return { code: r.code, out: r.stdout.slice(-400), err: r.stderr.slice(-400) }; }))(cmd);
+        const todo = dp.dispatch.filter((i) => i.cmd);
+        results.push(...(await Promise.all(todo.map(async (i) => ({ docId: i.docId, worker: i.worker, ...(await launch(i.cmd!)) })))));
+      }
+      out({ ...dp, ...(rest.includes("--apply") ? { launched: results } : { note: "simulação: use --apply para iniciar os workers" }) });
+      return results.some((r) => r.code !== 0) ? 1 : 0;
+    }
     // queue
     const dl = flag("--deliveries", rest);
     const [bref, bsha] = (flag("--baseline", rest) ?? "").split("@");
@@ -172,6 +200,19 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     const q = buildQueue(docs, JSON.parse(readFileSync(dl, "utf8")), { ref: bref, sha: bsha });
     if (flag("--second-brain", rest)) writeQueue(resolve(root, flag("--second-brain", rest)!), q);
     out(q);
+    return 0;
+  }
+  if (cmd === "docs-route") {
+    // Decisão do `event` (JSON) -> comando que a cumpre. Só descreve; `--apply` executa somente comandos herdr de devolução de achados.
+    const f = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    if (!f || !existsSync(f)) { console.error("jev-run docs-route: informe o arquivo da decisão"); return 64; }
+    const r = routeDecision(JSON.parse(readFileSync(f, "utf8")), {});
+    if (rest.includes("--apply") && r.cmd?.[0] === "herdr") {
+      const x = await (await import("./adapters.ts")).run(r.cmd[0], r.cmd.slice(1), { timeoutMs: 60_000 });
+      out({ ...r, cmd: r.cmd.slice(0, 4), exit: x.code });
+      return x.code === 0 ? 0 : 1;
+    }
+    out(r);
     return 0;
   }
   if (cmd === "event") {
@@ -196,7 +237,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     return r.every((x) => x.exit === 0) ? 0 : 1;
   }
   if (!["start", "resume", "status", "abort", "answer", "approve", "tick", "report"].includes(cmd ?? "")) {
-    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-approve|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
+    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-approve|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
     return 64;
   }
 

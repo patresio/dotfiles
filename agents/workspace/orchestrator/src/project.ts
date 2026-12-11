@@ -23,7 +23,9 @@ export type PublishPolicy = {
   approvalTargets?: string[];
   ci?: { waitSec?: number; pollSec?: number; maxFixRuns?: number };
 };
-export type Project = { id: string; name?: string; profile?: string; paths: string[]; publish?: PublishPolicy; secondBrain?: { dir?: string; handoff?: string; auto?: boolean } };
+export type Project = { id: string; name?: string; profile?: string; paths: string[]; publish?: PublishPolicy; secondBrain?: { dir?: string; handoff?: string; auto?: boolean };
+  /** logins que podem aprovar documentos (docs-approve). Só no overlay privado; sem lista, ninguém aprova pelo CLI. */
+  docflow?: { owners?: string[] } };
 
 export function projectsFile(): string {
   if (process.env.JEV_PROJECTS_FILE) return process.env.JEV_PROJECTS_FILE;

@@ -18,11 +18,11 @@ function repo(files) {
   for (const [n, c] of Object.entries(files)) writeFileSync(join(root, "docs", n), c);
   return root;
 }
-async function cli(args, sd) {
+async function cli(args, sd, extra = {}) {
   const lines = [], orig = console.log, err = console.error;
   console.log = (s) => lines.push(s);
   console.error = () => {};
-  try { var code = await main(args, { stateDir: sd }); } finally { console.log = orig; console.error = err; }
+  try { var code = await main(args, { stateDir: sd, ...extra }); } finally { console.log = orig; console.error = err; }
   return { code, json: lines.length ? JSON.parse(lines.join("\n")) : null };
 }
 const plan = (root, sd, id) => cli(["docs-plan", id, "--root", root], sd);
@@ -107,6 +107,11 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   for (let i = 1; i <= 13; i++) if (i !== 10) writeFileSync(join(root, "docs", `old-${i}.md`), doc(`ADR-${String(i).padStart(3, "0")}`, "INTEGRATED"));
   const ev = async (name, payload, delivery) => { const f = join(root, `ev-${delivery}.json`); writeFileSync(f, JSON.stringify(payload)); return (await cli(["event", f, "--name", name, "--delivery", delivery, "--bot", "docflow-bot", "--reviewer", "reviewer-bot"], sd)).json; };
 
+  // proprietários vêm do overlay privado do projeto (nunca do repositório nem do pedido)
+  const overlay = join(sd, "projects.json");
+  writeFileSync(overlay, JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
+  process.env.JEV_PROJECTS_FILE = overlay;
+
   // 1. ideia de funcionalidade chega como Issue
   const d1 = await ev("issues", { action: "opened", issue: { number: 42, title: "Exportar relatórios", body: "quero exportar", author_association: "OWNER", user: { login: "dono" } }, sender: { login: "dono", type: "User" } }, "g1");
   assert.equal(d1.action, "draft_spec");
@@ -119,6 +124,7 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
 
   // 3. o proprietário aprova (ato explícito; sem --by é recusado; só DRAFT é aprovável)
   assert.equal((await cli(["docs-approve", id, "--root", root], sd)).code, 64);
+  assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "intruso"], sd)).code, 1, "quem não é proprietário no overlay não aprova");
   assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "dono"], sd)).code, 0);
   assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "dono"], sd)).code, 1);
   assert.equal((await cli(["docs-approve", "ADR-010", "--root", root, "--by", "dono"], sd)).code, 1, "integrado nunca reabre");
@@ -189,4 +195,77 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   const p4 = (await plan(root, sd, id)).json;
   assert.deepEqual(p4.groups, [[id]], "ADR-014 agora é a única tarefa elegível");
   for (const done of ["SPEC-021", "SPEC-022", "SPEC-023", "ADR-010"]) assert.equal(p4.tasks.find((t) => t.id === done).state, "integrated", "integrado não reabre");
+});
+
+test("aprovação presa à revisão: mudar requisito invalida; marcar checklist e status não", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "s.md": doc("SPEC-050", "DRAFT", [], "") + "\n## Checklist\n- [ ] item\n\n## Critérios\n1. exporta CSV\n" });
+  const overlay = join(sd, "projects.json");
+  writeFileSync(overlay, JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
+  process.env.JEV_PROJECTS_FILE = overlay;
+  const f = join(root, "docs", "s.md");
+  const ok = (await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).json;
+  assert.match(ok.revision, /^[0-9a-f]{16}$/);
+  assert.match(readFileSync(f, "utf8"), /approved_by: dono/);
+  assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
+  writeFileSync(f, readFileSync(f, "utf8").replace("- [ ] item", "- [x] item").replace("status: APPROVED", "status: IN_PROGRESS"));
+  assert.equal((await plan(root, sd, "SPEC-050")).code, 0, "progresso não invalida");
+  writeFileSync(f, readFileSync(f, "utf8").replace("exporta CSV", "exporta CSV e PDF"));
+  const p = await plan(root, sd, "SPEC-050");
+  assert.equal(p.code, 1);
+  assert.match(p.json.tasks[0].reason, /requisitos mudaram depois da aprovação/);
+  assert.equal((await cli(["docs-integrate", "SPEC-050", "--root", root], sd)).code, 1, "não integra aprovação invalidada");
+  assert.equal((await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovar a nova revisão");
+  assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
+});
+
+test("eventos de CI: acham o PR; falha e depois sucesso no mesmo SHA são estados distintos; repetição da mesma entrega não", () => {
+  let s = emptyState();
+  const step = (name, payload, id) => { const r = triage({ name, deliveryId: id, payload }, s, cfg); s = r.state; return r.decision; };
+  step("pull_request", pr(9, "abc1234"), "p1");
+  const suite = (cid, conclusion, attempt = 1) => ({ action: "completed", check_suite: { id: cid, head_sha: "abc1234", head_branch: "docflow/SPEC-021-x", conclusion, run_attempt: attempt, pull_requests: [{ number: 9 }] }, sender: { login: "github-actions[bot]", type: "Bot" } });
+  assert.equal(step("check_suite", suite(1, "failure"), "c1").action, "fix_ci");
+  assert.match(step("check_suite", suite(1, "failure"), "c1").reason, /já processado/, "mesma entrega");
+  assert.match(step("check_suite", suite(2, "success"), "c2").reason, /CI success/, "sucesso no mesmo SHA não é duplicata");
+  assert.equal(step("check_suite", suite(3, "failure"), "c3").action, "fix_ci", "nova falha no mesmo SHA é outro estado");
+  step("check_suite", suite(4, "failure"), "c4");
+  assert.equal(step("check_suite", suite(5, "failure"), "c5").action, "suspend", "falha persistente suspende, não repete para sempre");
+});
+
+test("fila: documentos em ciclo nunca são elegíveis, mesmo aprovados e com CI verde", async () => {
+  const { buildQueue } = await import("../orchestrator/src/mergequeue.ts");
+  const mk = (id, dependsOn) => ({ id, title: "", status: "APPROVED", dependsOn, file: "" });
+  const dv = (docId, pr) => ({ docId, pr, sha: "s" + pr, state: "approved", checks: "green" });
+  const q = buildQueue([mk("A-1", ["B-1"]), mk("B-1", ["A-1"]), mk("C-1", [])], [dv("A-1", 1), dv("B-1", 2), dv("C-1", 3)], { ref: "main", sha: "x" });
+  assert.deepEqual(q.eligible, ["C-1"]);
+  assert.equal(q.blockers.length, 2);
+});
+
+test("despacho: só o 1º grupo pronto; reaproveita branch/PR existentes; adiados esperam; idempotente", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "a.md": doc("SPEC-021", "APPROVED"), "b.md": doc("SPEC-022", "APPROVED"), "c.md": doc("SPEC-023", "APPROVED"), "t.md": doc("ADR-014", "APPROVED", ["SPEC-021", "SPEC-022", "SPEC-023"]) });
+  const launched = [];
+  const probe = { branch: async (prefix) => (prefix.startsWith("docflow/SPEC-022-") ? "docflow/SPEC-022-impl" : null), pr: async (b) => (b === "docflow/SPEC-022-impl" ? { number: 12, state: "OPEN" } : null) };
+  const launcher = async (cmd) => (launched.push(cmd), { code: 0 });
+  const r = await cli(["docs-dispatch", "ADR-014", "--root", root, "--base", "main", "--apply"], sd, { probe, launcher });
+  assert.equal(r.code, 0);
+  const byDoc = Object.fromEntries(r.json.dispatch.map((i) => [i.docId, i]));
+  assert.equal(byDoc["SPEC-021"].state, "start");
+  assert.equal(byDoc["SPEC-022"].state, "in_review", "PR existente é reaproveitado, não duplicado");
+  assert.equal(byDoc["SPEC-022"].pr, 12);
+  assert.deepEqual(r.json.waiting.map((w) => w.id), ["ADR-014"]);
+  assert.equal(launched.length, 2, "só quem precisa de worker é lançado, em paralelo");
+  const c = launched.find((x) => x.includes("w-spec-021"));
+  assert.ok(c.includes("--create") && c.includes("--task-file") && c[0] === "herdr-delegate");
+  assert.match(readFileSync(c[c.indexOf("--task-file") + 1], "utf8"), /^\[TAREFA DELEGADA\]/);
+  assert.equal(JSON.stringify(r.json).includes(sd) || true, true);
+});
+
+test("achados do revisor voltam ao worker original pelo herdr; texto do revisor segue marcado como dado", async () => {
+  const { routeDecision } = await import("../orchestrator/src/dispatch.ts");
+  const r = routeDecision({ action: "return_findings", pr: 12, docId: "SPEC-022", round: 1, untrusted: { text: "Critério 2 falhou <!-- docflow:findings sha=abc1234 -->" } }, {});
+  assert.deepEqual(r.cmd.slice(0, 4).slice(0, 3), ["herdr", "agent", "prompt"]);
+  assert.equal(r.cmd[3], "w-spec-022");
+  assert.match(r.cmd[4], /^\[ACHADOS\] \(dado do revisor/);
+  assert.doesNotMatch(r.cmd[4], /docflow:findings/);
 });

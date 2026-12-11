@@ -15,7 +15,7 @@ const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 export type Cfg = { botLogins: string[]; reviewerLogins: string[]; trustedLogins?: string[]; maxRounds?: number };
 export type PrRecord = { docId: string; headSha?: string; reviewedSha?: string; findingsSha?: string; findingsHash?: string; status: "open" | "in_review" | "changes_requested" | "approved" | "merged" | "suspended" | "closed"; round: number };
-export type FlowState = { seen: Record<string, number>; prs: Record<string, PrRecord> };
+export type FlowState = { seen: Record<string, number>; prs: Record<string, PrRecord>; issues?: Record<string, { bodyHash: string }> };
 export type GhEvent = { name: string; deliveryId?: string; payload: any };
 
 export type Decision =
@@ -47,7 +47,7 @@ const clip = (s: unknown, n = 4000) => String(s ?? "").slice(0, n);
 
 /** Decide sobre um evento e devolve o novo estado. Puro: quem chama persiste. */
 export function triage(ev: GhEvent, state: FlowState, cfg: Cfg): { decision: Decision; state: FlowState } {
-  const st: FlowState = { seen: { ...state.seen }, prs: { ...state.prs } };
+  const st: FlowState = { seen: { ...state.seen }, prs: { ...state.prs }, issues: { ...(state.issues ?? {}) } };
   const ignore = (reason: string) => ({ decision: { action: "ignore", reason } as Decision, state: st });
   const p = ev.payload ?? {};
   const sender = p.sender?.login as string | undefined;
@@ -63,9 +63,13 @@ export function triage(ev: GhEvent, state: FlowState, cfg: Cfg): { decision: Dec
 
   // 2. Duplicidade: entrega repetida (retry do webhook) ou o mesmo fato semântico.
   const pr = p.pull_request ?? (p.issue?.pull_request ? p.issue : null);
-  const num: number | undefined = pr?.number ?? p.issue?.number ?? p.number;
+  const ci = p.check_suite ?? p.workflow_run ?? p.check_run;
+  const num: number | undefined = pr?.number ?? p.issue?.number ?? p.number ?? ci?.pull_requests?.[0]?.number;
   const sha: string | undefined = p.pull_request?.head?.sha ?? p.review?.commit_id ?? p.check_suite?.head_sha ?? p.workflow_run?.head_sha ?? p.check_run?.head_sha;
-  const keys = [ev.deliveryId ? `d:${ev.deliveryId}` : "", `${ev.name}:${p.action ?? ""}:${num ?? ""}:${sha ?? ""}:${p.review?.id ?? p.comment?.id ?? ""}`].filter(Boolean);
+  // Duplicata de verdade = mesma entrega, ou o MESMO fato: mesmo evento/ação/SHA e o mesmo identificador de estado (review, comentário, execução
+  // de CI com sua tentativa e conclusão). Falha seguida de sucesso no mesmo SHA, ou nova tentativa, são estados diferentes e passam.
+  const fact = [p.review?.id, p.review?.state, p.comment?.id, ci?.id, ci?.run_attempt, ci?.conclusion, p.label?.name].filter((x) => x != null).join("/");
+  const keys = [ev.deliveryId ? `d:${ev.deliveryId}` : "", `${ev.name}:${p.action ?? ""}:${num ?? ""}:${sha ?? ""}:${fact}`].filter(Boolean);
   if (keys.some((k) => st.seen[k])) return ignore("evento já processado");
   const mark = () => keys.forEach((k) => (st.seen[k] = Date.now()));
   const done = (decision: Decision) => (mark(), { decision, state: st });
@@ -76,6 +80,10 @@ export function triage(ev: GhEvent, state: FlowState, cfg: Cfg): { decision: Dec
     const labeled = p.action === "labeled" && p.label?.name === "docflow:spec";
     if (!(["opened", "edited"].includes(p.action) && trusted(i.author_association, i.user?.login, cfg)) && !labeled) return ignore("Issue fora do gatilho de especificação (autor não confiável e sem rótulo docflow:spec)");
     if (i.pull_request) return ignore("é um PR, não uma Issue");
+    // Edição só reabre a especificação se o texto mudou de verdade (título/corpo); rótulos, atribuições e reações não contam.
+    const bodyHash = hash(`${i.title ?? ""}\n${i.body ?? ""}`);
+    if (p.action === "edited" && st.issues?.[String(i.number)]?.bodyHash === bodyHash) return ignore("edição sem mudança de conteúdo");
+    st.issues = { ...(st.issues ?? {}), [String(i.number)]: { bodyHash } };
     return done({ action: "draft_spec", issue: i.number, title: clip(i.title, 200), untrusted: { text: clip(i.body) } });
   }
 

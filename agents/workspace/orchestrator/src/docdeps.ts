@@ -8,12 +8,19 @@
 // Sem modelo, sem rede. Só decide o que é provável por regra: o que pode rodar, em que ordem, o que roda junto e o que espera.
 // Regras duras: INTEGRATED nunca reabre; pré-requisito não aprovado nunca executa; ciclo e ausente bloqueiam.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { extname, join, relative, resolve } from "node:path";
 
 export type DocStatus = "DRAFT" | "APPROVED" | "IN_PROGRESS" | "INTEGRATED" | "DEFERRED" | "REJECTED" | "SUPERSEDED";
-export type DocNode = { id: string; title: string; status: DocStatus; dependsOn: string[]; issue?: number; file: string };
+export type DocNode = {
+  id: string; title: string; status: DocStatus; dependsOn: string[]; issue?: number; file: string;
+  /** hash da revisão atual (requisitos) e da revisão que o proprietário aprovou; divergência = aprovação invalidada */
+  revision?: string; approvedRev?: string;
+  /** o front matter diz APPROVED/IN_PROGRESS, mas o conteúdo mudou depois da aprovação: vale como DRAFT */
+  drift?: boolean;
+};
 export type TaskState = "integrated" | "ready" | "blocked" | "deferred";
-export type PlanTask = { id: string; state: TaskState; level?: number; reason?: string; blockedBy?: string[] };
+export type PlanTask = { id: string; state: TaskState; level?: number; reason?: string; blockedBy?: string[]; warning?: string };
 export type DocPlan = {
   target: string;
   /** o alvo pode ser executado (aprovado, sem ciclo, sem ausente na sua cadeia) */
@@ -39,7 +46,7 @@ const STATUS_ALIASES: Record<string, DocStatus> = {
 const EXECUTABLE: DocStatus[] = ["APPROVED", "IN_PROGRESS"];
 
 export function normalizeStatus(raw: string | undefined): DocStatus {
-  const k = (raw ?? "").toLowerCase().replace(/[*_`]/g, "").trim();
+  const k = (raw ?? "").toLowerCase().replace(/[*`]/g, "").trim();
   if (STATUS_ALIASES[k]) return STATUS_ALIASES[k];
   const first = k.split(/[\s(—-]/)[0];
   return STATUS_ALIASES[first] ?? "DRAFT"; // desconhecido nunca vale como aprovado
@@ -47,6 +54,17 @@ export function normalizeStatus(raw: string | undefined): DocStatus {
 
 const list = (v: string | undefined) => (v ?? "").replace(/^\[|\]$/g, "").split(/[,;]/).map((x) => x.replace(/["'`]/g, "").trim()).filter(Boolean);
 const ID = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
+
+/** Hash do que o proprietário aprova: título, dependências e corpo. Metadados de ciclo de vida (status, aprovação, Issue) e o estado das caixas
+ *  de checklist ficam de fora: marcar progresso não invalida a aprovação, mudar requisito invalida. */
+export function revisionOf(text: string): string {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  const fm = m?.[1] ?? "";
+  const body = (m ? text.slice(m[0].length) : text).replace(/\r\n/g, "\n").replace(/\[[ xX]\]/g, "[ ]").replace(/[ \t]+$/gm, "").trim();
+  const get = (k: string) => new RegExp(`^${k}\\s*:\\s*(.*)$`, "im").exec(fm)?.[1]?.replace(/#.*$/, "").trim() ?? "";
+  const deps = list(get("depends_on")).sort().join(",");
+  return createHash("sha256").update(`${get("title")}\n${deps}\n${body}`).digest("hex").slice(0, 16);
+}
 
 export function parseDoc(text: string, file: string): DocNode | null {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
@@ -60,7 +78,13 @@ export function parseDoc(text: string, file: string): DocNode | null {
     dep = blk ? blk.split(/\r?\n/).map((l) => l.replace(/^\s*-\s*/, "")).filter(Boolean).join(",") : "";
   }
   const issue = Number(get("issue")?.replace(/\D/g, ""));
-  return { id, title: (get("title") ?? "").replace(/^["']|["']$/g, ""), status: normalizeStatus(get("status")), dependsOn: list(dep), ...(issue ? { issue } : {}), file };
+  const declared = normalizeStatus(get("status"));
+  const revision = revisionOf(text);
+  const approvedRev = get("approved_rev")?.replace(/#.*$/, "").trim() || undefined;
+  // Aprovação presa à revisão: se o conteúdo mudou depois de aprovar, o documento volta a valer como DRAFT. INTEGRATED nunca reabre.
+  // Aprovação legada (sem approved_rev, ex.: ADR "Aceita" antigo) segue valendo; o plano avisa que ela não está presa a uma revisão.
+  const drift = EXECUTABLE.includes(declared) && !!approvedRev && approvedRev !== revision;
+  return { id, title: (get("title") ?? "").replace(/^["']|["']$/g, ""), status: drift ? "DRAFT" : declared, dependsOn: list(dep), ...(issue ? { issue } : {}), file, revision, ...(approvedRev ? { approvedRev } : {}), ...(drift ? { drift } : {}) };
 }
 
 export function loadDocs(root: string, paths: string[] = ["docs"]): DocNode[] {
@@ -128,7 +152,7 @@ export function resolvePlan(docs: DocNode[], target: string): DocPlan {
     if (inCycle.has(id)) return set({ id, state: "blocked", reason: `ciclo de dependências: ${cycles.find((c) => c.includes(id))!.join(" → ")}`, blockedBy: cycles.find((c) => c.includes(id))!.filter((x) => x !== id) });
     if (n.status === "REJECTED" || n.status === "SUPERSEDED") return set({ id, state: "blocked", reason: `documento ${n.status.toLowerCase()}: não executa` });
     if (n.status === "DEFERRED") return set({ id, state: "deferred", reason: "adiado pelo proprietário" });
-    if (!EXECUTABLE.includes(n.status)) return set({ id, state: "blocked", reason: `não aprovado (${n.status}): aguarda aprovação do proprietário` });
+    if (!EXECUTABLE.includes(n.status)) return set({ id, state: "blocked", reason: n.drift ? "requisitos mudaram depois da aprovação: reaprovar a nova revisão (docs-approve)" : `não aprovado (${n.status}): aguarda aprovação do proprietário` });
     const waiting: string[] = [];
     let lvl = 0;
     for (const d of n.dependsOn) {
@@ -144,7 +168,7 @@ export function resolvePlan(docs: DocNode[], target: string): DocPlan {
       return set({ id, state: "deferred", reason: `aguarda ${why.join(", ")}`, blockedBy: waiting });
     }
     level.set(id, lvl);
-    return set({ id, state: "ready", level: lvl });
+    return set({ id, state: "ready", level: lvl, ...(n.approvedRev ? {} : { warning: "aprovação sem revisão registrada (legada)" }) });
   };
   for (const id of closure) evalNode(id, new Set());
 
@@ -176,12 +200,27 @@ export function allocateId(docs: DocNode[], prefix: string): string {
   return `${p}-${String(max + 1).padStart(3, "0")}`;
 }
 
-/** Troca só a linha `status:` do front matter (ex.: APPROVED pelo proprietário, INTEGRATED após o merge). Não toca no corpo. */
-export function setStatus(file: string, status: DocStatus): boolean {
+/** Troca (ou acrescenta) campos do front matter, sem tocar no corpo. Exige que o front matter exista e tenha `status`. */
+export function setFields(file: string, fields: Record<string, string>): boolean {
   const text = readFileSync(file, "utf8");
   const m = /^(---\r?\n)([\s\S]*?)(\r?\n---)/.exec(text);
   if (!m || !/^status\s*:/im.test(m[2])) return false;
-  const fm = m[2].replace(/^status\s*:.*$/im, `status: ${status}`);
-  writeFileSync(file, text.replace(m[0], m[1] + fm + m[3]));
+  let fm = m[2];
+  for (const [k, v] of Object.entries(fields)) {
+    const re = new RegExp(`^${k}\\s*:.*$`, "im");
+    fm = re.test(fm) ? fm.replace(re, () => `${k}: ${v}`) : `${fm}\n${k}: ${v}`;
+  }
+  writeFileSync(file, text.replace(m[0], () => m[1] + fm + m[3]));
   return true;
+}
+export const setStatus = (file: string, status: DocStatus) => setFields(file, { status });
+
+/** Aprovação do proprietário: grava quem aprovou e a revisão EXATA aprovada. Só vale para DRAFT (inclui aprovação invalidada por mudança). */
+export function approve(file: string, by: string): { ok: boolean; revision?: string; reason?: string } {
+  const d = parseDoc(readFileSync(file, "utf8"), file);
+  if (!d) return { ok: false, reason: "documento sem identidade" };
+  if (d.status !== "DRAFT") return { ok: false, reason: `está ${d.status}; só DRAFT é aprovado` };
+  // A revisão não depende dos campos de status/aprovação, então gravá-los não a altera.
+  setFields(file, { status: "APPROVED", approved_by: by, approved_rev: d.revision! });
+  return { ok: true, revision: d.revision };
 }

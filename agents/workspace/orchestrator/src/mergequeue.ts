@@ -3,7 +3,7 @@
 // Aqui só se decide a ORDEM e o que está elegível, adiado ou bloqueado, e se grava o estado real.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { DocNode } from "./docdeps.ts";
+import { findCycles, type DocNode } from "./docdeps.ts";
 
 export type Delivery = {
   docId: string; pr: number; sha: string;
@@ -38,6 +38,10 @@ export function buildQueue(docs: DocNode[], deliveries: Delivery[], baseline: Ba
     else if (d.checks === "pending") deferred.push({ docId: d.docId, pr: d.pr, reason: "CI pendente" });
     else candidates.set(d.docId, d);
   }
+
+  // Documentos em ciclo não têm ordem possível: nunca elegíveis, mesmo com PR aprovado e CI verde.
+  const cyc = findCycles(new Map(docs.map((d) => [d.id, d]))).flat();
+  for (const id of cyc) if (candidates.delete(id)) blockers.push({ docId: id, blockedBy: cyc.filter((x) => x !== id), reason: "ciclo de dependências: sem ordem de integração possível" });
 
   // Elegível = aprovada + CI verde + cada dependência já integrada ou elegível antes dela. Ponto fixo: remove quem depende de quem caiu.
   let changed = true;

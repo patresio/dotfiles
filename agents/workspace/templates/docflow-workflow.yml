@@ -1,0 +1,58 @@
+# Receptor mínimo de eventos do fluxo document-driven. Copie para .github/workflows/docflow.yml do repositório do projeto.
+# Princípios: nenhum código do PR/Issue é executado; texto externo só entra como DADO (arquivo do evento, nunca interpolado no shell);
+# permissões mínimas; sem merge; o laço de correção (rodadas, suspensão) fica no orquestrador local, que tem estado persistente.
+# Este job apenas (1) classifica o evento com a mesma triagem do jev-run e (2) deixa o resultado visível e idempotente no GitHub.
+name: docflow
+on:
+  issues: { types: [opened, edited, labeled] }
+  pull_request: { types: [opened, reopened, synchronize, ready_for_review, closed] }
+  pull_request_review: { types: [submitted] }
+  check_suite: { types: [completed] }
+permissions: {}
+concurrency:
+  group: docflow-${{ github.event.issue.number || github.event.pull_request.number || github.event.check_suite.id || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  triage:
+    # PR de fork e bots do próprio fluxo não disparam o job com privilégio.
+    if: github.event.sender.type != 'Bot' || github.event_name == 'check_suite' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      DOCFLOW_BOTS: ${{ vars.DOCFLOW_BOTS }}          # logins do fluxo, separados por vírgula
+      DOCFLOW_REVIEWERS: ${{ vars.DOCFLOW_REVIEWERS }} # logins dos revisores independentes
+    steps:
+      # Ferramenta confiável, em SHA fixo; nunca o checkout do PR.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.DOCFLOW_TOOLING_REPO }}
+          ref: ${{ vars.DOCFLOW_TOOLING_SHA }}
+          token: ${{ secrets.DOCFLOW_TOOLING_TOKEN }}   # só leitura do repositório de ferramentas
+          path: tooling
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --prefix tooling/agents/workspace/orchestrator
+      - name: Triagem (o evento é lido de arquivo; nada do conteúdo vai para o shell)
+        id: t
+        env:
+          JEV_STATE_DIR: ${{ runner.temp }}/jev
+        run: |
+          set -euo pipefail
+          node --no-warnings tooling/agents/workspace/orchestrator/src/cli.ts event "$GITHUB_EVENT_PATH" \
+            --name "$GITHUB_EVENT_NAME" --delivery "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --bot "$DOCFLOW_BOTS" --reviewer "$DOCFLOW_REVIEWERS" > "$RUNNER_TEMP/decision.json"
+          echo "action=$(node -p "require('$RUNNER_TEMP/decision.json').action")" >> "$GITHUB_OUTPUT"
+          { echo '### docflow'; echo '```json'; cat "$RUNNER_TEMP/decision.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Nova Issue = pedido de especificação RASCUNHO. O rótulo é idempotente e não autoriza implementação.
+      - name: Marcar Issue para rascunho de especificação
+        if: steps.t.outputs.action == 'draft_spec'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          gh label create "docflow:spec-requested" --repo "$GITHUB_REPOSITORY" --color BFD4F2 2>/dev/null || true
+          gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label "docflow:spec-requested"

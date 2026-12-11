@@ -1,41 +1,55 @@
 ---
-id: SPEC-000            # alocado por `jev-run docs-id SPEC`; nunca renumere
+id: SPEC-000            # alocado por `jev-run docs-id PREFIXO`; nunca renumere
 title: <título>
-status: DRAFT           # só o proprietário aprova: jev-run docs-approve ID --by LOGIN
+status: DRAFT           # só o proprietário aprova: jev-run docs-approve ID --by LOGIN (grava approved_rev)
 depends_on: []          # [ADR-012, SPEC-003]; só IDs existentes
 issue: 0                # Issue de origem (opcional)
 ---
 
 # <título>
 
-## Objetivo e fora de escopo
+> Tipo: <ADR | PRD | SPEC | LLD> · Destino canônico: `<caminho no repositório>` · Origem: <Issue #N | pedido>
 
-## Requisitos de negócio
+## Problema e objetivo
 
-## Requisitos técnicos
+## Fora de escopo
 
-## Fatos comprovados
+## Funcionalidade existente
 - <o que já existe> — fonte: `caminho/arquivo`
 
-## Arquitetura e dependências
+## Requisitos funcionais
+1. <verificável>
 
-## Jornadas, APIs e interfaces
+## Solução técnica
+<componentes, fluxo, decisão e motivo>
 
-## Scripts de processamento
-<quando houver; entradas, saídas, idempotência>
+## Dados
+<entidades, campos, migração (se houver), retenção>
 
-## Segurança
+## APIs, interfaces e scripts de processamento
+<contrato: entrada, saída, erros, idempotência; "não se aplica" quando não houver>
 
-## Testes
+## Interface do usuário
+<onde fica na aplicação, comportamento, estados vazio/erro; "não se aplica" quando não houver>
+
+## Permissões e segurança
+<quem pode o quê, isolamento de tenant, dados sensíveis, entrada não confiável>
+
+## Dependências
+<documentos em `depends_on` e o motivo de cada um; bibliotecas externas>
 
 ## Tarefas e responsáveis
 | Tarefa | Agente | Skills | Escopo (arquivos) | Depende de |
 |---|---|---|---|---|
 
-## Checklist
+## Checklist de implementação
 - [ ] 
 
-## Critérios de aceite (mensuráveis)
-1. <critério verificável por comando ou teste>
+## Testes
+<qual teste prova cada critério e o comando>
 
-## Pendências
+## Critérios de aceite (mensuráveis)
+1. <verificável por comando ou teste>
+
+## Decisões pendentes do proprietário
+<decisão de produto que não pode ser inventada; uma por linha. Vazio = nenhuma>
