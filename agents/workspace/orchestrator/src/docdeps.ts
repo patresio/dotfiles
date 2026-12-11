@@ -8,7 +8,7 @@
 // Sem modelo, sem rede. Só decide o que é provável por regra: o que pode rodar, em que ordem, o que roda junto e o que espera.
 // Regras duras: INTEGRATED nunca reabre; pré-requisito não aprovado nunca executa; ciclo e ausente bloqueiam.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { extname, join, relative, resolve } from "node:path";
 
 export type DocStatus = "DRAFT" | "APPROVED" | "IN_PROGRESS" | "INTEGRATED" | "DEFERRED" | "REJECTED" | "SUPERSEDED";
@@ -18,6 +18,8 @@ export type DocNode = {
   revision?: string; approvedRev?: string;
   /** o front matter diz APPROVED/IN_PROGRESS, mas o conteúdo mudou depois da aprovação: vale como DRAFT */
   drift?: boolean;
+  /** há chave de aprovação no overlay privado e a aprovação não traz assinatura válida: vale como DRAFT */
+  unsigned?: boolean;
 };
 export type TaskState = "integrated" | "ready" | "blocked" | "deferred";
 export type PlanTask = { id: string; state: TaskState; level?: number; reason?: string; blockedBy?: string[]; warning?: string };
@@ -66,7 +68,10 @@ export function revisionOf(text: string): string {
   return createHash("sha256").update(`${get("title")}\n${deps}\n${body}`).digest("hex").slice(0, 16);
 }
 
-export function parseDoc(text: string, file: string): DocNode | null {
+/** Assinatura da aprovação: HMAC(chave do overlay privado, id|revisão|aprovador). Quem só tem acesso ao conteúdo do repositório não a forja. */
+export const approvalSig = (key: string, id: string, rev: string, by: string) => createHmac("sha256", key).update(`${id}|${rev}|${by}`).digest("hex").slice(0, 32);
+
+export function parseDoc(text: string, file: string, key?: string): DocNode | null {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   const get = (k: string) => new RegExp(`^${k}\\s*:\\s*(.*)$`, "im").exec(fm)?.[1]?.trim();
   const id = get("id");
@@ -84,16 +89,21 @@ export function parseDoc(text: string, file: string): DocNode | null {
   // Aprovação presa à revisão: se o conteúdo mudou depois de aprovar, o documento volta a valer como DRAFT. INTEGRATED nunca reabre.
   // Aprovação legada (sem approved_rev, ex.: ADR "Aceita" antigo) segue valendo; o plano avisa que ela não está presa a uma revisão.
   const drift = EXECUTABLE.includes(declared) && !!approvedRev && approvedRev !== revision;
-  return { id, title: (get("title") ?? "").replace(/^["']|["']$/g, ""), status: drift ? "DRAFT" : declared, dependsOn: list(dep), ...(issue ? { issue } : {}), file, revision, ...(approvedRev ? { approvedRev } : {}), ...(drift ? { drift } : {}) };
+  // Com chave configurada, aprovação (inclusive a legada) só vale com assinatura correta para esta revisão e este aprovador.
+  const sig = get("approved_sig")?.replace(/#.*$/, "").trim() ?? "";
+  const by = get("approved_by")?.replace(/#.*$/, "").trim() ?? "";
+  const expected = key && approvedRev ? approvalSig(key, id, approvedRev, by) : "";
+  const unsigned = !!key && EXECUTABLE.includes(declared) && !drift && !(expected && sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected)));
+  return { id, title: (get("title") ?? "").replace(/^["']|["']$/g, ""), status: drift || unsigned ? "DRAFT" : declared, dependsOn: list(dep), ...(issue ? { issue } : {}), file, revision, ...(approvedRev ? { approvedRev } : {}), ...(drift ? { drift } : {}), ...(unsigned ? { unsigned } : {}) };
 }
 
-export function loadDocs(root: string, paths: string[] = ["docs"]): DocNode[] {
+export function loadDocs(root: string, paths: string[] = ["docs"], key?: string): DocNode[] {
   const out: DocNode[] = [];
   const walk = (abs: string) => {
     if (!existsSync(abs)) return;
     if (statSync(abs).isDirectory()) { for (const e of readdirSync(abs)) if (!e.startsWith(".") && e !== "node_modules") walk(join(abs, e)); return; }
     if (extname(abs).toLowerCase() !== ".md") return;
-    const d = parseDoc(readFileSync(abs, "utf8"), relative(root, abs));
+    const d = parseDoc(readFileSync(abs, "utf8"), relative(root, abs), key);
     if (d) out.push(d);
   };
   for (const p of paths) walk(resolve(root, p));
@@ -152,7 +162,7 @@ export function resolvePlan(docs: DocNode[], target: string): DocPlan {
     if (inCycle.has(id)) return set({ id, state: "blocked", reason: `ciclo de dependências: ${cycles.find((c) => c.includes(id))!.join(" → ")}`, blockedBy: cycles.find((c) => c.includes(id))!.filter((x) => x !== id) });
     if (n.status === "REJECTED" || n.status === "SUPERSEDED") return set({ id, state: "blocked", reason: `documento ${n.status.toLowerCase()}: não executa` });
     if (n.status === "DEFERRED") return set({ id, state: "deferred", reason: "adiado pelo proprietário" });
-    if (!EXECUTABLE.includes(n.status)) return set({ id, state: "blocked", reason: n.drift ? "requisitos mudaram depois da aprovação: reaprovar a nova revisão (docs-approve)" : `não aprovado (${n.status}): aguarda aprovação do proprietário` });
+    if (!EXECUTABLE.includes(n.status)) return set({ id, state: "blocked", reason: n.drift ? "requisitos mudaram depois da aprovação: reaprovar a nova revisão (docs-approve)" : n.unsigned ? "aprovação sem assinatura válida do proprietário (chave do overlay privado): reaprovar com docs-approve" : `não aprovado (${n.status}): aguarda aprovação do proprietário` });
     const waiting: string[] = [];
     let lvl = 0;
     for (const d of n.dependsOn) {
@@ -216,13 +226,13 @@ export function setFields(file: string, fields: Record<string, string>): boolean
 export const setStatus = (file: string, status: DocStatus) => setFields(file, { status });
 
 /** Aprovação do proprietário: grava quem aprovou e a revisão EXATA aprovada. Só vale para DRAFT (inclui aprovação invalidada por mudança). */
-export function approve(file: string, by: string): { ok: boolean; revision?: string; reason?: string } {
-  const d = parseDoc(readFileSync(file, "utf8"), file);
+export function approve(file: string, by: string, key?: string): { ok: boolean; revision?: string; reason?: string } {
+  const d = parseDoc(readFileSync(file, "utf8"), file, key);
   if (!d) return { ok: false, reason: "documento sem identidade" };
   if (d.status !== "DRAFT") return { ok: false, reason: `está ${d.status}; só DRAFT é aprovado` };
   // A revisão não depende dos campos de status/aprovação, então gravá-los não a altera.
-  if (!setFields(file, { status: "APPROVED", approved_by: by, approved_rev: d.revision! })) return { ok: false, reason: "não foi possível gravar a aprovação no front matter" };
-  const after = parseDoc(readFileSync(file, "utf8"), file);
+  if (!setFields(file, { status: "APPROVED", approved_by: by, approved_rev: d.revision!, ...(key ? { approved_sig: approvalSig(key, d.id, d.revision!, by) } : {}) })) return { ok: false, reason: "não foi possível gravar a aprovação no front matter" };
+  const after = parseDoc(readFileSync(file, "utf8"), file, key);
   if (after?.status !== "APPROVED" || after.approvedRev !== d.revision) return { ok: false, reason: "a aprovação não foi gravada como esperado" };
   return { ok: true, revision: d.revision };
 }

@@ -392,4 +392,23 @@ test("fila: entrega aprovada com CI verde não é elegível se o documento perde
   assert.deepEqual(q.eligible, ["C-1"]);
   assert.deepEqual(q.blockers.map((b) => b.docId).sort(), ["A-1", "B-1", "Z-9"]);
   assert.match(q.blockers.find((b) => b.docId === "A-1").reason, /reaprovar/);
+  const u = buildQueue([{ ...mk("A-1", "DRAFT"), unsigned: true }], [dv("A-1", 1)], { ref: "main", sha: "x" });
+  assert.deepEqual(u.eligible, []);
+});
+
+test("assinatura da aprovação: com chave no overlay privado, status APPROVED forjado no repositório não vale", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "a.md": doc("SPEC-080", "DRAFT"), "forjado.md": doc("SPEC-081", "APPROVED", ["SPEC-080"], "approved_by: dono\napproved_rev: 0123456789abcdef\n") });
+  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"], approvalKey: "segredo-do-overlay" } } } }));
+  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
+  assert.equal((await cli(["docs-approve", "SPEC-080", "--root", root, "--by", "dono"], sd)).code, 0);
+  assert.match(readFileSync(join(root, "docs", "a.md"), "utf8"), /approved_sig: [0-9a-f]{32}/);
+  assert.equal((await plan(root, sd, "SPEC-080")).code, 0, "aprovação assinada vale");
+  // forjar: copiar a assinatura de outro documento/revisão, ou escrever APPROVED à mão
+  const forged = join(root, "docs", "forjado.md");
+  assert.equal((await plan(root, sd, "SPEC-081")).json.tasks.find((t) => t.id === "SPEC-081").state, "blocked", "APPROVED escrito à mão não vale");
+  writeFileSync(forged, readFileSync(forged, "utf8").replace("approved_rev: 0123456789abcdef", `approved_rev: ${loadDocs(root).find((d) => d.id === "SPEC-081").revision}\napproved_sig: ${readFileSync(join(root, "docs", "a.md"), "utf8").match(/approved_sig: (\w+)/)[1]}`));
+  assert.match((await plan(root, sd, "SPEC-081")).json.tasks.find((t) => t.id === "SPEC-081").reason, /assinatura/, "assinatura de outro documento não serve");
+  assert.equal((await cli(["docs-approve", "SPEC-081", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovação legítima assina");
+  assert.equal((await plan(root, sd, "SPEC-081")).code, 0);
 });

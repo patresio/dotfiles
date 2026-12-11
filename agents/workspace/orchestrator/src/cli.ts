@@ -139,7 +139,8 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
   }
   if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue", "docs-dispatch"].includes(cmd ?? "")) {
     const root = resolve(flag("--root", rest) ?? process.cwd());
-    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
+    const approvalKey = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.approvalKey;
+    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
     const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
     if (cmd === "docs-deps") {
       const all = new Set(docs.map((d) => d.id));
@@ -175,7 +176,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         const ids = rest.includes("--with-prerequisites") ? resolvePlan(docs, arg).tasks.map((t) => t.id).filter((i) => docs.find((x) => x.id === i)?.status === "DRAFT") : [arg];
         const done: Array<{ id: string; revision?: string }> = [];
         for (const i of ids.length ? ids : [arg]) {
-          const r = approve(resolve(root, docs.find((x) => x.id === i)!.file), by);
+          const r = approve(resolve(root, docs.find((x) => x.id === i)!.file), by, approvalKey);
           if (!r.ok) { if (i === arg || !ids.length) { console.error(`jev-run docs-approve: ${i} ${r.reason}`); return 1; } continue; }
           done.push({ id: i, revision: r.revision });
         }
@@ -198,7 +199,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         if (!ok) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha de um commit já integrado na base (ancestral de uma branch oficial do projeto, padrão: a branch atual se for oficial)`); return 1; }
       }
       if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
-      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
+      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
       out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });
       return 0;
     }

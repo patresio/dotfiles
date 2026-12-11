@@ -34,7 +34,7 @@ export function buildQueue(docs: DocNode[], deliveries: Delivery[], baseline: Ba
   for (const d of live) {
     const doc = byId.get(d.docId);
     // O documento aprovado é o contrato do merge: ausente, não aprovado ou com aprovação invalidada por mudança de requisito nunca é elegível.
-    if (!doc || !["APPROVED", "IN_PROGRESS"].includes(doc.status)) blockers.push({ docId: d.docId, blockedBy: [], reason: !doc ? "documento da entrega não encontrado" : doc.drift ? "requisitos mudaram depois da aprovação: reaprovar antes de integrar" : `documento não aprovado (${doc.status})` });
+    if (!doc || !["APPROVED", "IN_PROGRESS"].includes(doc.status)) blockers.push({ docId: d.docId, blockedBy: [], reason: !doc ? "documento da entrega não encontrado" : doc.drift || doc.unsigned ? "aprovação invalidada (requisitos mudaram ou assinatura ausente): reaprovar antes de integrar" : `documento não aprovado (${doc.status})` });
     else if (d.state === "suspended") blockers.push({ docId: d.docId, blockedBy: [], reason: "tarefa suspensa: aguarda decisão do proprietário" });
     else if (d.state !== "approved") deferred.push({ docId: d.docId, pr: d.pr, reason: d.state === "changes_requested" ? "achados abertos: correção pendente" : "revisão independente pendente" });
     else if (d.checks === "red") blockers.push({ docId: d.docId, blockedBy: [], reason: "CI falhando no SHA candidato" });
