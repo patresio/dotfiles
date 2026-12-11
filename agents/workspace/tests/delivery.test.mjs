@@ -788,7 +788,7 @@ test("detector de publicação reconhece push/PR mesmo com prefixos (command, en
 
 test("isProtectedPublication: branch protegida, force, merge e branch atual sem destino; branch de trabalho não", () => {
   const r = repo({ "a.txt": "x\n" });
-  for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main"]) assert.equal(H.isProtectedPublication(c, r), true, c);
+  for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main", "git push --all origin", "git push origin --branches"]) assert.equal(H.isProtectedPublication(c, r), true, c);
   sh(r, "checkout", "-q", "-b", "feat/z");
   for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git push origin", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
   // upstream protegido com nome local diferente

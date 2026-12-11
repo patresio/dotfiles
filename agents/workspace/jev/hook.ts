@@ -121,7 +121,7 @@ export function isProtectedPublication(cmd: string, root: string): boolean {
   const push = /git\s+(?:-C\s+\S+\s+)?push\b([^;&|\n]*)/.exec(cmd);
   if (!push) return false;
   const args = push[1].trim().split(/\s+/).filter(Boolean);
-  if (args.some((a) => /^(--force|--force-with-lease|--mirror|--delete|-f|-d)\b/.test(a) || /^\+/.test(a))) return true;
+  if (args.some((a) => /^(--force|--force-with-lease|--mirror|--delete|--all|--branches|--prune|-f|-d)\b/.test(a) || /^\+/.test(a))) return true;
   const positional = args.filter((a) => !a.startsWith("-"));
   const refs = positional.slice(1).map((a) => a.replace(/^\+/, "").split(":").pop() as string);
   if (refs.some((r) => PROTECTED_BRANCHES.includes(r.replace(/^refs\/heads\//, "")))) return true;
