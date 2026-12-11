@@ -1,28 +1,39 @@
-// Planejador determinístico de orquestração: dado o tipo da demanda, a complexidade e o escopo, decide se o
-// orquestrador entra, quais papéis e skills usar e quantos workers cabem. Sem modelo e sem efeitos: o hook do JEV
-// injeta o resultado como aviso e o agente `orchestrator` executa. Nada aqui concede permissão.
+// Assistente de planejamento do orquestrador: detecta SINAIS de competência no pedido e no escopo e sugere agentes, skills,
+// grupos de escopo disjuntos e a forma de delegar. Não classifica complexidade, não decide "direto vs orquestrar" e não
+// concede permissão: a compreensão do pedido, do projeto, dos documentos e do trabalho em andamento é do orquestrador.
+// Sem modelo e sem efeitos. Pedido simples (zero ou uma competência, sem área sensível nem referência a documento) não gera aviso.
+
+export type Competency = { agent: string; skills: string[]; why: string };
 
 export type Plan = {
-  mode: "direct" | "orchestrate";
-  reason: string;
-  roles: string[];
-  skills: string[];
+  delegated: boolean;
+  competencies: Competency[];
+  sensitive: boolean;
+  independentReview: boolean;
+  documentRef: boolean;
   groups: string[][];
   maxWorkers: number;
-  independentReview: boolean;
   herdr: boolean;
-  complexitySource?: ComplexitySource;
+  advice: boolean;
 };
 
 export const MAX_WORKERS = 4;
-const SENSITIVE = /(seguran|autoriz|permiss|tenant|schema|migra[cç]|credencia|token|auth|lgpd|criptograf|rls\b)/i;
-const SKILL_HINTS: Array<[RegExp, string]> = [
-  [/(document|readme|adr\b|spec\b|prd\b|hld|lld|requisit)/i, "docs"],
-  [/(refator|reorganiz|renomei|extrair|simplific)/i, "refactor-safe"],
-  [/(pull request|\bpr\b|merge|branch|deploy|\bci\b|pipeline|docker|infra|release|workflow)/i, "delivery"],
-  [/(\bbug\b|erro|falha|quebr|regress)/i, "diagnosing-bugs"],
-  [/(frontend|\bui\b|\bux\b|tela|interface|componente|css|layout)/i, "impeccable"],
+
+// Skills ESPECIALISTAS que acompanham cada sinal (as skills centrais de cada agente já vêm no frontmatter dele).
+// Cada detector olha o texto do pedido e/ou os caminhos do escopo.
+const DETECTORS: Array<{ id: string; agent: string; skills: string[]; text?: RegExp; path?: RegExp; sensitive?: boolean }> = [
+  { id: "requisitos", agent: "spec-writer", skills: ["requirements-engineering", "docs"], text: /(requisit|\bprd\b|\breadme\b|documentar|especific|user stor|hist[óo]ria de usu|vis[ãa]o do produto|escopo)/i, path: /(^|\/)(docs?|specs?)\//i },
+  { id: "arquitetura", agent: "architect", skills: ["software-architecture", "graph-investigation"], text: /(arquitetur|\badr\b|trade-?off|diagrama|contrato de api|desenho d[eo] (sistema|m[óo]dulo)|decis[ãa]o t[ée]cnica|limites? de m[óo]dulo)/i },
+  { id: "backend", agent: "worker", skills: ["backend-engineering", "tdd"], text: /(\bapi\b|endpoint|backend|servi[çc]o|regra de neg[óo]cio|webhook|\bjob\b|server action|\brota\b|integra[çc][ãa]o com)/i, path: /(^|\/)(api|server|services?|backend|routes?)(\/|$)/i },
+  { id: "banco", agent: "worker", skills: ["database-engineering"], text: /(banco de dados|\bschema\b|migra[çc]|\btabela|[íi]ndice|\bquery\b|\bsql\b|prisma|drizzle|postgres|constraint|backfill)/i, path: /(^|\/)(db|migrations?|prisma|drizzle|schema)(\/|$)/i, sensitive: true },
+  { id: "seguranca", agent: "worker", skills: ["security-engineering"], text: /(seguran|autoriz|autentic|permiss|tenant|\blogin\b|senha|\btoken|segredo|credencia|\blgpd\b|vulnerab|[áa]rea administrativa|criptograf)/i, path: /(^|\/)(auth|middleware|security)(\/|$)/i, sensitive: true },
+  { id: "frontend", agent: "frontend", skills: ["frontend-engineering", "unslop"], text: /(frontend|\bui\b|\bux\b|\btela\b|interface|componente|\bcss\b|layout|responsiv|visual|design|dashboard|landing|formul[áa]rio|p[áa]gina)/i, path: /(^|\/)(web|app|pages|components?|styles?|ui|frontend|public)(\/|$)|\.(tsx|jsx|css|scss|vue|svelte)$/i },
+  { id: "qualidade", agent: "qa", skills: ["qa-engineering"], text: /(\bteste|cobertura|\be2e\b|regress|homologa|crit[ée]rios? de aceite|qualidade)/i, path: /(^|\/)(tests?|e2e|__tests__|spec)(\/|$)|\.(test|spec)\./i },
+  { id: "entrega", agent: "devops", skills: ["delivery"], text: /(\bci\b|pipeline|docker|deploy|release|pull request|\bpr\b|\bmerge\b|github actions|integrar a branch)/i, path: /(^|\/)(\.github|docker|infra)(\/|$)|(^|\/)Dockerfile/i },
 ];
+
+// Referência a documento, módulo ou lista de pendências: o orquestrador resolve com `jev-run docs-plan` antes de dimensionar.
+const DOCUMENT_REF = /(\b(adr|prd|hld|lld|rfc|spec|doc)-?\d+\b|\bm\d{2}\b|pendente|terminar o|conclu[ií]r o|execut[ae] (a|o) |tudo (que|o que))/i;
 
 // Agrupa caminhos por área (dois primeiros segmentos): cada grupo pode ter um dono sem colidir com os outros.
 export function partitionScope(paths: string[]): string[][] {
@@ -36,86 +47,68 @@ export function partitionScope(paths: string[]): string[][] {
   return [...groups.values()];
 }
 
-// Toda tarefa enviada a um worker começa com este marcador: o worker executa e não reorquestra (evita recursão).
+// Toda tarefa enviada a um agente começa com este marcador: ele executa e não reorquestra (evita recursão).
 export const DELEGATED_MARKER = "[TAREFA DELEGADA]";
 
-export function planOrchestration(i: { task?: string; complexity?: string; complexitySource?: ComplexitySource; prompt?: string; scope?: string[]; herdr?: boolean }): Plan {
+function detect(prompt: string, paths: string[]): Array<Competency & { sensitive: boolean; id: string }> {
+  const out: Array<Competency & { sensitive: boolean; id: string }> = [];
+  for (const d of DETECTORS) {
+    const byText = d.text?.test(prompt);
+    const hit = paths.find((p) => d.path?.test(p));
+    if (byText || hit) out.push({ id: d.id, agent: d.agent, skills: d.skills, sensitive: !!d.sensitive, why: byText ? "pedido" : `escopo: ${hit}` });
+  }
+  return out;
+}
+
+export function planOrchestration(i: { prompt?: string; scope?: string[]; herdr?: boolean }): Plan {
   const prompt = i.prompt ?? "";
-  if (prompt.includes(DELEGATED_MARKER)) return { skills: [], groups: [], maxWorkers: 1, independentReview: false, herdr: !!i.herdr, mode: "direct", reason: "tarefa delegada: execute, não reorquestre", roles: [] };
-  const groups = partitionScope(i.scope ?? []);
-  const sensitive = SENSITIVE.test(prompt);
-  const skills = SKILL_HINTS.filter(([re]) => re.test(prompt)).map(([, s]) => s);
-  const base = { skills: [...new Set([...skills, "review"])], groups, maxWorkers: 1, independentReview: sensitive, herdr: !!i.herdr };
-  const direct = (reason: string, roles: string[] = []): Plan => ({ ...base, mode: "direct", reason, roles });
-
-  if (i.task === "research") return direct("pesquisa: sem entrega de código", ["researcher"]);
-  if (i.task === "review") return { ...direct("revisão: sem alteração de código", ["reviewer"]), skills: ["review"] };
-  if (i.task === "mechanical") return direct("tarefa mecânica");
-
-  const complex = /complex/.test(i.complexity ?? "");
-  const moderate = ["normal", "moderate"].includes(i.complexity ?? "") || complex;
-  // Sem classificação de complexidade (ponto do JEV em SHADOW/OFF), sinais determinísticos do pedido e do escopo.
-  const signals = [prompt.length > 200, (prompt.match(/;|,| e | and /g) ?? []).length >= 3, groups.length >= 2, sensitive, skills.length >= 1].filter(Boolean).length;
-  const estimated = !i.complexity && (i.task === "architecture" || groups.length >= 3 || signals >= 2);
-  const work = ["implementation", "debugging", "architecture"].includes(i.task ?? "implementation");
-  if (!((moderate && work) || (estimated && work))) return direct("demanda pequena: um agente resolve");
-
-  const roles = ["orchestrator"];
-  // Desenho/especificação antes de implementar: mudança arquitetural, complexa, sensível ou documental.
-  if (i.task === "architecture" || complex || sensitive || skills.includes("docs")) roles.push("spec-writer");
-  const workers = Math.max(1, Math.min(MAX_WORKERS, groups.length || 1));
-  roles.push(...Array(workers).fill("worker"));
-  roles.push("reviewer");
-  if (skills.includes("delivery")) roles.push("devops");
+  const herdr = !!i.herdr;
+  if (prompt.includes(DELEGATED_MARKER)) return { delegated: true, competencies: [], sensitive: false, independentReview: false, documentRef: false, groups: [], maxWorkers: 1, herdr, advice: false };
+  const scope = i.scope ?? [];
+  const found = detect(prompt, scope);
+  const sensitive = found.some((f) => f.sensitive);
+  const groups = partitionScope(scope);
+  const documentRef = DOCUMENT_REF.test(prompt);
+  const agents = new Set(found.map((f) => f.agent));
+  // Aviso só quando há algo a mais que um agente fazendo uma coisa: várias competências, área sensível, documento ou várias áreas.
+  const advice = documentRef || sensitive || agents.size >= 2 || groups.length >= 2;
   return {
-    ...base,
-    mode: "orchestrate",
-    reason: `${i.task ?? "demanda"}${i.complexity ? `/${i.complexity}` : ""}${i.complexitySource ? ` [${i.complexitySource}]` : ""}${sensitive ? ", área sensível" : ""}`,
-    complexitySource: i.complexitySource,
-    roles: [...new Set(roles)],
-    maxWorkers: workers,
+    delegated: false,
+    competencies: found.map(({ agent, skills, why }) => ({ agent, skills, why })),
+    sensitive,
+    independentReview: sensitive,
+    documentRef,
+    groups,
+    maxWorkers: Math.max(1, Math.min(MAX_WORKERS, groups.length || agents.size || 1)),
+    herdr,
+    advice,
   };
 }
 
-// ---- Classificação determinística de complexidade ---------------------------------------------------------------
-// Claramente simples ou complexo: decidido por sinais do pedido. Ambíguo: conservador (área sensível ou 2+ sinais orquestra).
-// Nenhuma chamada de modelo; o orquestrador pode sempre reclassificar ao ler o código.
-export type ComplexitySource = "deterministic" | "fallback";
-export type ComplexityRoute = { complexity: string; source: ComplexitySource; tier: "simple" | "complex" | "ambiguous"; sensitive: boolean; judgeStatus?: string; latencyMs?: number };
-
-// Área sensível nunca fica abaixo de `normal`, em qualquer adaptador (Pi e hooks) e qualquer que seja a fonte.
-export function clampSensitive(label: string, sensitive: boolean): string {
-  return sensitive && ["trivial", "simple"].includes(label) ? "normal" : label;
-}
-
-export function triage(prompt: string, scope: string[] = []): { tier: ComplexityRoute["tier"]; sensitive: boolean; signals: number } {
-  const groups = partitionScope(scope).length;
-  const sensitive = SENSITIVE.test(prompt);
-  // doc-sync sozinho (mencionar README) não torna um pedido ambíguo.
-  const skills = SKILL_HINTS.filter(([re, name]) => name !== "doc-sync" && re.test(prompt)).length;
-  const signals = [prompt.length > 200, (prompt.match(/;|,| e | and /g) ?? []).length >= 3, groups >= 2, sensitive, skills >= 1].filter(Boolean).length;
-  const conj = (prompt.match(/;|,| e | and /g) ?? []).length;
-  if (groups >= 3 || signals >= 3 || (sensitive && signals >= 2)) return { tier: "complex", sensitive, signals };
-  if (signals === 0 && prompt.length <= 110 && conj <= 1) return { tier: "simple", sensitive, signals };
-  return { tier: "ambiguous", sensitive, signals };
-}
-
-export async function resolveComplexity(i: { prompt: string; scope?: string[] }): Promise<ComplexityRoute> {
-  const t = triage(i.prompt, i.scope);
-  if (t.tier === "simple") return { complexity: "simple", source: "deterministic", ...t };
-  if (t.tier === "complex") return { complexity: "complex", source: "deterministic", ...t };
-  // Ambíguo: sensível ou com 2+ sinais orquestra (`normal`); caso contrário `simple` (direto).
-  return { complexity: t.sensitive || t.signals >= 2 ? "normal" : "simple", source: "fallback", ...t };
+// Delegações sugeridas: uma por grupo de escopo (competências detectadas pelos próprios caminhos; sem sinal, `worker`).
+// Funciona sem Herdr (subagent nativo em primeiro plano); com Herdr, workers paralelos visíveis em worktrees próprias.
+export type Delegation = { owner: string[]; agent: string; skills: string[]; via: "herdr" | "subagent" };
+export function delegationsFor(plan: Plan): Delegation[] {
+  const via = plan.herdr ? "herdr" : "subagent";
+  if (plan.groups.length) {
+    return plan.groups.slice(0, plan.maxWorkers).map((g) => {
+      const hits = detect("", g);
+      const first = hits[0];
+      return { owner: g, agent: first?.agent ?? "worker", skills: [...new Set(hits.flatMap((h) => h.skills))], via };
+    });
+  }
+  return plan.competencies.slice(0, plan.maxWorkers).map((c) => ({ owner: [], agent: c.agent, skills: c.skills, via }));
 }
 
 export function describePlan(p: Plan): string {
-  const parts = [`orquestracao=${p.mode} (${p.reason})`];
-  if (p.mode === "orchestrate") {
-    parts.push(`papeis: ${p.roles.join(" → ")}; workers<=${p.maxWorkers}${p.groups.length > 1 ? ` (grupos de escopo: ${p.groups.map((g) => g[0]).join(", ")})` : ""}`);
-    parts.push(`skills: ${p.skills.join(", ")}`);
-    if (p.independentReview) parts.push("revisão independente obrigatória (team-delegate)");
-    parts.push(p.herdr ? "workers visíveis: herdr-delegate; um por worktree" : "sem Herdr: use subagent síncrono (nunca async)");
-    parts.push("documentos e dependências: skill docs (jev-run docs-plan/docs-dispatch); sem documento, o orquestrador divide o trabalho e delega por worktree");
-  }
+  if (p.delegated) return "tarefa delegada: execute, não reorquestre";
+  if (!p.advice) return "sem sinais que exijam coordenação: faça direto, com as skills que o trabalho pedir";
+  const parts = ["SINAIS (sugestão; a compreensão do pedido, do projeto e dos documentos decide)"];
+  if (p.competencies.length) parts.push(`competências: ${p.competencies.map((c) => `${c.agent}[${c.skills.join("+")}]`).join(", ")}`);
+  if (p.documentRef) parts.push("há referência a documento/módulo/pendência: resolva com `jev-run docs-plan`/`docs-deps` (skill docs) antes de dividir; não peça IDs ao proprietário");
+  if (p.groups.length > 1) parts.push(`áreas de escopo disjuntas: ${p.groups.map((g) => g[0]).join(", ")} (até ${p.maxWorkers} em paralelo, uma worktree cada)`);
+  if (p.independentReview) parts.push("área sensível (segurança/autorização/tenant/schema): recibo de revisão independente (team-delegate) exigido na entrega");
+  parts.push(p.herdr ? "paralelo visível: herdr-delegate; um escritor por worktree" : "sem Herdr: subagent nativo em primeiro plano (nunca async)");
+  parts.push("em cada tarefa delegada, nomeie as skills especialistas sugeridas");
   return parts.join(" | ");
 }

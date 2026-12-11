@@ -9,6 +9,10 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const L = await import("./jev-kit.mjs");
+// O gate de Stop só atua onde há política de entrega: estes testes simulam um projeto governado em /tmp.
+const governedDir = mkdtempSync(join(tmpdir(), "jev-ct-projects-"));
+writeFileSync(join(governedDir, "projects.json"), JSON.stringify({ projects: { fixtures: { paths: ["/tmp"] } } }));
+process.env.JEV_PROJECTS_FILE = join(governedDir, "projects.json");
 const T = await import("../jev/taskstate.ts");
 const H = await import("../jev/hook.ts");
 

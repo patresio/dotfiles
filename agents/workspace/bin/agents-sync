@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// Gera os adaptadores finos de agente para Claude Code e Codex a partir da definição canônica (agents/pi/agents/*.md).
+// A definição canônica (papel, regras, contrato de saída) NÃO é copiada: o adaptador declara no formato nativo do cliente o que ele
+// suporta (nome, descrição, ferramentas, skills centrais) e manda ler a definição instalada em ~/.agents/agents/<nome>.md.
+// Uso: agents-sync [--check]   (sem flags grava; --check falha se algum adaptador estiver desatualizado)
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const src = join(root, "agents/pi/agents");
+const outClaude = join(root, "agents/workspace/claude/agents");
+const outCodex = join(root, "agents/workspace/codex/agents");
+// O orquestrador é o próprio cliente em Claude Code e Codex (subagentes não delegam); a skill `orchestrate` carrega a tabela de roteamento.
+const CLIENT_IS_ORCHESTRATOR = new Set(["orchestrator"]);
+const CLAUDE_TOOLS = { read: "Read", write: "Write", edit: "Edit", bash: "Bash", grep: "Grep", find: "Glob" };
+
+export function parse(file) {
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readFileSync(file, "utf8"));
+  if (!m) throw new Error(`${file}: frontmatter ausente`);
+  const meta = {};
+  let list = null;
+  for (const line of m[1].split("\n")) {
+    const item = /^\s+-\s+(.*)$/.exec(line);
+    if (item && list) { meta[list].push(item[1].trim()); continue; }
+    const kv = /^([A-Za-z_-]+):\s*(.*)$/.exec(line);
+    if (!kv) continue;
+    list = kv[2] === "" ? kv[1] : null;
+    meta[kv[1]] = kv[2] === "" ? [] : kv[2];
+  }
+  return meta;
+}
+
+export function build() {
+  const files = {};
+  for (const f of readdirSync(src).filter((x) => x.endsWith(".md")).sort()) {
+    const m = parse(join(src, f));
+    if (CLIENT_IS_ORCHESTRATOR.has(m.name)) continue;
+    const skills = String(m.skills ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const tools = [...new Set([...(m.tools ?? []).map((t) => CLAUDE_TOOLS[t]).filter(Boolean), "Skill"])];
+    const canon = `~/.agents/agents/${m.name}.md`;
+    files[join(outClaude, `${m.name}.md`)] =
+      `---\nname: ${m.name}\ndescription: ${JSON.stringify(m.description)}\ntools: ${tools.join(", ")}\nskills:\n${skills.map((s) => `  - ${s}`).join("\n")}\n---\n` +
+      `Você é o engenheiro \`${m.name}\` do time. Antes de agir, leia a definição canônica do seu papel em ${canon} (responsabilidades, limites, entregas e formato de resposta) e siga-a integralmente. As skills centrais acima já estão carregadas; carregue as especialistas que a tarefa nomear. Gerado por agents-sync: não edite aqui.\n`;
+    files[join(outCodex, `${m.name}.toml`)] =
+      `# Gerado por agents-sync a partir de agents/pi/agents/${m.name}.md. Não edite aqui.\n` +
+      `name = ${JSON.stringify(m.name)}\ndescription = ${JSON.stringify(m.description)}\n` +
+      `developer_instructions = ${JSON.stringify(
+        `Você é o engenheiro \`${m.name}\` do time. Antes de agir: (1) leia integralmente ${canon} e siga-o (responsabilidades, limites, entregas, formato de resposta); (2) carregue as skills centrais lendo cada SKILL.md em ~/.agents/skills/<skill>/SKILL.md: ${skills.join(", ")}; (3) carregue as skills especialistas que a tarefa nomear.`,
+      )}\n`;
+  }
+  return files;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] || process.argv[1]?.endsWith("agents-sync")) {
+  const check = process.argv.includes("--check");
+  const want = build();
+  let stale = 0;
+  for (const [file, text] of Object.entries(want)) {
+    const have = existsSync(file) ? readFileSync(file, "utf8") : null;
+    if (have === text) continue;
+    stale++;
+    if (check) console.error(`desatualizado: ${file.replace(root + "/", "")}`);
+    else { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); console.log(`gerado: ${file.replace(root + "/", "")}`); }
+  }
+  process.exit(check && stale ? 1 : 0);
+}

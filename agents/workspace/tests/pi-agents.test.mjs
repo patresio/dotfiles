@@ -2,7 +2,7 @@
 // Run: node --test agents/workspace/tests/pi-agents.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,7 +53,7 @@ test("papéis somente leitura (orquestrador e revisor) não recebem ferramentas 
 });
 
 test("papéis com description têm contrato de saída e o orquestrador respeita os gates do JEV", () => {
-  for (const f of ["orchestrator.md", "spec-writer.md", "worker.md", "reviewer.md", "devops.md"]) {
+  for (const f of ["orchestrator.md", "spec-writer.md", "architect.md", "worker.md", "frontend.md", "qa.md", "reviewer.md", "devops.md"]) {
     const { meta, body } = parse(f);
     assert.ok(meta.description, `${f}: description é o que torna o agente descobrível`);
     if (f !== "orchestrator.md" && f !== "reviewer.md") assert.match(body, /DONE|FAILED|BLOCKED/, `${f}: status de conclusão`);
@@ -78,8 +78,8 @@ test("frontmatter dos agentes: extensions nunca usa sintaxe de lista YAML (o pi-
   }
 });
 
-test("o time tem exatamente cinco agentes e cada skill declarada existe no catálogo canônico", () => {
-  assert.deepEqual(files, ["devops.md", "orchestrator.md", "reviewer.md", "spec-writer.md", "worker.md"]);
+test("o time tem exatamente oito agentes e cada skill declarada existe no catálogo canônico", () => {
+  assert.deepEqual(files, ["architect.md", "devops.md", "frontend.md", "orchestrator.md", "qa.md", "reviewer.md", "spec-writer.md", "worker.md"]);
   const skillsDir = join(root, "agents/skills");
   const catalog = new Set(readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
   for (const f of files) {
@@ -88,4 +88,30 @@ test("o time tem exatamente cinco agentes e cada skill declarada existe no catá
     for (const name of String(meta.skills).split(",").map((x) => x.trim()).filter(Boolean)) assert.ok(catalog.has(name), `${f}: skill ${name} inexistente`);
   }
   for (const f of files) assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /\bvalidator\b|neon-|\bjudge\b/, `${f}: referência a agente ou skill removido`);
+});
+
+test("o time tem os oito papéis; toda skill declarada existe na fonte canônica e cada agente carrega suas competências centrais", () => {
+  const names = files.map((f) => f.replace(/\.md$/, ""));
+  for (const n of ["orchestrator", "spec-writer", "architect", "worker", "frontend", "qa", "reviewer", "devops"]) assert.ok(names.includes(n), `papel ausente: ${n}`);
+  const skillDirs = new Set(readdirSync(join(root, "agents/skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
+  const core = { "spec-writer": ["requirements-engineering", "docs"], architect: ["software-architecture"], worker: ["backend-engineering", "database-engineering", "security-engineering", "tdd"], frontend: ["frontend-engineering", "unslop", "impeccable", "playwright-cli"], qa: ["qa-engineering", "playwright-cli"], reviewer: ["review", "delegate"], devops: ["delivery"], orchestrator: ["orchestrate", "docs"] };
+  for (const f of files) {
+    const { meta } = parse(f);
+    const declared = String(meta.skills ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    for (const s of declared) assert.ok(skillDirs.has(s), `${f}: skill ${s} não existe em agents/skills`);
+    for (const s of core[meta.name] ?? []) assert.ok(declared.includes(s), `${meta.name}: skill central ${s} ausente do frontmatter`);
+  }
+  assert.ok(!parse("qa.md").meta.tools.includes("subagent") && !parse("frontend.md").meta.tools.includes("subagent"), "só o orquestrador delega");
+});
+
+test("adaptadores de Claude Code e Codex estão em dia com a definição canônica e usam o formato nativo", async () => {
+  const r = (await import("node:child_process")).spawnSync("node", [join(root, "agents/workspace/bin/agents-sync"), "--check"], { encoding: "utf8" });
+  assert.equal(r.status, 0, `adaptadores desatualizados (rode agents-sync): ${r.stderr}`);
+  const claude = readFileSync(join(root, "agents/workspace/claude/agents/frontend.md"), "utf8");
+  assert.match(claude, /^---\nname: frontend\ndescription: ".+"\ntools: .*Skill\nskills:\n  - frontend-engineering\n/);
+  assert.ok(!/^model:/m.test(claude), "o adaptador não fixa modelo: preserva a configuração pessoal");
+  const codex = readFileSync(join(root, "agents/workspace/codex/agents/worker.toml"), "utf8");
+  assert.match(codex, /^name = "worker"\ndescription = ".+"\ndeveloper_instructions = ".*backend-engineering/m);
+  assert.ok(!/^model\s*=/m.test(codex));
+  assert.ok(!existsSync(join(root, "agents/workspace/claude/agents/orchestrator.md")), "o próprio cliente orquestra");
 });

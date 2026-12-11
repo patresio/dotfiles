@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { EventLog, killed, sanitize, sha256, type Config } from "./core.ts";
+import { EventLog, killed, readLocalProjects, sanitize, sha256, type Config } from "./core.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
 
@@ -110,10 +110,44 @@ function headSha(root: string): string {
 }
 
 // Comando que ENTREGA o trabalho (publica): push ou abertura de PR. Início de segmento do shell, não menção em texto.
-const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready))\b/;
+const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*)*(?:git(?:\s+-{1,2}[\w-]+(?:=\S+)?(?:\s+[^-\s;&|]\S*)?)*\s+push|gh\s+pr\s+(?:create|ready|merge))\b/;
+
+// Publicação/integração protegida: merge de PR, push forçado ou para branch protegida (nomeada ou a atual quando não há destino).
+// Para esses comandos o gate nega SEM limite: negações repetidas nunca viram autorização. O limite de 2 negações vale só para o
+// push comum de branch de trabalho (falha aberta com pendência registrada), para não prender o desenvolvimento.
+const PROTECTED_BRANCHES = ["main", "master", "develop", "staging", "production", "release"];
+export function isProtectedPublication(cmd: string, root: string): boolean {
+  if (/gh\s+pr\s+merge\b/.test(cmd)) return true;
+  const push = /git(?:\s+-{1,2}[\w-]+(?:=\S+)?(?:\s+[^-\s;&|]\S*)?)*\s+push\b([^;&|\n]*)/.exec(cmd);
+  if (!push) return false;
+  const args = push[1].trim().split(/\s+/).filter(Boolean);
+  if (args.some((a) => /^(--force|--force-with-lease|--mirror|--delete|--all|--branches|--prune|-f|-d)\b/.test(a) || /^\+/.test(a))) return true;
+  const positional = args.filter((a) => !a.startsWith("-"));
+  const refs = positional.slice(1).map((a) => a.replace(/^\+/, "").split(":").pop() as string);
+  if (refs.some((r) => PROTECTED_BRANCHES.includes(r.replace(/^refs\/heads\//, "")))) return true;
+  if (refs.length === 0) { // sem refspec explícito: vale a branch atual e o upstream dela
+    const git = (...a: string[]) => { try { return execFileSync("git", ["-C", root, ...a], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
+    const names = [git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--abbrev-ref", "@{u}").split("/").slice(1).join("/")];
+    return names.some((nm) => PROTECTED_BRANCHES.includes(nm));
+  }
+  return false;
+}
 
 // Executor lançado pelo orquestrador (JEV_ORCHESTRATED=1): demanda e critérios já foram registrados pelo grafo.
 const ORCHESTRATED = process.env.JEV_ORCHESTRATED === "1";
+
+// Entrega governada: o gate de Stop e o de push/PR só atuam onde há política de entrega: execução orquestrada, demanda registrada
+// explicitamente (jev-decide task / jev-run) ou repositório presente em ~/.config/jev/projects.json (também por suas worktrees).
+// Repositório sem política = desenvolvimento direto; os guardas de repetição e destruição continuam valendo em todo lugar.
+function governed(root: string, state: { registeredAt?: string }): boolean {
+  if (ORCHESTRATED || process.env.JEV_TASK_ID || state.registeredAt) return true;
+  const roots = new Set([root]);
+  try {
+    const common = execFileSync("git", ["-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (common.endsWith("/.git")) roots.add(common.slice(0, -5));
+  } catch { /* sem git: só o próprio caminho */ }
+  return Object.values<any>(readLocalProjects()).some((p) => (p.paths ?? []).some((x: string) => [...roots].some((r) => r === x || r.startsWith(x + "/"))));
+}
 
 // Assinatura barata da árvore de trabalho (arquivos rastreados e não rastreados, contagem de linhas). "" se não for git.
 function treeSignature(root: string): string {
@@ -191,8 +225,9 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
   if (n.event === "PreToolUse") {
     // Procedimento de entrega: push/abertura de PR só com o gate de entrega aceitando (nega no máx. 2 vezes por sessão; depois
     // falha aberto e a entrega fica registrada como pendente). Só atua com stop ACTIVE e quando há trabalho da sessão ou pendência.
-    if (!ORCHESTRATED && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
-      && (state.editSeq > 0 || listPending(config.stateDir, repoKey).length) && (state.deliveryDenials ?? 0) < LIMITS.maxDeliveryDenials) {
+    if (!ORCHESTRATED && governed(root, state) && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
+      && (state.editSeq > 0 || listPending(config.stateDir, repoKey).length || isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root))
+      && ((state.deliveryDenials ?? 0) < LIMITS.maxDeliveryDenials || isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root))) {
       const layer = await layerFor();
       let verdictText = "";
       try {
@@ -207,7 +242,8 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
           recordPending(config.stateDir, { sessionId: n.sessionId, repo: repoKey, verdict: d.verdict, reasons: d.reasons, at: new Date().toISOString(), diffHash: d.changes.diffHash, goal: state.goal, via: "delivery-gate" });
         }
       } catch {
-        // sem git ou falha na avaliação: o gate falha aberto
+        // sem git ou falha na avaliação: push comum falha aberto; publicação protegida NUNCA (nega, sem aceite verificável)
+        if (isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root)) verdictText = "a entrega não pôde ser avaliada; publicação ou integração protegida exige avaliação aceita.";
       }
       if (verdictText) {
         state.deliveryDenials = (state.deliveryDenials ?? 0) + 1;
@@ -279,7 +315,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
 
   if (n.event === "Stop") {
     // Execução orquestrada (jev-run): o grafo é quem avalia a entrega e decide corrigir/revisar/encerrar; o Stop do executor não barra.
-    if (state.editSeq === 0 || ORCHESTRATED) return null;
+    if (state.editSeq === 0 || ORCHESTRATED || !governed(root, state)) return null;
     const layer = await layerFor();
     // Avaliação de entrega: critérios + diff sanitizado + evidências -> veredito (delivery.ts). O veredito é aplicado aqui.
     let delivery: DeliveryResult | null = null;
