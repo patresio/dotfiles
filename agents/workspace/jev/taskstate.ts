@@ -27,7 +27,7 @@ export const LIMITS = {
   denyIdenticalFailure: 3, // mesma falha normalizada (comando + saída) N vezes seguidas, mesmo com edições no intervalo: a próxima tentativa é negada
   denyIdleFailure: 2, // mesmo comando que já falhou N vezes sem edição no intervalo: a próxima tentativa é negada
   maxReviewRuns: 3, // revisões externas (team-delegate review) por tarefa: no limite, avisa e manda reportar a pendência
-  maxDeliveryDenials: 2, // negações do gate de push/PR por sessão; depois falha aberto e a entrega fica registrada como pendente
+  maxDeliveryDenials: 2, // negações do gate de push/PR por sessão; depois falha aberto e a entrega fica registrada como pendente (só push comum; publicação protegida nunca falha aberto)
   maxDenials: 3, // teto de negações por tarefa; depois disso o guard falha aberto (nunca prende o agente)
 };
 

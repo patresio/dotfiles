@@ -110,7 +110,29 @@ function headSha(root: string): string {
 }
 
 // Comando que ENTREGA o trabalho (publica): push ou abertura de PR. Início de segmento do shell, não menção em texto.
-const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready))\b/;
+const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready|merge))\b/;
+
+// Publicação/integração protegida: merge de PR, push forçado ou para branch protegida (nomeada ou a atual quando não há destino).
+// Para esses comandos o gate nega SEM limite: negações repetidas nunca viram autorização. O limite de 2 negações vale só para o
+// push comum de branch de trabalho (falha aberta com pendência registrada), para não prender o desenvolvimento.
+const PROTECTED_BRANCHES = ["main", "master", "develop", "staging", "production", "release"];
+export function isProtectedPublication(cmd: string, root: string): boolean {
+  if (/gh\s+pr\s+merge\b/.test(cmd)) return true;
+  const push = /git\s+(?:-C\s+\S+\s+)?push\b([^;&|\n]*)/.exec(cmd);
+  if (!push) return false;
+  const args = push[1].trim().split(/\s+/).filter(Boolean);
+  if (args.some((a) => /^(--force|--force-with-lease|--mirror|--delete|-f|-d)\b/.test(a) || /^\+/.test(a))) return true;
+  const positional = args.filter((a) => !a.startsWith("-"));
+  const refs = positional.slice(1).map((a) => a.replace(/^\+/, "").split(":").pop() as string);
+  if (refs.some((r) => PROTECTED_BRANCHES.includes(r.replace(/^refs\/heads\//, "")))) return true;
+  if (positional.length < 2) { // sem destino explícito: vale a branch atual
+    try {
+      const cur = execFileSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      return PROTECTED_BRANCHES.includes(cur);
+    } catch { return false; }
+  }
+  return false;
+}
 
 // Executor lançado pelo orquestrador (JEV_ORCHESTRATED=1): demanda e critérios já foram registrados pelo grafo.
 const ORCHESTRATED = process.env.JEV_ORCHESTRATED === "1";
@@ -205,7 +227,8 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     // Procedimento de entrega: push/abertura de PR só com o gate de entrega aceitando (nega no máx. 2 vezes por sessão; depois
     // falha aberto e a entrega fica registrada como pendente). Só atua com stop ACTIVE e quando há trabalho da sessão ou pendência.
     if (!ORCHESTRATED && governed(root, state) && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
-      && (state.editSeq > 0 || listPending(config.stateDir, repoKey).length) && (state.deliveryDenials ?? 0) < LIMITS.maxDeliveryDenials) {
+      && (state.editSeq > 0 || listPending(config.stateDir, repoKey).length || isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root))
+      && ((state.deliveryDenials ?? 0) < LIMITS.maxDeliveryDenials || isProtectedPublication(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""), root))) {
       const layer = await layerFor();
       let verdictText = "";
       try {

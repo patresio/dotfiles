@@ -358,7 +358,12 @@ test("push/PR só passam pelo gate de entrega: nega no máximo 2 vezes, depois f
   assert.equal(d1.hookSpecificOutput.permissionDecision, "deny");
   assert.match(d1.hookSpecificOutput.permissionDecisionReason, /Entrega não aceita pelo gate/);
   assert.equal((await push("gh pr create --fill", "p2")).hookSpecificOutput.permissionDecision, "deny");
-  assert.equal(await push("git push", "p3"), null, "teto de 2 negações: falha aberto");
+  assert.equal(await push("git push origin feat/y", "p3"), null, "push comum de branch de trabalho: teto de 2 negações, falha aberto");
+  // publicação/integração protegida NUNCA falha aberto, por mais negações que já tenham ocorrido
+  for (const [i, cmd] of ["git push origin main", "git push", "git push --force origin feat/y", "git push origin HEAD:refs/heads/staging", "gh pr merge 5 --squash"].entries()) {
+    assert.equal((await push(cmd, `prot${i}`))?.hookSpecificOutput?.permissionDecision, "deny", cmd);
+    assert.equal((await push(cmd, `prot${i}b`))?.hookSpecificOutput?.permissionDecision, "deny", `${cmd} (repetido)`);
+  }
   assert.equal(D.listPending(s.stateDir, D.gitTop(r)).length, 1, "mas a entrega segue pendente");
   assert.equal(await push("echo 'git push' > nota.txt", "p4"), null, "menção em texto não é entrega");
   // com o gate aceitando, o push passa sem negação
@@ -779,4 +784,11 @@ test("detector de publicação reconhece push/PR mesmo com prefixos (command, en
   const re = new RegExp(/const DELIVERY_CMD = \/(.*)\/;/.exec(src)[1]);
   for (const c of ["git push origin x", "command git push", "env FOO=1 git push -f", "sudo git -C /r push", "GIT_SSH=x git push", "ls && command gh pr create", "nohup gh pr ready 3", "sudo -u deploy git push", "env -u FOO git push", "env -i git push origin x"]) assert.ok(re.test(c), c);
   for (const c of ["echo git push", "git pull", "git status # git push", "grep 'gh pr create' README.md"]) assert.ok(!re.test(c), c);
+});
+
+test("isProtectedPublication: branch protegida, force, merge e branch atual sem destino; branch de trabalho não", () => {
+  const r = repo({ "a.txt": "x\n" });
+  for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main"]) assert.equal(H.isProtectedPublication(c, r), true, c);
+  sh(r, "checkout", "-q", "-b", "feat/z");
+  for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
 });
