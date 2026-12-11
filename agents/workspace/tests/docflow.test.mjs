@@ -383,3 +383,13 @@ test("docs-approve nunca reporta sucesso sem gravar: documento sem campo status 
   assert.equal(loadDocs(root).find((d) => d.id === "SPEC-070").status, "APPROVED");
   assert.equal((await plan(root, sd, "SPEC-070")).code, 0);
 });
+
+test("fila: entrega aprovada com CI verde não é elegível se o documento perdeu a aprovação ou não existe", async () => {
+  const { buildQueue } = await import("../orchestrator/src/mergequeue.ts");
+  const mk = (id, status, drift) => ({ id, title: "", status, dependsOn: [], file: "", ...(drift ? { drift } : {}) });
+  const dv = (docId, pr) => ({ docId, pr, sha: "s" + pr, state: "approved", checks: "green" });
+  const q = buildQueue([mk("A-1", "DRAFT", true), mk("B-1", "DRAFT"), mk("C-1", "APPROVED")], [dv("A-1", 1), dv("B-1", 2), dv("C-1", 3), dv("Z-9", 4)], { ref: "main", sha: "x" });
+  assert.deepEqual(q.eligible, ["C-1"]);
+  assert.deepEqual(q.blockers.map((b) => b.docId).sort(), ["A-1", "B-1", "Z-9"]);
+  assert.match(q.blockers.find((b) => b.docId === "A-1").reason, /reaprovar/);
+});
