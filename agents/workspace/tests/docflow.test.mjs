@@ -31,10 +31,10 @@ async function cli(args, sd, extra = {}) {
 }
 const plan = (root, sd, id) => cli(["docs-plan", id, "--root", root], sd);
 
-test("resolvedor: transitivas, grupos paralelos, integrado nunca reabre, não aprovado bloqueia e adia dependentes", () => {
+test("resolvedor: transitivas, grupos paralelos, integrado nunca reabre, rejeitado bloqueia e adia dependentes; rascunho executa", () => {
   const docs = [
     { id: "A-1", status: "INTEGRATED", dependsOn: [] }, { id: "B-1", status: "APPROVED", dependsOn: ["A-1"] }, { id: "C-1", status: "APPROVED", dependsOn: ["A-1"] },
-    { id: "D-1", status: "APPROVED", dependsOn: ["B-1", "C-1"] }, { id: "E-1", status: "DRAFT", dependsOn: [] }, { id: "F-1", status: "APPROVED", dependsOn: ["E-1"] },
+    { id: "D-1", status: "APPROVED", dependsOn: ["B-1", "C-1"] }, { id: "E-1", status: "REJECTED", dependsOn: [] }, { id: "F-1", status: "APPROVED", dependsOn: ["E-1"] },
   ].map((d) => ({ title: "", file: "", ...d }));
   const p = resolvePlan(docs, "D-1");
   assert.deepEqual(p.groups, [["B-1", "C-1"], ["D-1"]]);
@@ -105,7 +105,7 @@ test("eventos: achados voltam ao mesmo PR; sem correção nova não revalida; te
   assert.match(step("pull_request_review", stranger, "e11").reason, /não é revisor/);
 });
 
-test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-requisitos -> paralelo -> rejeição -> correção -> merge -> Second Brain -> adiado liberado", async () => {
+test("cenário operacional completo: ideia -> spec DRAFT -> execução sem aprovação -> pré-requisitos -> paralelo -> rejeição -> correção -> merge -> Second Brain -> adiado liberado", async () => {
   const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
   const root = repo({ "adr-010.md": doc("ADR-010", "INTEGRATED"), "spec-021.md": doc("SPEC-021", "APPROVED", ["ADR-010"]), "spec-022.md": doc("SPEC-022", "APPROVED"), "spec-023.md": doc("SPEC-023", "DRAFT", ["SPEC-022"]) });
   for (let i = 1; i <= 13; i++) if (i !== 10) writeFileSync(join(root, "docs", `old-${i}.md`), doc(`ADR-${String(i).padStart(3, "0")}`, "INTEGRATED"));
@@ -124,20 +124,16 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   const id = (await cli(["docs-id", "ADR", "--root", root], sd)).json.id;
   assert.equal(id, "ADR-014");
   writeFileSync(join(root, "docs", "adr-014.md"), doc(id, "DRAFT", ["SPEC-021", "SPEC-022", "SPEC-023"], "issue: 42\n"));
-  assert.equal((await plan(root, sd, id)).code, 1, "DRAFT não executa");
+  assert.equal((await plan(root, sd, id)).code, 0, "pedir a execução basta: DRAFT executa sem ritual de aprovação");
 
-  // 3. o proprietário aprova (ato explícito; sem --by é recusado; só DRAFT é aprovável)
-  assert.equal((await cli(["docs-approve", id, "--root", root], sd)).code, 64);
-  assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "intruso"], sd)).code, 1, "quem não é proprietário no overlay não aprova");
-  assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "dono"], sd)).code, 0);
-  assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "dono"], sd)).code, 1);
-  assert.equal((await cli(["docs-approve", "ADR-010", "--root", root, "--by", "dono"], sd)).code, 1, "integrado nunca reabre");
+  // 3. não existe etapa de aprovação: documento integrado nunca reabre, e o comando de aprovação não existe mais
+  assert.equal((await cli(["docs-approve", id, "--root", root, "--by", "dono"], sd)).code, 64, "docs-approve foi removido");
 
-  // 4/5. três dependências; o orquestrador resolve: SPEC-023 está em DRAFT, então não executa e ADR-014 fica adiado
+  // 4/5. três dependências; o orquestrador resolve tudo internamente, em grupos paralelos por dependência
   const p1 = (await plan(root, sd, id)).json;
-  assert.deepEqual(p1.groups, [["SPEC-021", "SPEC-022"]]);
-  assert.equal(p1.tasks.find((t) => t.id === "SPEC-023").state, "blocked");
-  assert.equal(p1.tasks.find((t) => t.id === id).state, "deferred");
+  assert.deepEqual(p1.groups, [["SPEC-021", "SPEC-022"], ["SPEC-023"], [id]]);
+  assert.equal(p1.tasks.find((t) => t.id === "SPEC-023").state, "ready");
+  assert.equal(p1.tasks.find((t) => t.id === id).state, "ready");
 
   // 6. as duas tarefas independentes aprovadas rodam em PRs concorrentes (um grupo = uma worktree/branch cada)
   const prEv = (n, docId, sha, action = "opened") => ({ action, number: n, pull_request: { number: n, head: { sha, ref: `docflow/${docId}-impl` }, draft: false }, sender: { login: "worker-bot", type: "Bot" } });
@@ -202,13 +198,10 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   assert.ok(sb.includes(`SPEC-022 — PR #12 em \`${shas["SPEC-022"].slice(0, 8)}\``));
   assert.doesNotMatch(sb.split("**Integrados de fato:**")[1], /ADR-014/, "o que não integrou não consta como integrado");
 
-  // 11. o trabalho adiado só fica elegível quando as dependências se satisfazem: SPEC-023 ainda DRAFT -> segue adiado; aprovado -> libera em cadeia
+  // 11. o trabalho adiado fica elegível em cadeia quando as dependências se satisfazem
   const p2 = (await plan(root, sd, id)).json;
-  assert.deepEqual(p2.order, []);
-  assert.equal(p2.tasks.find((t) => t.id === id).state, "deferred");
-  assert.equal((await cli(["docs-approve", "SPEC-023", "--root", root, "--by", "dono"], sd)).code, 0);
-  const p3 = (await plan(root, sd, id)).json;
-  assert.deepEqual(p3.groups, [["SPEC-023"], [id]]);
+  assert.deepEqual(p2.groups, [["SPEC-023"], [id]]);
+  assert.equal(p2.tasks.find((t) => t.id === id).state, "ready");
   gitIn(root, "switch", "-q", "-c", "docflow/SPEC-023-x"); gitIn(root, "commit", "--allow-empty", "-qm", "trabalho 023"); gitIn(root, "switch", "-q", "main"); gitIn(root, "merge", "--no-ff", "-qm", "Merge SPEC-023", "docflow/SPEC-023-x");
   assert.equal((await cli(["docs-integrate", "SPEC-023", "--root", root, "--merged-sha", gitIn(root, "rev-parse", "HEAD")], sd)).code, 0);
   const p4 = (await plan(root, sd, id)).json;
@@ -216,25 +209,18 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   for (const done of ["SPEC-021", "SPEC-022", "SPEC-023", "ADR-010"]) assert.equal(p4.tasks.find((t) => t.id === done).state, "integrated", "integrado não reabre");
 });
 
-test("aprovação presa à revisão: mudar requisito invalida; marcar checklist e status não", async () => {
+test("revisão efetiva: mudar requisito muda a revisão; marcar checklist e status não; execução não depende de aprovação", async () => {
   const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
   const root = repo({ "s.md": doc("SPEC-050", "DRAFT", [], "") + "\n## Checklist\n- [ ] item\n\n## Critérios\n1. exporta CSV\n" });
-  const overlay = join(sd, "projects.json");
-  writeFileSync(overlay, JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
-  process.env.JEV_PROJECTS_FILE = overlay;
   const f = join(root, "docs", "s.md");
-  const ok = (await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).json;
-  assert.match(ok.approved[0].revision, /^[0-9a-f]{16}$/);
-  assert.match(readFileSync(f, "utf8"), /approved_by: dono/);
+  const rev = async () => (await plan(root, sd, "SPEC-050")).json.tasks[0].revision;
+  const r0 = await rev();
+  assert.match(r0, /^[0-9a-f]{16}$/);
   assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
-  writeFileSync(f, readFileSync(f, "utf8").replace("- [ ] item", "- [x] item").replace("status: APPROVED", "status: IN_PROGRESS"));
-  assert.equal((await plan(root, sd, "SPEC-050")).code, 0, "progresso não invalida");
+  writeFileSync(f, readFileSync(f, "utf8").replace("- [ ] item", "- [x] item").replace("status: DRAFT", "status: IN_PROGRESS"));
+  assert.equal(await rev(), r0, "progresso não muda a revisão");
   writeFileSync(f, readFileSync(f, "utf8").replace("exporta CSV", "exporta CSV e PDF"));
-  const p = await plan(root, sd, "SPEC-050");
-  assert.equal(p.code, 1);
-  assert.match(p.json.tasks[0].reason, /requisitos mudaram depois da aprovação/);
-  assert.equal((await cli(["docs-integrate", "SPEC-050", "--root", root, "--merged-sha", gitIn(root, "rev-parse", "HEAD")], sd)).code, 1, "não integra aprovação invalidada");
-  assert.equal((await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovar a nova revisão");
+  assert.notEqual(await rev(), r0, "requisito novo = nova revisão efetiva, executada sem pedir aprovação");
   assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
 });
 
@@ -311,9 +297,7 @@ test("modos independentes: Especificação projeta um módulo inteiro só com do
   assert.equal((await cli(["docs-deps", "--root", novo], sd)).code, 0, "grafo do projeto sem ausentes nem ciclos");
   assert.deepEqual(git(novo, "status", "--porcelain").split("\n").filter(Boolean).map((l) => l.slice(3)), ["docs/"], "só documentação mudou");
   assert.equal(existsSync(join(sd, "orchestrator", "checkpoints.sqlite")), false, "Especificação não inicia o LangGraph");
-  assert.equal((await plan(novo, sd, ids.IMPL)).code, 1, "nada executa enquanto for DRAFT");
-  const all = (await cli(["docs-approve", ids.IMPL, "--root", novo, "--by", "dono", "--with-prerequisites"], sd)).json;
-  assert.deepEqual(all.approved.map((a) => a.id).sort(), ["ADR-001", "DATA-001", "HLD-001", "IMPL-001", "PRD-001"]);
+  assert.equal((await plan(novo, sd, ids.IMPL)).code, 0, "o pedido de execução basta: rascunhos executam, pré-requisitos resolvidos internamente");
   const p = (await plan(novo, sd, ids.IMPL)).json;
   assert.deepEqual(p.groups, [["PRD-001"], ["HLD-001"], ["ADR-001", "DATA-001"], ["IMPL-001"]]);
   // ---- Modo Execução em repositório EXISTENTE com documentos próprios e escritos à mão ----
@@ -355,18 +339,6 @@ test("event --stateless classifica sem ler nem gravar o estado do orquestrador",
   assert.equal(existsSync(join(sd, "orchestrator", "docflow-state.json")), false);
 });
 
-test("docs-approve exige confirmação humana em terminal: sem TTY (agente) recusa, e confirmação errada não aprova", async () => {
-  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
-  const root = repo({ "s.md": doc("SPEC-060", "DRAFT") });
-  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
-  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
-  const args = ["docs-approve", "SPEC-060", "--root", root, "--by", "dono"];
-  assert.equal((await cli(args, sd, { confirm: null })).code, 1, "sem TTY (padrão do processo de teste) recusa");
-  assert.equal((await cli(args, sd, { confirm: async () => "SPEC-999" })).code, 1, "ID digitado errado não aprova");
-  assert.equal(loadDocs(root).find((d) => d.id === "SPEC-060").status, "DRAFT");
-  assert.equal((await cli(args, sd)).code, 0, "o proprietário confirma digitando o ID");
-});
-
 test("parecer só vale para o SHA exato do candidato: prefixo parecido ou marcador divergente são ignorados", () => {
   let s = emptyState();
   const step = (name, payload, id) => { const r = triage({ name, deliveryId: id, payload }, s, cfg); s = r.state; return r.decision; };
@@ -378,43 +350,15 @@ test("parecer só vale para o SHA exato do candidato: prefixo parecido ou marcad
   assert.equal(step("pull_request_review", rev(cur, "abcdef1", "approved", 3), "a4").action, "ready_to_queue");
 });
 
-test("docs-approve nunca reporta sucesso sem gravar: documento sem campo status recebe a aprovação; sem front matter é recusado", async () => {
-  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
-  const root = repo({ "s.md": "---\nid: SPEC-070\ntitle: t\ndepends_on: []\n---\n# t\n" });
-  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
-  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
-  assert.equal((await cli(["docs-approve", "SPEC-070", "--root", root, "--by", "dono"], sd)).code, 0);
-  assert.equal(loadDocs(root).find((d) => d.id === "SPEC-070").status, "APPROVED");
-  assert.equal((await plan(root, sd, "SPEC-070")).code, 0);
-});
-
-test("fila: entrega aprovada com CI verde não é elegível se o documento perdeu a aprovação ou não existe", async () => {
+test("fila: entrega aprovada com CI verde não é elegível se o documento foi rejeitado, substituído ou não existe", async () => {
   const { buildQueue } = await import("../orchestrator/src/mergequeue.ts");
-  const mk = (id, status, drift) => ({ id, title: "", status, dependsOn: [], file: "", ...(drift ? { drift } : {}) });
+  const mk = (id, status) => ({ id, title: "", status, dependsOn: [], file: "" });
   const dv = (docId, pr) => ({ docId, pr, sha: "s" + pr, state: "approved", checks: "green" });
-  const q = buildQueue([mk("A-1", "DRAFT", true), mk("B-1", "DRAFT"), mk("C-1", "APPROVED")], [dv("A-1", 1), dv("B-1", 2), dv("C-1", 3), dv("Z-9", 4)], { ref: "main", sha: "x" });
+  const q = buildQueue([mk("A-1", "REJECTED"), mk("B-1", "SUPERSEDED"), mk("C-1", "APPROVED")], [dv("A-1", 1), dv("B-1", 2), dv("C-1", 3), dv("Z-9", 4)], { ref: "main", sha: "x" });
   assert.deepEqual(q.eligible, ["C-1"]);
   assert.deepEqual(q.blockers.map((b) => b.docId).sort(), ["A-1", "B-1", "Z-9"]);
-  assert.match(q.blockers.find((b) => b.docId === "A-1").reason, /reaprovar/);
-  const u = buildQueue([{ ...mk("A-1", "DRAFT"), unsigned: true }], [dv("A-1", 1)], { ref: "main", sha: "x" });
-  assert.deepEqual(u.eligible, []);
-});
-
-test("assinatura da aprovação: com chave no overlay privado, status APPROVED forjado no repositório não vale", async () => {
-  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
-  const root = repo({ "a.md": doc("SPEC-080", "DRAFT"), "forjado.md": doc("SPEC-081", "APPROVED", ["SPEC-080"], "approved_by: dono\napproved_rev: 0123456789abcdef\n") });
-  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"], approvalKey: "segredo-do-overlay" } } } }));
-  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
-  assert.equal((await cli(["docs-approve", "SPEC-080", "--root", root, "--by", "dono"], sd)).code, 0);
-  assert.match(readFileSync(join(root, "docs", "a.md"), "utf8"), /approved_sig: [0-9a-f]{32}/);
-  assert.equal((await plan(root, sd, "SPEC-080")).code, 0, "aprovação assinada vale");
-  // forjar: copiar a assinatura de outro documento/revisão, ou escrever APPROVED à mão
-  const forged = join(root, "docs", "forjado.md");
-  assert.equal((await plan(root, sd, "SPEC-081")).json.tasks.find((t) => t.id === "SPEC-081").state, "blocked", "APPROVED escrito à mão não vale");
-  writeFileSync(forged, readFileSync(forged, "utf8").replace("approved_rev: 0123456789abcdef", `approved_rev: ${loadDocs(root).find((d) => d.id === "SPEC-081").revision}\napproved_sig: ${readFileSync(join(root, "docs", "a.md"), "utf8").match(/approved_sig: (\w+)/)[1]}`));
-  assert.match((await plan(root, sd, "SPEC-081")).json.tasks.find((t) => t.id === "SPEC-081").reason, /assinatura/, "assinatura de outro documento não serve");
-  assert.equal((await cli(["docs-approve", "SPEC-081", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovação legítima assina");
-  assert.equal((await plan(root, sd, "SPEC-081")).code, 0);
+  const draft = buildQueue([mk("D-1", "DRAFT")], [dv("D-1", 5)], { ref: "main", sha: "x" });
+  assert.deepEqual(draft.eligible, ["D-1"], "rascunho entregue com CI verde e revisão aprovada é elegível: não há aprovação separada");
 });
 
 test("docs-integrate por squash: --pr confirmado como MERGED no GitHub, com a branch do documento e o mesmo commit", async () => {
@@ -438,10 +382,10 @@ test("docs-integrate por squash: --pr confirmado como MERGED no GitHub, com a br
   } finally { process.env.PATH = oldPath; }
 });
 
-test("IDs duplicados: plano, despacho, aprovação, integração e fila recusam; docs-deps aponta", async () => {
+test("IDs duplicados: plano, despacho, integração e fila recusam; docs-deps aponta", async () => {
   const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
   const root = repo({ "a.md": doc("SPEC-001", "APPROVED"), "b.md": doc("SPEC-001", "APPROVED") });
-  for (const args of [["docs-plan", "SPEC-001"], ["docs-dispatch", "SPEC-001", "--base", "main"], ["docs-approve", "SPEC-001", "--by", "x"], ["docs-integrate", "SPEC-001", "--merged-sha", "abc1234"]]) assert.equal((await cli([...args, "--root", root], sd)).code, 1, args[0]);
+  for (const args of [["docs-plan", "SPEC-001"], ["docs-dispatch", "SPEC-001", "--base", "main"], ["docs-integrate", "SPEC-001", "--merged-sha", "abc1234"]]) assert.equal((await cli([...args, "--root", root], sd)).code, 1, args[0]);
   const d = await cli(["docs-deps", "--root", root], sd);
   assert.equal(d.code, 1);
   assert.deepEqual(d.json.duplicates, ["SPEC-001"]);

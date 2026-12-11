@@ -12,7 +12,7 @@
 //   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
 //   jev-run docs-dispatch ID [--base REF] [--apply]                 workers do 1º grupo pronto via herdr-delegate (idempotente: detecta branch, worktree e PR)
 //   jev-run docs-route DECISAO.json [--apply]                       decisão do `event` -> comando (achados voltam ao worker original via herdr agent prompt)
-//   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID --merged-sha SHA marca INTEGRATED (exige commit ancestral da base)
+//   jev-run docs-integrate ID --merged-sha SHA marca INTEGRATED (exige commit ancestral da base)
 //   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
 //   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
 //   jev-run queue --deliveries F.json --baseline REF@SHA [--root DIR] [--second-brain FILE]   fila de merge e registro no Second Brain
@@ -23,11 +23,11 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { gitTop } from "../../jev/delivery.ts";
-import { loadConfig } from "../../jev/decision-layer.ts";
+import { loadConfig } from "../../jev/core.ts";
 import { loadState } from "../../jev/taskstate.ts";
 import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
-import { allocateId, approve, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
+import { allocateId, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
 import { handleEvent } from "./events.ts";
 import { buildQueue, writeQueue } from "./mergequeue.ts";
 import { planDispatch, routeDecision, type Probe } from "./dispatch.ts";
@@ -137,10 +137,9 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     out(r);
     return r.ok ? 0 : 1;
   }
-  if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue", "docs-dispatch"].includes(cmd ?? "")) {
+  if (["docs-deps", "docs-plan", "docs-integrate", "docs-id", "queue", "docs-dispatch"].includes(cmd ?? "")) {
     const root = resolve(flag("--root", rest) ?? process.cwd());
-    const approvalKey = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.approvalKey;
-    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
+    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
     const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
     // ID duplicado é ambíguo (qual documento aprovar, despachar ou integrar?): tudo recusa, exceto o diagnóstico (docs-deps) e a alocação (docs-id).
     const dupIds = [...new Set(docs.map((d) => d.id).filter((x, i, a) => a.indexOf(x) !== i))];
@@ -161,32 +160,10 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       out(plan);
       return plan.ok && plan.order.length ? 0 : 1;
     }
-    if (cmd === "docs-approve" || cmd === "docs-integrate") {
+    if (cmd === "docs-integrate") {
       const d = docs.find((x) => x.id === arg);
       if (!d) { console.error(`jev-run ${cmd}: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
-      const by = flag("--by", rest);
-      if (cmd === "docs-approve") {
-        // Aprovação é ato humano, só sai de DRAFT e fica presa à revisão exata aprovada; nunca reabre INTEGRATED nem reativa REJECTED/SUPERSEDED.
-        if (!by) { console.error("jev-run docs-approve: informe --by LOGIN (o proprietário)"); return 64; }
-        // Quem aprova vem do overlay PRIVADO do projeto (docflow.owners), nunca do repositório nem do pedido: sem lista, falha fechado.
-        const owners = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.owners ?? [];
-        if (!owners.includes(by)) { console.error(`jev-run docs-approve: "${by}" não é proprietário autorizado deste projeto (overlay privado: projects.json → docflow.owners)`); return 1; }
-        // `--by` é só uma alegação: o gesto de aprovar exige um humano num terminal, digitando o ID do documento.
-        const said = await (o.confirm ?? ttyConfirm)(`Aprovar ${arg}${rest.includes("--with-prerequisites") ? " e seus pré-requisitos em DRAFT" : ""} como ${by}, na revisão atual? Digite o ID para confirmar: `);
-        if (said === null) { console.error("jev-run docs-approve: aprovação exige terminal interativo (o proprietário confirma digitando o ID); agentes não aprovam"); return 1; }
-        if (said.trim() !== arg) { console.error("jev-run docs-approve: confirmação não confere; nada foi aprovado"); return 1; }
-        // Projeto ou módulo inteiro: --with-prerequisites aprova também os pré-requisitos ainda em DRAFT (cada um preso à própria revisão).
-        const ids = rest.includes("--with-prerequisites") ? resolvePlan(docs, arg).tasks.map((t) => t.id).filter((i) => docs.find((x) => x.id === i)?.status === "DRAFT") : [arg];
-        const done: Array<{ id: string; revision?: string }> = [];
-        for (const i of ids.length ? ids : [arg]) {
-          const r = approve(resolve(root, docs.find((x) => x.id === i)!.file), by, approvalKey);
-          if (!r.ok) { if (i === arg || !ids.length) { console.error(`jev-run docs-approve: ${i} ${r.reason}`); return 1; } continue; }
-          done.push({ id: i, revision: r.revision });
-        }
-        out({ status: "APPROVED", by, approved: done });
-        return 0;
-      }
-      if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
+      if (["REJECTED", "SUPERSEDED", "DEFERRED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
       // INTEGRATED libera dependentes: exige prova de merge. O commit informado precisa existir e ser ancestral da base (padrão: HEAD) neste repositório.
       if (d.status !== "INTEGRATED") {
         const sha = flag("--merged-sha", rest) ?? "";
@@ -215,7 +192,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         if (!ok || !linked) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha do merge DESTE documento: commit ancestral de uma branch oficial que contém o tip de docflow/${arg}-* (ou --head-sha), ou --pr N confirmado como MERGED no GitHub`); return 1; }
       }
       if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
-      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
+      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
       out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });
       return 0;
     }
@@ -288,7 +265,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     return r.every((x) => x.exit === 0) ? 0 : 1;
   }
   if (!["start", "resume", "status", "abort", "answer", "approve", "tick", "report"].includes(cmd ?? "")) {
-    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-approve|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
+    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
     return 64;
   }
 
@@ -341,7 +318,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
       const finished = hist.some((x: any) => x.step === "finalize") && lastStep === "finalize";
       const parked = lastStep === "park" && PARKED.includes(v.status);
       const status = finished || parked ? v.status : "interrupted";
-      const s = { runId, sessionId: sessionOf(runId), status, next: snap.next ?? [], kind: v.kind, selectedSkill: v.selectedSkill || undefined, skillDecisionId: v.skillDecisionId || undefined, stopReason: v.stopReason ?? "", repo: v.repo, goal: v.goal ?? "", execRuns: v.execRuns, reviewRuns: v.reviewRuns, ciFixRuns: v.ciFixRuns, costUsd: v.costUsd, branch: v.branch || undefined, commitSha: v.commitSha || undefined, prUrl: v.prUrl || undefined, prNumber: v.prNumber || undefined, mergedSha: v.mergedSha || undefined, ownerQuestion: status === "awaiting_owner" ? v.ownerQuestion : undefined, verdict: v.verdict ? { verdict: v.verdict.verdict, reasons: v.verdict.reasons, diffClass: v.verdict.diffClass, review: v.verdict.review } : null, followUps: v.followUps ?? [], history: hist, reviewer, policyOverride, updatedAt: new Date().toISOString() };
+      const s = { runId, sessionId: sessionOf(runId), status, next: snap.next ?? [], kind: v.kind, stopReason: v.stopReason ?? "", repo: v.repo, goal: v.goal ?? "", execRuns: v.execRuns, reviewRuns: v.reviewRuns, ciFixRuns: v.ciFixRuns, costUsd: v.costUsd, branch: v.branch || undefined, commitSha: v.commitSha || undefined, prUrl: v.prUrl || undefined, prNumber: v.prNumber || undefined, mergedSha: v.mergedSha || undefined, ownerQuestion: status === "awaiting_owner" ? v.ownerQuestion : undefined, verdict: v.verdict ? { verdict: v.verdict.verdict, reasons: v.verdict.reasons, diffClass: v.verdict.diffClass, review: v.verdict.review } : null, followUps: v.followUps ?? [], history: hist, reviewer, policyOverride, updatedAt: new Date().toISOString() };
       writeFileSync(idx(runId), JSON.stringify(s, null, 1));
       o.onSummary?.(s);
       return s;

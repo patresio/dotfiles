@@ -13,7 +13,7 @@ register ─► route ─► execute ─► verify ─► judge ─┬─ accept
 | nó | faz | reutiliza |
 |---|---|---|
 | register | objetivo, critérios, escopo, `baseSha` | `jev-decide task` |
-| route | classifica; pesquisa/revisão pura encerra (`closed`) | `jev-decide route` |
+| route | classifica deterministicamente (fix ou feature; só nome de branch e commit) | — |
 | execute | Pi headless `--mode json --no-session`, configuração nativa `~/.pi/agent` (DEV), prompt por stdin, `JEV_ORCHESTRATED=1` | Pi + 9Router |
 | verify | **o orquestrador** roda o comando de teste e registra a evidência amarrada ao diff | `jev-decide evidence` |
 | judge | veredito do gate (e grava/limpa a pendência) | `jev-decide deliver` |
@@ -29,7 +29,7 @@ jev-run resume RUNID        # retoma do último checkpoint (nós concluídos nã
 jev-run abort RUNID         # encerra sem aceitar; avalia e registra pendência se houver alteração
 jev-run list
 ```
-Pré-requisito: o repositório precisa estar habilitado (`jev-decide enroll DIR`). Saída em JSON. Exit: `0` accepted · `1` pending · `2` aborted · `3` closed · `10` interrupted (retomável) · `64` uso.
+Saída em JSON. Exit: `0` accepted · `1` pending · `2` aborted · `3` closed · `10` interrupted (retomável) · `64` uso.
 
 ## Estados finais (nunca se confundem)
 

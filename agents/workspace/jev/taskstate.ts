@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { sanitize } from "./decision-layer.ts";
+import { sanitize } from "./core.ts";
 import type { RemoteFact } from "./obligations.ts";
 
 export const LIMITS = {
@@ -24,6 +24,7 @@ export const LIMITS = {
   maxStopBlocks: 2, // continuações forçadas por tarefa
   maxFixAttempts: 5, // tentativas automáticas de correção
   denyInvestigation: 5, // mesma investigação, no mesmo estado, a partir da N-ésima chamada: negada no PreToolUse
+  denyIdenticalFailure: 3, // mesma falha normalizada (comando + saída) N vezes seguidas, mesmo com edições no intervalo: a próxima tentativa é negada
   denyIdleFailure: 2, // mesmo comando que já falhou N vezes sem edição no intervalo: a próxima tentativa é negada
   maxReviewRuns: 3, // revisões externas (team-delegate review) por tarefa: no limite, avisa e manda reportar a pendência
   maxDeliveryDenials: 2, // negações do gate de push/PR por sessão; depois falha aberto e a entrega fica registrada como pendente
@@ -100,6 +101,8 @@ export type TaskState = {
   deliveryDenials?: number;
   reviewRuns?: number;
   lastFailEdit: Record<string, number>;
+  /** Falhas consecutivas com a mesma impressão normalizada (comando + saída), por comando. */
+  failFp: Record<string, { fp: string; n: number }>;
   idleFailures: Record<string, number>;
 };
 
@@ -109,7 +112,7 @@ export const newState = (sessionId: string): TaskState => ({
   sessionId, createdAt: new Date().toISOString(), goal: "", constraints: [], acceptance: [], scope: [],
   toolCalls: 0, editSeq: 0, evidenceSeq: -1, evidence: [], investigations: {}, failures: {}, editsByFile: {}, linesAdded: 0, linesRemoved: 0, triaged: [], skillsLoaded: [], memoryDone: false,
   lastProgressCall: 0, lastSignalCall: {}, interventions: 0, stopBlocks: 0, fixAttempts: 0,
-  allowRepeat: false, denials: 0, lastFailEdit: {}, idleFailures: {},
+  allowRepeat: false, denials: 0, lastFailEdit: {}, idleFailures: {}, failFp: {},
 });
 
 const canonical = (repo: string) => { try { return realpathSync(repo); } catch { return resolve(repo); } };
@@ -220,6 +223,18 @@ export function evidenceSummary(response: unknown): string {
   return sanitize(hit, 120, "tail");
 }
 
+
+/** Impressão da falha sem o que muda sozinho (números, horários, hashes, posições linha:coluna): a mesma causa gera a mesma impressão. */
+export function failureFingerprint(cmd: string, response: unknown): string {
+  const text = typeof response === "string" ? response : response == null ? "" : JSON.stringify(response);
+  if (!text.trim()) return `nofp:${randomUUID()}`; // sem saída não há como afirmar "mesma causa": nunca conta como repetição
+  const lines = text.replace(/\\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+  const signal = lines.filter((l) => /error|warn|fail|✖|✗|problem|unexpected|cannot|not found|expected/i.test(l));
+  const body = (signal.length ? signal : lines).slice(-12).join("\n").toLowerCase()
+    .replace(/\b\d{4}-\d{2}-\d{2}[t ][\d:.]+z?\b/g, "~").replace(/\b[0-9a-f]{7,64}\b/g, "~").replace(/:\d+(:\d+)?/g, ":~").replace(/\d+/g, "~");
+  return sha(`${cmd.replace(/\s+/g, " ")}\0${body}`).slice(0, 16);
+}
+
 export type Observed = { tool: string; input: any; failed?: boolean; response?: unknown; criteria?: number[]; exit?: number | string };
 
 export function filePathOf(input: any): string {
@@ -236,7 +251,7 @@ export function editDigest(input: any): string {
 export const investigationKey = (s: TaskState, kind: string, tool: string, input: unknown) => sha(`${kind}|${tool}|${JSON.stringify(input)}|e${s.editSeq}`);
 
 // Resultado do PreToolUse: negar só repetição ociosa, com teto de negações e isenção por pedido do usuário.
-export type PreCheck = { deny: string; kind: "repeat_investigation" | "idle_failure" } | null;
+export type PreCheck = { deny: string; kind: "repeat_investigation" | "idle_failure" | "identical_failure" } | null;
 export function preCheck(s: TaskState, o: { tool: string; input: any }): PreCheck {
   if (s.allowRepeat || s.denials >= LIMITS.maxDenials) return null;
   const kind = toolKind(o.tool);
@@ -248,6 +263,9 @@ export function preCheck(s: TaskState, o: { tool: string; input: any }): PreChec
   }
   if (kind === "shell" && isEvidenceCommand(cmd)) {
     const h = sha(cmd);
+    if ((s.failFp?.[h]?.n ?? 0) >= LIMITS.denyIdenticalFailure) {
+      return { kind: "identical_failure", deny: `Guard de loop: este comando falhou ${s.failFp[h].n}x com a mesma causa, apesar das edições feitas no intervalo. Pare de repetir a verificação: formule outra hipótese (skill diagnosing-bugs), corrija a causa de fato ou registre o bloqueio. ${tail}` };
+    }
     if ((s.idleFailures[h] ?? 0) >= LIMITS.denyIdleFailure && s.lastFailEdit[h] === s.editSeq) {
       return { kind: "idle_failure", deny: `Guard de loop: este comando já falhou ${s.idleFailures[h]}x sem nenhuma edição entre as tentativas. Repeti-lo não traz informação nova. Diagnostique a causa (skill diagnosing-bugs) e altere algo antes de rodar de novo. ${tail}` };
     }
@@ -295,6 +313,9 @@ export function observe(s: TaskState, o: Observed): Signal[] {
         const h = sha(cmd);
         s.idleFailures[h] = s.lastFailEdit[h] === s.editSeq ? (s.idleFailures[h] ?? 1) + 1 : 1;
         s.lastFailEdit[h] = s.editSeq;
+        const fp = failureFingerprint(cmd, o.response);
+        s.failFp ??= {};
+        s.failFp[h] = { fp, n: s.failFp[h]?.fp === fp ? s.failFp[h].n + 1 : 1 };
         s.fixAttempts += 1;
         s.evidence.push({ at: new Date().toISOString(), command: sanitize(cmd, 120, "head"), ok: false, seq: s.editSeq, summary: evidenceSummary(o.response), ...extra });
         if (s.failures[sha(cmd)] === LIMITS.repeatFailure) {
@@ -308,6 +329,7 @@ export function observe(s: TaskState, o: Observed): Signal[] {
         s.evidenceSeq = s.editSeq;
         s.fixAttempts = 0;
         s.idleFailures[sha(cmd)] = 0;
+        if (s.failFp) delete s.failFp[sha(cmd)];
         s.lastProgressCall = s.toolCalls;
         for (const f of Object.values(s.editsByFile)) f.n = 0;
       }
@@ -357,7 +379,7 @@ export function failureScope(s: TaskState): { global: boolean; criteria: number[
   return { global: !!last && !last.ok && !last.criteria?.length, criteria: [...criteria].sort((a, b) => a - b) };
 }
 
-// Entrada do completion_judge (deriva do estado, sem texto livre).
+// Entrada do gate de entrega (deriva do estado, sem texto livre).
 export function completionInput(s: TaskState) {
   const scope = failureScope(s);
   return {

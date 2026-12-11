@@ -1,0 +1,6 @@
+{
+  "killSwitch": false,
+  "stateDir": "~/.claude/state/jev-decisions",
+  "requireCriteria": false,
+  "guards": { "loop": "active", "stop": "active" }
+}

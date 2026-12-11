@@ -42,8 +42,8 @@ test("todo agente usa um modelo habilitado; o filho assíncrono herda as extens�
   }
 });
 
-test("papéis somente leitura não recebem ferramentas de escrita; o orquestrador não implementa", () => {
-  for (const f of ["orchestrator.md", "architect.md", "reviewer.md", "analyst.md", "judge.md"]) {
+test("papéis somente leitura (orquestrador e revisor) não recebem ferramentas de escrita", () => {
+  for (const f of ["orchestrator.md", "reviewer.md"]) {
     const { meta } = parse(f);
     assert.ok(Array.isArray(meta.tools) && meta.tools.length, `${f}: tools explícitas`);
     for (const forbidden of ["write", "edit"]) assert.ok(!meta.tools.includes(forbidden), `${f}: não pode ter ${forbidden}`);
@@ -53,13 +53,13 @@ test("papéis somente leitura não recebem ferramentas de escrita; o orquestrado
 });
 
 test("papéis com description têm contrato de saída e o orquestrador respeita os gates do JEV", () => {
-  for (const f of ["orchestrator.md", "architect.md", "worker.md", "reviewer.md", "analyst.md", "judge.md", "doc-writer.md", "refactorer.md", "devops.md", "pr-manager.md"]) {
+  for (const f of ["orchestrator.md", "spec-writer.md", "worker.md", "reviewer.md", "devops.md"]) {
     const { meta, body } = parse(f);
     assert.ok(meta.description, `${f}: description é o que torna o agente descobrível`);
     if (f !== "orchestrator.md" && f !== "reviewer.md") assert.match(body, /DONE|FAILED|BLOCKED/, `${f}: status de conclusão`);
   }
   const orchestrator = parse("orchestrator.md").body;
-  for (const needle of ["jev-decide task", "jev-decide evidence", "jev-decide deliver", "team-delegate", "/backup/workingtrees", "pending"]) {
+  for (const needle of ["team-delegate", "/backup/workingtrees", "review", "Second Brain"]) {
     assert.ok(orchestrator.includes(needle), `orquestrador deve citar ${needle}`);
   }
 });
@@ -76,4 +76,16 @@ test("frontmatter dos agentes: extensions nunca usa sintaxe de lista YAML (o pi-
     const line = text.match(/^extensions:\s*(.*)$/m)?.[1];
     if (line !== undefined) assert.doesNotMatch(line, /^\[/, `${file}: extensions com colchetes vira o caminho literal "${line}"`);
   }
+});
+
+test("o time tem exatamente cinco agentes e cada skill declarada existe no catálogo canônico", () => {
+  assert.deepEqual(files, ["devops.md", "orchestrator.md", "reviewer.md", "spec-writer.md", "worker.md"]);
+  const skillsDir = join(root, "agents/skills");
+  const catalog = new Set(readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
+  for (const f of files) {
+    const { meta } = parse(f);
+    assert.ok(meta.skills, `${f}: declara skills principais`);
+    for (const name of String(meta.skills).split(",").map((x) => x.trim()).filter(Boolean)) assert.ok(catalog.has(name), `${f}: skill ${name} inexistente`);
+  }
+  for (const f of files) assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /\bvalidator\b|neon-|\bjudge\b/, `${f}: referência a agente ou skill removido`);
 });

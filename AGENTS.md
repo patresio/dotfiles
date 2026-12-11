@@ -132,4 +132,4 @@ The loading order matters — plugins must load before functions that depend on 
 - `CHEATSHEET.md` — command reference (106 commands)
 - `COMPATIBILIDADE_DISTROS.md` — per-distro compatibility matrix
 
-Workspace operacional: consulte `agents/workspace/docs/guia-operacional.md` e o índice `docs/README.md`; evidências da consolidação local em `agents/workspace/docs/ws-002.md`.
+Workspace operacional: consulte `agents/workspace/docs/guia-operacional.md` e o índice `docs/README.md`.

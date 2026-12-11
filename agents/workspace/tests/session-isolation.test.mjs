@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { loadState, newState, saveState, currentSession, setCurrentSession } from "../jev/taskstate.ts";
 import { clearPending, recordPending, listPending } from "../jev/delivery.ts";
 import { handleHook } from "../jev/hook.ts";
-import { loadConfig } from "../jev/decision-layer.ts";
+import { loadConfig } from "../jev/core.ts";
 
 const cli = fileURLToPath(new URL("../jev/jev-decide.ts", import.meta.url));
 

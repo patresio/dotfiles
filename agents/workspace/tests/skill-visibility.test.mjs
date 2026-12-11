@@ -20,24 +20,10 @@ writeFileSync(join(agent,'9router-config.json'),JSON.stringify({baseUrl:'http://
 writeFileSync(bwrap,`#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);const input=fs.readFileSync(0,'utf8');fs.writeFileSync('${capture}',JSON.stringify({args,input}));console.log(JSON.stringify({type:'message_end',message:{role:'assistant',content:[{type:'text',text:'fixture'}],stopReason:'stop',usage:{}}}));console.log(JSON.stringify({type:'agent_settled',aborted:false}));\n`);
 chmodSync(jev,0o755);chmodSync(pi,0o755);chmodSync(bwrap,0o755);
 process.env.JEV_RUN_JEV_DECIDE=jev;process.env.JEV_RUN_PI_BIN=pi;process.env.JEV_RUN_PI_AGENT_DIR=agent;process.env.JEV_RUN_BWRAP_BIN=bwrap;process.env.JEV_CONSULT_SKILL_DIRS=skills;
-const {claudeSkillVisibility,realAdapters}=await import('../orchestrator/src/adapters.ts');
+const {realAdapters}=await import('../orchestrator/src/adapters.ts');
 const {orchestratedToolBlockReason}=await import('../pi/extensions/workspace.ts');
-const {discoverSkills}=await import('../jev/shared.ts');
 const {mergePolicy}=await import('../orchestrator/src/policy.ts');
-const catalog=[{name:'tdd'},{name:'graph-investigation'}];
 
-test('routing catalog deduplicates shared skill names before applying its limit',()=>{
-  const found=discoverSkills([skills,skills],10);
-  assert.deepEqual(found.map(s=>s.name),['graph-investigation','tdd']);
-});
-test('native visibility changes metadata only and preserves manual/off restrictions',()=>{
-  mkdirSync(join(repo,'.claude'),{recursive:true});
-  writeFileSync(join(repo,'.claude/settings.local.json'),JSON.stringify({skillOverrides:{'graph-investigation':'off','other-project-skill':'user-invocable-only'}}));
-  const profile=claudeSkillVisibility('tdd',repo,catalog,home);
-  assert.deepEqual(profile,{skillOverrides:{'graph-investigation':'off','other-project-skill':'user-invocable-only',jev:'name-only',tdd:'on'}});
-  assert.equal(claudeSkillVisibility('graph-investigation',repo,catalog,home),null);
-  assert.equal(claudeSkillVisibility('missing',repo,catalog,home),null);
-});
 test('orchestrated Pi tools cannot shell out, escape the repo, or write outside task scope',()=>{
   mkdirSync(join(repo,'src'),{recursive:true});
   const outside=join(root,'outside');mkdirSync(outside,{recursive:true});
@@ -55,23 +41,12 @@ test('orchestrated Pi tools cannot shell out, escape the repo, or write outside 
   assert.match(orchestratedToolBlockReason('write',{path:'other/new.ts'},repo,scope),/fora do escopo/);
   assert.match(orchestratedToolBlockReason('write',{path:'src/linked/escape.txt'},repo,scope),/fora da raiz Git/);
 });
-test('real adapter ignores shadow recommendations and consumes only an applied ACTIVE selection',async()=>{
+test('Pi executor uses the configured headless runtime with the native agent dir',async()=>{
   const a=realAdapters({reviewer:'codex'});
-  process.env.RC2_ROUTE_FIXTURE=JSON.stringify({task:{answer:{task:'research'},effective:null},skill:{mode:'shadow',status:'ok',answer:{skill:'tdd'},effective:{skill:'tdd'},appliedFromJev:false}});
-  const shadow=await a.jev.route('Implement the feature using TDD',repo);
-  assert.equal(shadow.skill,null);assert.equal(shadow.task,null);
-  process.env.RC2_ROUTE_FIXTURE=JSON.stringify({task:{effective:{task:'implementation'}},skill:{mode:'active',status:'ok',effective:{skill:'tdd'},appliedFromJev:true,decisionId:'decision-fixture'}});
-  const r=await a.jev.route('Implement the feature using TDD',repo);
-  assert.equal(r.skill,'tdd');assert.equal(r.skillApplied,true);assert.equal(r.skillDecisionId,'decision-fixture');
-});
-test('Pi executor uses the configured headless runtime without claiming native skill visibility',async()=>{
-  const a=realAdapters({reviewer:'codex'});
-  const base={runId:'fixture',sessionId:'fixture',repo,goal:'Implement feature',accept:['tested'],scope:[],verify:['node --test'],selectedSkill:'tdd'};
+  const base={runId:'fixture',sessionId:'fixture',repo,goal:'Implement feature',accept:['tested'],scope:[],verify:['node --test']};
   const result=await a.executor.run({run:base,prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
   const c=JSON.parse(readFileSync(capture,'utf8'));
   assert.ok(c.args.includes('--no-session'));assert.equal(c.args[c.args.indexOf('--agent-dir')+1],join(homedir(),'.pi','agent'));
   assert.equal(c.input,'Implement the feature');assert.ok(!c.input.includes('Full body stays deferred'));
-  assert.equal(result.skillVisibilityApplied,false);
-  await a.executor.run({run:{...base,selectedSkill:undefined},prompt:'Implement the feature',attempt:0,policy:mergePolicy()});
-  assert.doesNotMatch(JSON.parse(readFileSync(capture,'utf8')).input,/Use a skill tdd/);
+  assert.equal(result.ok,true);
 });

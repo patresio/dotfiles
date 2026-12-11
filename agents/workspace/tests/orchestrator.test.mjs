@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const { main } = await import("../orchestrator/src/cli.ts");
 const { mergePolicy } = await import("../orchestrator/src/policy.ts");
-const L = await import("../jev/decision-layer.ts");
+const L = await import("./jev-kit.mjs");
 const D = await import("../jev/delivery.ts");
 const R = await import("../jev/receipts.ts");
 
@@ -176,7 +176,7 @@ test("custo indisponível fica desconhecido e interrompe retries automáticos", 
   assert.match(events, /"costKnown":false/);
 });
 
-test("sem nenhuma alteração numa demanda de código NÃO é aceite nem encerramento: volta ao executor e, esgotado, fica pendente; pesquisa pura é closed", async () => {
+test("sem nenhuma alteração numa demanda de código NÃO é aceite nem encerramento: volta ao executor e, esgotado, fica pendente", async () => {
   let sd = stateDir();
   const a = fake({ verdicts: [verdict("accept", { files: 0 })] });
   let r = await lastJson(sd, () => start(sd, a));
@@ -184,24 +184,12 @@ test("sem nenhuma alteração numa demanda de código NÃO é aceite nem encerra
   assert.equal(r.code, 1);
   assert.equal(a.calls.execute, 3, "o executor é chamado de novo enquanto restar tentativa");
   assert.match(a.calls.prompts[1], /nenhuma alteração foi produzida/);
-  sd = stateDir();
-  const b = fake({ task: "research" });
-  r = await lastJson(sd, () => start(sd, b));
-  assert.equal(r.json.status, "closed");
-  assert.equal(r.code, 3);
-  assert.equal(b.calls.execute, 0, "pesquisa não aciona o executor");
 });
 
-test("repositório não habilitado ou sem critérios: abortada antes de executar qualquer coisa", async () => {
-  let sd = stateDir();
-  let a = fake({ matched: false });
-  let r = await lastJson(sd, () => start(sd, a));
-  assert.equal(r.json.status, "aborted");
-  assert.match(r.json.stopReason, /não habilitado/);
-  assert.equal(a.calls.execute + a.calls.register, 0);
-  sd = stateDir();
-  a = fake();
-  r = await lastJson(sd, () => main(["start", "--repo", "/tmp/x", "--goal", "implementar algo sem critérios", "--verify", "node --test t.js"], { stateDir: sd, adapters: a }));
+test("sem critérios: abortada antes de executar qualquer coisa", async () => {
+  const sd = stateDir();
+  const a = fake();
+  const r = await lastJson(sd, () => main(["start", "--repo", "/tmp/x", "--goal", "implementar algo sem critérios", "--verify", "node --test t.js"], { stateDir: sd, adapters: a }));
   assert.equal(r.json.status, "aborted");
   assert.match(r.json.stopReason, /critérios/);
   assert.equal(a.calls.execute, 0);
@@ -294,19 +282,6 @@ test("integração: jev-decide REAL (task/evidence/deliver/pending/receipts) com
   delete process.env.JEV_DECISIONS_CONFIG;
 });
 
-
-test("LangGraph persists an applied skill and passes it to the executor; shadow does not change native context", async () => {
-  for (const applied of [true,false]) {
-    const sd=stateDir(),a=fake({skillRoute:{skill:'tdd',skillApplied:applied,skillDecisionId:'decision-fixture'}});
-    const result=await lastJson(sd,()=>start(sd,a,['--run-id',`skills-${applied}`,'--interrupt-after','route']));
-    assert.equal(result.json.status,'interrupted');
-    assert.equal(result.json.selectedSkill,applied?'tdd':undefined);
-    const resumed=await lastJson(sd,()=>main(['resume',`skills-${applied}`],{stateDir:sd,adapters:a}));
-    assert.equal(resumed.json.status,'accepted');
-    assert.equal(a.calls.route,1);
-    assert.deepEqual(a.calls.selectedSkills,[applied?'tdd':undefined]);
-  }
-});
 
 test("run não herda identidade operacional e só propaga vínculo explicitamente", async () => {
   const identityKeys = ["JEV_TASK_ID", "PI_WORKSPACE_TASK_ID", "CODEX_THREAD_ID", "CLAUDE_SESSION_ID"];

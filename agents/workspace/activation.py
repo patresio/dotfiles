@@ -109,10 +109,7 @@ def plan(root, home):
     # Agentes (pi-subagents/herdsman) e prompts do Pi: parte do contrato de instalação, sem passo manual.
     for p in sorted((root / "agents/pi/agents").glob("*.md")):
         link(str(p.relative_to(root)), f".pi/agent/agents/{p.name}")
-    link("agents/pi/prompts", ".pi/agent/prompts")  # diretório canônico compartilhado (mesmo vínculo do install.sh)
-    for name in ["codex", "grok", "jev", "team"]:
-        link(f"agents/workspace/claude/skills/{name}", f".claude/skills/{name}")
-    for name in ["jev-decide", "jev-consult", "jev-run", "team-delegate", "crg-sync", "skills-check", "worktree-lock", "workspace-install", "workspace-backup"]:
+    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [
@@ -129,25 +126,35 @@ def plan(root, home):
     # Replace extensions/ as one entry; never write through its old directory symlink.
     # RTK is a private overlay installed separately below; copying the source
     # symlink here would collide with its destination during the same plan.
-    private_catalog = home / ".pi/agent-lean/model-profiles.json"
-    if private_catalog.is_file():
-        entries.append({"target": str(home / ".pi/agent/model-profiles.json"), "source": str(private_catalog), "mode": "private-copy"})
     # Compatibilidade de transição: links `lean-*` criados antes da renomeação para workspace-* são aposentados (com backup/rollback).
     for legacy in ["lean-install", "lean-backup"]:
         link_path = home / ".local/bin" / legacy
         if link_path.is_symlink() and "/agents/lean/bin/" in os.readlink(link_path):
             entries.append({"target": str(link_path), "mode": "retire"})
-    # WS-005: agentes de sobreposição do pi-herdsman (removido) deixam links órfãos. Só aposenta links que apontam para
-    # agents/pi/agents/ e cujo arquivo já não existe na fonte; arquivo de usuário (não link) nunca é tocado.
-    for retired in ["generalist", "implementer", "researcher", "scout", "ship", "validator"]:
-        link_path = home / ".pi/agent/agents" / f"{retired}.md"
-        if link_path.is_symlink() and "/agents/pi/agents/" in os.readlink(link_path) and not (root / "agents/pi/agents" / f"{retired}.md").exists():
-            entries.append({"target": str(link_path), "mode": "retire"})
+    # Aposentadoria: links do usuário que apontam para recursos canônicos (agentes, skills) que já não existem na fonte atual.
+    # Só links; arquivo ou diretório real do usuário nunca é tocado. Link que continua válido e na fonte atual não entra aqui.
+    kept = {".pi/agent/agents": {p.name for p in (root / "agents/pi/agents").glob("*.md")},
+            ".pi/agent/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
+            ".claude/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
+            ".agents/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()}}
+    canonical = ("/agents/pi/agents/", "/agents/skills/", "/agents/workspace/claude/skills/")
+    for sub, names in kept.items():
+        base = home / sub
+        if not base.is_dir():
+            continue
+        for link_path in sorted(base.iterdir()):
+            if not link_path.is_symlink() or link_path.name in names:
+                continue
+            if any(marker in os.readlink(link_path) for marker in canonical):
+                entries.append({"target": str(link_path), "mode": "retire"})
+    prompts = home / ".pi/agent/prompts"
+    if prompts.is_symlink() and "/agents/pi/prompts" in os.readlink(prompts):
+        entries.append({"target": str(prompts), "mode": "retire"})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
-                    f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n@{root}/agents/workspace/claude/INSTRUCOES.md\n"})
+                    f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
     extension_copies = {}
-    for relative in [".pi/agent-lean/extensions/pi-rtk-optimizer", ".pi/agent-lean/extensions/herdr-agent-state.ts"]:
+    for relative in [".pi/agent/extensions/pi-rtk-optimizer", ".pi/agent/extensions/herdr-agent-state.ts"]:
         private = home / relative
         if private.exists() or private.is_symlink():
             extension_copies[Path(relative).name] = str(private.resolve())
