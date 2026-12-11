@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 
 const apply = process.argv.includes("--apply");
-const prune = process.argv.includes("--prune"); // só com --prune remove os servidores listados em "retired"; --apply nunca apaga entradas do usuário
+const prune = apply && process.argv.includes("--prune"); // só com --prune remove os servidores listados em "retired"; --apply nunca apaga entradas do usuário
 const home = process.env.HOME || homedir();
 const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "mcp", "servers.json"), "utf8"));
 const want = manifest.servers;
