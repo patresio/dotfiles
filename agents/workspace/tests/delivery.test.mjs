@@ -777,6 +777,6 @@ test("pending --retire: exige motivo, registra procedência e não fabrica aceit
 test("detector de publicação reconhece push/PR mesmo com prefixos (command, env, sudo, variáveis) e ignora menções em texto", async () => {
   const src = readFileSync(join(here, "..", "jev", "hook.ts"), "utf8");
   const re = new RegExp(/const DELIVERY_CMD = \/(.*)\/;/.exec(src)[1]);
-  for (const c of ["git push origin x", "command git push", "env FOO=1 git push -f", "sudo git -C /r push", "GIT_SSH=x git push", "ls && command gh pr create", "nohup gh pr ready 3"]) assert.ok(re.test(c), c);
+  for (const c of ["git push origin x", "command git push", "env FOO=1 git push -f", "sudo git -C /r push", "GIT_SSH=x git push", "ls && command gh pr create", "nohup gh pr ready 3", "sudo -u deploy git push", "env -u FOO git push", "env -i git push origin x"]) assert.ok(re.test(c), c);
   for (const c of ["echo git push", "git pull", "git status # git push", "grep 'gh pr create' README.md"]) assert.ok(!re.test(c), c);
 });
