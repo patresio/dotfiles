@@ -8,6 +8,14 @@
 //   jev-run tick [--max N]         retoma o que está esperando CI ou foi interrompido (uso em timer/cron; sem modelo)
 //   jev-run handoff RUNID           inicia os seguimentos (Second Brain) de uma execução integrada
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
+//   jev-run docs-deps [--root DIR] [--paths p1,p2]                   grafo de documentos: ausentes, ciclos, estado de cada um
+//   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
+//   jev-run docs-dispatch ID [--base REF] [--apply]                 workers do 1º grupo pronto via herdr-delegate (idempotente: detecta branch, worktree e PR)
+//   jev-run docs-route DECISAO.json [--apply]                       decisão do `event` -> comando (achados voltam ao worker original via herdr agent prompt)
+//   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID --merged-sha SHA marca INTEGRATED (exige commit ancestral da base)
+//   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
+//   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
+//   jev-run queue --deliveries F.json --baseline REF@SHA [--root DIR] [--second-brain FILE]   fila de merge e registro no Second Brain
 // Saída: JSON. Exit: 0 accepted/merged · 1 pending · 2 aborted · 3 closed · 10 interrupted · 11 waiting_ci · 12 awaiting_approval · 13 awaiting_owner · 64 uso.
 import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
 import { closeSync, openSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -19,6 +27,10 @@ import { loadConfig } from "../../jev/decision-layer.ts";
 import { loadState } from "../../jev/taskstate.ts";
 import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
+import { allocateId, approve, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
+import { handleEvent } from "./events.ts";
+import { buildQueue, writeQueue } from "./mergequeue.ts";
+import { planDispatch, routeDecision, type Probe } from "./dispatch.ts";
 import { realForge } from "./forge.ts";
 import { buildGraph, PARKED, sessionOf } from "./graph.ts";
 import { mergePolicy, type Policy } from "./policy.ts";
@@ -27,7 +39,14 @@ const EXIT: Record<string, number> = { accepted: 0, merged: 0, pending: 1, abort
 const flag = (n: string, a: string[]) => (a.includes(n) ? a[a.indexOf(n) + 1] : undefined);
 const flags = (n: string, a: string[]) => a.flatMap((x, i) => (x === n ? [a[i + 1]] : []));
 
-export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void };
+/** Confirmação humana da aprovação: só com terminal interativo. Sem TTY (agente, CI, pipe) recusa: não há flag nem variável que a dispense. */
+async function ttyConfirm(question: string): Promise<string | null> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  const rl = (await import("node:readline")).createInterface({ input: process.stdin, output: process.stdout });
+  try { return await new Promise<string>((res) => rl.question(question, res)); } finally { rl.close(); }
+}
+
+export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void; probe?: Probe; confirm?: (question: string) => Promise<string | null>; launcher?: (cmd: string[]) => Promise<{ code: number | null; out?: string; err?: string }> };
 
 // Um repositório só tem uma execução ativa por vez (worktree única por tarefa): trava por caminho, com detecção de dono morto.
 function canonicalRepo(repo: string): string {
@@ -118,6 +137,144 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     out(r);
     return r.ok ? 0 : 1;
   }
+  if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue", "docs-dispatch"].includes(cmd ?? "")) {
+    const root = resolve(flag("--root", rest) ?? process.cwd());
+    const approvalKey = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.approvalKey;
+    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
+    const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    // ID duplicado é ambíguo (qual documento aprovar, despachar ou integrar?): tudo recusa, exceto o diagnóstico (docs-deps) e a alocação (docs-id).
+    const dupIds = [...new Set(docs.map((d) => d.id).filter((x, i, a) => a.indexOf(x) !== i))];
+    if (dupIds.length && !["docs-deps", "docs-id"].includes(cmd ?? "")) { console.error(`jev-run ${cmd}: IDs duplicados em ${root}: ${dupIds.join(", ")} (rode docs-deps e corrija os documentos)`); return 1; }
+    if (cmd === "docs-deps") {
+      const all = new Set(docs.map((d) => d.id));
+      const miss = [...new Set(docs.flatMap((d) => d.dependsOn).filter((x) => !all.has(x)))].sort();
+      const dup = docs.map((d) => d.id).filter((x, i, a) => a.indexOf(x) !== i);
+      const { findCycles } = await import("./docdeps.ts");
+      const cycles = findCycles(new Map(docs.map((d) => [d.id, d])));
+      out({ documents: docs.map((d) => ({ id: d.id, status: d.status, dependsOn: d.dependsOn, file: d.file })), missing: miss, duplicates: [...new Set(dup)], cycles });
+      return miss.length || dup.length || cycles.length ? 1 : 0;
+    }
+    if (cmd === "docs-id") { try { out({ id: allocateId(docs, arg) }); return 0; } catch (e) { console.error(`jev-run docs-id: ${(e as Error).message}`); return 64; } }
+    if (cmd === "docs-plan") {
+      if (!docs.some((d) => d.id === arg)) { console.error(`jev-run docs-plan: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const plan = resolvePlan(docs, arg);
+      out(plan);
+      return plan.ok && plan.order.length ? 0 : 1;
+    }
+    if (cmd === "docs-approve" || cmd === "docs-integrate") {
+      const d = docs.find((x) => x.id === arg);
+      if (!d) { console.error(`jev-run ${cmd}: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const by = flag("--by", rest);
+      if (cmd === "docs-approve") {
+        // Aprovação é ato humano, só sai de DRAFT e fica presa à revisão exata aprovada; nunca reabre INTEGRATED nem reativa REJECTED/SUPERSEDED.
+        if (!by) { console.error("jev-run docs-approve: informe --by LOGIN (o proprietário)"); return 64; }
+        // Quem aprova vem do overlay PRIVADO do projeto (docflow.owners), nunca do repositório nem do pedido: sem lista, falha fechado.
+        const owners = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.owners ?? [];
+        if (!owners.includes(by)) { console.error(`jev-run docs-approve: "${by}" não é proprietário autorizado deste projeto (overlay privado: projects.json → docflow.owners)`); return 1; }
+        // `--by` é só uma alegação: o gesto de aprovar exige um humano num terminal, digitando o ID do documento.
+        const said = await (o.confirm ?? ttyConfirm)(`Aprovar ${arg}${rest.includes("--with-prerequisites") ? " e seus pré-requisitos em DRAFT" : ""} como ${by}, na revisão atual? Digite o ID para confirmar: `);
+        if (said === null) { console.error("jev-run docs-approve: aprovação exige terminal interativo (o proprietário confirma digitando o ID); agentes não aprovam"); return 1; }
+        if (said.trim() !== arg) { console.error("jev-run docs-approve: confirmação não confere; nada foi aprovado"); return 1; }
+        // Projeto ou módulo inteiro: --with-prerequisites aprova também os pré-requisitos ainda em DRAFT (cada um preso à própria revisão).
+        const ids = rest.includes("--with-prerequisites") ? resolvePlan(docs, arg).tasks.map((t) => t.id).filter((i) => docs.find((x) => x.id === i)?.status === "DRAFT") : [arg];
+        const done: Array<{ id: string; revision?: string }> = [];
+        for (const i of ids.length ? ids : [arg]) {
+          const r = approve(resolve(root, docs.find((x) => x.id === i)!.file), by, approvalKey);
+          if (!r.ok) { if (i === arg || !ids.length) { console.error(`jev-run docs-approve: ${i} ${r.reason}`); return 1; } continue; }
+          done.push({ id: i, revision: r.revision });
+        }
+        out({ status: "APPROVED", by, approved: done });
+        return 0;
+      }
+      if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
+      // INTEGRATED libera dependentes: exige prova de merge. O commit informado precisa existir e ser ancestral da base (padrão: HEAD) neste repositório.
+      if (d.status !== "INTEGRATED") {
+        const sha = flag("--merged-sha", rest) ?? "";
+        const repo = canonicalRepo(root);
+        const g = async (a: string[]) => (await import("./adapters.ts")).run("git", ["-C", repo, ...a], { timeoutMs: 20_000 });
+        // A base é sempre uma branch OFICIAL do projeto (publish.base/protegidas do overlay, ou main/master/develop/staging/production/release),
+        // nunca a branch do próprio PR nem um ref arbitrário.
+        const pm = await import("./project.ts");
+        const proj = pm.loadProject(repo);
+        const official = proj?.publish ? pm.protectedBranches(proj.publish) : pm.DEFAULT_PROTECTED;
+        const baseName = flag("--base", rest) ?? (await g(["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim();
+        const ok = official.includes(baseName) && /^[0-9a-f]{7,40}$/i.test(sha) && (await g(["cat-file", "-e", `${sha}^{commit}`])).code === 0 && (await g(["merge-base", "--is-ancestor", sha, `refs/heads/${baseName}`])).code === 0;
+        // O commit precisa ser o merge DESTE documento, não qualquer commit da base: (a) merge comum — contém o tip da branch docflow/<ID>-* (ou --head-sha);
+        // (b) squash/rebase — `--pr N` confirmado no GitHub como MERGED, com a branch do documento e exatamente este commit de merge.
+        let linked = false;
+        if (ok) {
+          const prArg = flag("--pr", rest);
+          if (prArg) {
+            const r = await (await import("./adapters.ts")).run("gh", ["pr", "view", prArg, "--json", "state,mergeCommit,headRefName"], { cwd: repo, timeoutMs: 30_000 });
+            try { const pr = JSON.parse(r.stdout); linked = pr.state === "MERGED" && new RegExp(`^docflow/${arg}(-|/|$)`).test(pr.headRefName ?? "") && !!pr.mergeCommit?.oid && pr.mergeCommit.oid.toLowerCase().startsWith(sha.toLowerCase()); } catch { linked = false; }
+          } else {
+            const head = flag("--head-sha", rest) ?? (await g(["for-each-ref", "--format=%(objectname)", `refs/heads/docflow/${arg}-*`])).stdout.split("\n").filter(Boolean)[0] ?? "";
+            linked = /^[0-9a-f]{7,40}$/i.test(head) && (await g(["merge-base", "--is-ancestor", head, sha])).code === 0;
+          }
+        }
+        if (!ok || !linked) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha do merge DESTE documento: commit ancestral de uma branch oficial que contém o tip de docflow/${arg}-* (ou --head-sha), ou --pr N confirmado como MERGED no GitHub`); return 1; }
+      }
+      if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
+      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
+      out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });
+      return 0;
+    }
+    if (cmd === "docs-dispatch") {
+      if (!docs.some((d) => d.id === arg)) { console.error(`jev-run docs-dispatch: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const plan = resolvePlan(docs, arg);
+      if (!plan.ok) { out({ plan, dispatch: [], note: "plano não executável (aprovação, ausente ou ciclo)" }); return 1; }
+      const repo = canonicalRepo(root);
+      const g = async (a: string[]) => (await import("./adapters.ts")).run("git", ["-C", repo, ...a], { timeoutMs: 20_000 });
+      const base = flag("--base", rest) ?? (await g(["symbolic-ref", "--short", "HEAD"])).stdout.trim() ?? "main";
+      const probe: Probe = o.probe ?? {
+        branch: async (prefix) => (await g(["for-each-ref", "--format=%(refname:short)", `refs/heads/${prefix}*`])).stdout.split("\n").filter(Boolean)[0] ?? null,
+        pr: async (b) => { const r = await (await import("./adapters.ts")).run("gh", ["pr", "list", "--head", b, "--state", "all", "--json", "number,state", "--limit", "1"], { cwd: repo, timeoutMs: 30_000 }); try { return JSON.parse(r.stdout)[0] ?? null; } catch { return null; } },
+      };
+      const dp = await planDispatch({ repo, base, docs, plan, worktreeRoot: process.env.HERDR_DELEGATE_ROOT ?? "/backup/workingtrees", stateDir: o.stateDir, probe, repoName: repo.split("/").pop()! });
+      const results: any[] = [];
+      if (rest.includes("--apply")) {
+        // Lança os workers independentes de uma vez (cada herdr-delegate retorna após iniciar o agente); o lock de escritor do herdr-delegate protege a worktree.
+        const launch = (cmd: string[]) => (o.launcher ?? (async (c: string[]) => { const r = await (await import("./adapters.ts")).run(c[0], c.slice(1), { cwd: repo, timeoutMs: 180_000 }); return { code: r.code, out: r.stdout.slice(-400), err: r.stderr.slice(-400) }; }))(cmd);
+        const todo = dp.dispatch.filter((i) => i.cmd);
+        results.push(...(await Promise.all(todo.map(async (i) => ({ docId: i.docId, worker: i.worker, ...(await launch(i.cmd!)) })))));
+      }
+      out({ ...dp, ...(rest.includes("--apply") ? { launched: results } : { note: "simulação: use --apply para iniciar os workers" }) });
+      return results.some((r) => r.code !== 0) ? 1 : 0;
+    }
+    // queue
+    const dl = flag("--deliveries", rest);
+    const [bref, bsha] = (flag("--baseline", rest) ?? "").split("@");
+    if (!dl || !existsSync(dl) || !bref || !bsha) { console.error("jev-run queue: informe --deliveries F.json e --baseline REF@SHA"); return 64; }
+    const q = buildQueue(docs, JSON.parse(readFileSync(dl, "utf8")), { ref: bref, sha: bsha });
+    if (flag("--second-brain", rest)) writeQueue(resolve(root, flag("--second-brain", rest)!), q);
+    out(q);
+    return 0;
+  }
+  if (cmd === "docs-route") {
+    // Decisão do `event` (JSON) -> comando que a cumpre. Só descreve; `--apply` executa somente comandos herdr de devolução de achados.
+    const f = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    if (!f || !existsSync(f)) { console.error("jev-run docs-route: informe o arquivo da decisão"); return 64; }
+    const r = routeDecision(JSON.parse(readFileSync(f, "utf8")), {});
+    if (rest.includes("--apply") && r.cmd?.[0] === "herdr") {
+      const x = await (await import("./adapters.ts")).run(r.cmd[0], r.cmd.slice(1), { timeoutMs: 60_000 });
+      out({ ...r, cmd: r.cmd.slice(0, 4), exit: x.code });
+      return x.code === 0 ? 0 : 1;
+    }
+    out(r);
+    return 0;
+  }
+  if (cmd === "event") {
+    const f = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    const name = flag("--name", rest);
+    if (!f || !name || !existsSync(f)) { console.error("jev-run event: informe FILE e --name"); return 64; }
+    const csv = (n: string) => (flag(n, rest) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    // --stateless (receptor em runner efêmero): só classifica; rodadas, deduplicação e suspensão pertencem ao orquestrador local, que persiste o estado.
+    const stateFile = rest.includes("--stateless") ? join((await import("node:os")).tmpdir(), `docflow-stateless-${process.pid}.json`) : join(dir, "docflow-state.json");
+    const d = handleEvent(stateFile, { name, deliveryId: flag("--delivery", rest), payload: JSON.parse(readFileSync(f, "utf8")) }, { botLogins: csv("--bot"), reviewerLogins: csv("--reviewer"), trustedLogins: csv("--trusted") });
+    if (rest.includes("--stateless")) { try { (await import("node:fs")).rmSync(stateFile, { force: true }); } catch { /* efêmero */ } }
+    out(rest.includes("--stateless") ? { ...d, stateless: true } : d);
+    return 0;
+  }
   if (cmd === "list") {
     out(allRuns().map((r) => ({ runId: r.runId, status: r.status, kind: r.kind, repo: r.repo, goal: String(r.goal ?? "").slice(0, 80), pr: r.prUrl || undefined, updatedAt: r.updatedAt })));
     return 0;
@@ -131,7 +288,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     return r.every((x) => x.exit === 0) ? 0 : 1;
   }
   if (!["start", "resume", "status", "abort", "answer", "approve", "tick", "report"].includes(cmd ?? "")) {
-    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check (ver cabeçalho de orchestrator/src/cli.ts)");
+    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-approve|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
     return 64;
   }
 

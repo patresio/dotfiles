@@ -39,6 +39,10 @@ Arquivo `docs/adr/NNNN-titulo.md`, com `Status: Proposta|Aceita|Rejeitada|Substi
 
 O `jev-run` estaciona a demanda (`awaiting_owner`) com o estado preservado e a retoma com `jev-run answer RUNID --text "..."`.
 
+## Spec Mode
+
+Especificação que nasce de pedido ou Issue, dependências entre documentos (`depends_on`) e execução por grupos: skill `spec-mode`.
+
 ## Entrega
 
 - Critérios de aceite verificáveis; `jev-run docs-check <caminhos>` precisa passar (links, ADR, fatos com fonte, sem marcadores abertos).

@@ -23,7 +23,9 @@ export type PublishPolicy = {
   approvalTargets?: string[];
   ci?: { waitSec?: number; pollSec?: number; maxFixRuns?: number };
 };
-export type Project = { id: string; name?: string; profile?: string; paths: string[]; publish?: PublishPolicy; secondBrain?: { dir?: string; handoff?: string; auto?: boolean } };
+export type Project = { id: string; name?: string; profile?: string; paths: string[]; publish?: PublishPolicy; secondBrain?: { dir?: string; handoff?: string; auto?: boolean };
+  /** logins que podem aprovar documentos (docs-approve). Só no overlay privado; sem lista, ninguém aprova pelo CLI. `approvalKey` (segredo, só no overlay): quando existe, a aprovação precisa de assinatura HMAC e aprovação forjada no conteúdo do repositório vale como DRAFT. */
+  docflow?: { owners?: string[]; approvalKey?: string } };
 
 export function projectsFile(): string {
   if (process.env.JEV_PROJECTS_FILE) return process.env.JEV_PROJECTS_FILE;
@@ -47,6 +49,6 @@ export function loadProject(repo: string): Project | null {
   return null;
 }
 
-const DEFAULT_PROTECTED = ["main", "master", "develop", "staging", "production", "release"];
+export const DEFAULT_PROTECTED = ["main", "master", "develop", "staging", "production", "release"];
 export const protectedBranches = (p: PublishPolicy) => [...new Set([...DEFAULT_PROTECTED, p.base, ...(p.protectedBranches ?? [])])];
 export const ciPolicy = (p: PublishPolicy) => ({ waitSec: p.ci?.waitSec ?? 600, pollSec: p.ci?.pollSec ?? 15, maxFixRuns: p.ci?.maxFixRuns ?? 2 });
