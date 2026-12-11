@@ -95,7 +95,7 @@ A documentação define o trabalho; a skill `spec-mode` e os agentes `spec-write
 |---|---|
 | `docs-id PREFIXO` | aloca a próxima identidade estável (ex.: `ADR-014`) |
 | `docs-deps` / `docs-plan ID` | lê `id`, `status`, `depends_on` do front matter; ausentes, ciclos, ordem, grupos paralelos, adiados e bloqueados |
-| `docs-approve ID --by LOGIN` / `docs-integrate ID --merged-sha SHA` | DRAFT→APPROVED (ato do proprietário) / →INTEGRATED e lista o que reavaliar; integrado nunca reabre |
+| `docs-approve ID --by LOGIN` / `docs-integrate ID --merged-sha SHA` | DRAFT→APPROVED (ato do proprietário: exige terminal interativo e o ID digitado; agentes são recusados) / →INTEGRATED e lista o que reavaliar; integrado nunca reabre |
 | `event FILE --name N` | triagem de evento do GitHub: deduplica, evita laço, trata texto externo como dado, só pede a ação |
 | `queue --deliveries F --baseline REF@SHA --second-brain FILE` | ordem de merge por dependência e bloco `docflow:queue` do Second Brain |
 

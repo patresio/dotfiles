@@ -26,7 +26,7 @@ async function cli(args, sd, extra = {}) {
   const lines = [], orig = console.log, err = console.error;
   console.log = (s) => lines.push(s);
   console.error = () => {};
-  try { var code = await main(args, { stateDir: sd, ...extra }); } finally { console.log = orig; console.error = err; }
+  try { var code = await main(args, { stateDir: sd, confirm: async () => args[1], ...extra }); } finally { console.log = orig; console.error = err; }
   return { code, json: lines.length ? JSON.parse(lines.join("\n")) : null };
 }
 const plan = (root, sd, id) => cli(["docs-plan", id, "--root", root], sd);
@@ -344,4 +344,16 @@ test("event --stateless classifica sem ler nem gravar o estado do orquestrador",
   assert.equal(b.json.action, "draft_spec", "sem estado: a duplicata não é decidida aqui");
   assert.equal(a.json.stateless, true);
   assert.equal(existsSync(join(sd, "orchestrator", "docflow-state.json")), false);
+});
+
+test("docs-approve exige confirmação humana em terminal: sem TTY (agente) recusa, e confirmação errada não aprova", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "s.md": doc("SPEC-060", "DRAFT") });
+  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
+  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
+  const args = ["docs-approve", "SPEC-060", "--root", root, "--by", "dono"];
+  assert.equal((await cli(args, sd, { confirm: null })).code, 1, "sem TTY (padrão do processo de teste) recusa");
+  assert.equal((await cli(args, sd, { confirm: async () => "SPEC-999" })).code, 1, "ID digitado errado não aprova");
+  assert.equal(loadDocs(root).find((d) => d.id === "SPEC-060").status, "DRAFT");
+  assert.equal((await cli(args, sd)).code, 0, "o proprietário confirma digitando o ID");
 });

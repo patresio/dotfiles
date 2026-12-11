@@ -39,7 +39,14 @@ const EXIT: Record<string, number> = { accepted: 0, merged: 0, pending: 1, abort
 const flag = (n: string, a: string[]) => (a.includes(n) ? a[a.indexOf(n) + 1] : undefined);
 const flags = (n: string, a: string[]) => a.flatMap((x, i) => (x === n ? [a[i + 1]] : []));
 
-export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void; probe?: Probe; launcher?: (cmd: string[]) => Promise<{ code: number | null; out?: string; err?: string }> };
+/** Confirmação humana da aprovação: só com terminal interativo. Sem TTY (agente, CI, pipe) recusa: não há flag nem variável que a dispense. */
+async function ttyConfirm(question: string): Promise<string | null> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  const rl = (await import("node:readline")).createInterface({ input: process.stdin, output: process.stdout });
+  try { return await new Promise<string>((res) => rl.question(question, res)); } finally { rl.close(); }
+}
+
+export type Opts = { stateDir: string; adapters?: Adapters; onSummary?: (s: any) => void; probe?: Probe; confirm?: (question: string) => Promise<string | null>; launcher?: (cmd: string[]) => Promise<{ code: number | null; out?: string; err?: string }> };
 
 // Um repositório só tem uma execução ativa por vez (worktree única por tarefa): trava por caminho, com detecção de dono morto.
 function canonicalRepo(repo: string): string {
@@ -160,6 +167,10 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         // Quem aprova vem do overlay PRIVADO do projeto (docflow.owners), nunca do repositório nem do pedido: sem lista, falha fechado.
         const owners = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.owners ?? [];
         if (!owners.includes(by)) { console.error(`jev-run docs-approve: "${by}" não é proprietário autorizado deste projeto (overlay privado: projects.json → docflow.owners)`); return 1; }
+        // `--by` é só uma alegação: o gesto de aprovar exige um humano num terminal, digitando o ID do documento.
+        const said = await (o.confirm ?? ttyConfirm)(`Aprovar ${arg}${rest.includes("--with-prerequisites") ? " e seus pré-requisitos em DRAFT" : ""} como ${by}, na revisão atual? Digite o ID para confirmar: `);
+        if (said === null) { console.error("jev-run docs-approve: aprovação exige terminal interativo (o proprietário confirma digitando o ID); agentes não aprovam"); return 1; }
+        if (said.trim() !== arg) { console.error("jev-run docs-approve: confirmação não confere; nada foi aprovado"); return 1; }
         // Projeto ou módulo inteiro: --with-prerequisites aprova também os pré-requisitos ainda em DRAFT (cada um preso à própria revisão).
         const ids = rest.includes("--with-prerequisites") ? resolvePlan(docs, arg).tasks.map((t) => t.id).filter((i) => docs.find((x) => x.id === i)?.status === "DRAFT") : [arg];
         const done: Array<{ id: string; revision?: string }> = [];
