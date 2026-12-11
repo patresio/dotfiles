@@ -204,7 +204,7 @@ export function allocateId(docs: DocNode[], prefix: string): string {
 export function setFields(file: string, fields: Record<string, string>): boolean {
   const text = readFileSync(file, "utf8");
   const m = /^(---\r?\n)([\s\S]*?)(\r?\n---)/.exec(text);
-  if (!m || !/^status\s*:/im.test(m[2])) return false;
+  if (!m) return false; // sem front matter não há onde gravar; campo ausente (ex.: status) é acrescentado
   let fm = m[2];
   for (const [k, v] of Object.entries(fields)) {
     const re = new RegExp(`^${k}\\s*:.*$`, "im");
@@ -221,6 +221,8 @@ export function approve(file: string, by: string): { ok: boolean; revision?: str
   if (!d) return { ok: false, reason: "documento sem identidade" };
   if (d.status !== "DRAFT") return { ok: false, reason: `está ${d.status}; só DRAFT é aprovado` };
   // A revisão não depende dos campos de status/aprovação, então gravá-los não a altera.
-  setFields(file, { status: "APPROVED", approved_by: by, approved_rev: d.revision! });
+  if (!setFields(file, { status: "APPROVED", approved_by: by, approved_rev: d.revision! })) return { ok: false, reason: "não foi possível gravar a aprovação no front matter" };
+  const after = parseDoc(readFileSync(file, "utf8"), file);
+  if (after?.status !== "APPROVED" || after.approvedRev !== d.revision) return { ok: false, reason: "a aprovação não foi gravada como esperado" };
   return { ok: true, revision: d.revision };
 }

@@ -373,3 +373,13 @@ test("parecer só vale para o SHA exato do candidato: prefixo parecido ou marcad
   assert.match(step("pull_request_review", rev(cur, "1234567", "approved", 2), "a3").reason, /marcador/, "marcador divergente");
   assert.equal(step("pull_request_review", rev(cur, "abcdef1", "approved", 3), "a4").action, "ready_to_queue");
 });
+
+test("docs-approve nunca reporta sucesso sem gravar: documento sem campo status recebe a aprovação; sem front matter é recusado", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "s.md": "---\nid: SPEC-070\ntitle: t\ndepends_on: []\n---\n# t\n" });
+  writeFileSync(join(sd, "projects.json"), JSON.stringify({ projects: { t: { paths: [root], docflow: { owners: ["dono"] } } } }));
+  process.env.JEV_PROJECTS_FILE = join(sd, "projects.json");
+  assert.equal((await cli(["docs-approve", "SPEC-070", "--root", root, "--by", "dono"], sd)).code, 0);
+  assert.equal(loadDocs(root).find((d) => d.id === "SPEC-070").status, "APPROVED");
+  assert.equal((await plan(root, sd, "SPEC-070")).code, 0);
+});
