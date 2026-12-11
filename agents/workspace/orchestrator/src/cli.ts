@@ -142,6 +142,9 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     const approvalKey = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.approvalKey;
     const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);
     const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    // ID duplicado é ambíguo (qual documento aprovar, despachar ou integrar?): tudo recusa, exceto o diagnóstico (docs-deps) e a alocação (docs-id).
+    const dupIds = [...new Set(docs.map((d) => d.id).filter((x, i, a) => a.indexOf(x) !== i))];
+    if (dupIds.length && !["docs-deps", "docs-id"].includes(cmd ?? "")) { console.error(`jev-run ${cmd}: IDs duplicados em ${root}: ${dupIds.join(", ")} (rode docs-deps e corrija os documentos)`); return 1; }
     if (cmd === "docs-deps") {
       const all = new Set(docs.map((d) => d.id));
       const miss = [...new Set(docs.flatMap((d) => d.dependsOn).filter((x) => !all.has(x)))].sort();

@@ -437,3 +437,12 @@ test("docs-integrate por squash: --pr confirmado como MERGED no GitHub, com a br
     }
   } finally { process.env.PATH = oldPath; }
 });
+
+test("IDs duplicados: plano, despacho, aprovação, integração e fila recusam; docs-deps aponta", async () => {
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "a.md": doc("SPEC-001", "APPROVED"), "b.md": doc("SPEC-001", "APPROVED") });
+  for (const args of [["docs-plan", "SPEC-001"], ["docs-dispatch", "SPEC-001", "--base", "main"], ["docs-approve", "SPEC-001", "--by", "x"], ["docs-integrate", "SPEC-001", "--merged-sha", "abc1234"]]) assert.equal((await cli([...args, "--root", root], sd)).code, 1, args[0]);
+  const d = await cli(["docs-deps", "--root", root], sd);
+  assert.equal(d.code, 1);
+  assert.deepEqual(d.json.duplicates, ["SPEC-001"]);
+});
