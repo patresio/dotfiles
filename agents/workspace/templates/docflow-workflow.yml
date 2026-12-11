@@ -27,14 +27,14 @@ jobs:
       DOCFLOW_REVIEWERS: ${{ vars.DOCFLOW_REVIEWERS }} # logins dos revisores independentes
     steps:
       # Ferramenta confiável, em SHA fixo; nunca o checkout do PR.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: ${{ vars.DOCFLOW_TOOLING_REPO }}
           ref: ${{ vars.DOCFLOW_TOOLING_SHA }}
           token: ${{ secrets.DOCFLOW_TOOLING_TOKEN }}   # só leitura do repositório de ferramentas
           path: tooling
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 24 }
       - run: npm ci --prefix tooling/agents/workspace/orchestrator
       - name: Triagem (o evento é lido de arquivo; nada do conteúdo vai para o shell)
