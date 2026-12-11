@@ -226,8 +226,11 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     const name = flag("--name", rest);
     if (!f || !name || !existsSync(f)) { console.error("jev-run event: informe FILE e --name"); return 64; }
     const csv = (n: string) => (flag(n, rest) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-    const d = handleEvent(join(dir, "docflow-state.json"), { name, deliveryId: flag("--delivery", rest), payload: JSON.parse(readFileSync(f, "utf8")) }, { botLogins: csv("--bot"), reviewerLogins: csv("--reviewer"), trustedLogins: csv("--trusted") });
-    out(d);
+    // --stateless (receptor em runner efêmero): só classifica; rodadas, deduplicação e suspensão pertencem ao orquestrador local, que persiste o estado.
+    const stateFile = rest.includes("--stateless") ? join((await import("node:os")).tmpdir(), `docflow-stateless-${process.pid}.json`) : join(dir, "docflow-state.json");
+    const d = handleEvent(stateFile, { name, deliveryId: flag("--delivery", rest), payload: JSON.parse(readFileSync(f, "utf8")) }, { botLogins: csv("--bot"), reviewerLogins: csv("--reviewer"), trustedLogins: csv("--trusted") });
+    if (rest.includes("--stateless")) { try { (await import("node:fs")).rmSync(stateFile, { force: true }); } catch { /* efêmero */ } }
+    out(rest.includes("--stateless") ? { ...d, stateless: true } : d);
     return 0;
   }
   if (cmd === "list") {

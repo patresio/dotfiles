@@ -1,7 +1,8 @@
 # Receptor mínimo de eventos do fluxo document-driven. Copie para .github/workflows/docflow.yml do repositório do projeto.
 # Princípios: nenhum código do PR/Issue é executado; texto externo só entra como DADO (arquivo do evento, nunca interpolado no shell);
 # permissões mínimas; sem merge; o laço de correção (rodadas, suspensão) fica no orquestrador local, que tem estado persistente.
-# Este job apenas (1) classifica o evento com a mesma triagem do jev-run e (2) deixa o resultado visível e idempotente no GitHub.
+# O runner é efêmero: o job é SEM ESTADO (`--stateless`), então rodadas, deduplicação entre execuções e suspensão não são decididas aqui;
+# a idempotência vem do `concurrency` e de rótulo/comentário idempotentes. Este job apenas (1) classifica o evento com a mesma triagem do jev-run e (2) deixa o resultado visível e idempotente no GitHub.
 name: docflow
 on:
   issues: { types: [opened, edited, labeled] }
@@ -38,13 +39,11 @@ jobs:
       - run: npm ci --prefix tooling/agents/workspace/orchestrator
       - name: Triagem (o evento é lido de arquivo; nada do conteúdo vai para o shell)
         id: t
-        env:
-          JEV_STATE_DIR: ${{ runner.temp }}/jev
         run: |
           set -euo pipefail
           node --no-warnings tooling/agents/workspace/orchestrator/src/cli.ts event "$GITHUB_EVENT_PATH" \
             --name "$GITHUB_EVENT_NAME" --delivery "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            --bot "$DOCFLOW_BOTS" --reviewer "$DOCFLOW_REVIEWERS" > "$RUNNER_TEMP/decision.json"
+            --bot "$DOCFLOW_BOTS" --reviewer "$DOCFLOW_REVIEWERS" --stateless > "$RUNNER_TEMP/decision.json"
           echo "action=$(node -p "require('$RUNNER_TEMP/decision.json').action")" >> "$GITHUB_OUTPUT"
           { echo '### docflow'; echo '```json'; cat "$RUNNER_TEMP/decision.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # Nova Issue = pedido de especificação RASCUNHO. O rótulo é idempotente e não autoriza implementação.

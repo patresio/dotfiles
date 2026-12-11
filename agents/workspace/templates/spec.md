@@ -13,6 +13,7 @@ issue: 0                # Issue de origem (opcional)
 ## Problema e objetivo
 
 ## Fora de escopo
+<o que o produto não faz; nunca as limitações do Modo Especificação ("permanece DRAFT", "sem implementação")>
 
 ## Funcionalidade existente
 - <o que já existe> — fonte: `caminho/arquivo`

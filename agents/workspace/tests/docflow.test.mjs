@@ -322,3 +322,16 @@ test("despacho em dois repositórios com o mesmo ID de documento não compartilh
   }
   assert.notEqual(files[0], files[1]);
 });
+
+test("event --stateless classifica sem ler nem gravar o estado do orquestrador", async () => {
+  const { existsSync } = await import("node:fs");
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const f = join(sd, "ev.json");
+  writeFileSync(f, JSON.stringify({ action: "opened", issue: { number: 3, title: "x", body: "y", author_association: "OWNER", user: { login: "a" } }, sender: { login: "a", type: "User" } }));
+  const a = await cli(["event", f, "--name", "issues", "--delivery", "d", "--stateless"], sd);
+  const b = await cli(["event", f, "--name", "issues", "--delivery", "d", "--stateless"], sd);
+  assert.equal(a.json.action, "draft_spec");
+  assert.equal(b.json.action, "draft_spec", "sem estado: a duplicata não é decidida aqui");
+  assert.equal(a.json.stateless, true);
+  assert.equal(existsSync(join(sd, "orchestrator", "docflow-state.json")), false);
+});
