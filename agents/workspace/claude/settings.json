@@ -6,7 +6,6 @@
     "allow": [
       "Skill",
       "Bash(team-delegate:*)",
-      "Bash(jev-consult:*)",
       "Bash(playwright-cli:*)"
     ]
   },
@@ -90,20 +89,13 @@
     ]
   },
   "enabledPlugins": {
-    "vercel@claude-plugins-official": false,
-    "typesafe@typesafe-ai": true
+    "vercel@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
-      }
-    },
-    "typesafe-ai": {
-      "source": {
-        "source": "github",
-        "repo": "typesafe-ai/skills"
       }
     }
   },

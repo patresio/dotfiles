@@ -141,7 +141,7 @@ fi
 # FIM DO ~/.zshenv
 # ==============================================================================
 
-# Clear the legacy automatic lean value inherited by terminals opened from an old shell.
+# Terminais reabertos de sessões antigas podem herdar o perfil removido ~/.pi/agent-lean: use sempre o perfil nativo.
 if [[ "${PI_CODING_AGENT_DIR:-}" == "$HOME/.pi/agent-lean" ]]; then
   unset PI_CODING_AGENT_DIR
 fi

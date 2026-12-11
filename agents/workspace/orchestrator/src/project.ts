@@ -24,8 +24,7 @@ export type PublishPolicy = {
   ci?: { waitSec?: number; pollSec?: number; maxFixRuns?: number };
 };
 export type Project = { id: string; name?: string; profile?: string; paths: string[]; publish?: PublishPolicy; secondBrain?: { dir?: string; handoff?: string; auto?: boolean };
-  /** logins que podem aprovar documentos (docs-approve). Só no overlay privado; sem lista, ninguém aprova pelo CLI. `approvalKey` (segredo, só no overlay): quando existe, a aprovação precisa de assinatura HMAC e aprovação forjada no conteúdo do repositório vale como DRAFT. */
-  docflow?: { owners?: string[]; approvalKey?: string } };
+  docflow?: Record<string, unknown> };
 
 export function projectsFile(): string {
   if (process.env.JEV_PROJECTS_FILE) return process.env.JEV_PROJECTS_FILE;

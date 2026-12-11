@@ -11,10 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Alacritty added as declarative component in `components.conf` and `profiles.conf`
 
 ### Changed
+- Workspace: one canonical skill set (`agents/skills`, 14 skills), five Pi agents declaring their core skills, a deterministic JEV (hooks record edits and evidence; the delivery gate and independent review receipts stay mandatory), documents execute on request without a separate approval step
 - Alacritty symlink moved from hardcoded in `install.sh` to platform-aware `install_alacritty` function
 - Alacritty config moved from repo root to `terminal/alacritty/`
 
 ### Removed
+- Workspace consolidation: model-based JEV decision layer (17 shadow contracts, judge loop, retrieval, router), `jev-consult`, per-document approval ritual (`docs-approve`), seven overlapping Pi agents, 20 duplicated or overlapping skills (including the eight identical copies under `agents/workspace/claude/skills`), Pi prompts, the `agent-lean` profile consumers, Neon/typesafe plugins and obsolete status documents
 - Hardcoded `alacritty.toml` from repo root (replaced by `terminal/alacritty/alacritty.toml` + `alacritty-wsl.toml`)
 
 ## [0.9.0] - 2026-06-18

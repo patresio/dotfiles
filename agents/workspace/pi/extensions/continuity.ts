@@ -99,25 +99,26 @@ export const MAX_ACTIVITY_KEYS = 2000;
 
 export type ContinuityLimits = { budgetMs: number; stalledContinues: number; compactionsWithoutProgress: number };
 
-/** 0 / unset / invalid = guard off; a positive integer is an explicit opt-in limit. */
-function optInLimit(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return 0;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
+/** Defaults seguros: o runtime, não o prompt, impede execução ilimitada. `0` desliga explicitamente; ausente ou inválido = padrão. */
+export const DEFAULT_LIMITS: ContinuityLimits = { budgetMs: 12 * 60 * 60 * 1000, stalledContinues: 8, compactionsWithoutProgress: 3 };
+
+function limitOr(value: string | undefined, fallback: number) {
+  if (value === undefined || value.trim() === "") return fallback;
+  const parsed = Number(value.trim());
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return fallback;
+  return parsed;
 }
 
 /**
- * PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0 (default) = no time limit; a positive
- * safe integer is an explicit budget in ms. Invalid values fall back to no limit.
- * The no-progress guards are opt-in too: 0 (default) never parks a demand.
+ * PI_WORKSPACE_MAX_AUTO_CONTINUE_MS (padrão 12 h), PI_WORKSPACE_MAX_STALLED_CONTINUES (padrão 8) e
+ * PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS (padrão 3): inteiro positivo = limite; `0` = sem limite (opt-out explícito);
+ * ausente/inválido = padrão. Ao atingir o limite a demanda é estacionada (BLOCKED) com uma notificação e o trabalho é preservado.
  */
 export function continuityLimits(env: Record<string, string | undefined>): ContinuityLimits {
-  const raw = env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS;
-  const parsed = raw === undefined || raw.trim() === "" ? 0 : Number(raw);
   return {
-    budgetMs: Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0,
-    stalledContinues: optInLimit(env.PI_WORKSPACE_MAX_STALLED_CONTINUES),
-    compactionsWithoutProgress: optInLimit(env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS),
+    budgetMs: limitOr(env.PI_WORKSPACE_MAX_AUTO_CONTINUE_MS, DEFAULT_LIMITS.budgetMs),
+    stalledContinues: limitOr(env.PI_WORKSPACE_MAX_STALLED_CONTINUES, DEFAULT_LIMITS.stalledContinues),
+    compactionsWithoutProgress: limitOr(env.PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS, DEFAULT_LIMITS.compactionsWithoutProgress),
   };
 }
 
@@ -237,7 +238,7 @@ export function recordActivity(keys: Set<string>, key: string | undefined, cap =
 
 export function classifyJevBlock(reason: string | undefined, acceptance: string[]): StopReason | undefined {
   if (!reason) return undefined;
-  if (/confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return "WAITING_AUTHORIZATION";
+  if (/READY_FOR_PUBLICATION|confirmação obrigatória|permissão necessária|autorização explícita|fora do escopo|awaiting_owner/i.test(reason)) return "WAITING_AUTHORIZATION";
   // review_required is not a stop: the continuation carries the JEV reason so the agent obtains the review itself.
   return undefined;
 }

@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import workspace, { safeStopDetail, conservativeRoutedModel, contextWarningThreshold, effectivePiConfig, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
-import { loadConfig, POINTS } from "../jev/decision-layer.ts";
+import workspace, { safeStopDetail, conservativeRoutedModel, contextWarningThreshold, profileTarget, usageRecord, validEvidenceCount, redactCheckpointText, PROFILES } from "../pi/extensions/workspace.ts";
+import { loadConfig } from "../jev/core.ts";
 import { currentSession, loadState, saveState } from "../jev/taskstate.ts";
 import { normalize } from "../jev/hook.ts";
 import { recordPending } from "../jev/delivery.ts";
@@ -48,9 +48,7 @@ function fixture() {
   writeFileSync(join(repo, "app.js"), "export const a = 1;\n");
   git("add", "."); git("commit", "-qm", "initial");
   const configPath = join(root, "policy.json");
-  writeFileSync(configPath, JSON.stringify({ version: 1, allowActive: true, stateDir: join(root, "jev"),
-    guards: { loop: "active", stop: "active" }, requireCriteria: true,
-    points: Object.fromEntries(POINTS.map((id) => [id, { mode: "off" }])), projects: { [repo]: {} } }));
+  writeFileSync(configPath, JSON.stringify({ stateDir: join(root, "jev"), guards: { loop: "active", stop: "active" }, requireCriteria: true }));
   process.env.JEV_DECISIONS_CONFIG = configPath;
   process.env.JEV_CRG_SYNC = "0";
   process.env.XDG_STATE_HOME = join(root, "telemetry");
@@ -86,14 +84,8 @@ async function deliverThroughPiTool(f, id, toolCallId = "jev-deliver") {
   return JSON.parse(stdout);
 }
 
-test("Pi runtime is explicit; shadow classifications are removed without weakening guards", () => {
+test("Pi runtime is explicit in the normalized hook payload", () => {
   assert.equal(normalize({ runtime: "pi", hook_event_name: "PreToolUse" }).agent, "pi");
-  const f = fixture(); const cfg = loadConfig(f.configPath, f.repo);
-  cfg.points.task_classification.mode = "shadow";
-  const result = effectivePiConfig(cfg);
-  assert.equal(result.points.task_classification.mode, "off");
-  assert.equal(cfg.points.task_classification.mode, "shadow");
-  assert.deepEqual(result.guards, cfg.guards);
 });
 
 test("orchestrated Pi session does not replace or add an interactive session pointer", async () => {
@@ -139,7 +131,7 @@ test("9Router fallback metadata can only lower the active combo limits", () => {
   assert.equal(conservativeRoutedModel(combo, { ...smaller, provider: "other" }), undefined);
 });
 
-test("agent-lean defaults to economical DEV and only cycles through named combos", () => {
+test("Pi defaults to economical DEV and only cycles through named combos", () => {
   assert.equal(settings.defaultProvider, "9router");
   assert.equal(settings.defaultModel, "DEV");
   assert.equal(settings.defaultThinkingLevel, "low");
@@ -148,7 +140,7 @@ test("agent-lean defaults to economical DEV and only cycles through named combos
   assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
 });
 
-test("agent-lean loads the yolo default before pi-nolo", () => {
+test("Pi loads the yolo default before pi-nolo", () => {
   const defaultYolo = settings.packages.indexOf("~/.pi/agent/packages/nolo-default-yolo.ts");
   const nolo = settings.packages.indexOf("~/.pi/agent/npm/node_modules/pi-nolo");
   assert.ok(defaultYolo >= 0, "default yolo package is configured");
@@ -540,20 +532,6 @@ test("aborting after the first blocked Stop persists pending instead of trusting
   assert.equal(records.filter((row) => row.event === "delivery" && row.via === "session_close").length, 1);
 });
 
-test("knowledge command reuses deterministic docs and Second Brain retrieval", async () => {
-  const f = fixture(); await f.handlers.session_start({}, f.ctx);
-  mkdirSync(join(f.repo, "second-brain"));
-  writeFileSync(join(f.repo, "second-brain/continuity.md"), "# Pagination decision\n\nPagination uses cursor offsets and preserves ordering between requests.\n");
-  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
-  assert.ok(f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
-  f.messages.length = 0;
-  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
-  assert.ok(!f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
-  await f.handlers.session_compact({}, f.ctx);
-  await f.commands.knowledge.handler("pagination cursor ordering decision", f.ctx);
-  assert.ok(f.messages.some((message) => message.content.includes("second-brain/continuity.md")));
-});
-
 test("successful evidence and deliver allow the next demand without reopening a session", async () => {
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Fix value | test passes | app.js", f.ctx);
@@ -643,8 +621,8 @@ test("first bash tool detects same-size edits to existing WIP and cannot bypass 
 test("startup and demand registration also work before the first git commit", async () => {
   const f = fixture();
   const fresh = join(f.root, "fresh"); mkdirSync(fresh); execFileSync("git", ["init", "-q"], { cwd: fresh });
-  const policy = JSON.parse(readFileSync(f.configPath, "utf8")); policy.projects[fresh] = {};
-  writeFileSync(f.configPath, JSON.stringify(policy)); f.ctx.cwd = fresh;
+  
+  f.ctx.cwd = fresh;
   await f.handlers.session_start({}, f.ctx);
   await f.commands.demand.handler("Start project | tests pass | app.js", f.ctx);
   assert.ok(f.entries.at(-1).data.taskId.startsWith("pi-"));
@@ -787,14 +765,14 @@ const settle = (f, extra = {}) => f.handlers.agent_before_settle({ outcome: "com
 const noLimitNotice = (f) => assert.ok(!f.notices.some((text) => /estacionada/.test(text)), f.notices.join("\n"));
 
 test("limits: no time cap by default, explicit budgets honored, no-progress guards stay on", () => {
-  assert.deepEqual(continuityLimits({}), { budgetMs: 0, stalledContinues: 0, compactionsWithoutProgress: 0 });
+  assert.deepEqual(continuityLimits({}), { budgetMs: 12 * HOUR, stalledContinues: 8, compactionsWithoutProgress: 3 }, "padrões seguros: sem env o runtime limita");
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: "0" }).budgetMs, 0);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: String(72 * HOUR) }).budgetMs, 72 * HOUR);
-  for (const invalid of ["-5", "abc", "1.5", "", "  ", "1e400"]) assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: invalid }).budgetMs, 0, invalid);
+  for (const invalid of ["-5", "abc", "1.5", "", "  ", "1e400"]) assert.equal(continuityLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: invalid }).budgetMs, 12 * HOUR, invalid);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "25" }).stalledContinues, 25);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_STALLED_CONTINUES: "0" }).stalledContinues, 0);
   assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "30" }).compactionsWithoutProgress, 30);
-  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "-1" }).compactionsWithoutProgress, 0);
+  assert.equal(continuityLimits({ PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: "-1" }).compactionsWithoutProgress, 3);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 1000 * HOUR, 0), true);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR - 1, 2 * HOUR), true);
   assert.equal(withinExecutionBudget(1_000, 1_000 + 2 * HOUR, 2 * HOUR), false);
@@ -828,7 +806,8 @@ test("material progress: unique investigation counts, repetition and duplicate e
   assert.equal(nextProgress({ lastProgressKey: "0:-1:0", autoContinueCount: 0, noProgressCount: 0 }, 0, -1, 0, 0).advanced, false);
 });
 
-test("a productive demand runs 100 continuations over 50 simulated hours without any time limit", async () => {
+test("with the explicit opt-out, a productive demand runs 100 continuations over 50 simulated hours", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0, PI_WORKSPACE_MAX_STALLED_CONTINUES: 0, PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 0 }); // opt-out explícito do padrão seguro
   const clock = simulatedClock();
   try {
     const f = fixture(); const demand = await openDemand(f);
@@ -1017,7 +996,8 @@ test("every stop reason has a specific diagnostic with attempts, elapsed time, l
   assert.match(describeStop("NO_MATERIAL_PROGRESS", { ...facts, lastMaterialProgressAt: undefined }), /nenhum registrado/);
 });
 
-test("by default nothing parks a demand: stalled settles below the limit-reached ceiling and 30 empty compactions continue, with a change-of-approach nudge", async () => {
+test("with the explicit opt-out nothing parks a demand: stalled settles below the limit-reached ceiling and 30 empty compactions continue, with a change-of-approach nudge", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0, PI_WORKSPACE_MAX_STALLED_CONTINUES: 0, PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 0 }); // opt-out explícito do padrão seguro
   const f = fixture(); const demand = await openDemand(f);
   let last;
   for (let i = 0; i < LIMIT_REACHED_STALL_CEILING - 5; i++) { last = await settle(f); assert.equal(last?.continue, true, `settle ${i}`); }
@@ -1084,6 +1064,7 @@ test("a demand parked with an explicit reason stays parked in a new session unti
 });
 
 test("ACCEPT after a very long productive run ends the continuation and stays terminal", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0, PI_WORKSPACE_MAX_STALLED_CONTINUES: 0, PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 0 }); // opt-out explícito do padrão seguro
   const clock = simulatedClock();
   try {
     const f = fixture(); const demand = await openDemand(f, "Read the ordered fixture docs | report exact codes | docs/**");
@@ -1101,24 +1082,8 @@ test("ACCEPT after a very long productive run ends the continuation and stays te
   } finally { clock.restore(); }
 });
 
-test("a project without gates has no continuity state: settle ends quietly and never parks with a fake EXTERNAL_BLOCKER", async () => {
-  const f = fixture();
-  const policy = JSON.parse(readFileSync(f.configPath, "utf8")); policy.projects = {};
-  writeFileSync(f.configPath, JSON.stringify(policy));
-  await f.handlers.session_start({}, f.ctx);
-  await f.commands.demand.handler("Audit the fixture docs | every document is analysed | docs/**", f.ctx);
-  const id = f.entries.findLast((entry) => entry.customType === "workspace-demand").data.taskId;
-  const cfg = loadConfig(f.configPath, f.repo);
-  assert.equal(cfg.projectMatched, false);
-  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo), undefined, "no continuity state exists");
-  assert.ok(loadState(cfg.stateDir, id, f.repo).acceptance.length > 0, "the demand itself has criteria");
-  const outcome = await settle(f);
-  assert.ok(!outcome?.continue, "nothing to continue without continuity state");
-  assert.ok(!f.notices.some((text) => /EXTERNAL_BLOCKER|estacionada/.test(text)), f.notices.join("\n"));
-  assert.equal(readCheckpoint(cfg.stateDir, id, f.repo), undefined, "settle must not fabricate a BLOCKED checkpoint");
-});
-
 test("JEV limit-reached with a stalled agent parks at a conservative ceiling instead of looping forever", async () => {
+  useLimits({ PI_WORKSPACE_MAX_AUTO_CONTINUE_MS: 0, PI_WORKSPACE_MAX_STALLED_CONTINUES: 0, PI_WORKSPACE_MAX_COMPACTIONS_WITHOUT_PROGRESS: 0 }); // opt-out explícito do padrão seguro
   const f = fixture(); const demand = await openDemand(f, "Read the ordered fixture docs | report exact codes | docs/**");
   const state = loadState(demand.cfg.stateDir, demand.id, f.repo); state.stopBlocks = 2; saveState(demand.cfg.stateDir, state);
   let continued = 0, outcome;

@@ -26,7 +26,7 @@ export const workerName = (id: string) => `w-${id.toLowerCase()}`.slice(0, 32);
 export function taskText(d: DocNode, repoRoot: string, base: string): string {
   return [
     "[TAREFA DELEGADA]",
-    `Execute o documento ${d.id} — ${d.title || d.file} (arquivo: ${d.file}, revisão aprovada: ${d.approvedRev ?? "legada"}).`,
+    `Execute o documento ${d.id} — ${d.title || d.file} (arquivo: ${d.file}, revisão efetiva: ${d.revision ?? "n/d"}).`,
     `Repositório: ${repoRoot}. Base: ${base}. Esta worktree é só sua.`,
     "",
     "1. Leia o documento e o contexto do projeto. Antes de editar: `jev-run docs-plan " + d.id + "` deve listar você como pronto; se a revisão do documento mudou, pare e responda BLOCKED.",

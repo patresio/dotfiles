@@ -6,9 +6,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findCandidates, auditRelevance } from "../jev/doc-audit.ts";
-import { chunkMarkdown, retrieve, commitDelivered } from "../jev/context-retrieval.ts";
-import { DecisionLayer, loadConfig } from "../jev/decision-layer.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -46,24 +43,6 @@ console.log(JSON.stringify({result}));
   assert.ok(Number(readFileSync(join(dir, "counter"), "utf8")) >= 5);
 });
 
-test("mesma sessão não suprime contexto de outro projeto com documentos idênticos", async () => {
-  const repos = [0, 1].map(() => {
-    const repo = mkdtempSync(join(tmpdir(), "ws001-isolation-"));
-    mkdirSync(join(repo, "docs"));
-    writeFileSync(join(repo, "docs/workspace.md"), "# Workspace\n\nContratos contexto execução local.\n");
-    return repo;
-  });
-  const config = loadConfig();
-  config.stateDir = join(repos[0], "state");
-  const layer = new DecisionLayer(config, { classifyRoute: async () => null, classifyDirect: async () => null });
-  const select = (repo) => retrieve(layer, { repo, task: "contratos contexto execução", sessionId: "shared", strategy: "det" });
-  const first = await select(repos[0]);
-  assert.ok(first.delivered.length);
-  commitDelivered(config.stateDir, "shared", first);
-  assert.equal((await select(repos[0])).delivered.length, 0);
-  assert.ok((await select(repos[1])).delivered.length);
-});
-
 test("wrappers usam o checkout de origem mesmo com outro HOME; --pi-only preserva Codex", () => {
   const home = mkdtempSync(join(tmpdir(), "ws001-home-"));
   const env = { ...process.env, HOME: home, TEAM_DELEGATE_ACTIVE: "", JEV_DECISIONS_CONFIG: join(home, "missing.json") };
@@ -94,45 +73,4 @@ test("scanner detecta credencial sintética em nome com espaços sem imprimir se
   assert.ok(!result.stdout.includes(value));
   writeFileSync(join(repo, "fixture with spaces.txt"), "placeholder\n");
   assert.equal(spawnSync("bash", [join(repo, "tests/test-no-tracked-secrets.sh")]).status, 0);
-});
-
-test("auditoria documental funciona sem Feature Registry nem Second Brain", async () => {
-  const repo = mkdtempSync(join(tmpdir(), "ws001-audit-"));
-  mkdirSync(join(repo, "docs"));
-  writeFileSync(join(repo, "docs", "workspace.md"), "# Workspace\n\nJEV preserva contratos e contexto local.\n");
-  assert.deepEqual(findCandidates(repo), { rows: [], candidates: [], scanned: 0 });
-  const config = loadConfig();
-  config.stateDir = join(repo, "state");
-  const layer = new DecisionLayer(config, {
-    classifyDirect: async () => null, classifyRoute: async () => null,
-  });
-  const report = await auditRelevance(layer, repo, "workspace contratos contexto", 5);
-  assert.ok(report);
-});
-
-test("chunking ignora títulos dentro de fences Markdown com til e comprimento variável", () => {
-  const body = ["# Contrato", "", "Texto inicial ".repeat(25), "", "~~~~markdown", "## Exemplo interno", "```", "## Ainda interno", "~~~~", "", "## Vigente", "", "Regra aplicável."].join("\n");
-  const chunks = chunkMarkdown("docs/contrato.md", body);
-  assert.ok(!chunks.some((c) => /Exemplo interno|Ainda interno/.test(c.heading)));
-  assert.ok(chunks.some((c) => c.heading.includes("Vigente")));
-  for (const chunk of chunks) assert.equal(chunk.text, body.split("\n").slice(chunk.start - 1, chunk.end).join("\n"));
-});
-
-test("recuperação não entrega trecho alterado enquanto a classificação estava em curso", async () => {
-  const repo = mkdtempSync(join(tmpdir(), "ws001-race-"));
-  mkdirSync(join(repo, "docs"));
-  const path = join(repo, "docs", "workspace.md");
-  writeFileSync(path, "# Workspace\n\nContexto contratos execução local.\n");
-  const config = loadConfig();
-  config.stateDir = join(repo, "state");
-  config.points.doc_relevance.mode = "shadow";
-  const layer = new DecisionLayer(config, {
-    classifyRoute: async () => null,
-    classifyDirect: async () => {
-      writeFileSync(path, "# Workspace\n\nConteúdo substituído durante a seleção.\n");
-      return null;
-    },
-  });
-  const result = await retrieve(layer, { repo, task: "workspace contexto contratos execução", sessionId: "race", strategy: "jev", record: false });
-  assert.equal(result.delivered.length, 0);
 });

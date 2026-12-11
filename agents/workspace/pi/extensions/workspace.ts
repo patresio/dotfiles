@@ -5,13 +5,11 @@ import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DecisionLayer, loadConfig, realDeps, resolvePoint, type Config } from "../../jev/decision-layer.ts";
+import { EventLog, loadConfig, type Config } from "../../jev/core.ts";
 import { handleHook } from "../../jev/hook.ts";
 import { describePlan, planOrchestration, DELEGATED_MARKER, resolveComplexity, type ComplexityRoute } from "../../jev/orchestration.ts";
-import { decideContract } from "../../jev/contracts.ts";
 import { filePathOf, LIMITS, loadState, saveState, setCurrentSession, wantsRepeat } from "../../jev/taskstate.ts";
 import { collectChanges, gitTop, listPending } from "../../jev/delivery.ts";
-import { resetLedger, retrievalScopeId } from "../../jev/context-retrieval.ts";
 import { activityFingerprint, blockerFingerprint, classifyJevBlock, classifyProviderFailure, continuationInstruction, continuityLimits, deriveNextAction, describeStop, explicitStop, nextProgress, LIMIT_REACHED_STALL_CEILING, officialJevAcceptance, readCheckpoint, shouldWake, stallNudge, trackBlocker, materialStateKey, recordActivity, withinExecutionBudget, withinNoProgressLimit, writeCheckpoint, type ContinuityCheckpoint, type ContinuityState, type MaterialState, type StopReason } from "./continuity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -78,12 +76,6 @@ export function profileTarget(catalog: any, name: string, registry: any) {
   const thinking = target.thinking ?? "off";
   if (!thinkingLevels.includes(thinking) || (!model.reasoning && thinking !== "off")) throw new Error("Thinking incompatível com o modelo descoberto.");
   return { model, thinking };
-}
-
-// Shadow calls cannot affect execution. Keep active decisions and all deterministic guards.
-export function effectivePiConfig(config: Config): Config {
-  return { ...config, points: Object.fromEntries(Object.entries(config.points).map(([id, point]) =>
-    [id, resolvePoint(config, id as any).mode === "shadow" ? { ...point, mode: "off" } : point])) as Config["points"] };
 }
 
 export function usageRecord(message: any) {
@@ -158,7 +150,7 @@ export default function workspace(pi: ExtensionAPI) {
   process.env.PI_LENS_HOME ??= join(homedir(), ".pi-lens");
   let taskId: string | undefined;
   let config: Config;
-  let layerPromise: Promise<DecisionLayer> | undefined;
+  let layerPromise: Promise<EventLog> | undefined;
   let queue: Promise<unknown> = Promise.resolve();
   const inputs = new Map<string, unknown>();
   let contextWarned = false;
@@ -278,7 +270,7 @@ export default function workspace(pi: ExtensionAPI) {
   }
 
   function checkpoint(ctx: ExtensionContext, status: ContinuityState, stop?: { reason: StopReason; detail?: string }) {
-    if (!taskId || !config.projectMatched || !worktree) return;
+    if (!taskId || !worktree) return;
     if (terminalAcceptanceCurrent()) status = "ACCEPTED";
     const state = loadState(config.stateDir, taskId, worktree);
     const diffHash = currentDiffHash(worktree, state.baseSha);
@@ -339,7 +331,7 @@ export default function workspace(pi: ExtensionAPI) {
   }
 
   function markAccepted(ctx: ExtensionContext, diffHash: string) {
-    if (!taskId || !config.projectMatched || !worktree || !diffHash) return false;
+    if (!taskId || !worktree || !diffHash) return false;
     if (terminalAcceptanceCurrent() && acceptedHash === diffHash) return true;
     const state = loadState(config.stateDir, taskId, worktree);
     if (currentDiffHash(worktree, state.baseSha) !== diffHash) return false;
@@ -436,8 +428,8 @@ export default function workspace(pi: ExtensionAPI) {
     } catch { ctx.ui.setStatus("workspace-telemetry", "telemetria indisponível"); }
   }
 
-  const layer = (ctx: ExtensionContext) => layerPromise ??= realDeps().then((deps) => {
-    const value = new DecisionLayer(config, deps);
+  const layer = (ctx: ExtensionContext) => layerPromise ??= Promise.resolve().then(() => {
+    const value = new EventLog(config);
     const emit = value.emit.bind(value);
     value.emit = (event) => {
       emit(event);
@@ -460,7 +452,7 @@ export default function workspace(pi: ExtensionAPI) {
   // Serialize state writes even when Pi executes sibling tools in parallel.
   function hook(ctx: ExtensionContext, event: string, fields: Record<string, unknown> = {}) {
     const run = queue.then(async () => {
-      if (!taskId || !config.projectMatched) return null;
+      if (!taskId) return null;
       return handleHook({ runtime: "pi", hook_event_name: event, session_id: taskId, cwd: worktree || ctx.cwd, ...fields }, config, () => layer(ctx));
     });
     queue = run.catch(() => undefined);
@@ -483,7 +475,7 @@ export default function workspace(pi: ExtensionAPI) {
 
   async function bindSession(ctx: ExtensionContext, fork = false) {
     await queue;
-    config = effectivePiConfig(loadConfig(undefined, ctx.cwd));
+    config = loadConfig(undefined, ctx.cwd);
     projectRoot = gitTop(ctx.cwd);
     worktree = projectRoot;
     layerPromise = undefined;
@@ -556,19 +548,18 @@ export default function workspace(pi: ExtensionAPI) {
       if (!orchestrated) advisory(await hook(ctx, "SessionStart", { source: "resume" }));
       ctx.ui.setStatus("workspace", `demanda ${taskId}`);
     }
-    telemetry(ctx, "session_start", { gatesEnabled: config.projectMatched });
+    telemetry(ctx, "session_start", { gatesEnabled: true });
   }
   pi.on("session_start", async (event, ctx) => { await bindSession(ctx, event.reason === "fork"); });
   pi.on("session_tree", async (_event, ctx) => {
     await bindSession(ctx);
-    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
   });
 
   pi.registerCommand("demand", {
     description: "Registrar demanda: objetivo | aceite 1;aceite 2 | caminhos,separados; sem argumento mostra ID",
     handler: async (args, ctx) => {
       if (!args.trim()) {
-        ctx.ui.notify(taskId ? `Demanda ${taskId}; gates ${config.projectMatched ? "ativos conforme política" : "não habilitados neste repositório"}` : "Sem demanda. Use /demand objetivo | aceite | caminhos", "info");
+        ctx.ui.notify(taskId ? `Demanda ${taskId}; gates ativos` : "Sem demanda. Use /demand objetivo | aceite | caminhos", "info");
         return;
       }
       const parts = args.split("|").map((part) => part.trim());
@@ -599,9 +590,9 @@ export default function workspace(pi: ExtensionAPI) {
       pi.appendEntry("workspace-demand", { taskId, worktree, piSessionId: ctx.sessionManager.getSessionId() });
       checkpoint(ctx, "RUNNING");
       advisory(await hook(ctx, "SessionStart", { source: "startup" }));
-      telemetry(ctx, "demand_start", { gatesEnabled: config.projectMatched });
+      telemetry(ctx, "demand_start", { gatesEnabled: true });
       ctx.ui.setStatus("workspace", `demanda ${id}`);
-      ctx.ui.notify(`Demanda ${id}. ${config.projectMatched ? "" : "Projeto sem hooks: habilite com jev-decide enroll antes de desenvolver."}`, "info");
+      ctx.ui.notify(`Demanda ${id}. `, "info");
     },
   });
 
@@ -623,17 +614,6 @@ export default function workspace(pi: ExtensionAPI) {
       ctx.ui.notify(JSON.stringify({ taskId, verdict: report.verdict, reasons: report.reasons }), accepted ? "info" : "warning");
       if (accepted && lastGateHash) markAccepted(ctx, lastGateHash);
       else pi.appendEntry("workspace-delivery", { taskId, accepted: false, diffHash: report.changes?.diffHash, stateVersion: persistedVersion });
-    },
-  });
-
-  pi.registerCommand("knowledge", {
-    description: "Buscar trechos de docs/ e second-brain/ pelo mecanismo JEV existente, sem classificação",
-    handler: async (args, ctx) => {
-      if (args.trim().length < 8) throw new Error("Use /knowledge pergunta com pelo menos 8 caracteres.");
-      const result = await cli(ctx, ["retrieve", "--strategy", "det", "--task", args]);
-      if (result.code !== 0) throw new Error("Recuperação indisponível; consulte docs/ e second-brain/ com rg.");
-      pi.sendMessage({ customType: "workspace-knowledge", content: result.stdout.slice(0, 6000), display: true }, { triggerTurn: false });
-      telemetry(ctx, "knowledge", { chars: result.stdout.length });
     },
   });
 
@@ -675,13 +655,7 @@ export default function workspace(pi: ExtensionAPI) {
     const scope = taskId ? loadState(config.stateDir, taskId, worktree).scope : [];
     let route: ComplexityRoute | undefined;
     if (!orchestrationExcluded(event.prompt)) {
-      // Híbrido: determinístico quando claro; complexity_judge (perfil standard) só no ambíguo; fallback rastreado.
-      const judge = async (request: string) => {
-        const l = await layer(ctx);
-        const d = await decideContract(l, "complexity_judge", { request });
-        return { label: String(d.effective), applied: d.appliedFromJev, status: d.status, latencyMs: d.latencyMs };
-      };
-      route = await resolveComplexity({ prompt: event.prompt, scope }, judge);
+      route = await resolveComplexity({ prompt: event.prompt, scope });
       (await layer(ctx)).emit({ event: "orchestration_route", agent: "pi", complexity: route.complexity, source: route.source, tier: route.tier, sensitive: route.sensitive, judgeStatus: route.judgeStatus ?? null, latencyMs: route.latencyMs ?? null });
     }
     const advice = orchestrationAdvice(event.prompt, scope, process.env, route);
@@ -806,7 +780,6 @@ export default function workspace(pi: ExtensionAPI) {
   });
   pi.on("session_compact", (_event, ctx) => {
     contextWarned = false;
-    if (taskId) resetLedger(config.stateDir, retrievalScopeId(gitTop(ctx.cwd), "pi", taskId));
     telemetry(ctx, "compaction");
     if (taskId && continuation) {
       const state = loadState(config.stateDir, taskId, worktree);
@@ -862,6 +835,9 @@ export default function workspace(pi: ExtensionAPI) {
     const next = state && continuation ? settleProgress(state) : undefined;
     progressSinceSettle = false;
     let stop = state && next ? continuationStop(ctx, state, jevReason, next) : undefined;
+    // Pronto para publicação: o que falta são fatos remotos que dependem de autorização; continuar não os produz.
+    const readyMessage = typeof result?.systemMessage === "string" && /READY_FOR_PUBLICATION/.test(result.systemMessage) ? result.systemMessage : undefined;
+    if (!stop && readyMessage && state?.acceptance.length) stop = { reason: "WAITING_AUTHORIZATION", detail: safeStopDetail("READY_FOR_PUBLICATION: aguardando autorização de push/PR/merge") };
     // Mesmo bloqueio do gate sobre o mesmo candidato/evidência/fatos: a continuação não produz fato novo. Estaciona com a causa e a
     // condição de retomada persistidas; ler outros arquivos não conta como mudança material.
     let tracked: ReturnType<typeof trackBlocker> | undefined;
@@ -916,7 +892,7 @@ export default function workspace(pi: ExtensionAPI) {
   });
   async function preservePending(ctx: ExtensionContext) {
     await queue;
-    if (!taskId || !config.projectMatched) return;
+    if (!taskId) return;
     if (terminalAcceptanceCurrent()) { checkpoint(ctx, "ACCEPTED"); return; }
     const state = loadState(config.stateDir, taskId, worktree);
     if (!state.editSeq) { checkpoint(ctx, stoppedByUser ? "STOPPED" : "WAITING_INPUT"); return; }

@@ -1,7 +1,7 @@
 ---
 id: SPEC-000            # alocado por `jev-run docs-id PREFIXO`; nunca renumere
 title: <título>
-status: DRAFT           # só o proprietário aprova: jev-run docs-approve ID --by LOGIN (grava approved_rev)
+status: DRAFT           # DRAFT | IN_PROGRESS | INTEGRATED | DEFERRED | REJECTED | SUPERSEDED; pedir a execução autoriza a revisão atual
 depends_on: []          # [ADR-012, SPEC-003]; só IDs existentes
 issue: 0                # Issue de origem (opcional)
 ---

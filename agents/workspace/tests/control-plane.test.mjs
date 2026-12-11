@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-const L = await import("../jev/decision-layer.ts");
+const L = await import("./jev-kit.mjs");
 const D = await import("../jev/delivery.ts");
 const T = await import("../jev/taskstate.ts");
 const O = await import("../jev/obligations.ts");
@@ -30,15 +30,11 @@ function repo(files = { "docs/a.md": "a\n" }) {
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "cp-state-"));
   const stateDir = join(dir, "state"); mkdirSync(stateDir, { recursive: true });
-  writeFileSync(join(stateDir, "evaluations.json"), JSON.stringify(Object.fromEntries(L.POINTS.map((p) => [p, { questionVersion: L.QUESTION_VERSIONS[p], n: 10, accuracy: 1, coverage: 1, pass: true, at: "t" }]))));
   const cfgPath = join(dir, "c.json");
-  writeFileSync(cfgPath, JSON.stringify({ version: 1, killSwitch: false, allowActive: true, stateDir, dedupeTtlSeconds: 0, jevModel: "jev-1.14.0", mandatoryContext: [], guards: { loop: "active", stop: "active" },
-    points: Object.fromEntries(L.POINTS.map((p) => [p, { mode: "active", timeoutMs: 400, minConfidence: 0.6, maxInputChars: 6000 }])) }));
+  writeFileSync(cfgPath, JSON.stringify({ killSwitch: false, stateDir, guards: { loop: "active", stop: "active" } }));
   return { stateDir, config: L.loadConfig(cfgPath) };
 }
-const ans = (label) => ({ stopReason: "stop", model: "jev-1.14.0", answers: { q: { choice: label, confidence: 0.99, probabilities: { [label]: 0.99 } } } });
-/** Julgador otimista: responde "complete" para tudo. Prova que o julgador nunca decide fato remoto. */
-const optimist = (seen = []) => ({ async classifyDirect(qs, state) { seen.push(state); return ans("complete"); }, async classifyRoute() { return null; } });
+const optimist = () => ({});
 const GREEN = "node --test tests -> ok (3 pass)";
 const input = (over = {}) => ({ goal: "g", scope: [], evidence: [GREEN], staleEvidence: false, latestFailed: false, demandId: "demand-A", remoteFacts: [], ...over });
 const run = (s, r, i, phase, deps = optimist(), base) => {
@@ -56,7 +52,7 @@ function candidate() {
   const r = repo({ "docs/a.md": "a\n", "docs/contracts/TC-901-wave1-a.md": "contract a\n" });
   const base = sh(r, "rev-parse", "HEAD").trim();
   sh(r, "checkout", "-q", "-b", "docs/work");
-  put(r, "docs/recon.md", "reconciliação\n");
+  put(r, "docs/recon.md", "reconciliação\n"); put(r, "tools/recon.py", "RECON = 1\n");
   sh(r, "add", "-A"); sh(r, "commit", "-qm", "work");
   const bare = mkdtempSync(join(tmpdir(), "cp-origin-")); sh(bare, "init", "-q", "--bare", "-b", "develop");
   sh(r, "remote", "add", "origin", bare);
@@ -76,6 +72,12 @@ test("T05/T06/T07: autorização de publicação é acíclica e a entrega final 
   assert.equal(fin.verdict, "incomplete");
   assert.equal(fin.deliveryAccepted, false);
   for (const t of ["push", "Pull Request", "baseline"]) assert.equal(byId(fin, t).result, "UNVERIFIED", t);
+  // Falha D: só faltam fatos remotos => READY_FOR_PUBLICATION (aguarda autorização), não um bloqueio que pede mais continuação.
+  assert.equal(fin.readyForPublication, true);
+  assert.match(fin.reasons[0], /^READY_FOR_PUBLICATION/);
+  assert.equal(fin.reasons.length, 1);
+  const notReady = await run(s, r, input({ acceptance: ACCEPT, latestFailed: true }), "final", optimist(), base);
+  assert.equal(notReady.readyForPublication, false, "verificação local falhando não é pronto para publicar");
 });
 
 test("T08/T09/T10: evidência genérica verde e um julgador otimista nunca provam push, merge ou baseline", async () => {
@@ -173,36 +175,6 @@ test("T16: comando composto — sucesso do shell não vira evidência; falha con
   assert.equal(st.evidence.length, 1); assert.equal(st.evidence[0].ok, false); assert.equal(st.evidence[0].compound, true);
 });
 
-test("T04: recuperação por critério inclui artefatos nomeados fora do diff e todos os contratos relevantes", async () => {
-  const contracts = Object.fromEntries(["a", "b", "c", "d"].map((x) => [`docs/contracts/TC-90${x}-wave1-${x}.md`, `contrato ${x}\n`]));
-  const noise = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`docs/historical/TC-3${i}-old.md`, "histórico\n"]));
-  const r = repo({ ...contracts, ...noise });
-  for (let i = 0; i < 12; i++) put(r, `docs/historical/TC-3${i}-old.md`, "histórico\nmudou\n");
-  put(r, "docs/recon.md", "x\n");
-  const changes = D.collectChanges(r);
-  const named = D.retrieveCriterionEvidence(D.gitTop(r), changes, "Contratos TC-90a-wave1-a.md e TC-90b preparados");
-  assert.ok(named.files.some((f) => f.file.endsWith("TC-90a-wave1-a.md")) && named.files.some((f) => f.file.endsWith("TC-90b-wave1-b.md")), "artefato nomeado e não alterado é apresentado");
-  assert.ok(named.files.findIndex((f) => /TC-90/.test(f.file)) < named.files.findIndex((f) => /historical/.test(f.file)) || !named.files.some((f) => /historical/.test(f.file)), "referenciado antes do histórico");
-  // quatro contratos alterados cabem na primeira página (limite era 3)
-  for (const x of ["a", "b", "c", "d"]) put(r, `docs/contracts/TC-90${x}-wave1-${x}.md`, `contrato ${x}\nprontidão wave1\n`);
-  const page = D.retrieveCriterionEvidence(D.gitTop(r), D.collectChanges(r), "contracts wave1 prontidão");
-  assert.equal(page.files.filter((f) => /wave1/.test(f.file)).length, 4);
-});
-
-test("T17/T18: fatos determinísticos são estáveis e o fingerprint dos insumos semânticos é reproduzível", async () => {
-  const s = setup(); const { r, base } = candidate();
-  const i = input({ acceptance: ["Reconciliação coerente documentada", "Commits e push para origin"] });
-  const a = await run(s, r, i, "final", optimist(), base), b = await run(s, r, i, "final", optimist(), base);
-  assert.equal(byId(a, "push").result, byId(b, "push").result);
-  assert.equal(byId(a, "Reconciliação").fingerprint, byId(b, "Reconciliação").fingerprint);
-  put(r, "docs/recon.md", "mudou\n");
-  const c = await run(s, r, i, "final", optimist(), base);
-  assert.notEqual(byId(c, "Reconciliação").fingerprint, byId(a, "Reconciliação").fingerprint, "insumo diferente invalida o fingerprint");
-  // incerteza semântica não vira MET sem o piso determinístico
-  const pessimist = { async classifyDirect() { return ans("unverified"); }, async classifyRoute() { return null; } };
-  assert.notEqual(byId(await run(s, r, i, "final", pessimist, base), "Reconciliação").result, "MET");
-});
-
 test("T01/T02/T03: a próxima ação nunca vem de arquivo irmão nem de contrato histórico", () => {
   const dir = mkdtempSync(join(tmpdir(), "cp-next-"));
   for (const f of ["TC-300-old.md", "TC-313-security.md", "PLAN-439.md"]) put(dir, `docs/${f}`, "histórico\n");
@@ -284,12 +256,12 @@ test("T31: entrega final não passa com critério obrigatório sem fato; planNex
 test("T05/T29 pelo hook real: git push é autorizado com merge e baseline pendentes; sem critério local satisfeito continua negado; a pendência não é limpa", async () => {
   const H = await import("../jev/hook.ts");
   const T2 = await import("../jev/taskstate.ts");
-  const r = repo({ "docs/a.md": "a\n" });
+  const r = repo({ "docs/a.md": "a\n", "tools/a.py": "A = 1\n" });
   const s = setup();
   const layer = new L.DecisionLayer(s.config, optimist());
   const get = async () => layer;
   const ev = (id, o) => ({ session_id: id, cwd: r, ...o });
-  put(r, "docs/a.md", "b\n");
+  put(r, "docs/a.md", "b\n"); put(r, "tools/a.py", "A = 2\n");
   for (const id of ["h1", "h2"]) {
     await H.handleHook(ev(id, { hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: join(r, "docs/a.md"), new_string: "b" }, tool_use_id: `e-${id}` }), s.config, get);
     const st = T2.loadState(s.stateDir, id);
@@ -304,8 +276,9 @@ test("T05/T29 pelo hook real: git push é autorizado com merge e baseline penden
   assert.equal((await push("h2"))?.hookSpecificOutput?.permissionDecision, "deny", "sem evidência local o push continua barrado");
   // o Stop final continua exigindo os fatos: não aceita só porque a publicação foi autorizada
   const stop = await H.handleHook(ev("h1", { hook_event_name: "Stop", last_assistant_message: "ok", stop_hook_active: false }), s.config, get);
-  assert.equal(stop?.decision, "block");
-  assert.match(stop.reason, /critério de aceite sem verificação suficiente/);
+  assert.notEqual(stop?.decision, "block", "READY_FOR_PUBLICATION não força nova continuação");
+  assert.match(stop?.systemMessage ?? "", /READY_FOR_PUBLICATION/);
+  assert.match(stop?.systemMessage ?? "", /ENTREGA PENDENTE/, "a entrega segue registrada como pendente, nunca aceita");
 });
 
 test("revisão: publicação não adia a parte local do critério misto, e fato antigo não vale após novo commit (merge/baseline incluídos)", async () => {

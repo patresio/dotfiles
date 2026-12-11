@@ -182,7 +182,7 @@ test("settings.json do Pi é cópia mutável e não permite que a inicializaçã
 test("overlay interno de workspace.ts é instalado atomicamente sobre diretório preexistente", () => {
   const f = fixture();
   const extensions = join(f.home, ".pi/agent/extensions");
-  const privateRtk = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer");
+  const privateRtk = join(f.home, ".pi/agent/extensions/pi-rtk-optimizer");
   const rtkSource = join(f.dir, "rtk-source");
   mkdirSync(extensions, { recursive: true });
   mkdirSync(rtkSource); writeFileSync(join(rtkSource, "config.json"), "private overlay\n");
@@ -246,10 +246,9 @@ test("rollback recusa sobrescrever edição posterior", () => {
 });
 
 test("configuração privada RTK sai da worktree antiga sem ser versionada", () => {
-  const f = fixture(), old = join(f.dir, "private"), source = join(f.home, ".pi/agent-lean/extensions/pi-rtk-optimizer"), dest = join(f.home, ".pi/agent/extensions/pi-rtk-optimizer");
+  const f = fixture(), old = join(f.dir, "private"), dest = join(f.home, ".pi/agent/extensions/pi-rtk-optimizer");
   mkdirSync(old); writeFileSync(join(old, "config.json"), "{\"enabled\":true}\n");
-  mkdirSync(dirname(source), { recursive: true }); symlinkSync(old, source);
-  mkdirSync(dirname(dest), { recursive: true }); mkdirSync(dest); writeFileSync(join(dest, "stale.json"), "stale\n");
+  mkdirSync(dirname(dest), { recursive: true }); symlinkSync(old, dest);
   assert.equal(f.run("--activate", "--sessions-closed", "--backup-dir", f.backup).status, 0);
   assert.equal(realpathSync(dest), dest);
   assert.equal(readFileSync(join(dest, "config.json"), "utf8"), "{\"enabled\":true}\n");
@@ -257,7 +256,7 @@ test("configuração privada RTK sai da worktree antiga sem ser versionada", () 
 
 test("todas as fontes gerenciadas do plano real existem no checkout", () => {
   const home = mkdtempSync(join(tmpdir(), "ws002-real-plan-"));
-  const privateRtk = join(home, ".pi/agent-lean/extensions/pi-rtk-optimizer");
+  const privateRtk = join(home, ".pi/agent/extensions/pi-rtk-optimizer");
   mkdirSync(privateRtk, { recursive: true });
   writeFileSync(join(privateRtk, "config.json"), "fixture\n");
   const result = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
@@ -287,13 +286,14 @@ test("rollback recupera destino movido se o processo cair antes de instalar o li
   assert.equal(readFileSync(target, "utf8"), "configuração anterior\n");
 });
 
-test("o plano instala todos os agentes do Pi e o diretório de prompts, sem passo manual", () => {
+test("o plano instala exatamente os cinco agentes do Pi, sem prompts e sem passo manual", () => {
   const home = mkdtempSync(join(tmpdir(), "ws003-agents-"));
   const plan = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
   const targets = new Set(plan.entries.map((e) => e.target));
   for (const f of readdirSync(join(root, "agents/pi/agents")).filter((n) => n.endsWith(".md"))) assert.ok(targets.has(join(home, ".pi/agent/agents", f)), `agente ${f}`);
-  for (const n of ["orchestrator", "architect", "analyst", "judge", "doc-writer", "refactorer", "devops", "pr-manager"]) assert.ok(targets.has(join(home, ".pi/agent/agents", `${n}.md`)), n);
-  assert.ok(targets.has(join(home, ".pi/agent/prompts")));
+  const names = readdirSync(join(root, "agents/pi/agents")).filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3)).sort();
+  assert.deepEqual(names, ["devops", "orchestrator", "reviewer", "spec-writer", "worker"]);
+  assert.ok(![...targets].some((t) => t.includes("/.pi/agent/prompts")), "prompts removidos");
 });
 
 test("links lean-* de uma instalação anterior à renomeação são aposentados com backup e restaurados no rollback", () => {

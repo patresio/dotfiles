@@ -5,20 +5,13 @@
 // Verificado empiricamente (Grok 1.0.100): ver agents/workspace/jev/README.md.
 // Saída: hookSpecificOutput.additionalContext (consultivo) ou {decision:"block"} no Stop.
 // O adaptador nunca executa ferramenta e nunca bloqueia prompt nem ferramenta.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { decideContract } from "./contracts.ts";
-import {
-  DecisionLayer, decideRoute, killed, resolvePoint, sanitize, sha256,
-  type Config, type Decision,
-} from "./decision-layer.ts";
-import { commitDelivered, resetLedger, retrieve, retrievalScopeId, type Strategy } from "./context-retrieval.ts";
-import { clampSensitive, describePlan, planOrchestration, triage, type ComplexitySource } from "./orchestration.ts";
+import { EventLog, killed, sanitize, sha256, type Config } from "./core.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
-import { discoverSkills } from "./shared.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
 
 export type Agent = "claude" | "codex" | "grok" | "pi";
@@ -93,7 +86,7 @@ function seenRecently(stateDir: string, key: string, ttlMs = 30_000): boolean {
 //          PostToolUse entrega hookSpecificOutput.additionalContext; Stop pode bloquear.
 // notice: o runtime documenta `systemMessage` na saída do Stop (aviso ao usuário); só o Claude foi confirmado.
 export const CAPS: Record<Agent, { injectPrompt: boolean; injectTool: boolean; stopBlock: boolean; preDeny: boolean; notice: boolean; verified: string }> = {
-  pi: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: true, verified: "extensão agent-lean; testes de contrato e RPC sem inferência" },
+  pi: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: true, verified: "extensão do Pi; testes de contrato e RPC sem inferência" },
   claude: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: true, verified: "execução real" },
   codex: { injectPrompt: true, injectTool: true, stopBlock: true, preDeny: true, notice: false, verified: "execução real (aviso entregue no prompt)" },
   grok: { injectPrompt: false, injectTool: true, stopBlock: true, preDeny: true, notice: false, verified: "doc oficial; entrega adiada ao 1º PostToolUse" },
@@ -105,20 +98,6 @@ function repoRoot(cwd: string): string {
   let d = cwd;
   while (d !== "/" && !existsSync(join(d, ".git"))) d = join(d, "..");
   return d === "/" ? cwd : d;
-}
-
-function memoryEntries(root: string, mandatory: string[]) {
-  const dir = join(root, "second-brain");
-  if (!existsSync(dir)) return [];
-  const skip = new Set(mandatory.map((m) => m.replace(/^second-brain\//, "")));
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".md") && !skip.has(f))
-    .slice(0, 8)
-    .map((f) => {
-      const text = readFileSync(join(dir, f), "utf8");
-      const title = /^#\s+(.+)$/m.exec(text)?.[1] ?? f;
-      return { path: `second-brain/${f}`, title, summary: text.replace(/^#.*$/m, "").replace(/\s+/g, " ").trim().slice(0, 500) };
-    });
 }
 
 // HEAD atual ("" se não for git): base do diff da demanda.
@@ -135,18 +114,6 @@ const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+)*(?:git\s+(?:-C\s+\S+\s+)?pu
 
 // Executor lançado pelo orquestrador (JEV_ORCHESTRATED=1): demanda e critérios já foram registrados pelo grafo.
 const ORCHESTRATED = process.env.JEV_ORCHESTRATED === "1";
-
-const applied = (d: Decision<any>) => d.appliedFromJev;
-// Em ACTIVE o valor efetivo (resposta do JEV ou piso determinístico) é o que o fluxo usa.
-const acts = (d: Decision<any>) => d.mode === "active";
-
-// Nome da skill que a chamada carrega (ou ""): Skill tool, leitura do SKILL.md ou cat/sed/head dele no shell.
-function skillLoadedBy(n: Normalized): string {
-  const cmd = toolKind(n.tool) === "shell" ? String(n.toolInput?.command ?? n.toolInput?.cmd ?? "") : "";
-  if (/^(Skill|skill|use_skill|load_skill)$/.test(n.tool)) return String(n.toolInput?.skill ?? n.toolInput?.name ?? "");
-  return /\/skills\/([^/]+)\/SKILL\.md$/.exec(filePathOf(n.toolInput))?.[1]
-    ?? (cmd && /\b(cat|sed|head|tail|bat|less|nl)\b/.test(cmd) ? /\/skills\/([^/\s'"]+)\/SKILL\.md/.exec(cmd)?.[1] : undefined) ?? "";
-}
 
 // Assinatura barata da árvore de trabalho (arquivos rastreados e não rastreados, contagem de linhas). "" se não for git.
 function treeSignature(root: string): string {
@@ -166,14 +133,12 @@ function piTreeSignature(root: string, base?: string): string {
   }
 }
 
-export async function handleHook(raw: any, config: Config, getLayer: () => Promise<DecisionLayer>): Promise<object | null> {
+export async function handleHook(raw: any, config: Config, getLayer: () => Promise<EventLog>): Promise<object | null> {
   const n = normalize(raw);
   if (process.env.JEV_TASK_ID && n.agent !== "pi" && !ORCHESTRATED) n.sessionId = process.env.JEV_TASK_ID; // demanda manual herdada pelo executor
   if (n.event === "Other" || killed(config)) return null;
   const root = repoRoot(n.cwd);
   const repoKey = gitTop(root);
-  // repoKey é a raiz Git canônica; cwd em uma subpasta compartilha o mesmo ledger.
-  const retrievalSession = retrievalScopeId(repoKey, n.agent, n.sessionId);
   if (n.event !== "UserPromptSubmit" || n.prompt) {
     const key = `${sha256(repoKey)}|${n.agent}|${n.sessionId}|${n.event}|${n.toolUseId || sha256(n.prompt + n.lastMessage + JSON.stringify(n.toolInput)).slice(0, 16)}`;
     // O mesmo evento vindo de dois runtimes/configs (ex.: Grok lendo .claude) vale uma vez só.
@@ -186,15 +151,6 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     l.agent = n.agent;
     return l;
   };
-  // Recuperação de contexto (trechos originais da documentação): OPT-IN. A medição A/B/C (evals/) não mostrou economia
-  // sobre o fluxo atual, então o padrão é desligado. JEV_RETRIEVAL=det (preferível: sem JEV, mesma correção) ou =jev.
-  const retrievalStrategy = (): Strategy | null => {
-    const env = process.env.JEV_RETRIEVAL;
-    if (resolvePoint(config, "doc_relevance").mode === "off") return null;
-    return env === "det" || env === "jev" ? env : null;
-  };
-  const anyOn = (ids: string[]) => ids.some((id) => resolvePoint(config, id as any).mode !== "off");
-
   const touch = () => {
     // Sessão ativa do repositório (jev-decide task/deliver sem --session) e HEAD de partida da demanda.
     setCurrentSession(config.stateDir, repoKey, n.sessionId, n.agent);
@@ -207,33 +163,6 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     // Capture the real diff before tools, not just status/line counts afterwards.
     if (n.agent === "pi") state.treeSig = piTreeSignature(root, state.baseSha);
     saveState(config.stateDir, state);
-    // Compactação ou /clear removem do contexto o que já foi entregue: os trechos voltam a ser elegíveis.
-    if (n.source === "compact" || n.source === "clear") resetLedger(config.stateDir, retrievalSession);
-    // Skills versionadas do projeto (.agents/skills) visíveis ao Claude/Grok em qualquer worktree:
-    // symlinks em .claude/skills (diretório ignorado pelo git), só para o que ainda não existe.
-    try {
-      const src = join(root, ".agents", "skills");
-      if (existsSync(src)) {
-        const dst = join(root, ".claude", "skills");
-        mkdirSync(dst, { recursive: true });
-        for (const name of readdirSync(src)) {
-          if (!existsSync(join(src, name, "SKILL.md")) || existsSync(join(dst, name))) continue;
-          symlinkSync(join("..", "..", ".agents", "skills", name), join(dst, name));
-        }
-      }
-    } catch {
-      // sem link: Codex e Grok leem .agents/skills diretamente
-    }
-    // Grafo pronto antes da 1ª pergunta estrutural (manutenção, não ferramenta do agente): em segundo plano,
-    // sem esperar, falha silenciosa. Desligue com JEV_CRG_SYNC=0.
-    if (process.env.JEV_CRG_SYNC !== "0" && !process.env.JEV_DECISIONS_CONFIG) {
-      try {
-        const sync = join(process.env.HOME ?? "", "dotfiles/agents/workspace/bin/crg-sync");
-        if (existsSync(sync)) spawn(sync, ["--repo", root, "--quiet"], { detached: true, stdio: "ignore" }).unref();
-      } catch {
-        // sem sync: o procedimento da skill roda o crg-sync de qualquer forma
-      }
-    }
     // Entregas deste repositório que terminaram sem aceite: encerrar a sessão não as aceitou.
     const pend = listPending(config.stateDir, repoKey).filter((p) => p.sessionId !== n.sessionId);
     if (pend.length) {
@@ -256,106 +185,10 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     saveState(config.stateDir, state);
     if (n.prompt.length < 16 || n.prompt.startsWith("/") || process.env.TEAM_DELEGATE_ACTIVE) return null;
     if (!state.goal) state.goal = sanitize(n.prompt, 300, "both");
-    const ids = ["task_classification", "skill_selection", "agent_router", "complexity_judge", "model_router", "reasoning_router", "memory_retrieval"];
-    if (!anyOn(ids)) {
-      saveState(config.stateDir, state);
-      // Sem classificador do JEV ligado, o planejador determinístico ainda orienta a orquestração.
-      if (ORCHESTRATED) return null;
-      const plan = planOrchestration({ prompt: n.prompt, scope: state.scope, herdr: !!process.env.HERDR_ENV });
-      return plan.mode === "orchestrate" && CAPS[n.agent].injectPrompt ? out("UserPromptSubmit", `[ORQUESTRACAO AUTOMATICA]\n${describePlan(plan)}`) : null;
-    }
-    const layer = await layerFor();
-    const skills = discoverSkills((process.env.JEV_CONSULT_SKILL_DIRS ?? join(process.env.HOME ?? "", ".claude/skills")).split(":"), 48);
-    const req = { request: n.prompt };
-    const cxTier = triage(n.prompt, state.scope);
-    const pending: Array<Promise<any>> = [
-      decideRoute(layer, n.prompt, skills),
-      decideContract(layer, "agent_router", req),
-      // Híbrido: o juiz só é consultado quando o determinístico não decide (ambíguo); claro = sem chamada de modelo.
-      cxTier.tier === "ambiguous" ? decideContract(layer, "complexity_judge", req) : Promise.resolve(null),
-      decideContract(layer, "model_router", req),
-      decideContract(layer, "reasoning_router", req),
-    ];
-    const mem = !state.memoryDone ? memoryEntries(root, config.mandatoryContext) : [];
-    const memP = Promise.all(mem.map((m) => decideContract(layer, "memory_retrieval", { task: n.prompt, title: m.title, summary: m.summary }).then((d) => ({ m, d }))));
-    const strategy = retrievalStrategy();
-    // Prompt automático (notificação de tarefa, lembrete do sistema, comando) não é pergunta do usuário: sem recuperação.
-    const automated = /^\s*(<system-reminder|<task-notification|<command-|\[SYSTEM NOTIFICATION)|NOT USER INPUT/.test(n.prompt);
-    const retP = strategy && !automated && n.prompt.length >= 40
-      ? retrieve(layer, { repo: root, task: n.prompt, sessionId: retrievalSession, strategy }).catch(() => null)
-      : Promise.resolve(null);
-    const [route, agent, cx, , , mems, ret] = await Promise.all([...pending, memP, retP]);
-    state.memoryDone = true;
-    state.pendingSkill = applied(route.skill) && route.skill.effective?.skill ? String(route.skill.effective.skill) : undefined;
-    state.skillGateDenied = false;
-    saveState(config.stateDir, state);
-
-    const lines: string[] = [];
-    if (applied(route.task) && route.task.effective) {
-      const t = route.task.effective;
-      lines.push(`task=${t.task} tier=${t.tier} review_recommended=${t.reviewRecommended}`);
-    }
-    if (applied(route.skill) && route.skill.effective?.skill) lines.push(`skill_suggested=${route.skill.effective.skill}`);
-    // Demanda de trabalho sem objetivo/critérios/escopo registrados: o agente registra (nada manual para o usuário).
-    // O gate de entrega usa estes critérios; sem eles, mudança de código não é aceita (perfil padrão).
-    if (!ORCHESTRATED && applied(route.task) && route.task.effective && !["research", "review"].includes(route.task.effective.task) && !state.acceptance.length) {
-      lines.push('registre_demanda: antes de editar, rode uma vez `jev-decide task --goal "<objetivo>" --accept "<critério 1>;<critério 2>" --scope "<caminhos>"` (critérios verificáveis, escopo = caminhos/pastas que pretende alterar). A entrega é avaliada contra isto.');
-    }
-    if (applied(agent) && agent.effective !== "claude_direct") lines.push(`agent_suggested=${agent.effective} (via team-delegate; você decide)`);
-    // Fonte da complexidade: determinístico (claro), juiz (ambíguo e aplicado) ou fallback rastreável.
-    const cxJudge = cx && applied(cx) ? clampSensitive(String(cx.effective), cxTier.sensitive) : undefined;
-    const cxLabel = cxJudge ?? (cxTier.tier === "complex" ? "complex" : cxTier.tier === "simple" ? "simple" : cxTier.sensitive || cxTier.signals >= 2 ? "normal" : "simple");
-    const cxSource: ComplexitySource = cxJudge ? "judge" : cxTier.tier === "ambiguous" ? "fallback" : "deterministic";
-    layer.emit({ event: "orchestration_route", agent: n.agent, complexity: cxLabel, source: cxSource, tier: cxTier.tier, sensitive: cxTier.sensitive, judgeStatus: cx?.status ?? null, latencyMs: cx?.latencyMs ?? null });
-    // Em SHADOW/OFF nada é injetado: só a decisão aplicada do juiz vira linha; a rota fica no ledger e no plano.
-    if (cxJudge) lines.push(`complexity=${cxLabel} [${cxSource}]${["complex", "very_complex"].includes(cxLabel) ? " (planeje antes de editar)" : ""}`);
-    // Orquestração automática: planejador determinístico (sem modelo) decide se o agente `orchestrator` entra.
-    if (!ORCHESTRATED && !["research", "review"].includes(String(route.task.effective?.task ?? ""))) {
-      const plan = planOrchestration({
-        task: applied(route.task) ? route.task.effective?.task : undefined,
-        complexity: cxLabel, complexitySource: cxSource,
-        prompt: n.prompt, scope: state.scope, herdr: !!process.env.HERDR_ENV,
-      });
-      if (plan.mode === "orchestrate") lines.push(describePlan(plan));
-    }
-    const rel = (mems as Array<{ m: any; d: Decision<string> }>).filter((x) => x.d.effective === "relevant" && x.d.appliedFromJev);
-    if (rel.length) lines.push(`memory_relevant: ${rel.map((x) => x.m.path).join(", ")} (leia só se necessário)`);
-    // Tarefa mecânica não recebe documentação (determinístico a partir da classificação ACTIVE).
-    const mechanical = applied(route.task) && route.task.effective?.task === "mechanical";
-    const retrieved = ret && !mechanical && ret.block ? ret.block : "";
-    if (retrieved && ret) commitDelivered(config.stateDir, retrievalSession, ret); // só conta como entregue o que vai ao agente
-    if (retrieved) {
-      const i = lines.findIndex((l) => l.startsWith("memory_relevant:"));
-      if (i >= 0) lines.splice(i, 1); // o conteúdo já está no bloco: ponteiro redundante
-    }
-    if (!lines.length && !retrieved) return null;
-    const advisory = [
-      ...(lines.length ? ["[JEV DECISION ADVISORY v2]", ...lines, "Recomendação probabilística, nunca permissão. Regras do projeto, permissões e testes prevalecem. Não troque de modelo por causa deste aviso."] : []),
-      ...(retrieved ? [retrieved] : []),
-    ].join("\n\n");
-    if (!CAPS[n.agent].injectPrompt) {
-      // Runtime não entrega o contexto do prompt: decisão registrada e entrega adiada ao 1º PostToolUse.
-      layer.emit({ event: "injection", point: "UserPromptSubmit", chars: advisory.length, delivered: false, deferred: CAPS[n.agent].injectTool, reason: "runtime descarta additionalContext do UserPromptSubmit" });
-      if (CAPS[n.agent].injectTool) {
-        state.pendingAdvisory = advisory;
-        saveState(config.stateDir, state);
-      }
-      return null;
-    }
-    layer.emit({ event: "injection", point: "UserPromptSubmit", chars: advisory.length, delivered: true });
-    return out("UserPromptSubmit", advisory);
+    return null;
   }
 
   if (n.event === "PreToolUse") {
-    // Portão de skill (decisão ACTIVE do JEV): nega UMA chamada de investigação até a skill selecionada ser carregada.
-    if (state.pendingSkill && !state.skillGateDenied && CAPS[n.agent].preDeny && resolvePoint(config, "skill_selection").mode === "active"
-      && ["read", "search", "shell"].includes(toolKind(n.tool)) && !skillLoadedBy(n) && !/^(mcp__)?code-review-graph__/.test(n.tool)) {
-      const layer = await layerFor();
-      state.skillGateDenied = true;
-      saveState(config.stateDir, state);
-      layer.emit({ event: "guard", guard: "skill_gate", kind: "skill_not_loaded", action: "deny", skill: state.pendingSkill });
-      return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `Skill selecionada para esta tarefa e ainda não carregada: ${state.pendingSkill}. Carregue-a agora (ferramenta Skill ou leia o SKILL.md dela) e siga o procedimento; se ela não se aplica, diga por quê e repita a chamada. Esta barreira só atua uma vez.` } };
-    }
     // Procedimento de entrega: push/abertura de PR só com o gate de entrega aceitando (nega no máx. 2 vezes por sessão; depois
     // falha aberto e a entrega fica registrada como pendente). Só atua com stop ACTIVE e quando há trabalho da sessão ou pendência.
     if (!ORCHESTRATED && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
@@ -399,27 +232,9 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     const kind = toolKind(n.tool);
     const failed = n.event === "PostToolUseFailure";
     const lines: string[] = [];
-    const needLayer = kind === "edit" || (kind === "shell" && failed);
-    const layer = needLayer || config.guards.loop !== "off" || kind === "shell" || /^(mcp__)?code-review-graph__/.test(n.tool) || /skill/i.test(n.tool) ? await layerFor() : null;
-
-    // Linhagem de skill: carregamento (Skill tool ou leitura do SKILL.md).
     const shellCmd = kind === "shell" ? String(n.toolInput?.command ?? n.toolInput?.cmd ?? "") : "";
-    const skillName = skillLoadedBy(n);
-    if (skillName && layer) {
-      layer.emit({ event: "skill_loaded", skill: skillName, via: n.tool, tool: n.tool });
-      state.skillsLoaded.push(skillName);
-      if (state.pendingSkill === skillName) state.pendingSkill = undefined;
-    }
-    // Execução do procedimento do grafo: registra só o tipo de uso, nunca o conteúdo.
-    // Só conta quando o comando EXECUTA a ferramenta (início de um segmento do shell), não quando apenas a menciona.
-    const MCP_CRG = /^(mcp__)?code-review-graph__/;
-    const shellCrg = shellCmd.split(/&&|\|\||[;|\n]/).map((seg) => seg.trim().replace(/^(\w+=\S+\s+)+/, "")).map((seg) => /^(?:\S*\/)?(crg-sync|code-review-graph)(?:\s+(\w[\w-]*))?/.exec(seg)).find(Boolean);
-    const crgVia = MCP_CRG.test(n.tool) ? "mcp" : shellCrg ? "cli" : "";
-    if (crgVia && layer) {
-      const sub = crgVia === "mcp" ? n.tool.replace(MCP_CRG, "") : shellCrg![1] === "crg-sync" ? "crg-sync" : shellCrg![2] ?? "";
-      layer.emit({ event: "crg_use", via: crgVia, op: sub, tool: n.tool });
-      state.crgUses = (state.crgUses ?? 0) + 1;
-    }
+    const needLayer = kind === "edit" || (kind === "shell" && failed);
+    const layer = needLayer || config.guards.loop !== "off" || kind === "shell" ? await layerFor() : null;
 
     // Alteração feita por shell (python, sed, patch...) não passa por ferramenta de edição: detecta pela árvore git.
     if (kind === "shell") {
@@ -430,7 +245,6 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
       }
       if (sig) state.treeSig = sig;
     }
-    const prevEdits = JSON.parse(JSON.stringify(state.editsByFile));
     const evidenceBefore = state.evidence.length;
     const signals = config.guards.loop === "off" ? [] : observe(state, { tool: n.tool, input: n.toolInput, failed, response: n.toolResponse ?? n.error });
     // Evidência verde fica amarrada ao diff em que foi produzida (vale também para mudanças feitas fora do hook).
@@ -449,34 +263,6 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
       }
     }
 
-    if (layer && kind === "edit") {
-      const abs = filePathOf(n.toolInput);
-      const f = abs.startsWith("/") ? relative(root, abs) : abs;
-      const files = Object.keys(state.editsByFile).map((x) => (x.startsWith("/") ? relative(root, x) : x));
-      const setKey = sha256(files.slice().sort().join("|")).slice(0, 12);
-      if (!state.triaged.includes(setKey)) {
-        state.triaged.push(setKey);
-        const d = await decideContract(layer, "diff_triage", { files, added: state.linesAdded, removed: state.linesRemoved });
-        if (acts(d) && d.effective !== "routine") lines.push(`diff_triage=${d.effective}: ${d.effective === "needs_tests" ? "adicione/rode testes da área alterada" : "peça revisão independente e valide antes de concluir"}`);
-        const sc = await decideContract(layer, "scope_guard", { goal: state.goal, scope: state.scope, file: f });
-        if (acts(sc) && sc.effective === "out_of_scope") lines.push(`scope_guard: ${f} parece fora do escopo da tarefa; confirme ou reverta`);
-      }
-      if (/\.(tsx|css|scss)$/.test(f)) {
-        const added = String(n.toolInput?.new_string ?? n.toolInput?.content ?? "").split("\n");
-        await decideContract(layer, "design_judge", { files: [f], addedLines: added });
-      }
-      const prev = prevEdits[abs]?.lastDigest ?? [];
-      const cur = state.editsByFile[abs]?.lastDigest ?? [];
-      if (prev.length && cur.length > 1 && cur.at(-1) !== cur.at(-2)) {
-        await decideContract(layer, "fix_equivalence", { file: f, a: cur.at(-2), b: cur.at(-1) });
-      }
-    }
-
-    if (layer && kind === "shell" && failed) {
-      const tail = (n.error || JSON.stringify(n.toolResponse ?? "")).slice(-1500);
-      const d = await decideContract(layer, "incident_triage", { command: String(n.toolInput?.command ?? ""), exitCode: 1, tail });
-      if (acts(d)) lines.push(`incident_triage=${d.effective}`);
-    }
     let deferred = false;
     if (state.pendingAdvisory && CAPS[n.agent].injectTool && !failed) {
       lines.unshift(state.pendingAdvisory);
@@ -508,20 +294,15 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     } catch {
       delivery = null; // falha inesperada na avaliação: o fluxo segue (falha aberta)
     }
-    const bad = !!delivery && delivery.verdict !== "accept";
+    // READY_FOR_PUBLICATION: só faltam fatos remotos. Bloquear o Stop não os produz (precisam de autorização de publicação):
+    // a entrega fica pendente, registrada, e a sessão pode encerrar sem forçar nova continuação.
+    const bad = !!delivery && delivery.verdict !== "accept" && !delivery.readyForPublication;
     const mode = config.guards.stop;
     let action = "allow";
     if (bad) action = mode !== "active" ? "shadow" : !CAPS[n.agent].stopBlock ? "unsupported-by-runtime" : mayBlockStop(state, n.stopHookActive) ? "block" : "limit-reached";
     if (delivery) {
       layer.emit({ event: "delivery", verdict: delivery.verdict, reasons: delivery.reasons, advisories: delivery.advisories, diffClass: delivery.diffClass, review: delivery.review, changes: delivery.changes, decisions: delivery.decisions, action, stopBlocks: state.stopBlocks });
       layer.emit({ event: "guard", guard: "stop", kind: delivery.verdict, action, stopBlocks: state.stopBlocks, stopHookActive: n.stopHookActive });
-    }
-    if (!n.stopHookActive && state.evidence.some((e) => e.ok)) {
-      const lesson = await decideContract(layer, "session_learning", { goal: state.goal, outcome: n.lastMessage, evidence: state.evidence.filter((e) => e.ok).map((e) => e.command) });
-      if (lesson.answer === "save_lesson" && lesson.status === "ok") {
-        mkdirSync(config.stateDir, { recursive: true });
-        appendFileSync(join(config.stateDir, "lessons-candidates.jsonl"), JSON.stringify({ ts: new Date().toISOString(), sessionId: n.sessionId, goal: state.goal, summary: sanitize(n.lastMessage, 300, "head"), confidence: lesson.confidence }) + "\n");
-      }
     }
     if (action === "block" && delivery) {
       state.stopBlocks += 1;
@@ -530,7 +311,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
     }
     // A sessão termina aqui (sem bloqueio): entrega sem aceite fica REGISTRADA como pendente, nunca como aceita.
     if (delivery && delivery.verdict !== "accept") {
-      recordPending(config.stateDir, { sessionId: n.sessionId, repo: repoKey, verdict: delivery.verdict, reasons: delivery.reasons, at: new Date().toISOString(), diffHash: delivery.changes.diffHash, goal: state.goal, via: `stop:${action}` });
+      recordPending(config.stateDir, { sessionId: n.sessionId, repo: repoKey, verdict: delivery.verdict, reasons: delivery.reasons, at: new Date().toISOString(), diffHash: delivery.changes.diffHash, goal: state.goal, via: delivery.readyForPublication ? "stop:ready_for_publication" : `stop:${action}` });
       layer.emit({ event: "delivery_pending", verdict: delivery.verdict, reasons: delivery.reasons, action, repo: sha256(repoKey).slice(0, 12) });
       saveState(config.stateDir, state);
       const text = `ENTREGA PENDENTE (${delivery.verdict}): ${delivery.reasons.join("; ")}. Encerrar a sessão não aceita a entrega; ela segue registrada como pendente neste repositório.`;

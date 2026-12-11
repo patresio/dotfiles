@@ -5,7 +5,6 @@ import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { discoverSkills } from "../../jev/shared.ts";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Policy } from "./policy.ts";
@@ -148,7 +147,7 @@ function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: 
   }
 }
 
-export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string; selectedSkill?: string };
+export type RunInfo = { runId: string; sessionId: string; repo: string; goal: string; accept: string[]; scope: string[]; verify: string[]; baseSha?: string };
 export type Verdict = { verdict: "accept" | "incomplete" | "review_required"; exitCode: number; reasons: string[]; advisories: string[]; diffClass: string; review: { required: boolean; satisfied: boolean; by?: string; receipt?: string }; changes: { files: number; added: number; removed: number; diffHash: string; base: string } };
 export type ExecResult = { ok: boolean; costUsd: number | null; turns: number; subtype: string; summary: string; timedOut: boolean; ms: number; tokenUsage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }; /** pergunta que só o proprietário pode responder (linha DECISAO_PENDENTE: ...) */ ownerQuestion?: string; skillVisibilityApplied?: boolean };
 export type ReviewResult = { ok: boolean; receipt: string | null; exit: number | null; timedOut: boolean; head: string; findings?: string; skipped?: boolean };
@@ -157,11 +156,11 @@ export type Evidence = { command: string; ok: boolean; exit: number | string | n
 export type Adapters = {
   jev: {
     /** o repositório está habilitado (overlay/perfil) e quais políticas valem */
-    status(repo: string): Promise<{ projectMatched: boolean; requireCriteria: boolean }>;
+    status(repo: string): Promise<{ requireCriteria: boolean }>;
     /** jev-decide task: objetivo, critérios e escopo da demanda (sessão = a da execução orquestrada) */
     register(r: RunInfo): Promise<{ baseSha?: string }>;
     /** classificação do JEV (advisória) */
-    route(goal: string, repo: string): Promise<{ task: string | null; ok: boolean; skill?: string | null; skillApplied?: boolean; skillDecisionId?: string }>;
+    route(goal: string, repo: string): Promise<{ task: string | null; ok: boolean }>;
     /** jev-decide evidence: executa a verificação e registra amarrada ao diff */
     evidence(r: RunInfo, command: string, timeoutSec: number): Promise<Evidence>;
     /** jev-decide deliver: o veredito do gate existente (também grava/limpa a pendência) */
@@ -185,25 +184,6 @@ const json = (s: string) => {
   }
 };
 
-// Native metadata visibility only: preserve explicit restrictions and leave full skill bodies to Skill.
-export function claudeSkillVisibility(selected: string | undefined, repo: string, catalog?: Array<{name: string}>, home = homedir()): {skillOverrides: Record<string, string>} | null {
-  const skills = catalog ?? discoverSkills((process.env.JEV_CONSULT_SKILL_DIRS ?? join(home, ".claude/skills")).split(":"), 48);
-  if (!selected || !skills.some(s => s.name === selected)) return null;
-  const current: Record<string, string> = {};
-  for (const path of [join(home, ".claude/settings.json"), join(repo, ".claude/settings.json"), join(repo, ".claude/settings.local.json")]) {
-    if (!existsSync(path)) continue;
-    try { Object.assign(current, JSON.parse(readFileSync(path, "utf8")).skillOverrides ?? {}); }
-    catch { return null; } // Do not override a policy we could not interpret.
-  }
-  if (["off", "user-invocable-only"].includes(current[selected])) return null;
-  const overrides = { ...current };
-  for (const name of new Set(["jev", ...skills.map(s => s.name)])) {
-    const value = current[name] ?? "on";
-    if (!["off", "user-invocable-only"].includes(value)) overrides[name] = name === selected ? value : "name-only";
-  }
-  return {skillOverrides: overrides};
-}
-
 export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: import("./forge.ts").Forge): Adapters {
   const jev = (args: string[], cwd: string, timeoutSec: number) => run(JEV_DECIDE, args, { cwd, env: { PATH: `${join(WORKSPACE_ROOT, "bin")}:${process.env.PATH ?? ""}` }, timeoutMs: timeoutSec * 1000 });
   return {
@@ -212,7 +192,7 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
       async status(repo) {
         const p = await jev(["status"], repo, 30);
         const j = json(p.stdout);
-        return { projectMatched: j?.projectMatched === true, requireCriteria: j?.requireCriteria === true };
+        return { requireCriteria: j?.requireCriteria === true };
       },
       async register(r) {
         const p = await jev(["task", "--session", r.sessionId, "--repo", r.repo, "--goal", r.goal, "--accept", r.accept.join(";"), "--scope", r.scope.join(",")], r.repo, 30);
@@ -220,13 +200,9 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         const h = await run("git", ["-C", r.repo, "rev-parse", "HEAD"], { timeoutMs: 10_000 });
         return { baseSha: h.code === 0 ? h.stdout.trim() : undefined };
       },
-      async route(goal, repo) {
-        const p = await run(JEV_DECIDE, ["route"], { cwd: repo, timeoutMs: 60_000, input: goal });
-        const j = json(p.stdout);
-        const t = j?.task;
-        const selected = j?.skill;
-        const skillApplied = p.code === 0 && selected?.appliedFromJev === true && selected?.mode === "active" && selected?.status === "ok" && typeof selected?.effective?.skill === "string";
-        return { ok: p.code === 0, task: t?.effective?.task ?? null, skill: skillApplied ? selected.effective.skill : null, skillApplied, ...(skillApplied ? {skillDecisionId: selected.decisionId} : {}) };
+      // Classificação determinística do pedido (sem modelo): só escolhe prefixo de branch e tipo de commit.
+      async route(goal, _repo) {
+        return { ok: true, task: /\b(bug|erro|falha|corrij\w*|fix|regress\w*)\b/i.test(goal) ? "debugging" : "implementation" };
       },
       async evidence(r, command, timeoutSec) {
         const p = await jev(["evidence", "--session", r.sessionId, "--repo", r.repo, "--cmd", command, "--timeout", String(timeoutSec)], r.repo, timeoutSec + 30);
@@ -279,7 +255,7 @@ export function realAdapters(opts: { reviewer: "codex" | "grok" }, forge?: impor
         }, {});
         const oq = /^DECISAO_PENDENTE:\s*(.+)$/m.exec(full)?.[1]?.trim();
         const settled = events.findLast((e) => e.type === "agent_settled");
-        return { ok: !turnLimitHit && !p.timedOut && p.code === 0 && !!last && last.stopReason !== "error" && settled?.aborted !== true, skillVisibilityApplied: false, costUsd: typeof usage.cost === "number" ? usage.cost : null, tokenUsage: usage, turns: events.filter((e) => e.type === "turn_end").length, subtype: turnLimitHit ? "turn-limit" : p.timedOut ? "timeout" : String(last?.stopReason ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
+        return { ok: !turnLimitHit && !p.timedOut && p.code === 0 && !!last && last.stopReason !== "error" && settled?.aborted !== true, costUsd: typeof usage.cost === "number" ? usage.cost : null, tokenUsage: usage, turns: events.filter((e) => e.type === "turn_end").length, subtype: turnLimitHit ? "turn-limit" : p.timedOut ? "timeout" : String(last?.stopReason ?? `exit-${p.code}`), summary: full.slice(0, 300), timedOut: p.timedOut, ms: p.ms, ...(oq ? { ownerQuestion: oq } : {}) };
       },
     },
     reviewer: {

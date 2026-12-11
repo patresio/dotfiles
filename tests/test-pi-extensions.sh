@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Extensões locais do Pi: testes node:test (roteador JEV, yolo padrão) e
+# Extensões locais do Pi: testes node:test (guarda destrutiva, yolo padrão) e
 # tsc estrito. Substitui o antigo test-pi-review.sh.
 set -euo pipefail
 
@@ -22,10 +22,10 @@ for t in "$PI"/tests/*.test.mjs; do
 done
 
 # O pacote de yolo padrão precisa vir antes do pi-nolo para valer na 1ª sessão.
-if jq -e '(.packages | index("./packages/nolo-default-yolo.ts")) < (.packages | index("npm:pi-nolo"))' "$PI/settings.json" >/dev/null; then
+if jq -e '[.packages[] | (if type == "object" then .source else . end)] as $p | ($p | map(endswith("/nolo-default-yolo.ts")) | index(true)) < ($p | map(endswith("/pi-nolo")) | index(true))' "$ROOT/agents/workspace/pi/settings.json" >/dev/null; then
   ok "nolo-default-yolo carrega antes do pi-nolo"
 else
-  fail "nolo-default-yolo precisa vir antes de npm:pi-nolo em settings.json"
+  fail "nolo-default-yolo precisa vir antes de pi-nolo em agents/workspace/pi/settings.json"
 fi
 
 # tipos: só roda se as devDependencies estiverem instaladas
