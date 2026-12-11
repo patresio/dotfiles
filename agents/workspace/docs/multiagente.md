@@ -86,3 +86,17 @@ agents/workspace/bin/workspace-install --plan
 agents/workspace/bin/workspace-install --activate --sessions-closed   # com Pi/Herdr/agentes fechados
 workspace-install --doctor
 ```
+
+## Fluxo document-driven (Spec Mode)
+
+A documentação define o trabalho; a skill `spec-mode` e os agentes `spec-writer` (rascunha a especificação, nunca implementa) e `integrator` (fila de merge e Second Brain) usam só `jev-run`, `jev-decide`, `team-delegate` e `gh`. Sem outro gerenciador de tarefas: o GitHub (Issue, PR, CI, review) é a plataforma; o Vikunja não é exigido para trabalho novo.
+
+| Comando (`jev-run`) | Faz |
+|---|---|
+| `docs-id PREFIXO` | aloca a próxima identidade estável (ex.: `ADR-014`) |
+| `docs-deps` / `docs-plan ID` | lê `id`, `status`, `depends_on` do front matter; ausentes, ciclos, ordem, grupos paralelos, adiados e bloqueados |
+| `docs-approve ID --by LOGIN` / `docs-integrate ID` | DRAFT→APPROVED (ato do proprietário) / →INTEGRATED e lista o que reavaliar; integrado nunca reabre |
+| `event FILE --name N` | triagem de evento do GitHub: deduplica, evita laço, trata texto externo como dado, só pede a ação |
+| `queue --deliveries F --baseline REF@SHA --second-brain FILE` | ordem de merge por dependência e bloco `docflow:queue` do Second Brain |
+
+Template: `agents/workspace/templates/spec.md`. Prova do cenário completo (ideia → spec → aprovação → pré-requisitos → paralelo → rejeição → correção no mesmo PR → merge → Second Brain → adiado liberado): `tests/docflow.test.mjs`. Limite conhecido: a ligação com webhooks/Actions reais (job que chama `jev-run event` com `contents: read`, `issues: write`, `pull-requests: write`) não foi exercitada contra o GitHub; o teste usa payloads.

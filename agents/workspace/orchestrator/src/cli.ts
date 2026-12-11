@@ -8,6 +8,12 @@
 //   jev-run tick [--max N]         retoma o que está esperando CI ou foi interrompido (uso em timer/cron; sem modelo)
 //   jev-run handoff RUNID           inicia os seguimentos (Second Brain) de uma execução integrada
 //   jev-run status [RUNID] | list | report RUNID | abort RUNID | docs-check PATH...
+//   jev-run docs-deps [--root DIR] [--paths p1,p2]                   grafo de documentos: ausentes, ciclos, estado de cada um
+//   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
+//   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID marca INTEGRATED
+//   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
+//   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
+//   jev-run queue --deliveries F.json --baseline REF@SHA [--root DIR] [--second-brain FILE]   fila de merge e registro no Second Brain
 // Saída: JSON. Exit: 0 accepted/merged · 1 pending · 2 aborted · 3 closed · 10 interrupted · 11 waiting_ci · 12 awaiting_approval · 13 awaiting_owner · 64 uso.
 import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
 import { closeSync, openSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -19,6 +25,9 @@ import { loadConfig } from "../../jev/decision-layer.ts";
 import { loadState } from "../../jev/taskstate.ts";
 import { repositoryLock, realAdapters, type Adapters } from "./adapters.ts";
 import { docsCheck } from "./docscheck.ts";
+import { allocateId, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
+import { handleEvent } from "./events.ts";
+import { buildQueue, writeQueue } from "./mergequeue.ts";
 import { realForge } from "./forge.ts";
 import { buildGraph, PARKED, sessionOf } from "./graph.ts";
 import { mergePolicy, type Policy } from "./policy.ts";
@@ -118,6 +127,62 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     out(r);
     return r.ok ? 0 : 1;
   }
+  if (["docs-deps", "docs-plan", "docs-approve", "docs-integrate", "docs-id", "queue"].includes(cmd ?? "")) {
+    const root = resolve(flag("--root", rest) ?? process.cwd());
+    const docs = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
+    const arg = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    if (cmd === "docs-deps") {
+      const all = new Set(docs.map((d) => d.id));
+      const miss = [...new Set(docs.flatMap((d) => d.dependsOn).filter((x) => !all.has(x)))].sort();
+      const dup = docs.map((d) => d.id).filter((x, i, a) => a.indexOf(x) !== i);
+      const { findCycles } = await import("./docdeps.ts");
+      const cycles = findCycles(new Map(docs.map((d) => [d.id, d])));
+      out({ documents: docs.map((d) => ({ id: d.id, status: d.status, dependsOn: d.dependsOn, file: d.file })), missing: miss, duplicates: [...new Set(dup)], cycles });
+      return miss.length || dup.length || cycles.length ? 1 : 0;
+    }
+    if (cmd === "docs-id") { try { out({ id: allocateId(docs, arg) }); return 0; } catch (e) { console.error(`jev-run docs-id: ${(e as Error).message}`); return 64; } }
+    if (cmd === "docs-plan") {
+      if (!docs.some((d) => d.id === arg)) { console.error(`jev-run docs-plan: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const plan = resolvePlan(docs, arg);
+      out(plan);
+      return plan.ok && plan.order.length ? 0 : 1;
+    }
+    if (cmd === "docs-approve" || cmd === "docs-integrate") {
+      const d = docs.find((x) => x.id === arg);
+      if (!d) { console.error(`jev-run ${cmd}: documento ${arg || "(sem ID)"} não encontrado`); return 64; }
+      const by = flag("--by", rest);
+      if (cmd === "docs-approve") {
+        // Aprovação é ato humano e só sai de DRAFT: nunca reabre INTEGRATED nem reativa REJECTED/SUPERSEDED.
+        if (!by) { console.error("jev-run docs-approve: informe --by LOGIN (o proprietário)"); return 64; }
+        if (d.status !== "DRAFT") { console.error(`jev-run docs-approve: ${arg} está ${d.status}; só DRAFT é aprovado`); return 1; }
+        setStatus(resolve(root, d.file), "APPROVED");
+        out({ id: arg, status: "APPROVED", by });
+        return 0;
+      }
+      if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
+      if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
+      const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
+      out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });
+      return 0;
+    }
+    // queue
+    const dl = flag("--deliveries", rest);
+    const [bref, bsha] = (flag("--baseline", rest) ?? "").split("@");
+    if (!dl || !existsSync(dl) || !bref || !bsha) { console.error("jev-run queue: informe --deliveries F.json e --baseline REF@SHA"); return 64; }
+    const q = buildQueue(docs, JSON.parse(readFileSync(dl, "utf8")), { ref: bref, sha: bsha });
+    if (flag("--second-brain", rest)) writeQueue(resolve(root, flag("--second-brain", rest)!), q);
+    out(q);
+    return 0;
+  }
+  if (cmd === "event") {
+    const f = rest.find((x, i) => !x.startsWith("--") && !(rest[i - 1] ?? "").startsWith("--")) ?? "";
+    const name = flag("--name", rest);
+    if (!f || !name || !existsSync(f)) { console.error("jev-run event: informe FILE e --name"); return 64; }
+    const csv = (n: string) => (flag(n, rest) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const d = handleEvent(join(dir, "docflow-state.json"), { name, deliveryId: flag("--delivery", rest), payload: JSON.parse(readFileSync(f, "utf8")) }, { botLogins: csv("--bot"), reviewerLogins: csv("--reviewer"), trustedLogins: csv("--trusted") });
+    out(d);
+    return 0;
+  }
   if (cmd === "list") {
     out(allRuns().map((r) => ({ runId: r.runId, status: r.status, kind: r.kind, repo: r.repo, goal: String(r.goal ?? "").slice(0, 80), pr: r.prUrl || undefined, updatedAt: r.updatedAt })));
     return 0;
@@ -131,7 +196,7 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
     return r.every((x) => x.exit === 0) ? 0 : 1;
   }
   if (!["start", "resume", "status", "abort", "answer", "approve", "tick", "report"].includes(cmd ?? "")) {
-    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check (ver cabeçalho de orchestrator/src/cli.ts)");
+    console.error("uso: jev-run start|resume|answer|approve|tick|status|list|report|abort|docs-check|docs-deps|docs-plan|docs-approve|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
     return 64;
   }
 
