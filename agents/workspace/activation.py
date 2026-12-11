@@ -109,7 +109,13 @@ def plan(root, home):
     # Agentes (pi-subagents/herdsman) e prompts do Pi: parte do contrato de instalação, sem passo manual.
     for p in sorted((root / "agents/pi/agents").glob("*.md")):
         link(str(p.relative_to(root)), f".pi/agent/agents/{p.name}")
-    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "worktree-lock", "workspace-install", "workspace-backup"]:
+        link(str(p.relative_to(root)), f".agents/agents/{p.name}")  # definição canônica lida pelos adaptadores do Claude Code e do Codex
+    # Adaptadores finos (agents-sync) no formato nativo de cada cliente: subagentes do Claude Code e papéis do Codex.
+    for p in sorted((root / "agents/workspace/claude/agents").glob("*.md")):
+        link(str(p.relative_to(root)), f".claude/agents/{p.name}")
+    for p in sorted((root / "agents/workspace/codex/agents").glob("*.toml")):
+        link(str(p.relative_to(root)), f".codex/agents/{p.name}")
+    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "agents-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [
@@ -134,10 +140,13 @@ def plan(root, home):
     # Aposentadoria: links do usuário que apontam para recursos canônicos (agentes, skills) que já não existem na fonte atual.
     # Só links; arquivo ou diretório real do usuário nunca é tocado. Link que continua válido e na fonte atual não entra aqui.
     kept = {".pi/agent/agents": {p.name for p in (root / "agents/pi/agents").glob("*.md")},
+            ".agents/agents": {p.name for p in (root / "agents/pi/agents").glob("*.md")},
+            ".claude/agents": {p.name for p in (root / "agents/workspace/claude/agents").glob("*.md")},
+            ".codex/agents": {p.name for p in (root / "agents/workspace/codex/agents").glob("*.toml")},
             ".pi/agent/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
             ".claude/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
             ".agents/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()}}
-    canonical = ("/agents/pi/agents/", "/agents/skills/", "/agents/workspace/claude/skills/")
+    canonical = ("/agents/pi/agents/", "/agents/skills/", "/agents/workspace/claude/skills/", "/agents/workspace/claude/agents/", "/agents/workspace/codex/agents/")
     for sub, names in kept.items():
         base = home / sub
         if not base.is_dir():

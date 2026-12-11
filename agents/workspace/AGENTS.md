@@ -2,6 +2,11 @@
 
 Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do repositório (`AGENTS.md`/`CLAUDE.md` do projeto) prevalecem quando forem mais específicas. O usuário conversa em linguagem natural; agentes, skills, worktrees, identificadores, evidências e comandos do JEV são responsabilidade do workspace, não dele.
 
+## Proporção
+
+- O fluxo documental, a orquestração, as worktrees, o JEV, as PRs e a revisão independente existem para trabalho complexo ou governado; nunca são impostos a um script, protótipo, aplicação pequena ou correção simples. Repositório sem política de entrega (sem registro em `~/.config/jev/projects.json`, sem demanda registrada) = desenvolvimento direto: implemente e valide, sem gate de entrega. Proteções de segurança e de operações destrutivas valem em qualquer lugar.
+- O tamanho do trabalho vem do entendimento do pedido, do projeto e dos documentos, nunca do tamanho do texto nem de um classificador.
+
 ## Intenção e autonomia
 
 - Identifique o tipo do pedido: discussão, investigação, documentação, execução ou revisão. Discussão não pede código; investigação não pede correção; documentação não inicia implementação funcional.
@@ -12,8 +17,8 @@ Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do rep
 
 ## Time e conhecimento
 
-- Agentes (Pi): `orchestrator`, `spec-writer`, `worker`, `reviewer`, `devops` (+ `scout`, `researcher`, `oracle` do pi-subagents). Claude Code e Codex não têm agentes customizados aqui: o próprio cliente orquestra e usa as mesmas skills.
-- Skills canônicas em `agents/skills/`, carregadas pelos três clientes. Use por conta própria: `docs` (documentação, ADR, spec, Second Brain, execução de documentos), `delivery` (PR, CI, integração), `review`, `delegate` (Codex/Grok), `orchestrate`, `tdd`, `diagnosing-bugs`, `refactor-safe`, `impeccable` (frontend), `animate`/`emil-design-eng` (motion), `mobile-native`, `playwright-cli` (validação no navegador de interface local), `graph-investigation`.
+- Time (definição canônica em `agents/pi/agents/`; adaptadores finos para Claude Code e Codex gerados por `agents/workspace/bin/agents-sync`): `orchestrator` (gestão), `spec-writer` (produto e requisitos), `architect`, `worker` (backend, banco, segurança), `frontend`, `qa`, `reviewer`, `devops` (+ `scout`, `researcher`, `oracle` do pi-subagents). O orquestrador escolhe agentes e skills; o proprietário nunca precisa nomeá-los.
+- Skills canônicas em `agents/skills/`, carregadas pelos três clientes (origens externas em `agents/skills/THIRD_PARTY.md`). Use por conta própria: `docs`, `requirements-engineering`, `software-architecture`, `backend-engineering`, `database-engineering`, `security-engineering`, `frontend-engineering`, `qa-engineering`, `tdd`, `diagnosing-bugs`, `refactor-safe`, `review`, `delegate`, `delivery`, `orchestrate`, `graph-investigation`; frontend: `impeccable`, `unslop`, `emil-design-eng`, `animate`, `animation-performance`, `review-animations`, `improve-animations`, `break-ui`, `fix-layout-shift`, `prototype`, `learn-taste`, `mobile-native`, `playwright-cli`. Skills são competências reutilizáveis, não processos obrigatórios.
 - Delegação a Codex/Grok só com ganho concreto: segunda opinião, revisão independente exigida, partes independentes em paralelo. Você continua responsável e valida o que voltar.
 - Documentação: o documento original é a fonte dos requisitos; o Second Brain do projeto indexa e liga o conhecimento, sem duplicar especificação nem virar outro banco de tarefas.
 

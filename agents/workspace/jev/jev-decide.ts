@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-import { EventLog, killed, loadConfig, sha256 } from "./core.ts";
+import { EventLog, killed, loadConfig, sanitize, sha256 } from "./core.ts";
 import { handleHook } from "./hook.ts";
 import { currentSession, isEvidenceCommand, loadState, observe, saveState } from "./taskstate.ts";
 import { readCheckpoint, writeCheckpoint } from "../pi/extensions/continuity.ts";
@@ -50,7 +50,7 @@ function commandHelp(command?: string): string {
     case "evidence": return `Uso: jev-decide evidence [--session ID] --cmd "<teste/lint/build>" [--repo DIR] [--timeout SEGUNDOS]\nExecuta uma verificação reconhecida e vincula o resultado ao diff.`;
     case "task": return `Uso: jev-decide task [--new | --session ID] --goal "..." --accept "critério 1;critério 2" [--scope "caminhos"] [--repo DIR]\nRegistra ou atualiza a demanda identificada.`;
     case "review": return `Uso: jev-decide review [--repo DIR] [--base REF]\nConsulta recibos de revisão que cobrem o diff atual.`;
-    case "pending": return `Uso: jev-decide pending [--repo DIR] [--all]\nLista entregas pendentes.`;
+    case "pending": return `Uso: jev-decide pending [--repo DIR] [--all] | pending --retire SESSAO --reason "motivo e evidência"\nLista entregas pendentes; --retire encerra uma pendência superada com procedência registrada (não é aceite).`;
     default: return HELP;
   }
 }
@@ -355,7 +355,21 @@ async function main(): Promise<number> {
   if (cmd === "pending") {
     // Entregas que terminaram sem aceite (por repositório).
     const repo = gitTop(arg("--repo", rest) ?? process.cwd());
-    out({ repo, pending: listPending(loadConfig(undefined, repo).stateDir, rest.includes("--all") ? undefined : repo) });
+    const cfg = loadConfig(undefined, repo);
+    const retire = arg("--retire", rest);
+    if (retire) {
+      // Aposentadoria explícita de uma pendência superada ou já cumprida por outro caminho: exige motivo e deixa procedência no log.
+      // Não é aceite: nunca fabrica evidência nem altera o veredito do gate; só encerra o aviso e registra quem, quando e por quê.
+      const reason = (arg("--reason", rest) ?? "").trim();
+      const found = listPending(cfg.stateDir, repo).find((p) => p.sessionId === retire);
+      if (reason.length < 20) { console.error("jev-decide pending --retire exige --reason com o motivo e a evidência (mín. 20 caracteres)"); return 2; }
+      if (!found) { console.error(`pendência não encontrada neste repositório: ${retire}`); return 2; }
+      new EventLog(cfg).emit({ event: "pending_retired", sessionId: found.sessionId, repo: sha256(repo).slice(0, 12), verdict: found.verdict, reasons: found.reasons, goal: found.goal, reason: sanitize(reason, 600, "both"), by: "manual", at: new Date().toISOString() });
+      clearPending(cfg.stateDir, repo, found.sessionId, found.diffHash);
+      out({ retired: found.sessionId, repo, remaining: listPending(cfg.stateDir, repo).length });
+      return 0;
+    }
+    out({ repo, pending: listPending(cfg.stateDir, rest.includes("--all") ? undefined : repo) });
     return 0;
   }
 

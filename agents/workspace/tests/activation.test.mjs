@@ -286,13 +286,19 @@ test("rollback recupera destino movido se o processo cair antes de instalar o li
   assert.equal(readFileSync(target, "utf8"), "configuração anterior\n");
 });
 
-test("o plano instala exatamente os cinco agentes do Pi, sem prompts e sem passo manual", () => {
+test("o plano instala os oito agentes do Pi e os adaptadores nativos do Claude Code e do Codex, sem prompts e sem passo manual", () => {
   const home = mkdtempSync(join(tmpdir(), "ws003-agents-"));
   const plan = JSON.parse(execFileSync("python3", [helper, "--repo", root, "--plan"], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
   const targets = new Set(plan.entries.map((e) => e.target));
   for (const f of readdirSync(join(root, "agents/pi/agents")).filter((n) => n.endsWith(".md"))) assert.ok(targets.has(join(home, ".pi/agent/agents", f)), `agente ${f}`);
   const names = readdirSync(join(root, "agents/pi/agents")).filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3)).sort();
-  assert.deepEqual(names, ["devops", "orchestrator", "reviewer", "spec-writer", "worker"]);
+  assert.deepEqual(names, ["architect", "devops", "frontend", "orchestrator", "qa", "reviewer", "spec-writer", "worker"]);
+  for (const n of names) assert.ok(targets.has(join(home, ".agents/agents", `${n}.md`)), `definição canônica compartilhada: ${n}`);
+  for (const n of names.filter((x) => x !== "orchestrator")) {
+    assert.ok(targets.has(join(home, ".claude/agents", `${n}.md`)), `subagente do Claude Code: ${n}`);
+    assert.ok(targets.has(join(home, ".codex/agents", `${n}.toml`)), `papel do Codex: ${n}`);
+  }
+  assert.ok(!targets.has(join(home, ".claude/agents/orchestrator.md")), "o cliente é o orquestrador");
   assert.ok(![...targets].some((t) => t.includes("/.pi/agent/prompts")), "prompts removidos");
 });
 

@@ -709,27 +709,30 @@ test("fork in the same worktree gets isolated task state and keeps that binding 
   assert.equal(process.env.PI_WORKSPACE_TASK_ID, forkId);
 });
 
-test("orquestração automática: demanda ampla recebe o plano no turno; pedido curto, comando e notificação não", async () => {
+test("sinais de competência: demanda ampla recebe sugestões no turno; pedido simples, comando e notificação não", async () => {
   const wide = "migrar o schema do tenant, corrigir a autorização do pagamento, documentar a mudança e cobrir com testes";
   const f = fixture(); await f.handlers.session_start({}, f.ctx);
   const r = await f.handlers.before_agent_start({ messageType: "user", prompt: wide }, f.ctx);
-  assert.match(r.message.content, /\[ORQUESTRACAO AUTOMATICA\]/);
-  assert.match(r.message.content, /orquestracao=orchestrate/);
-  assert.match(r.message.content, /revisão independente obrigatória/);
+  assert.match(r.message.content, /\[SINAIS DE COMPETENCIA\]/);
+  assert.match(r.message.content, /sugestão; a compreensão do pedido/);
+  assert.doesNotMatch(r.message.content, /orquestracao=/, "o aviso não dá veredito de complexidade");
+  assert.match(r.message.content, /recibo de revisão independente/);
   assert.equal(r.message.display, false);
-  for (const prompt of ["ajustar um texto", "/demand algo", "<task-notification>fim</task-notification> migrar schema, autorização, documentação e testes"]) {
+  for (const prompt of ["ajustar um texto", "Crie uma calculadora desktop", "/demand algo", "<task-notification>fim</task-notification> migrar schema, autorização, documentação e testes"]) {
     assert.equal(await f.handlers.before_agent_start({ messageType: "user", prompt }, f.ctx), undefined, prompt);
   }
   const { orchestrationAdvice } = await import("../pi/extensions/workspace.ts");
   assert.equal(orchestrationAdvice(wide, [], { JEV_ORCHESTRATED: "1" }), undefined, "executor headless do grafo não se auto-orquestra");
   assert.equal(orchestrationAdvice(wide, [], { TEAM_DELEGATE_ACTIVE: "codex/review" }), undefined);
   assert.match(orchestrationAdvice(wide, [], { HERDR_ENV: "1" }), /herdr-delegate/);
+  // "Execute a ADR-001" é curto mas reconhecido pelo conteúdo: o aviso manda resolver o documento, não pede IDs
+  assert.match(orchestrationAdvice("Execute a ADR-001.", [], {}) ?? "", /docs-plan/);
 });
 
 test("exclusões da orquestração automática: comandos, notificações, headless, workers delegados, pedidos simples", async () => {
   const { orchestrationAdvice } = await import("../pi/extensions/workspace.ts");
   const big = "Implemente a autenticação com tenant, migre o schema, atualize a documentação e escreva testes para api e web, e valide tudo";
-  assert.match(orchestrationAdvice(big, ["api/a.py", "web/b.ts", "docs/c.md"], {}) ?? "", /ORQUESTRACAO/, "controle: pedido grande orquestra");
+  assert.match(orchestrationAdvice(big, ["api/a.py", "web/b.ts", "docs/c.md"], {}) ?? "", /SINAIS DE COMPETENCIA/, "controle: pedido grande recebe sinais");
   assert.equal(orchestrationAdvice("/orquestrar " + big, [], {}), undefined, "comando interno");
   assert.equal(orchestrationAdvice("<task-notification>" + big, [], {}), undefined, "notificação automática");
   assert.equal(orchestrationAdvice("[SYSTEM NOTIFICATION - NOT USER INPUT] " + big, [], {}), undefined);

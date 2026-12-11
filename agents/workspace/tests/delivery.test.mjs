@@ -37,8 +37,14 @@ function receipt(s, r, changes, { agent = "codex", scope = "uncommitted", rc = 0
 const ctx = (s, r, extra = {}) => ({ stateDir: s.stateDir, root: D.gitTop(r), ...extra });
 
 const sh = (cwd, ...a) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8" });
-function repo(files = { "app/a.py": "x = 1\n" }) {
+// O gate de entrega só atua em repositório com política (registrado em projects.json); os fixtures são registrados aqui, e o
+// teste de repositório sem política usa { governed: false }.
+const PROJECTS_FILE = join(mkdtempSync(join(tmpdir(), "jev-dl-projects-")), "projects.json");
+process.env.JEV_PROJECTS_FILE = PROJECTS_FILE;
+const governedPaths = [];
+function repo(files = { "app/a.py": "x = 1\n" }, { governed = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "jev-dl-repo-"));
+  if (governed) { governedPaths.push(dir); writeFileSync(PROJECTS_FILE, JSON.stringify({ projects: { fixtures: { paths: governedPaths } } })); }
   sh(dir, "init", "-q", "-b", "main");
   sh(dir, "config", "user.email", "t@example.com");
   sh(dir, "config", "user.name", "t");
@@ -714,4 +720,56 @@ test("publicação nunca é liberada para mudança crítica sem recibo de revis�
   assert.equal(res.readyForPublication, false);
   assert.notEqual(res.verdict, "accept");
   assert.match(res.reasons.join(" "), /revisão independente/);
+});
+
+// ---- Proporção: desenvolvimento direto é o padrão onde não há política de entrega ----
+test("repositório sem política de entrega: criar e testar um script não é barrado, não gera pendência e push/PR não passam pelo gate", async () => {
+  const r = repo({ "README.md": "# x\n" }, { governed: false });
+  const s = setup({ stop: "active" });
+  const layer = new L.DecisionLayer(s.config, deps());
+  const get = async () => layer;
+  const ev = (o) => ({ session_id: "free1", cwd: r, ...o });
+  put(r, "organizar.py", "import os\nprint(os.listdir('.'))\n");
+  await H.handleHook(ev({ hook_event_name: "UserPromptSubmit", prompt: "Crie um script Python para organizar arquivos." }), s.config, get);
+  await H.handleHook(ev({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: join(r, "organizar.py") }, tool_response: "ok", tool_use_id: "w1" }), s.config, get);
+  const stop = await H.handleHook(ev({ hook_event_name: "Stop", last_assistant_message: "pronto" }), s.config, get);
+  assert.equal(stop, null, "sem política não há bloqueio nem aviso de entrega pendente");
+  assert.deepEqual(D.listPending(s.stateDir, D.gitTop(r)), [], "e nenhuma pendência é registrada");
+  const push = await H.handleHook(ev({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "git push origin feat/x" }, tool_use_id: "p1" }), s.config, get);
+  assert.equal(push?.hookSpecificOutput?.permissionDecision, undefined, "git push não é negado por um gate que não se aplica");
+});
+
+test("o mesmo repositório passa a ser governado quando é registrado, ou quando há demanda explícita", async () => {
+  const r = repo({ "README.md": "# x\n" }, { governed: false });
+  const s = setup({ stop: "active" });
+  const layer = new L.DecisionLayer(s.config, deps());
+  const get = async () => layer;
+  const ev = (o) => ({ session_id: "gov1", cwd: r, ...o });
+  put(r, "app.py", "x = 1\n");
+  await H.handleHook(ev({ hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: join(r, "app.py") }, tool_response: "ok", tool_use_id: "w1" }), s.config, get);
+  assert.equal(await H.handleHook(ev({ hook_event_name: "Stop", last_assistant_message: "pronto" }), s.config, get), null);
+  // registro em projects.json: o gate passa a barrar a falta de evidência
+  governedPaths.push(r);
+  writeFileSync(PROJECTS_FILE, JSON.stringify({ projects: { fixtures: { paths: governedPaths } } }));
+  const blocked = await H.handleHook(ev({ hook_event_name: "Stop", session_id: "gov2", last_assistant_message: "pronto" }), s.config, get);
+  assert.equal(blocked, null, "outra sessão sem edições registradas não é barrada");
+  await H.handleHook(ev({ hook_event_name: "PostToolUse", session_id: "gov2", tool_name: "Write", tool_input: { file_path: join(r, "app.py") }, tool_response: "ok", tool_use_id: "w2" }), s.config, get);
+  const b = await H.handleHook(ev({ hook_event_name: "Stop", session_id: "gov2", last_assistant_message: "pronto, agora com edição" }), s.config, get);
+  assert.equal(b?.decision, "block");
+});
+
+test("pending --retire: exige motivo, registra procedência e não fabrica aceite", () => {
+  const r = repo({ "README.md": "# x\n" });
+  const s = setup({ stop: "active" });
+  D.recordPending(s.stateDir, { sessionId: "velha", repo: D.gitTop(r), verdict: "incomplete", reasons: ["critério sem verificação"], at: new Date().toISOString(), diffHash: "h", goal: "demanda antiga", via: "deliver" });
+  const run = (...a) => spawnSync("node", ["--no-warnings", join(here, "..", "jev", "jev-decide.ts"), "pending", "--repo", r, ...a], { env: { ...process.env, JEV_DECISIONS_CONFIG: s.cfgPath }, encoding: "utf8" });
+  assert.equal(run("--retire", "velha").status, 2, "sem motivo não aposenta");
+  assert.equal(run("--retire", "inexistente", "--reason", "motivo suficientemente longo para valer").status, 2);
+  assert.equal(JSON.parse(run().stdout).pending.length, 1);
+  const ok = run("--retire", "velha", "--reason", "demanda cumprida pela PR 30 e testes docflow verdes");
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(run().stdout).pending.length, 0);
+  const ev = L.readEvents(s.stateDir).find((e) => e.event === "pending_retired");
+  assert.equal(ev.sessionId, "velha"); assert.match(ev.reason, /PR 30/); assert.equal(ev.by, "manual");
+  assert.ok(!L.readEvents(s.stateDir).some((e) => e.event === "delivery" && e.verdict === "accept"), "retirar não é aceitar");
 });

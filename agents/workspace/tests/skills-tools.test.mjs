@@ -10,35 +10,50 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const skills = join(root, "agents/skills");
-const { planOrchestration, partitionScope, describePlan, MAX_WORKERS } = await import("../jev/orchestration.ts");
+const { planOrchestration, partitionScope, describePlan, delegationsFor, MAX_WORKERS } = await import("../jev/orchestration.ts");
 
-test("planejador: pequeno vai direto; moderado orquestra; pesquisa e revisão nunca fazem fan-out", () => {
-  assert.equal(planOrchestration({ task: "implementation", complexity: "simple", prompt: "ajustar um texto" }).mode, "direct");
-  assert.equal(planOrchestration({ task: "mechanical", complexity: "moderate" }).mode, "direct");
-  assert.equal(planOrchestration({ task: "research", complexity: "complex" }).mode, "direct");
-  const review = planOrchestration({ task: "review", complexity: "complex" });
-  assert.equal(review.mode, "direct"); assert.deepEqual(review.skills, ["review"]);
-  const p = planOrchestration({ task: "implementation", complexity: "normal", prompt: "refatorar o módulo", scope: ["a/x", "b/y"] });
-  assert.equal(p.mode, "orchestrate");
-  assert.ok(p.roles.includes("worker") && p.roles.includes("reviewer"));
-  assert.ok(!p.roles.includes("spec-writer"), "sem área sensível, documentação nem complexidade alta");
-  for (const role of p.roles) assert.ok(["orchestrator", "spec-writer", "worker", "reviewer", "devops"].includes(role), `papel ${role} fora do time`);
+test("planejador: pedido simples não gera aviso; nenhum veredito de complexidade existe", () => {
+  for (const prompt of ["Crie um script Python para organizar arquivos.", "Crie uma calculadora desktop.", "Corrija o texto deste botão.", "corrigir um typo no README"]) {
+    const p = planOrchestration({ prompt });
+    assert.equal(p.advice, false, prompt);
+    assert.equal(p.mode, undefined, "o planejador não decide direto/orquestrar");
+    assert.match(describePlan(p), /faça direto/);
+  }
 });
 
-test("planejador: área sensível exige revisão independente e spec-writer; workers limitados a 4 em grupos disjuntos", () => {
-  const p = planOrchestration({ task: "implementation", complexity: "complex", prompt: "mudar a autorização do tenant", scope: ["a/1", "b/1", "c/1", "d/1", "e/1", "f/1"] });
-  assert.equal(p.independentReview, true);
-  assert.ok(p.roles.includes("spec-writer"));
-  assert.equal(p.maxWorkers, MAX_WORKERS);
+test("planejador: pedidos curtos que escondem trabalho grande são reconhecidos pelo conteúdo, não pelo tamanho", () => {
+  const adr = planOrchestration({ prompt: "Execute a ADR-001." });
+  assert.equal(adr.documentRef, true); assert.equal(adr.advice, true);
+  assert.match(describePlan(adr), /docs-plan/);
+  const m01 = planOrchestration({ prompt: "Vamos terminar o M01." });
+  assert.equal(m01.documentRef, true);
+  const sec = planOrchestration({ prompt: "Corrija toda a segurança do backend." });
+  assert.equal(sec.sensitive, true); assert.equal(sec.independentReview, true);
+  const names = sec.competencies.map((c) => `${c.agent}:${c.skills.join("+")}`);
+  assert.ok(names.some((n) => n.startsWith("worker:") && n.includes("security-engineering")));
+  assert.ok(names.some((n) => n.includes("backend-engineering")));
+  assert.match(describePlan(sec), /recibo de revisão independente/);
+});
+
+test("planejador: competências por conteúdo e por caminho; áreas disjuntas viram delegações com skills especialistas", () => {
+  const p = planOrchestration({ prompt: "adicionar torneios com tela pública e área administrativa protegida", scope: ["web/app/torneios", "api/torneios", "db/migrations", "tests/e2e"] });
+  const agents = new Set(p.competencies.map((c) => c.agent));
+  for (const a of ["frontend", "worker", "qa"]) assert.ok(agents.has(a), `faltou ${a}`);
   assert.equal(partitionScope(["a/1/x", "a/1/y", "b/2"]).length, 2);
-  assert.match(describePlan(p), /revisão independente obrigatória/);
+  assert.ok(p.maxWorkers <= MAX_WORKERS);
+  const d = delegationsFor(p);
+  assert.equal(d.length, p.groups.length);
+  const byOwner = Object.fromEntries(d.map((x) => [x.owner[0].split("/")[0], x]));
+  assert.equal(byOwner.web.agent, "frontend");
+  assert.ok(byOwner.db.skills.includes("database-engineering"));
+  assert.equal(byOwner.tests.agent, "qa");
 });
 
-test("planejador: sem classificação só orquestra com sinais fortes; Herdr muda o modo de delegação", () => {
-  assert.equal(planOrchestration({ prompt: "corrigir um typo no README" }).mode, "direct");
-  assert.equal(planOrchestration({ prompt: "migrar o schema e documentar a segurança", scope: ["a/1", "b/1", "c/1"] }).mode, "orchestrate");
-  assert.match(describePlan(planOrchestration({ task: "architecture", complexity: "complex", herdr: true })), /herdr-delegate/);
-  assert.match(describePlan(planOrchestration({ task: "architecture", complexity: "complex", herdr: false })), /subagent/);
+test("planejador: delegação útil sem Herdr (subagent) e com Herdr (worktrees paralelas)", () => {
+  const scope = ["web/x", "api/y"];
+  assert.ok(delegationsFor(planOrchestration({ prompt: "implementar tela e api", scope, herdr: false })).every((d) => d.via === "subagent"));
+  assert.ok(delegationsFor(planOrchestration({ prompt: "implementar tela e api", scope, herdr: true })).every((d) => d.via === "herdr"));
+  assert.equal(planOrchestration({ prompt: "[TAREFA DELEGADA] migrar o schema" }).delegated, true);
 });
 
 function repo() {
@@ -88,17 +103,21 @@ test("preflight acusa árvore suja e segredo no diff sem imprimir o valor", () =
   assert.equal(out.checks.find((c) => c.name === "secrets-in-diff").ok, false);
 });
 
-test("plan.mjs gera comandos herdr-delegate por grupo quando há Herdr", () => {
-  const r = spawnSync("node", ["--no-warnings", join(skills, "orchestrate/scripts/plan.mjs"), "--prompt", "migrar schema", "--task", "implementation", "--complexity", "complex", "--scope", "a/1,b/2", "--repo", "/r"], { encoding: "utf8", env: { ...process.env, HERDR_ENV: "1" } });
-  const out = JSON.parse(r.stdout);
-  assert.equal(out.mode, "orchestrate"); assert.equal(out.delegations.length, 2);
-  assert.match(out.delegations[0].command, /herdr-delegate --repo \/r --branch feat\/a-1/);
+test("plan.mjs: com Herdr gera herdr-delegate por grupo; sem Herdr gera delegação nativa", () => {
+  const run = (env) => JSON.parse(spawnSync("node", ["--no-warnings", join(skills, "orchestrate/scripts/plan.mjs"), "--prompt", "migrar schema e ajustar a tela", "--scope", "web/a,db/b", "--repo", "/r"], { encoding: "utf8", env: { ...process.env, HERDR_ENV: "", ...env } }).stdout);
+  const h = run({ HERDR_ENV: "1" });
+  assert.equal(h.delegations.length, 2);
+  assert.match(h.delegations[0].command, /herdr-delegate --repo \/r --branch feat\/web-a/);
+  assert.match(h.delegations[0].task, /^\[TAREFA DELEGADA\] agente=frontend/);
+  const n = run({});
+  assert.equal(n.delegations.length, 2);
+  assert.match(n.delegations[1].command, /subagent \{agent: "worker"/);
 });
 
 test("skills novas passam na validação da especificação Agent Skills", () => {
   const r = spawnSync("node", ["--no-warnings", join(root, "agents/workspace/bin/skills-check"), "--source-only", "--json"], { encoding: "utf8" });
   const text = r.stdout + r.stderr;
-  for (const n of ["orchestrate", "review", "docs", "delivery", "delegate", "refactor-safe"]) {
+  for (const n of ["orchestrate", "review", "docs", "delivery", "delegate", "refactor-safe", "requirements-engineering", "software-architecture", "backend-engineering", "database-engineering", "security-engineering", "frontend-engineering", "qa-engineering", "unslop", "break-ui", "fix-layout-shift", "review-animations", "animation-performance", "prototype", "learn-taste", "improve-animations"]) {
     assert.doesNotMatch(text, new RegExp(`${n}:`), `${n} com problema: ${text.slice(0, 400)}`);
   }
 });

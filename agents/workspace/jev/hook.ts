@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { EventLog, killed, sanitize, sha256, type Config } from "./core.ts";
+import { EventLog, killed, readLocalProjects, sanitize, sha256, type Config } from "./core.ts";
 import { blockMessage, changesFromState, collectChanges, deliveryInput, evaluateDelivery, gitTop, clearPending, listPending, pendingText, recordPending, type Changes, type DeliveryResult } from "./delivery.ts";
 import { LIMITS, currentSession, filePathOf, isEvidenceCommand, loadState, setCurrentSession, mayBlockStop, observe, preCheck, saveState, toolKind, wantsRepeat, type TaskState } from "./taskstate.ts";
 
@@ -115,6 +115,19 @@ const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+)*(?:git\s+(?:-C\s+\S+\s+)?pu
 // Executor lançado pelo orquestrador (JEV_ORCHESTRATED=1): demanda e critérios já foram registrados pelo grafo.
 const ORCHESTRATED = process.env.JEV_ORCHESTRATED === "1";
 
+// Entrega governada: o gate de Stop e o de push/PR só atuam onde há política de entrega: execução orquestrada, demanda registrada
+// explicitamente (jev-decide task / jev-run) ou repositório presente em ~/.config/jev/projects.json (também por suas worktrees).
+// Repositório sem política = desenvolvimento direto; os guardas de repetição e destruição continuam valendo em todo lugar.
+function governed(root: string, state: { registeredAt?: string }): boolean {
+  if (ORCHESTRATED || process.env.JEV_TASK_ID || state.registeredAt) return true;
+  const roots = new Set([root]);
+  try {
+    const common = execFileSync("git", ["-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (common.endsWith("/.git")) roots.add(common.slice(0, -5));
+  } catch { /* sem git: só o próprio caminho */ }
+  return Object.values<any>(readLocalProjects()).some((p) => (p.paths ?? []).some((x: string) => [...roots].some((r) => r === x || r.startsWith(x + "/"))));
+}
+
 // Assinatura barata da árvore de trabalho (arquivos rastreados e não rastreados, contagem de linhas). "" se não for git.
 function treeSignature(root: string): string {
   try {
@@ -191,7 +204,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
   if (n.event === "PreToolUse") {
     // Procedimento de entrega: push/abertura de PR só com o gate de entrega aceitando (nega no máx. 2 vezes por sessão; depois
     // falha aberto e a entrega fica registrada como pendente). Só atua com stop ACTIVE e quando há trabalho da sessão ou pendência.
-    if (!ORCHESTRATED && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
+    if (!ORCHESTRATED && governed(root, state) && toolKind(n.tool) === "shell" && config.guards.stop === "active" && CAPS[n.agent].preDeny && DELIVERY_CMD.test(String(n.toolInput?.command ?? n.toolInput?.cmd ?? ""))
       && (state.editSeq > 0 || listPending(config.stateDir, repoKey).length) && (state.deliveryDenials ?? 0) < LIMITS.maxDeliveryDenials) {
       const layer = await layerFor();
       let verdictText = "";
@@ -279,7 +292,7 @@ export async function handleHook(raw: any, config: Config, getLayer: () => Promi
 
   if (n.event === "Stop") {
     // Execução orquestrada (jev-run): o grafo é quem avalia a entrega e decide corrigir/revisar/encerrar; o Stop do executor não barra.
-    if (state.editSeq === 0 || ORCHESTRATED) return null;
+    if (state.editSeq === 0 || ORCHESTRATED || !governed(root, state)) return null;
     const layer = await layerFor();
     // Avaliação de entrega: critérios + diff sanitizado + evidências -> veredito (delivery.ts). O veredito é aplicado aqui.
     let delivery: DeliveryResult | null = null;
