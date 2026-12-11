@@ -30,14 +30,18 @@ O método nunca é obstáculo. Script, utilitário, protótipo, aplicação pequ
 
 | Ferramenta | Usuários | Escopo | Disponibilidade |
 |---|---|---|---|
-| `git`, `gh` | devops, reviewer, orchestrator | global | instalado; `gh` autenticado |
+| `git`, `gh` (CLI) | devops, reviewer, orchestrator | global | instalado; `gh` autenticado. Sem MCP do GitHub: a CLI já cobre PR, checks e merge |
 | `herdr`, `herdr-delegate` | orchestrator (paralelo visível) | global, opcional | instalado; sem Herdr usa-se subagent nativo |
-| `playwright-cli` (skill) | frontend, qa, reviewer | por projeto (precisa de Playwright) | skill canônica |
+| `playwright-cli` (skill + CLI) | frontend, qa, reviewer | por projeto (precisa de Playwright) | instalado. Sem Playwright MCP: a CLI já cobre navegar, capturar e depurar; adicione-o só se um projeto precisar de sessão de navegador persistente com acompanhamento do agente |
 | code-review-graph (`graph-investigation`) | spec-writer, architect, qa | por repositório com grafo | skill canônica |
-| context7 (MCP http) | todos (consulta de documentação) | `.mcp.json` do projeto; Claude Code | conectado |
-| shadcn MCP (`shadcn@4.24.1 mcp`) | frontend | global nos três clientes (inicia sob demanda); só age em projeto com `components.json` | registrado em Claude Code, Codex e Pi; descoberta e busca no registro `@react-bits` verificadas |
+| **context7** (MCP, `@upstash/context7-mcp@4.9.9`) | todos os agentes (documentação de bibliotecas antes de codar) | global nos três clientes | conectado em Claude Code, Codex e Pi; 2 ferramentas (`resolve-library-id`, `query-docs`); sem chave (limite público) |
+| **shadcn** (MCP, `shadcn@4.24.1 mcp`) | frontend (e worker em tarefa de UI) | global nos três clientes; só age em projeto com `components.json` | conectado; 7 ferramentas; registro `@react-bits` verificado |
 | `team-delegate codex|grok` | reviewer, orchestrator | global | CLIs instaladas; login do usuário |
 | `jev-decide`, `jev-run` | orchestrator, devops, reviewer | global | instalados por `workspace-install` |
+
+**MCPs globais = os dois da tabela, declarados em `agents/workspace/mcp/servers.json` (versões fixas, sem credenciais).** `agents/workspace/bin/mcp-sync` confere (`--check`) ou registra (`--apply`) em Pi (`~/.pi/agent/mcp.json`), Claude Code (escopo de usuário) e Codex (`~/.codex/config.toml`) pelo mecanismo nativo de cada um, e remove os retirados. Em Pi a associação a agentes é por instrução (o agente chama a ferramenta pelo adaptador); a skill `frontend-engineering` e o agente `frontend` já mandam usar o shadcn, e todos os engenheiros consultam o context7 conforme as instruções do servidor.
+
+**Por projeto, sob demanda (nunca globais):** banco (Neon, Postgres), infraestrutura e deploy (Vercel, Cloudflare), design (Figma) e serviços do próprio produto. Registre no `.mcp.json` do projeto (Claude Code, Pi) ou em `.codex/config.toml` do projeto, com versão fixa e credencial por referência a variável de ambiente (`${VAR}`), nunca o valor. Ao iniciar um projeto que os use, o agente propõe a entrada; ela vive no repositório do projeto.
 
 React Bits é fonte opcional de componentes (registro shadcn `@react-bits`, gratuito): adicione `"registries": {"@react-bits": "https://reactbits.dev/r/{name}.json"}` ao `components.json` do projeto que o usar e instale um componente por vez com `npx shadcn@latest add @react-bits/<Nome>-TS-TW`, revisando o código. React Bits Pro é pago e exige autorização do proprietário. Nada é instalado globalmente nem em projetos que não o usam.
 

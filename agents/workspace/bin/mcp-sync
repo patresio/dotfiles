@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Registra os MCPs globais de mcp/servers.json em Pi, Claude Code e Codex pelo mecanismo nativo de cada um.
+// Uso: mcp-sync [--check|--apply]   (padrão: --check; sai com 1 se houver divergência). Nunca grava credenciais.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+
+const apply = process.argv.includes("--apply");
+const home = process.env.HOME || homedir();
+const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "mcp", "servers.json"), "utf8"));
+const want = manifest.servers;
+const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }); } catch (e) { return null; } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let drift = 0;
+const report = (client, name, state) => { if (state !== "ok") drift++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
+
+// Pi: ~/.pi/agent/mcp.json
+{
+  const f = join(home, ".pi", "agent", "mcp.json");
+  const cfg = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
+  cfg.mcpServers ??= {};
+  let changed = false;
+  for (const [n, s] of Object.entries(want)) {
+    const cur = cfg.mcpServers[n];
+    const ok = cur && cur.command === s.command && same(cur.args, s.args);
+    if (!ok) { if (apply) { cfg.mcpServers[n] = { ...(cur ?? {}), command: s.command, args: s.args }; changed = true; } }
+    report("pi", n, ok ? "ok" : apply ? "registrado" : "divergente");
+  }
+  for (const n of manifest.retired) if (cfg.mcpServers[n]) { if (apply) { delete cfg.mcpServers[n]; changed = true; } report("pi", n, apply ? "removido" : "obsoleto"); }
+  if (changed) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(cfg, null, 2) + "\n"); }
+}
+
+// Claude Code: escopo de usuário, via CLI
+if (sh("claude", ["--version"]) !== null) {
+  const cfgf = join(home, ".claude.json");
+  const cur = existsSync(cfgf) ? (JSON.parse(readFileSync(cfgf, "utf8")).mcpServers ?? {}) : {};
+  for (const [n, s] of Object.entries(want)) {
+    const c = cur[n];
+    const ok = c && c.type !== "http" && c.command === s.command && same(c.args, s.args);
+    if (!ok && apply) { if (c) sh("claude", ["mcp", "remove", "--scope", "user", n]); sh("claude", ["mcp", "add", "--scope", "user", n, "--", s.command, ...s.args]); }
+    report("claude", n, ok ? "ok" : apply ? "registrado" : "divergente");
+  }
+  for (const n of manifest.retired) if (cur[n]) { if (apply) sh("claude", ["mcp", "remove", "--scope", "user", n]); report("claude", n, apply ? "removido" : "obsoleto"); }
+}
+
+// Codex: ~/.codex/config.toml, via CLI
+if (sh("codex", ["--version"]) !== null) {
+  for (const [n, s] of Object.entries(want)) {
+    const out = sh("codex", ["mcp", "get", n, "--json"]);
+    let ok = false;
+    if (out) { try { const t = JSON.parse(out).transport ?? {}; ok = t.command === s.command && same(t.args, s.args); } catch { ok = false; } }
+    if (!ok && apply) { if (out) sh("codex", ["mcp", "remove", n]); sh("codex", ["mcp", "add", n, "--", s.command, ...s.args]); }
+    report("codex", n, ok ? "ok" : apply ? "registrado" : "divergente");
+  }
+  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { if (apply) sh("codex", ["mcp", "remove", n]); report("codex", n, apply ? "removido" : "obsoleto"); }
+}
+process.exit(!apply && drift ? 1 : 0);

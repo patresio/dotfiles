@@ -115,3 +115,16 @@ test("adaptadores de Claude Code e Codex estão em dia com a definição canôni
   assert.ok(!/^model\s*=/m.test(codex));
   assert.ok(!existsSync(join(root, "agents/workspace/claude/agents/orchestrator.md")), "o próprio cliente orquestra");
 });
+
+test("MCPs globais: manifesto com versões fixas, sem credenciais; mcp-sync instalado pela ativação; sem .mcp.json duplicado", async () => {
+  const m = JSON.parse(readFileSync(join(root, "agents/workspace/mcp/servers.json"), "utf8"));
+  assert.deepEqual(Object.keys(m.servers).sort(), ["context7", "shadcn"]);
+  for (const [n, s] of Object.entries(m.servers)) {
+    assert.ok(s.args.some((a) => /@\d+\.\d+\.\d+$/.test(a)), `${n}: versão fixa`);
+    assert.ok(!("env" in s) && !("headers" in s), `${n}: sem credenciais no manifesto`);
+  }
+  assert.match(readFileSync(join(root, "agents/workspace/activation.py"), "utf8"), /"mcp-sync"/);
+  assert.ok(!existsSync(join(root, ".mcp.json")), "context7 é global; sem registro duplicado no repositório");
+  const help = (await import("node:child_process")).spawnSync("node", ["--check", join(root, "agents/workspace/bin/mcp-sync")]);
+  assert.equal(help.status, 0);
+});

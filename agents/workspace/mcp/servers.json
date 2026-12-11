@@ -1,0 +1,8 @@
+{
+  "_doc": "Servidores MCP globais (todos os projetos). Versões fixas; sem credenciais neste arquivo. Banco, infraestrutura e design ficam por projeto (ver docs/guia-operacional.md). Aplicar/conferir: agents/workspace/bin/mcp-sync.",
+  "servers": {
+    "context7": { "command": "npx", "args": ["-y", "@upstash/context7-mcp@4.9.9"], "source": "github.com/upstash/context7 (MIT)", "use": "documentação atualizada de bibliotecas e APIs" },
+    "shadcn": { "command": "npx", "args": ["-y", "shadcn@4.24.1", "mcp"], "source": "github.com/shadcn-ui/ui (MIT)", "use": "registros de componentes; React Bits via registro @react-bits do components.json do projeto" }
+  },
+  "retired": ["neon", "plugin_neon_neon", "typesafe"]
+}
