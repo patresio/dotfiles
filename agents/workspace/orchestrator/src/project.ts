@@ -49,6 +49,6 @@ export function loadProject(repo: string): Project | null {
   return null;
 }
 
-const DEFAULT_PROTECTED = ["main", "master", "develop", "staging", "production", "release"];
+export const DEFAULT_PROTECTED = ["main", "master", "develop", "staging", "production", "release"];
 export const protectedBranches = (p: PublishPolicy) => [...new Set([...DEFAULT_PROTECTED, p.base, ...(p.protectedBranches ?? [])])];
 export const ciPolicy = (p: PublishPolicy) => ({ waitSec: p.ci?.waitSec ?? 600, pollSec: p.ci?.pollSec ?? 15, maxFixRuns: p.ci?.maxFixRuns ?? 2 });

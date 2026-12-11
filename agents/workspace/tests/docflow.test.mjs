@@ -176,6 +176,11 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
     const mergedSha = gitIn(root, "rev-parse", "HEAD");
     assert.equal((await cli(["docs-integrate", docId, "--root", root], sd)).code, 1, "sem prova de merge não integra");
     assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", "deadbeefdeadbeef"], sd)).code, 1, "commit inexistente não integra");
+    gitIn(root, "switch", "-q", "-c", `docflow/${docId}-pr`); gitIn(root, "commit", "--allow-empty", "-qm", "na branch do PR");
+    const prSha = gitIn(root, "rev-parse", "HEAD");
+    assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", prSha], sd)).code, 1, "branch do PR não é base oficial");
+    assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", prSha, "--base", `docflow/${docId}-pr`], sd)).code, 1, "--base não aceita a branch do PR");
+    gitIn(root, "switch", "-q", "main");
     const d = await ev("pull_request", { action: "closed", number: n, pull_request: { number: n, merged: true, merge_commit_sha: mergedSha, head: { sha: n === 11 ? "a1a1a1a1" : "b2b2b2b2", ref: `docflow/${docId}-impl` } }, sender: { login: "integrator", type: "User" } }, g);
     assert.equal(d.action, "integrated");
     const r = (await cli(["docs-integrate", docId, "--root", root, "--merged-sha", mergedSha], sd)).json;

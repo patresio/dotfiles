@@ -188,8 +188,14 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         const sha = flag("--merged-sha", rest) ?? "";
         const repo = canonicalRepo(root);
         const g = async (a: string[]) => (await import("./adapters.ts")).run("git", ["-C", repo, ...a], { timeoutMs: 20_000 });
-        const ok = /^[0-9a-f]{7,40}$/i.test(sha) && (await g(["cat-file", "-e", `${sha}^{commit}`])).code === 0 && (await g(["merge-base", "--is-ancestor", sha, flag("--base", rest) ?? "HEAD"])).code === 0;
-        if (!ok) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha de um commit já integrado na base (ancestral de ${flag("--base", rest) ?? "HEAD"})`); return 1; }
+        // A base é sempre uma branch OFICIAL do projeto (publish.base/protegidas do overlay, ou main/master/develop/staging/production/release),
+        // nunca a branch do próprio PR nem um ref arbitrário.
+        const pm = await import("./project.ts");
+        const proj = pm.loadProject(repo);
+        const official = proj?.publish ? pm.protectedBranches(proj.publish) : pm.DEFAULT_PROTECTED;
+        const baseName = flag("--base", rest) ?? (await g(["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim();
+        const ok = official.includes(baseName) && /^[0-9a-f]{7,40}$/i.test(sha) && (await g(["cat-file", "-e", `${sha}^{commit}`])).code === 0 && (await g(["merge-base", "--is-ancestor", sha, `refs/heads/${baseName}`])).code === 0;
+        if (!ok) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha de um commit já integrado na base (ancestral de uma branch oficial do projeto, padrão: a branch atual se for oficial)`); return 1; }
       }
       if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
       const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
