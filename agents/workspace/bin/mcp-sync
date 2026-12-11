@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Registra os MCPs globais de mcp/servers.json em Pi, Claude Code e Codex pelo mecanismo nativo de cada um.
-// Uso: mcp-sync [--check|--apply]   (padrão: --check; sai com 1 se houver divergência). Nunca grava credenciais.
+// Uso: mcp-sync [--check|--apply [--prune]]   (padrão: --check; sai com 1 se houver divergência). Nunca grava credenciais.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,13 +8,14 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 
 const apply = process.argv.includes("--apply");
+const prune = process.argv.includes("--prune"); // só com --prune remove os servidores listados em "retired"; --apply nunca apaga entradas do usuário
 const home = process.env.HOME || homedir();
 const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "mcp", "servers.json"), "utf8"));
 const want = manifest.servers;
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }); } catch (e) { return null; } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let drift = 0;
-const report = (client, name, state) => { if (state !== "ok") drift++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
+const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
 
 // Pi: ~/.pi/agent/mcp.json
 {
@@ -28,7 +29,7 @@ const report = (client, name, state) => { if (state !== "ok") drift++; console.l
     if (!ok) { if (apply) { cfg.mcpServers[n] = { ...(cur ?? {}), command: s.command, args: s.args }; changed = true; } }
     report("pi", n, ok ? "ok" : apply ? "registrado" : "divergente");
   }
-  for (const n of manifest.retired) if (cfg.mcpServers[n]) { if (apply) { delete cfg.mcpServers[n]; changed = true; } report("pi", n, apply ? "removido" : "obsoleto"); }
+  for (const n of manifest.retired) if (cfg.mcpServers[n]) { if (prune) { delete cfg.mcpServers[n]; changed = true; } report("pi", n, prune ? "removido" : "obsoleto (use --prune)", true); }
   if (changed) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(cfg, null, 2) + "\n"); }
 }
 
@@ -42,7 +43,7 @@ if (sh("claude", ["--version"]) !== null) {
     if (!ok && apply) { if (c) sh("claude", ["mcp", "remove", "--scope", "user", n]); sh("claude", ["mcp", "add", "--scope", "user", n, "--", s.command, ...s.args]); }
     report("claude", n, ok ? "ok" : apply ? "registrado" : "divergente");
   }
-  for (const n of manifest.retired) if (cur[n]) { if (apply) sh("claude", ["mcp", "remove", "--scope", "user", n]); report("claude", n, apply ? "removido" : "obsoleto"); }
+  for (const n of manifest.retired) if (cur[n]) { if (prune) sh("claude", ["mcp", "remove", "--scope", "user", n]); report("claude", n, prune ? "removido" : "obsoleto (use --prune)", true); }
 }
 
 // Codex: ~/.codex/config.toml, via CLI
@@ -54,6 +55,6 @@ if (sh("codex", ["--version"]) !== null) {
     if (!ok && apply) { if (out) sh("codex", ["mcp", "remove", n]); sh("codex", ["mcp", "add", n, "--", s.command, ...s.args]); }
     report("codex", n, ok ? "ok" : apply ? "registrado" : "divergente");
   }
-  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { if (apply) sh("codex", ["mcp", "remove", n]); report("codex", n, apply ? "removido" : "obsoleto"); }
+  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { if (prune) sh("codex", ["mcp", "remove", n]); report("codex", n, prune ? "removido" : "obsoleto (use --prune)", true); }
 }
 process.exit(!apply && drift ? 1 : 0);
