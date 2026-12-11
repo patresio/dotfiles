@@ -782,13 +782,13 @@ test("pending --retire: exige motivo, registra procedência e não fabrica aceit
 test("detector de publicação reconhece push/PR mesmo com prefixos (command, env, sudo, variáveis) e ignora menções em texto", async () => {
   const src = readFileSync(join(here, "..", "jev", "hook.ts"), "utf8");
   const re = new RegExp(/const DELIVERY_CMD = \/(.*)\/;/.exec(src)[1]);
-  for (const c of ["git push origin x", "command git push", "env FOO=1 git push -f", "sudo git -C /r push", "GIT_SSH=x git push", "ls && command gh pr create", "nohup gh pr ready 3", "sudo -u deploy git push", "env -u FOO git push", "env -i git push origin x"]) assert.ok(re.test(c), c);
+  for (const c of ["git push origin x", "command git push", "env FOO=1 git push -f", "sudo git -C /r push", "GIT_SSH=x git push", "ls && command gh pr create", "nohup gh pr ready 3", "sudo -u deploy git push", "git -c core.sshCommand=x push origin main", "git --git-dir=/r/.git push", "git -C /r -c a=b push", "env -u FOO git push", "env -i git push origin x"]) assert.ok(re.test(c), c);
   for (const c of ["echo git push", "git pull", "git status # git push", "grep 'gh pr create' README.md"]) assert.ok(!re.test(c), c);
 });
 
 test("isProtectedPublication: branch protegida, force, merge e branch atual sem destino; branch de trabalho não", () => {
   const r = repo({ "a.txt": "x\n" });
-  for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main", "git push --all origin", "git push origin --branches"]) assert.equal(H.isProtectedPublication(c, r), true, c);
+  for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main", "git push --all origin", "git push origin --branches", "git -c core.sshCommand=x push origin main", "git --git-dir=/r/.git push origin main"]) assert.equal(H.isProtectedPublication(c, r), true, c);
   sh(r, "checkout", "-q", "-b", "feat/z");
   for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git push origin", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
   // upstream protegido com nome local diferente

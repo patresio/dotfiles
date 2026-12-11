@@ -110,7 +110,7 @@ function headSha(root: string): string {
 }
 
 // Comando que ENTREGA o trabalho (publica): push ou abertura de PR. Início de segmento do shell, não menção em texto.
-const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready|merge))\b/;
+const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+(?:[^-\s;&|]\S*\s+)?)*)*(?:git(?:\s+-{1,2}[\w-]+(?:=\S+)?(?:\s+[^-\s;&|]\S*)?)*\s+push|gh\s+pr\s+(?:create|ready|merge))\b/;
 
 // Publicação/integração protegida: merge de PR, push forçado ou para branch protegida (nomeada ou a atual quando não há destino).
 // Para esses comandos o gate nega SEM limite: negações repetidas nunca viram autorização. O limite de 2 negações vale só para o
@@ -118,7 +118,7 @@ const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohu
 const PROTECTED_BRANCHES = ["main", "master", "develop", "staging", "production", "release"];
 export function isProtectedPublication(cmd: string, root: string): boolean {
   if (/gh\s+pr\s+merge\b/.test(cmd)) return true;
-  const push = /git\s+(?:-C\s+\S+\s+)?push\b([^;&|\n]*)/.exec(cmd);
+  const push = /git(?:\s+-{1,2}[\w-]+(?:=\S+)?(?:\s+[^-\s;&|]\S*)?)*\s+push\b([^;&|\n]*)/.exec(cmd);
   if (!push) return false;
   const args = push[1].trim().split(/\s+/).filter(Boolean);
   if (args.some((a) => /^(--force|--force-with-lease|--mirror|--delete|--all|--branches|--prune|-f|-d)\b/.test(a) || /^\+/.test(a))) return true;
