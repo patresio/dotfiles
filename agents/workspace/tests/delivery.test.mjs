@@ -706,3 +706,12 @@ test("somente documentação dispensa evidência de teste; qualquer outra extens
     assert.match(res.reasons.join(" "), /sem evidência/);
   }
 });
+
+test("publicação nunca é liberada para mudança crítica sem recibo de revisão, mesmo com só fatos remotos pendentes", async () => {
+  const r = repo({ "app/auth.py": "A = 1\n" }); put(r, "app/auth.py", "A = 2\n");
+  const s = setup(); const c = D.collectChanges(r);
+  const res = await D.evaluateDelivery(new L.DecisionLayer(s.config), input({ acceptance: ["Commits e push para origin"], evidenceDiffHash: c.diffHash }), c, { ...ctx(s, r), phase: "final" });
+  assert.equal(res.readyForPublication, false);
+  assert.notEqual(res.verdict, "accept");
+  assert.match(res.reasons.join(" "), /revisão independente/);
+});

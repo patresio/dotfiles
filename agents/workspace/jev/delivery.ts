@@ -256,17 +256,17 @@ export async function evaluateDelivery(layer: EventLog, input: DeliveryInput, ch
   // local, está satisfeito. Não é falha nem pedido de continuação: a entrega aguarda autorização explícita de publicação.
   const unmetDiags = criterionDiagnostics.filter((d) => d.result === "UNVERIFIED" || d.result === "DEFERRED");
   const remoteOnly = (d: (typeof criterionDiagnostics)[number]) => d.judge?.status === "deterministic" && !!d.obligations?.length && d.obligations.filter((o) => !o.met).every((o) => o.phase !== "LOCAL_VALIDATION");
-  const readyForPublication = phase === "final" && !diffChangedDuringEvaluation && unmetDiags.length > 0 && unmetDiags.every(remoteOnly)
-    && reasons.every((r) => r.startsWith("critério de aceite sem verificação suficiente"));
-  if (readyForPublication) {
-    reasons.splice(0, reasons.length, `READY_FOR_PUBLICATION: validação local e revisão concluídas; faltam apenas fatos remotos (${unmetDiags.map((d) => d.id).join(", ")}). Aguarda autorização explícita de push/PR/merge; não é falha e a continuação automática não ajuda.`);
-  }
-  const incomplete = reasons.length > 0;
   const needsReview = !noChange && CRITICAL.has(diffClass);
   // Revisão só vale com recibo emitido por team-delegate para ESTE diff (repositório, base e conteúdo); autodeclaração não conta.
   const valid = needsReview && !diffChangedDuringEvaluation ? validReview : undefined;
   const review = { required: needsReview, satisfied: !needsReview || !!valid, ...(valid ? { by: valid.agent, receipt: valid.id } : {}) };
   const reviewMissing = needsReview && !valid;
+  const readyForPublication = phase === "final" && !diffChangedDuringEvaluation && !reviewMissing && unmetDiags.length > 0 && unmetDiags.every(remoteOnly)
+    && reasons.every((r) => r.startsWith("critério de aceite sem verificação suficiente"));
+  if (readyForPublication) {
+    reasons.splice(0, reasons.length, `READY_FOR_PUBLICATION: validação local e revisão concluídas; faltam apenas fatos remotos (${unmetDiags.map((d) => d.id).join(", ")}). Aguarda autorização explícita de push/PR/merge; não é falha e a continuação automática não ajuda.`);
+  }
+  const incomplete = reasons.length > 0;
   if (reviewMissing) {
     reasons.push(`mudança ${diffClass === "security_sensitive" ? "de segurança/autorização/tenant" : "de schema/migration"} exige revisão independente com origem comprovada (recibo do team-delegate para este diff)`);
   }
