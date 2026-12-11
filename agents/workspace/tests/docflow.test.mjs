@@ -308,3 +308,17 @@ test("modos independentes: Especificação projeta um módulo inteiro só com do
   assert.deepEqual(r.json.waiting.map((w) => w.id), ["RFC-008"]);
   assert.equal(readFileSync(join(velho, "docs", "livre.md"), "utf8"), antes, "documentação existente preservada");
 });
+
+test("despacho em dois repositórios com o mesmo ID de documento não compartilha arquivo de tarefa; slug não corta palavra", async () => {
+  const { slug } = await import("../orchestrator/src/dispatch.ts");
+  assert.equal(slug("Formatação de reais a partir de centavos inteiros"), "formatacao-de-reais-a-partir");
+  assert.equal(slug("curto"), "curto");
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const files = [];
+  for (const n of [1, 2]) {
+    const root = repo({ "a.md": doc("SPEC-001", "APPROVED") });
+    const r = await cli(["docs-dispatch", "SPEC-001", "--root", root, "--base", "main"], sd, { probe: { branch: async () => null, pr: async () => null } });
+    files.push(r.json.dispatch[0].taskFile);
+  }
+  assert.notEqual(files[0], files[1]);
+});

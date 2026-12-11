@@ -2,6 +2,7 @@
 // escritor, lock de escritor) e `herdr agent wait|prompt` (notificações de término). Não é um agendador: a cada chamada recalcula o plano
 // a partir do estado real (documentos, branches, worktrees, PRs) e só propõe/executa o que falta. Idempotente.
 import { writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { DocNode, DocPlan } from "./docdeps.ts";
 
@@ -18,7 +19,7 @@ export type Item = {
 };
 export type DispatchPlan = { target: string; dispatch: Item[]; waiting: Array<{ id: string; reason: string }>; blocked: Array<{ id: string; reason: string }> };
 
-export const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "doc";
+export const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30).replace(/-[^-]*$/, (m, off, str) => (str.length >= 30 && !/^-/.test(str.slice(30)) ? "" : m)).replace(/^-|-$/g, "") || "doc";
 export const workerName = (id: string) => `w-${id.toLowerCase()}`.slice(0, 32);
 
 /** Texto da tarefa do worker. O documento é a fonte; nada de Issue/comentário entra aqui. */
@@ -57,7 +58,8 @@ export async function planDispatch(o: { repo: string; base: string; docs: DocNod
     else if (pr?.state === "MERGED") item.state = "merged_not_integrated";
     else if (pr?.state === "CLOSED") item.state = "closed_unmerged";
     if (item.state === "start" || item.state === "resume") {
-      item.taskFile = join(o.stateDir, "docflow", "tasks", `${id}.md`);
+      // o ID do documento só é único dentro do repositório: o nome do arquivo inclui o repositório
+      item.taskFile = join(o.stateDir, "docflow", "tasks", `${createHash("sha1").update(o.repo).digest("hex").slice(0, 8)}-${id}.md`);
       writeFileSync(item.taskFile, taskText(d, o.repo, o.base), { mode: 0o600 });
       item.cmd = ["herdr-delegate", "--repo", o.repo, "--branch", branch, ...(existing ? [] : ["--create", "--base", o.base]), "--kind", "pi", "--name", item.worker, "--task-file", item.taskFile];
     }
