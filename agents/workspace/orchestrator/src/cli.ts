@@ -196,7 +196,20 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         const official = proj?.publish ? pm.protectedBranches(proj.publish) : pm.DEFAULT_PROTECTED;
         const baseName = flag("--base", rest) ?? (await g(["symbolic-ref", "--short", "-q", "HEAD"])).stdout.trim();
         const ok = official.includes(baseName) && /^[0-9a-f]{7,40}$/i.test(sha) && (await g(["cat-file", "-e", `${sha}^{commit}`])).code === 0 && (await g(["merge-base", "--is-ancestor", sha, `refs/heads/${baseName}`])).code === 0;
-        if (!ok) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha de um commit já integrado na base (ancestral de uma branch oficial do projeto, padrão: a branch atual se for oficial)`); return 1; }
+        // O commit precisa ser o merge DESTE documento, não qualquer commit da base: (a) merge comum — contém o tip da branch docflow/<ID>-* (ou --head-sha);
+        // (b) squash/rebase — `--pr N` confirmado no GitHub como MERGED, com a branch do documento e exatamente este commit de merge.
+        let linked = false;
+        if (ok) {
+          const prArg = flag("--pr", rest);
+          if (prArg) {
+            const r = await (await import("./adapters.ts")).run("gh", ["pr", "view", prArg, "--json", "state,mergeCommit,headRefName"], { cwd: repo, timeoutMs: 30_000 });
+            try { const pr = JSON.parse(r.stdout); linked = pr.state === "MERGED" && new RegExp(`^docflow/${arg}(-|/|$)`).test(pr.headRefName ?? "") && !!pr.mergeCommit?.oid && pr.mergeCommit.oid.toLowerCase().startsWith(sha.toLowerCase()); } catch { linked = false; }
+          } else {
+            const head = flag("--head-sha", rest) ?? (await g(["for-each-ref", "--format=%(objectname)", `refs/heads/docflow/${arg}-*`])).stdout.split("\n").filter(Boolean)[0] ?? "";
+            linked = /^[0-9a-f]{7,40}$/i.test(head) && (await g(["merge-base", "--is-ancestor", head, sha])).code === 0;
+          }
+        }
+        if (!ok || !linked) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha do merge DESTE documento: commit ancestral de uma branch oficial que contém o tip de docflow/${arg}-* (ou --head-sha), ou --pr N confirmado como MERGED no GitHub`); return 1; }
       }
       if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
       const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean), approvalKey);

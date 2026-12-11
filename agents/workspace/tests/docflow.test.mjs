@@ -172,8 +172,12 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   assert.equal(q2.order[1].verifyOn, "main+SPEC-021", "verificação combinada sobre a base + passo anterior");
   const merged = [], shas = {};
   for (const [n, docId, , g] of [[11, "SPEC-021", "m1m1m1m1", "g9"], [12, "SPEC-022", "m2m2m2m2", "g10"]]) {
-    gitIn(root, "commit", "--allow-empty", "-qm", `Merge PR #${n}`);
+    gitIn(root, "commit", "--allow-empty", "-qm", "commit antigo e não relacionado");
+    const antigo = gitIn(root, "rev-parse", "HEAD");
+    gitIn(root, "switch", "-q", "-c", `docflow/${docId}-impl`); gitIn(root, "commit", "--allow-empty", "-qm", `trabalho ${docId}`);
+    gitIn(root, "switch", "-q", "main"); gitIn(root, "merge", "--no-ff", "-qm", `Merge PR #${n}`, `docflow/${docId}-impl`);
     const mergedSha = gitIn(root, "rev-parse", "HEAD");
+    assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", antigo], sd)).code, 1, "commit antigo e não relacionado da base não prova o merge deste documento");
     assert.equal((await cli(["docs-integrate", docId, "--root", root], sd)).code, 1, "sem prova de merge não integra");
     assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", "deadbeefdeadbeef"], sd)).code, 1, "commit inexistente não integra");
     gitIn(root, "switch", "-q", "-c", `docflow/${docId}-pr`); gitIn(root, "commit", "--allow-empty", "-qm", "na branch do PR");
@@ -205,7 +209,7 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   assert.equal((await cli(["docs-approve", "SPEC-023", "--root", root, "--by", "dono"], sd)).code, 0);
   const p3 = (await plan(root, sd, id)).json;
   assert.deepEqual(p3.groups, [["SPEC-023"], [id]]);
-  gitIn(root, "commit", "--allow-empty", "-qm", "Merge SPEC-023");
+  gitIn(root, "switch", "-q", "-c", "docflow/SPEC-023-x"); gitIn(root, "commit", "--allow-empty", "-qm", "trabalho 023"); gitIn(root, "switch", "-q", "main"); gitIn(root, "merge", "--no-ff", "-qm", "Merge SPEC-023", "docflow/SPEC-023-x");
   assert.equal((await cli(["docs-integrate", "SPEC-023", "--root", root, "--merged-sha", gitIn(root, "rev-parse", "HEAD")], sd)).code, 0);
   const p4 = (await plan(root, sd, id)).json;
   assert.deepEqual(p4.groups, [[id]], "ADR-014 agora é a única tarefa elegível");
@@ -411,4 +415,25 @@ test("assinatura da aprovação: com chave no overlay privado, status APPROVED f
   assert.match((await plan(root, sd, "SPEC-081")).json.tasks.find((t) => t.id === "SPEC-081").reason, /assinatura/, "assinatura de outro documento não serve");
   assert.equal((await cli(["docs-approve", "SPEC-081", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovação legítima assina");
   assert.equal((await plan(root, sd, "SPEC-081")).code, 0);
+});
+
+test("docs-integrate por squash: --pr confirmado como MERGED no GitHub, com a branch do documento e o mesmo commit", async () => {
+  const { chmodSync } = await import("node:fs");
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const root = repo({ "s.md": doc("SPEC-090", "APPROVED") });
+  gitIn(root, "commit", "--allow-empty", "-qm", "squash do PR");
+  const sha = gitIn(root, "rev-parse", "HEAD");
+  const bin = mkdtempSync(join(tmpdir(), "docflow-gh-"));
+  const fake = (json) => { writeFileSync(join(bin, "gh"), `#!/bin/sh\necho '${JSON.stringify(json)}'\n`); chmodSync(join(bin, "gh"), 0o755); };
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  try {
+    fake({ state: "MERGED", headRefName: "docflow/SPEC-090-x", mergeCommit: { oid: sha } });
+    assert.equal((await cli(["docs-integrate", "SPEC-090", "--root", root, "--merged-sha", sha, "--pr", "5"], sd)).code, 0);
+    writeFileSync(join(root, "docs", "s.md"), doc("SPEC-090", "APPROVED"));
+    for (const bad of [{ state: "OPEN", headRefName: "docflow/SPEC-090-x", mergeCommit: { oid: sha } }, { state: "MERGED", headRefName: "outra/branch", mergeCommit: { oid: sha } }, { state: "MERGED", headRefName: "docflow/SPEC-090-x", mergeCommit: { oid: "f".repeat(40) } }]) {
+      fake(bad);
+      assert.equal((await cli(["docs-integrate", "SPEC-090", "--root", root, "--merged-sha", sha, "--pr", "5"], sd)).code, 1);
+    }
+  } finally { process.env.PATH = oldPath; }
 });

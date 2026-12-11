@@ -31,7 +31,7 @@ Design before any code: one DRAFT document per concern, chained by `depends_on`,
 - `integrated` never reopens; it satisfies dependents.
 - Only `APPROVED`/`IN_PROGRESS` run. A DRAFT/REJECTED prerequisite is `blocked` and its dependents are `deferred` — never run unapproved prerequisite work.
 - Missing ID or cycle → plan not `ok`; fix the documents, do not guess.
-- When something integrates, `jev-run docs-integrate ID --merged-sha SHA` (refused unless SHA is already an ancestor of the base) prints `reevaluate`; re-plan those IDs and the deferred work becomes `ready` by itself.
+- When something integrates, `jev-run docs-integrate ID --merged-sha SHA [--pr N]` (refused unless SHA is this document's merge in an official branch; `--pr N` for squash/rebase merges) prints `reevaluate`; re-plan those IDs and the deferred work becomes `ready` by itself.
 
 ## 3. Execution Mode (independent of Specification Mode: works on hand-written approved documents too)
 
