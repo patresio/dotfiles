@@ -110,7 +110,7 @@ function headSha(root: string): string {
 }
 
 // Comando que ENTREGA o trabalho (publica): push ou abertura de PR. Início de segmento do shell, não menção em texto.
-const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready))\b/;
+const DELIVERY_CMD = /(?:^|[;&|\n]\s*)(?:\w+=\S+\s+|(?:command|builtin|exec|nohup|time|env|sudo)\s+(?:-\S+\s+)*)*(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+(?:create|ready))\b/;
 
 // Executor lançado pelo orquestrador (JEV_ORCHESTRATED=1): demanda e critérios já foram registrados pelo grafo.
 const ORCHESTRATED = process.env.JEV_ORCHESTRATED === "1";
