@@ -126,8 +126,11 @@ export function triage(ev: GhEvent, state: FlowState, cfg: Cfg): { decision: Dec
     const r = p.review ?? {};
     const m = FINDINGS_MARKER.exec(String(r.body ?? ""));
     if (!senderIsReviewer) return ignore("parecer de quem não é revisor registrado");
-    const rsha = m?.[1] ?? r.commit_id;
-    if (rec.headSha && rsha && !rec.headSha.startsWith(rsha) && !rsha.startsWith(rec.headSha)) return ignore("parecer sobre SHA que não é mais o candidato");
+    // O SHA do parecer é o `commit_id` que o GitHub registra (exato); o marcador do texto só pode confirmá-lo, nunca substituí-lo, e nada casa por prefixo.
+    const rsha: string | undefined = r.commit_id;
+    const current: string | undefined = p.pull_request?.head?.sha ?? rec.headSha;
+    if (!rsha || !current || rsha !== current) return ignore("parecer sobre SHA que não é o candidato atual");
+    if (m && !rsha.toLowerCase().startsWith(m[1].toLowerCase())) return ignore("marcador do parecer não confere com o commit revisado");
     if (r.state === "approved") { save({ status: "approved", reviewedSha: rsha }); return done({ action: "ready_to_queue", pr: num, docId, sha: rsha }); }
     if (r.state === "changes_requested" || m) {
       const h = hash(String(r.body ?? ""));

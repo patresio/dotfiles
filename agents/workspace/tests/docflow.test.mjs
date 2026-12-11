@@ -362,3 +362,14 @@ test("docs-approve exige confirmação humana em terminal: sem TTY (agente) recu
   assert.equal(loadDocs(root).find((d) => d.id === "SPEC-060").status, "DRAFT");
   assert.equal((await cli(args, sd)).code, 0, "o proprietário confirma digitando o ID");
 });
+
+test("parecer só vale para o SHA exato do candidato: prefixo parecido ou marcador divergente são ignorados", () => {
+  let s = emptyState();
+  const step = (name, payload, id) => { const r = triage({ name, deliveryId: id, payload }, s, cfg); s = r.state; return r.decision; };
+  const cur = "abcdef1" + "0".repeat(33), old = "abcdef1" + "9".repeat(33);
+  step("pull_request", pr(7, cur), "a1");
+  const rev = (commit, marker, state, id) => ({ action: "submitted", pull_request: { number: 7, head: { sha: cur, ref: "docflow/SPEC-021-x" } }, review: { id, state, commit_id: commit, body: `ok\n<!-- docflow:findings sha=${marker} -->` }, sender: { login: "reviewer-bot", type: "User" } });
+  assert.match(step("pull_request_review", rev(old, "abcdef1", "approved", 1), "a2").reason, /não é o candidato atual/, "mesmo prefixo, outro commit");
+  assert.match(step("pull_request_review", rev(cur, "1234567", "approved", 2), "a3").reason, /marcador/, "marcador divergente");
+  assert.equal(step("pull_request_review", rev(cur, "abcdef1", "approved", 3), "a4").action, "ready_to_queue");
+});
