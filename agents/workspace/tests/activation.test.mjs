@@ -392,3 +392,23 @@ test("doctor distingue pré-requisito externo/opcional ausente (WARN) de defeito
   for (const c of out.checks) if (c.status === "WARN") assert.notEqual(c.category, "install");
   assert.ok("warnings" in out.summary);
 });
+
+test("agentes e skills removidos da fonte são aposentados mesmo com o alvo antigo ainda presente; links do usuário ficam", () => {
+  const f = fixture();
+  const agents = join(f.home, ".pi/agent/agents"), skills = join(f.home, ".claude/skills");
+  mkdirSync(agents, { recursive: true }); mkdirSync(skills, { recursive: true });
+  const old = join(f.dir, "old-checkout/agents/pi/agents"); mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "analyst.md"), "agente removido\n");
+  symlinkSync(join(old, "analyst.md"), join(agents, "analyst.md"));
+  const oldSkills = join(f.dir, "old-checkout/agents/skills/spec-mode"); mkdirSync(oldSkills, { recursive: true });
+  symlinkSync(oldSkills, join(skills, "spec-mode"));
+  symlinkSync("/outro/lugar/minha-skill", join(skills, "minha-skill"));
+  const done = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(lstatSync(join(agents, "analyst.md"), { throwIfNoEntry: false }), undefined, "agente removido da fonte é aposentado");
+  assert.equal(lstatSync(join(skills, "spec-mode"), { throwIfNoEntry: false }), undefined, "skill removida da fonte é aposentada");
+  assert.equal(readlinkSync(join(skills, "minha-skill")), "/outro/lugar/minha-skill", "link que não é canônico permanece");
+  const back = f.run("--rollback", f.backup, "--sessions-closed");
+  assert.equal(back.status, 0, back.stderr);
+  assert.ok(lstatSync(join(agents, "analyst.md")).isSymbolicLink(), "rollback restaura");
+});

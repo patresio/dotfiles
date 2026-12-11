@@ -131,14 +131,21 @@ def plan(root, home):
         link_path = home / ".local/bin" / legacy
         if link_path.is_symlink() and "/agents/lean/bin/" in os.readlink(link_path):
             entries.append({"target": str(link_path), "mode": "retire"})
-    # Aposentadoria: links do usuário que apontam para recursos canônicos que já não existem na fonte (agentes, skills e prompts
-    # removidos na consolidação). Só links; arquivo ou diretório real do usuário nunca é tocado.
-    for sub in [".pi/agent/agents", ".pi/agent/skills", ".pi/agent/prompts", ".claude/skills", ".agents/skills"]:
+    # Aposentadoria: links do usuário que apontam para recursos canônicos (agentes, skills) que já não existem na fonte atual.
+    # Só links; arquivo ou diretório real do usuário nunca é tocado. Link que continua válido e na fonte atual não entra aqui.
+    kept = {".pi/agent/agents": {p.name for p in (root / "agents/pi/agents").glob("*.md")},
+            ".pi/agent/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
+            ".claude/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()},
+            ".agents/skills": {p.name for p in (root / "agents/skills").iterdir() if p.is_dir()}}
+    canonical = ("/agents/pi/agents/", "/agents/skills/", "/agents/workspace/claude/skills/")
+    for sub, names in kept.items():
         base = home / sub
         if not base.is_dir():
             continue
         for link_path in sorted(base.iterdir()):
-            if link_path.is_symlink() and not link_path.exists() and "/agents/" in os.readlink(link_path):
+            if not link_path.is_symlink() or link_path.name in names:
+                continue
+            if any(marker in os.readlink(link_path) for marker in canonical):
                 entries.append({"target": str(link_path), "mode": "retire"})
     prompts = home / ".pi/agent/prompts"
     if prompts.is_symlink() and "/agents/pi/prompts" in os.readlink(prompts):
