@@ -692,3 +692,17 @@ test("artefato de runtime VERSIONADO nunca é ocultado: aparece no diff e o diag
 // ---- F5: ledger por critério e regressões do Completion Judge -------------------------------------------------------
 const LEDGER_FIELDS = ["criterionId", "criterion", "rationale", "evidenceConsidered", "evidenceMissing", "presented", "omitted", "diffHash", "reviewReceipt", "judgeVersion", "inputHash", "decisionId", "origin", "result", "judgeStatus", "attempts"];
 const ledger = (s) => events(s.stateDir).filter((e) => e.event === "completion_evidence");
+
+test("somente documentação dispensa evidência de teste; qualquer outra extensão (.vue, .sql, .yml) não", async () => {
+  const mk = async (file, content) => {
+    const r = repo({ [file]: "base\n" }); put(r, file, content);
+    const s = setup();
+    return D.evaluateDelivery(new L.DecisionLayer(s.config), input({ evidence: [] }), D.collectChanges(r), ctx(s, r));
+  };
+  assert.equal((await mk("docs/guia.md", "novo\n")).verdict, "accept", "markdown não exige evidência");
+  for (const f of ["app/Tela.vue", "db/001.sql", "ci/pipeline.yml"]) {
+    const res = await mk(f, "alterado\n");
+    assert.equal(res.verdict, "incomplete", `${f} exige evidência`);
+    assert.match(res.reasons.join(" "), /sem evidência/);
+  }
+});

@@ -144,6 +144,8 @@ export type DeliveryResult = {
   changes: { files: number; added: number; removed: number; diffHash: string; base: string };
 };
 
+// Documentação: único tipo de arquivo dispensado de evidência de teste. Qualquer outra extensão (.vue, .svelte, .sql, .yml...) conta como código.
+const DOC_FILE = /\.(md|mdx|markdown|txt|rst|adoc)$/i;
 const CODE_FILE = /\.(py|[cm]?[jt]sx?|go|rs|java|rb|php|sh|bash|zsh|kt|swift|cs|c|cc|cpp|h)$/;
 export const CRITICAL = new Set(["security_sensitive", "schema_change"]);
 
@@ -174,7 +176,7 @@ export async function evaluateDelivery(layer: EventLog, input: DeliveryInput, ch
   // Piso determinístico (o mesmo de antes do julgamento por critério): sem julgamento JEV aplicado (off, shadow, timeout, erro,
   // baixa confiança) vale a evidência verde ligada a este diff. O JEV em ACTIVE só pode acrescentar um veto ("incomplete") ou pedir mais contexto.
   // Mudança só de documentação (nenhum arquivo de código) não exige evidência de teste; falha registrada ainda bloqueia.
-  const docsOnly = changes.files.length > 0 && !changes.files.some((f) => CODE_FILE.test(f.file));
+  const docsOnly = changes.files.length > 0 && changes.files.every((f) => DOC_FILE.test(f.file));
   const globalFloorOk = !input.latestFailed && (docsOnly || (!staleEvidence && currentEvidence.length > 0));
   const floorOk = globalFloorOk;
   const phase: EvalPhase = ctx.phase ?? "final";
@@ -236,7 +238,7 @@ export async function evaluateDelivery(layer: EventLog, input: DeliveryInput, ch
   }
   // Critérios de aceite são obrigatórios para mudança de código quando a política exige (perfil padrão): sem eles não há
   // o que verificar, e o JEV não pode inventar a cobertura.
-  const codeChange = changes.files.some((f) => !f.test && CODE_FILE.test(f.file));
+  const codeChange = changes.files.some((f) => !f.test && !DOC_FILE.test(f.file));
   if (!noChange && ctx.requireCriteria && codeChange && !input.acceptance.length) reasons.push("sem critérios de aceite declarados para mudança de código (jev-decide task --accept \"...\")");
   if (changes.base !== "state" && collectChanges(ctx.root, { base: changes.base, maxFiles: 0 }).diffHash !== changes.diffHash) diffChangedDuringEvaluation = true;
   if (diffChangedDuringEvaluation) {
