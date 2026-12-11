@@ -7,6 +7,7 @@ description: Plan and run a multi-agent delivery in Pi and Herdr — size the de
 
 The main Pi session runs this flow itself (it is the coordinator and delegates directly); the `orchestrator` agent runs it only for an explicit `/orquestrar`. The deterministic planner decides whether it is worth it.
 
+0. **Document first.** If the work is (or should be) described by documents, do not plan ad hoc: Specification Mode (`/especificar`) writes them, Execution Mode (`/executar-doc ID`: `jev-run docs-plan` → `docs-dispatch`) runs the approved ones in parallel worktrees. The steps below are only for ad hoc work with no document.
 1. Register the demand once: `jev-decide task --goal ... --accept "a;b" --scope "paths"`.
 2. Plan: `node scripts/plan.mjs --prompt "<demand>" --task <label> [--complexity <label>: only when the JEV classifier reported it; never self-assess] --scope "<paths>"`. `mode=direct` → one agent, no fan-out. `mode=orchestrate` → roles, skills, groups and the `herdr-delegate` command per group.
 3. Every task text sent to a worker/specialist (subagent or herdr-delegate) must start with `[TAREFA DELEGADA]`, so the worker executes and never re-orchestrates. Specialists by role: `scout` (recon), `architect` (design + file ownership), `analyst` (root cause), `worker`/`refactorer` (implement), `doc-writer`, `devops`, `validator` (tests + `jev-decide evidence`), `reviewer`, `judge` (skill `completion-judge`), `pr-manager`.

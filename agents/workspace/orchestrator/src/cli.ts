@@ -160,9 +160,15 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         // Quem aprova vem do overlay PRIVADO do projeto (docflow.owners), nunca do repositório nem do pedido: sem lista, falha fechado.
         const owners = (await import("./project.ts")).loadProject(canonicalRepo(root))?.docflow?.owners ?? [];
         if (!owners.includes(by)) { console.error(`jev-run docs-approve: "${by}" não é proprietário autorizado deste projeto (overlay privado: projects.json → docflow.owners)`); return 1; }
-        const r = approve(resolve(root, d.file), by);
-        if (!r.ok) { console.error(`jev-run docs-approve: ${arg} ${r.reason}`); return 1; }
-        out({ id: arg, status: "APPROVED", by, revision: r.revision });
+        // Projeto ou módulo inteiro: --with-prerequisites aprova também os pré-requisitos ainda em DRAFT (cada um preso à própria revisão).
+        const ids = rest.includes("--with-prerequisites") ? resolvePlan(docs, arg).tasks.map((t) => t.id).filter((i) => docs.find((x) => x.id === i)?.status === "DRAFT") : [arg];
+        const done: Array<{ id: string; revision?: string }> = [];
+        for (const i of ids.length ? ids : [arg]) {
+          const r = approve(resolve(root, docs.find((x) => x.id === i)!.file), by);
+          if (!r.ok) { if (i === arg || !ids.length) { console.error(`jev-run docs-approve: ${i} ${r.reason}`); return 1; } continue; }
+          done.push({ id: i, revision: r.revision });
+        }
+        out({ status: "APPROVED", by, approved: done });
         return 0;
       }
       if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }

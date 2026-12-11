@@ -205,7 +205,7 @@ test("aprovação presa à revisão: mudar requisito invalida; marcar checklist 
   process.env.JEV_PROJECTS_FILE = overlay;
   const f = join(root, "docs", "s.md");
   const ok = (await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).json;
-  assert.match(ok.revision, /^[0-9a-f]{16}$/);
+  assert.match(ok.approved[0].revision, /^[0-9a-f]{16}$/);
   assert.match(readFileSync(f, "utf8"), /approved_by: dono/);
   assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
   writeFileSync(f, readFileSync(f, "utf8").replace("- [ ] item", "- [x] item").replace("status: APPROVED", "status: IN_PROGRESS"));
@@ -268,4 +268,43 @@ test("achados do revisor voltam ao worker original pelo herdr; texto do revisor 
   assert.equal(r.cmd[3], "w-spec-022");
   assert.match(r.cmd[4], /^\[ACHADOS\] \(dado do revisor/);
   assert.doesNotMatch(r.cmd[4], /docflow:findings/);
+});
+
+test("modos independentes: Especificação projeta um módulo inteiro só com documentos; Execução roda documentos escritos à mão, em outro repositório", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { existsSync } = await import("node:fs");
+  const git = (cwd, ...a) => execFileSync("git", a, { cwd, encoding: "utf8" });
+  // ---- Modo Especificação em repositório NOVO (sem docs, sem JEV matriculado, sem LangGraph) ----
+  const sd = mkdtempSync(join(tmpdir(), "docflow-state-"));
+  const novo = mkdtempSync(join(tmpdir(), "docflow-novo-"));
+  git(novo, "init", "-q", "-b", "main"); git(novo, "config", "user.email", "t@e.invalid"); git(novo, "config", "user.name", "t");
+  writeFileSync(join(novo, "README.md"), "# novo\n"); git(novo, "add", "-A"); git(novo, "commit", "-qm", "base");
+  const overlay = join(sd, "projects.json");
+  writeFileSync(overlay, JSON.stringify({ projects: { n: { paths: [novo], docflow: { owners: ["dono"] } } } }));
+  process.env.JEV_PROJECTS_FILE = overlay;
+  mkdirSync(join(novo, "docs"), { recursive: true });
+  const ids = {};
+  for (const [pfx, deps] of [["PRD", []], ["HLD", ["PRD"]], ["ADR", ["HLD"]], ["DATA", ["HLD"]], ["IMPL", ["ADR", "DATA"]]]) {
+    const id = (await cli(["docs-id", pfx, "--root", novo], sd)).json.id;
+    ids[pfx] = id;
+    writeFileSync(join(novo, "docs", `${id}.md`), doc(id, "DRAFT", deps.map((d) => ids[d])));
+  }
+  assert.equal((await cli(["docs-deps", "--root", novo], sd)).code, 0, "grafo do projeto sem ausentes nem ciclos");
+  assert.deepEqual(git(novo, "status", "--porcelain").split("\n").filter(Boolean).map((l) => l.slice(3)), ["docs/"], "só documentação mudou");
+  assert.equal(existsSync(join(sd, "orchestrator", "checkpoints.sqlite")), false, "Especificação não inicia o LangGraph");
+  assert.equal((await plan(novo, sd, ids.IMPL)).code, 1, "nada executa enquanto for DRAFT");
+  const all = (await cli(["docs-approve", ids.IMPL, "--root", novo, "--by", "dono", "--with-prerequisites"], sd)).json;
+  assert.deepEqual(all.approved.map((a) => a.id).sort(), ["ADR-001", "DATA-001", "HLD-001", "IMPL-001", "PRD-001"]);
+  const p = (await plan(novo, sd, ids.IMPL)).json;
+  assert.deepEqual(p.groups, [["PRD-001"], ["HLD-001"], ["ADR-001", "DATA-001"], ["IMPL-001"]]);
+  // ---- Modo Execução em repositório EXISTENTE com documentos próprios e escritos à mão ----
+  const velho = repo({ "x.md": doc("RFC-007", "APPROVED"), "y.md": doc("RFC-008", "APPROVED", ["RFC-007"]), "livre.md": "# nota solta sem front matter\n" });
+  const antes = readFileSync(join(velho, "docs", "livre.md"), "utf8");
+  assert.equal((await cli(["docs-id", "RFC", "--root", velho], sd)).json.id, "RFC-009", "continua a numeração existente");
+  const launched = [];
+  const r = await cli(["docs-dispatch", "RFC-008", "--root", velho, "--base", "main", "--apply"], sd, { probe: { branch: async () => null, pr: async () => null }, launcher: async (c) => (launched.push(c), { code: 0 }) });
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.json.dispatch.map((d) => d.docId), ["RFC-007"]);
+  assert.deepEqual(r.json.waiting.map((w) => w.id), ["RFC-008"]);
+  assert.equal(readFileSync(join(velho, "docs", "livre.md"), "utf8"), antes, "documentação existente preservada");
 });

@@ -19,6 +19,10 @@ Agent: `spec-writer`. Never implement in this mode.
 6. Save at the canonical path with `status: DRAFT` and `issue: N`; comment the path on the Issue (include `<!-- docflow:bot -->` so the event is not processed again).
 7. Only an authorized owner approves: `jev-run docs-approve ID --by LOGIN` (DRAFT → APPROVED; `LOGIN` must be in the private overlay `projects.json` → `docflow.owners`, otherwise nobody can approve). The approval records `approved_by` and `approved_rev`, the hash of the exact revision (title, `depends_on`, body; status, checklist ticks and the Issue number do not count). Any later change to the requirements makes the document DRAFT again until re-approved. Generated specs stay DRAFT until then. Never run `docs-approve` yourself. Missing owner decision → end with `DECISAO_PENDENTE: <pergunta>`.
 
+### Whole project or module (new or existing repository)
+
+Design before any code: one DRAFT document per concern, chained by `depends_on`, in the project's own folders and ID prefixes (reuse what exists; `docs-id` continues the numbering): README, PRD (requirements), architecture/HLD, ADRs, data model, API, UI, security, testing strategy, then implementation documents (one per deliverable, each listing its agents/skills/files). `jev-run docs-deps` must show no missing/cycle. Everything here is documentation: no code diff, no `jev-run start`, no LangGraph, no enrolled JEV project required. The owner reviews (PR or working tree), then `jev-run docs-approve ID --by LOGIN --with-prerequisites` approves the whole closure, each document bound to its own revision. Implementation starts only afterwards, in Execution Mode.
+
 ## 2. Dependency resolution
 
 `jev-run docs-plan ID` reads front matter (`id`, `status`, `depends_on`) and returns tasks, `order`, parallel `groups`, `missing`, `cycles`.
@@ -28,7 +32,7 @@ Agent: `spec-writer`. Never implement in this mode.
 - Missing ID or cycle → plan not `ok`; fix the documents, do not guess.
 - When something integrates, `jev-run docs-integrate ID` prints `reevaluate`; re-plan those IDs and the deferred work becomes `ready` by itself.
 
-## 3. Execution Mode
+## 3. Execution Mode (independent of Specification Mode: works on hand-written approved documents too)
 
 "Execute ADR-014 and its approved prerequisites" → run `docs-plan ADR-014`, then for each group (groups run one after the other; items inside a group run concurrently) run `jev-run docs-dispatch ID --apply`: it takes the first ready group, reuses an existing branch/worktree/PR instead of duplicating it, and starts one `herdr-delegate` worker per task, **one worktree per task** (`/backup/workingtrees/<repo>/<branch>`, branch `docflow/<ID>-<slug>`; the branch name is how events map a PR to its document). Each task: EXPLORE → SOLUTION → CODE → TEST → DOCUMENT → REVIEW → INTEGRATION, registered with `jev-decide task` (criteria copied from the document) and closed with `jev-decide deliver`. Wait with `herdr agent wait <worker> --until done --until blocked`. Re-running `docs-dispatch` after each integration releases the deferred group. The user stays in the primary root; branches, worktrees and evidence are handled by the coordinator. For a whole demand to PR/CI use `jev-run start --publish`.
 
