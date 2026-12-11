@@ -125,11 +125,10 @@ export function isProtectedPublication(cmd: string, root: string): boolean {
   const positional = args.filter((a) => !a.startsWith("-"));
   const refs = positional.slice(1).map((a) => a.replace(/^\+/, "").split(":").pop() as string);
   if (refs.some((r) => PROTECTED_BRANCHES.includes(r.replace(/^refs\/heads\//, "")))) return true;
-  if (positional.length < 2) { // sem destino explícito: vale a branch atual
-    try {
-      const cur = execFileSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-      return PROTECTED_BRANCHES.includes(cur);
-    } catch { return false; }
+  if (refs.length === 0) { // sem refspec explícito: vale a branch atual e o upstream dela
+    const git = (...a: string[]) => { try { return execFileSync("git", ["-C", root, ...a], { timeout: 2000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
+    const names = [git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--abbrev-ref", "@{u}").split("/").slice(1).join("/")];
+    return names.some((nm) => PROTECTED_BRANCHES.includes(nm));
   }
   return false;
 }

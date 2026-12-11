@@ -790,7 +790,12 @@ test("isProtectedPublication: branch protegida, force, merge e branch atual sem 
   const r = repo({ "a.txt": "x\n" });
   for (const c of ["git push origin main", "git push -u origin develop", "git push --force-with-lease origin x", "git push origin +x", "gh pr merge 3", "git push --delete origin x", "git push origin HEAD:main"]) assert.equal(H.isProtectedPublication(c, r), true, c);
   sh(r, "checkout", "-q", "-b", "feat/z");
-  for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
+  for (const c of ["git push origin feat/z", "git push -u origin feat/z", "git push", "git push origin", "git status", "gh pr create --fill"]) assert.equal(H.isProtectedPublication(c, r), false, c);
+  // upstream protegido com nome local diferente
+  sh(r, "update-ref", "refs/remotes/origin/main", "HEAD"); sh(r, "remote", "add", "origin", "/nonexistent");
+  sh(r, "config", "branch.feat/z.remote", "origin"); sh(r, "config", "branch.feat/z.merge", "refs/heads/main");
+  assert.equal(H.isProtectedPublication("git push origin", r), true, "upstream main");
+  assert.equal(H.isProtectedPublication("git push", r), true, "upstream main");
 });
 
 test("publicação protegida é negada também quando a avaliação da entrega falha; push comum segue livre", async () => {
