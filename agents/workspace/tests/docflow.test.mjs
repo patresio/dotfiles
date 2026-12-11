@@ -446,3 +446,13 @@ test("IDs duplicados: plano, despacho, aprovação, integração e fila recusam;
   assert.equal(d.code, 1);
   assert.deepEqual(d.json.duplicates, ["SPEC-001"]);
 });
+
+test("Issue editada duas vezes com conteúdos diferentes gera dois pedidos; a mesma edição repetida e edição sem mudança, não", () => {
+  let s = emptyState();
+  const step = (payload, id) => { const r = triage({ name: "issues", deliveryId: id, payload }, s, cfg); s = r.state; return r.decision; };
+  const ev = (body, action = "edited") => ({ action, issue: { number: 8, title: "t", body, author_association: "OWNER", user: { login: "a" } }, sender: { login: "a", type: "User" } });
+  assert.equal(step(ev("v1", "opened"), "i1").action, "draft_spec");
+  assert.equal(step(ev("v2"), "i2").action, "draft_spec", "primeira edição real");
+  assert.equal(step(ev("v3"), "i3").action, "draft_spec", "segunda edição real com novos requisitos");
+  assert.equal(step(ev("v3"), "i4").action, "ignore", "mesmo conteúdo, nada novo");
+});

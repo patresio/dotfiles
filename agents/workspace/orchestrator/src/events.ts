@@ -68,7 +68,7 @@ export function triage(ev: GhEvent, state: FlowState, cfg: Cfg): { decision: Dec
   const sha: string | undefined = p.pull_request?.head?.sha ?? p.review?.commit_id ?? p.check_suite?.head_sha ?? p.workflow_run?.head_sha ?? p.check_run?.head_sha;
   // Duplicata de verdade = mesma entrega, ou o MESMO fato: mesmo evento/ação/SHA e o mesmo identificador de estado (review, comentário, execução
   // de CI com sua tentativa e conclusão). Falha seguida de sucesso no mesmo SHA, ou nova tentativa, são estados diferentes e passam.
-  const fact = [p.review?.id, p.review?.state, p.comment?.id, ci?.id, ci?.run_attempt, ci?.conclusion, p.label?.name].filter((x) => x != null).join("/");
+  const fact = [p.review?.id, p.review?.state, p.comment?.id, ci?.id, ci?.run_attempt, ci?.conclusion, p.label?.name, ev.name === "issues" ? hash(`${p.issue?.title ?? ""}\n${p.issue?.body ?? ""}`) : undefined].filter((x) => x != null).join("/");
   const keys = [ev.deliveryId ? `d:${ev.deliveryId}` : "", `${ev.name}:${p.action ?? ""}:${num ?? ""}:${sha ?? ""}:${fact}`].filter(Boolean);
   if (keys.some((k) => st.seen[k])) return ignore("evento já processado");
   const mark = () => keys.forEach((k) => (st.seen[k] = Date.now()));
