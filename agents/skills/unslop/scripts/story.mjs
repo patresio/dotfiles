@@ -408,6 +408,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const FPS = 60;
 const LENGTH = 10;
 const frames = join(root, ".story-frames");
+// Workspace patch: never delete a directory this script did not create (it may hold project data).
+if (existsSync(frames)) { console.error(`${frames} already exists and is not managed by this script; remove or rename it, then run again.`); process.exit(1); }
 if (!play) {
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });
