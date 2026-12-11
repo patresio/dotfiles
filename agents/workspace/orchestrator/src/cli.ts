@@ -12,7 +12,7 @@
 //   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
 //   jev-run docs-dispatch ID [--base REF] [--apply]                 workers do 1º grupo pronto via herdr-delegate (idempotente: detecta branch, worktree e PR)
 //   jev-run docs-route DECISAO.json [--apply]                       decisão do `event` -> comando (achados voltam ao worker original via herdr agent prompt)
-//   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID marca INTEGRATED
+//   jev-run docs-approve ID [--root DIR] --by LOGIN                  APPROVED pelo proprietário (só DRAFT); docs-integrate ID --merged-sha SHA marca INTEGRATED (exige commit ancestral da base)
 //   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
 //   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
 //   jev-run queue --deliveries F.json --baseline REF@SHA [--root DIR] [--second-brain FILE]   fila de merge e registro no Second Brain
@@ -172,6 +172,14 @@ async function mainInner(argv: string[], o: Opts & { quiet?: boolean }): Promise
         return 0;
       }
       if (!["APPROVED", "IN_PROGRESS", "INTEGRATED"].includes(d.status)) { console.error(`jev-run docs-integrate: ${arg} está ${d.status}`); return 1; }
+      // INTEGRATED libera dependentes: exige prova de merge. O commit informado precisa existir e ser ancestral da base (padrão: HEAD) neste repositório.
+      if (d.status !== "INTEGRATED") {
+        const sha = flag("--merged-sha", rest) ?? "";
+        const repo = canonicalRepo(root);
+        const g = async (a: string[]) => (await import("./adapters.ts")).run("git", ["-C", repo, ...a], { timeoutMs: 20_000 });
+        const ok = /^[0-9a-f]{7,40}$/i.test(sha) && (await g(["cat-file", "-e", `${sha}^{commit}`])).code === 0 && (await g(["merge-base", "--is-ancestor", sha, flag("--base", rest) ?? "HEAD"])).code === 0;
+        if (!ok) { console.error(`jev-run docs-integrate: ${arg} exige --merged-sha de um commit já integrado na base (ancestral de ${flag("--base", rest) ?? "HEAD"})`); return 1; }
+      }
       if (d.status !== "INTEGRATED") setStatus(resolve(root, d.file), "INTEGRATED");
       const after = loadDocs(root, (flag("--paths", rest) ?? "docs").split(",").filter(Boolean));
       out({ id: arg, status: "INTEGRATED", reevaluate: dependents(after, [arg]).filter((x) => after.find((y) => y.id === x)?.status !== "INTEGRATED") });

@@ -12,10 +12,14 @@ const { resolvePlan, loadDocs, findCycles, allocateId } = await import("../orche
 const { triage, emptyState } = await import("../orchestrator/src/events.ts");
 
 const doc = (id, status, deps = [], extra = "") => `---\nid: ${id}\ntitle: ${id}\nstatus: ${status}\ndepends_on: [${deps.join(", ")}]\n${extra}---\n# ${id}\n`;
+import { execFileSync as _ex } from "node:child_process";
+const gitIn = (cwd, ...a) => _ex("git", a, { cwd, encoding: "utf8" }).trim();
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), "docflow-"));
+  gitIn(root, "init", "-q", "-b", "main"); gitIn(root, "config", "user.email", "t@e.invalid"); gitIn(root, "config", "user.name", "t");
   mkdirSync(join(root, "docs"), { recursive: true });
   for (const [n, c] of Object.entries(files)) writeFileSync(join(root, "docs", n), c);
+  gitIn(root, "add", "-A"); gitIn(root, "commit", "--allow-empty", "-qm", "base");
   return root;
 }
 async function cli(args, sd, extra = {}) {
@@ -166,22 +170,27 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   const q2 = (await cli(["queue", "--root", root, "--deliveries", dfile, "--baseline", "main@0000base", "--second-brain", brain], sd)).json;
   assert.deepEqual(q2.eligible, ["SPEC-021", "SPEC-022"]);
   assert.equal(q2.order[1].verifyOn, "main+SPEC-021", "verificação combinada sobre a base + passo anterior");
-  const merged = [];
-  for (const [n, docId, mergedSha, g] of [[11, "SPEC-021", "m1m1m1m1", "g9"], [12, "SPEC-022", "m2m2m2m2", "g10"]]) {
+  const merged = [], shas = {};
+  for (const [n, docId, , g] of [[11, "SPEC-021", "m1m1m1m1", "g9"], [12, "SPEC-022", "m2m2m2m2", "g10"]]) {
+    gitIn(root, "commit", "--allow-empty", "-qm", `Merge PR #${n}`);
+    const mergedSha = gitIn(root, "rev-parse", "HEAD");
+    assert.equal((await cli(["docs-integrate", docId, "--root", root], sd)).code, 1, "sem prova de merge não integra");
+    assert.equal((await cli(["docs-integrate", docId, "--root", root, "--merged-sha", "deadbeefdeadbeef"], sd)).code, 1, "commit inexistente não integra");
     const d = await ev("pull_request", { action: "closed", number: n, pull_request: { number: n, merged: true, merge_commit_sha: mergedSha, head: { sha: n === 11 ? "a1a1a1a1" : "b2b2b2b2", ref: `docflow/${docId}-impl` } }, sender: { login: "integrator", type: "User" } }, g);
     assert.equal(d.action, "integrated");
-    const r = (await cli(["docs-integrate", docId, "--root", root], sd)).json;
+    const r = (await cli(["docs-integrate", docId, "--root", root, "--merged-sha", mergedSha], sd)).json;
     merged.push({ docId, pr: n, sha: "x", state: "merged", checks: "green", mergedSha });
+    shas[docId] = mergedSha;
     if (docId === "SPEC-022") assert.ok(r.reevaluate.includes("SPEC-023") && r.reevaluate.includes(id));
   }
 
   // 10. o Second Brain registra o estado REAL integrado
   writeFileSync(dfile, JSON.stringify(merged));
-  await cli(["queue", "--root", root, "--deliveries", dfile, "--baseline", "main@m2m2m2m2", "--second-brain", brain], sd);
+  await cli(["queue", "--root", root, "--deliveries", dfile, "--baseline", `main@${shas["SPEC-022"]}`, "--second-brain", brain], sd);
   const sb = readFileSync(join(root, brain), "utf8");
-  assert.match(sb, /Baseline oficial:\*\* `main` @ `m2m2m2m2`/);
-  assert.match(sb, /SPEC-021 — PR #11 em `m1m1m1m1`/);
-  assert.match(sb, /SPEC-022 — PR #12 em `m2m2m2m2`/);
+  assert.ok(sb.includes(`\`main\` @ \`${shas["SPEC-022"]}\``));
+  assert.ok(sb.includes(`SPEC-021 — PR #11 em \`${shas["SPEC-021"].slice(0, 8)}\``));
+  assert.ok(sb.includes(`SPEC-022 — PR #12 em \`${shas["SPEC-022"].slice(0, 8)}\``));
   assert.doesNotMatch(sb.split("**Integrados de fato:**")[1], /ADR-014/, "o que não integrou não consta como integrado");
 
   // 11. o trabalho adiado só fica elegível quando as dependências se satisfazem: SPEC-023 ainda DRAFT -> segue adiado; aprovado -> libera em cadeia
@@ -191,7 +200,8 @@ test("cenário operacional completo: ideia -> spec DRAFT -> aprovação -> pré-
   assert.equal((await cli(["docs-approve", "SPEC-023", "--root", root, "--by", "dono"], sd)).code, 0);
   const p3 = (await plan(root, sd, id)).json;
   assert.deepEqual(p3.groups, [["SPEC-023"], [id]]);
-  assert.equal((await cli(["docs-integrate", "SPEC-023", "--root", root], sd)).code, 0);
+  gitIn(root, "commit", "--allow-empty", "-qm", "Merge SPEC-023");
+  assert.equal((await cli(["docs-integrate", "SPEC-023", "--root", root, "--merged-sha", gitIn(root, "rev-parse", "HEAD")], sd)).code, 0);
   const p4 = (await plan(root, sd, id)).json;
   assert.deepEqual(p4.groups, [[id]], "ADR-014 agora é a única tarefa elegível");
   for (const done of ["SPEC-021", "SPEC-022", "SPEC-023", "ADR-010"]) assert.equal(p4.tasks.find((t) => t.id === done).state, "integrated", "integrado não reabre");
@@ -214,7 +224,7 @@ test("aprovação presa à revisão: mudar requisito invalida; marcar checklist 
   const p = await plan(root, sd, "SPEC-050");
   assert.equal(p.code, 1);
   assert.match(p.json.tasks[0].reason, /requisitos mudaram depois da aprovação/);
-  assert.equal((await cli(["docs-integrate", "SPEC-050", "--root", root], sd)).code, 1, "não integra aprovação invalidada");
+  assert.equal((await cli(["docs-integrate", "SPEC-050", "--root", root, "--merged-sha", gitIn(root, "rev-parse", "HEAD")], sd)).code, 1, "não integra aprovação invalidada");
   assert.equal((await cli(["docs-approve", "SPEC-050", "--root", root, "--by", "dono"], sd)).code, 0, "reaprovar a nova revisão");
   assert.equal((await plan(root, sd, "SPEC-050")).code, 0);
 });
