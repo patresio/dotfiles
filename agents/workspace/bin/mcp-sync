@@ -14,8 +14,8 @@ const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.
 const want = manifest.servers;
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }); } catch (e) { return null; } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-let drift = 0;
-const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
+let drift = 0, failed = 0;
+const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; if (state === "falhou") failed++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
 
 // Pi: ~/.pi/agent/mcp.json
 {
@@ -40,10 +40,11 @@ if (sh("claude", ["--version"]) !== null) {
   for (const [n, s] of Object.entries(want)) {
     const c = cur[n];
     const ok = c && c.type !== "http" && c.command === s.command && same(c.args, s.args);
-    if (!ok && apply) { if (c) sh("claude", ["mcp", "remove", "--scope", "user", n]); sh("claude", ["mcp", "add", "--scope", "user", n, "--", s.command, ...s.args]); }
-    report("claude", n, ok ? "ok" : apply ? "registrado" : "divergente");
+    let done = false;
+    if (!ok && apply) { if (c) sh("claude", ["mcp", "remove", "--scope", "user", n]); done = sh("claude", ["mcp", "add", "--scope", "user", n, "--", s.command, ...s.args]) !== null; }
+    report("claude", n, ok ? "ok" : !apply ? "divergente" : done ? "registrado" : "falhou");
   }
-  for (const n of manifest.retired) if (cur[n]) { if (prune) sh("claude", ["mcp", "remove", "--scope", "user", n]); report("claude", n, prune ? "removido" : "obsoleto (use --prune)", true); }
+  for (const n of manifest.retired) if (cur[n]) { const gone = prune && sh("claude", ["mcp", "remove", "--scope", "user", n]) !== null; report("claude", n, !prune ? "obsoleto (use --prune)" : gone ? "removido" : "falhou", true); }
 }
 
 // Codex: ~/.codex/config.toml, via CLI
@@ -52,9 +53,10 @@ if (sh("codex", ["--version"]) !== null) {
     const out = sh("codex", ["mcp", "get", n, "--json"]);
     let ok = false;
     if (out) { try { const t = JSON.parse(out).transport ?? {}; ok = t.command === s.command && same(t.args, s.args); } catch { ok = false; } }
-    if (!ok && apply) { if (out) sh("codex", ["mcp", "remove", n]); sh("codex", ["mcp", "add", n, "--", s.command, ...s.args]); }
-    report("codex", n, ok ? "ok" : apply ? "registrado" : "divergente");
+    let done = false;
+    if (!ok && apply) { if (out) sh("codex", ["mcp", "remove", n]); done = sh("codex", ["mcp", "add", n, "--", s.command, ...s.args]) !== null; }
+    report("codex", n, ok ? "ok" : !apply ? "divergente" : done ? "registrado" : "falhou");
   }
-  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { if (prune) sh("codex", ["mcp", "remove", n]); report("codex", n, prune ? "removido" : "obsoleto (use --prune)", true); }
+  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { const gone = prune && sh("codex", ["mcp", "remove", n]) !== null; report("codex", n, !prune ? "obsoleto (use --prune)" : gone ? "removido" : "falhou", true); }
 }
-process.exit(!apply && drift ? 1 : 0);
+process.exit(failed || (!apply && drift) ? 1 : 0);

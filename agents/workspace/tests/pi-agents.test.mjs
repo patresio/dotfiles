@@ -137,3 +137,13 @@ test("frontend e revisor: impeccable/unslop/playwright associados, proporção e
   assert.match(rv, /UI diffs/); assert.match(rv, /`unslop`/); assert.match(rv, /project's own `DESIGN\.md`/);
   for (const sk of ["impeccable", "unslop", "emil-design-eng", "animate", "playwright-cli", "review-animations", "break-ui"]) assert.ok(existsSync(join(root, "agents/skills", sk, "SKILL.md")), sk);
 });
+
+test("mcp-sync --apply: falha do cliente aparece como 'falhou' e sai com erro", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  for (const c of ["claude", "codex"]) { writeFileSync(join(d, c), '#!/bin/sh\n[ "$1" = --version ] && exit 0\nexit 1\n'); chmodSync(join(d, c), 0o755); }
+  const r = (await import("node:child_process")).spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { encoding: "utf8", env: { HOME: d, PATH: `${d}:/usr/bin:/bin` } });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /claude\s+context7\s+falhou/); assert.match(r.stdout, /codex\s+shadcn\s+falhou/);
+});
