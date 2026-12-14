@@ -27,7 +27,7 @@ function available(client) {
 const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; if (state === "falhou") failed++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
 
 // Pi: ~/.pi/agent/mcp.json
-{
+if (available("pi")) {
   const f = join(home, ".pi", "agent", "mcp.json");
   const cfg = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
   cfg.mcpServers ??= {};
