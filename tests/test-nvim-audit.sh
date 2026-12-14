@@ -436,14 +436,19 @@ fi
 # 10. PERFORMANCE
 # ==============================================================================
 echo ""
+# Toda execução do nvim é headless, sem stdin e com limite de tempo: sem isso o teste trava fora de um terminal.
+# Tempo acumulado (1a coluna) até "NVIM STARTED"; o log pode terminar em linha vazia.
+startup_ms() { awk '/NVIM STARTED/ { v = $1 } END { if (v != "") printf "%d", v }' "$1"; }
+nvim_run() { timeout "${NVIM_AUDIT_TIMEOUT:-60}" nvim --headless "$@" </dev/null; }
+
 echo "=== 10. Desempenho ==="
 
 # Startup time
 if command -v nvim >/dev/null 2>&1; then
   STARTUP_LOG="/tmp/nvim-startup-audit-$$.log"
-  nvim --startuptime "$STARTUP_LOG" +qa 2>/dev/null
+  nvim_run --startuptime "$STARTUP_LOG" +qa 2>/dev/null
   if [[ -f "$STARTUP_LOG" ]]; then
-    STARTUP_MS=$(tail -1 "$STARTUP_LOG" | grep -oE '[0-9]+\.[0-9]+' | tail -1 | cut -d. -f1)
+    STARTUP_MS=$(startup_ms "$STARTUP_LOG")
     if [[ -n "$STARTUP_MS" ]]; then
       if [[ "$STARTUP_MS" -lt 200 ]]; then
         ok "Startup: ${STARTUP_MS}ms (excelente)"
@@ -461,9 +466,9 @@ if command -v nvim >/dev/null 2>&1; then
   # Startup with Python file
   STARTUP_PY="/tmp/nvim-startup-py-$$.log"
   echo 'print("hello")' > /tmp/test-nvim-audit-$$.py
-  nvim --startuptime "$STARTUP_PY" -c "e /tmp/test-nvim-audit-$$.py" -c 'qa!' 2>/dev/null
+  nvim_run --startuptime "$STARTUP_PY" -c "e /tmp/test-nvim-audit-$$.py" -c 'qa!' 2>/dev/null
   if [[ -f "$STARTUP_PY" ]]; then
-    PY_MS=$(tail -1 "$STARTUP_PY" | grep -oE '[0-9]+\.[0-9]+' | tail -1 | cut -d. -f1)
+    PY_MS=$(startup_ms "$STARTUP_PY")
     if [[ -n "$PY_MS" ]]; then
       ok "Startup com Python: ${PY_MS}ms"
     fi
@@ -474,9 +479,9 @@ if command -v nvim >/dev/null 2>&1; then
   # Startup with Markdown
   STARTUP_MD="/tmp/nvim-startup-md-$$.log"
   echo '# Test' > /tmp/test-nvim-audit-$$.md
-  nvim --startuptime "$STARTUP_MD" -c "e /tmp/test-nvim-audit-$$.md" -c 'qa!' 2>/dev/null
+  nvim_run --startuptime "$STARTUP_MD" -c "e /tmp/test-nvim-audit-$$.md" -c 'qa!' 2>/dev/null
   if [[ -f "$STARTUP_MD" ]]; then
-    MD_MS=$(tail -1 "$STARTUP_MD" | grep -oE '[0-9]+\.[0-9]+' | tail -1 | cut -d. -f1)
+    MD_MS=$(startup_ms "$STARTUP_MD")
     if [[ -n "$MD_MS" ]]; then
       ok "Startup com Markdown: ${MD_MS}ms"
     fi
@@ -495,7 +500,7 @@ echo "=== 11. Headless ==="
 
 if command -v nvim >/dev/null 2>&1; then
   # Basic headless
-  HEADLESS_OUT=$(nvim --headless -c 'lua print("OK")' -c 'qa!' 2>&1)
+  HEADLESS_OUT=$(nvim_run -c 'lua print("OK")' -c 'qa!' 2>&1)
   if echo "$HEADLESS_OUT" | grep -q 'OK'; then
     ok "nvim --headless funciona"
   else
@@ -504,9 +509,7 @@ if command -v nvim >/dev/null 2>&1; then
 
   # checkhealth
   HEALTH_LOG="/tmp/nvim-health-$$.log"
-  nvim --headless '+checkhealth' +qa >"$HEALTH_LOG" 2>&1
-  # Ensure nvim fully exits before continuing
-  while pgrep -x nvim >/dev/null 2>&1; do sleep 0.1; done
+  nvim_run '+checkhealth' +qa >"$HEALTH_LOG" 2>&1
   if [[ -f "$HEALTH_LOG" ]]; then
     HEALTH_ERRORS=$(grep -c 'ERROR' "$HEALTH_LOG" 2>/dev/null)
     HEALTH_ERRORS=${HEALTH_ERRORS:-0}
@@ -526,7 +529,7 @@ if command -v nvim >/dev/null 2>&1; then
   fi
 
   # Lua syntax check
-  if nvim --headless -c 'luafile lua/config/lazy.lua' -c 'qa!' 2>/dev/null; then
+  if nvim_run -c 'luafile lua/config/lazy.lua' -c 'qa!' 2>/dev/null; then
     ok "lua/config/lazy.lua syntax OK"
   else
     fail "lua/config/lazy.lua syntax error"
