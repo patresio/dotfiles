@@ -418,3 +418,18 @@ test("agentes e skills removidos da fonte são aposentados mesmo com o alvo anti
   assert.equal(back.status, 0, back.stderr);
   assert.ok(lstatSync(join(agents, "analyst.md")).isSymbolicLink(), "rollback restaura");
 });
+
+test("reativação preserva overlays privados que já são arquivos reais no destino", () => {
+  const f = fixture(), ext = join(f.home, ".pi/agent/extensions"), rtk = join(ext, "pi-rtk-optimizer");
+  mkdirSync(rtk, { recursive: true });
+  writeFileSync(join(rtk, "config.json"), "privado\n"); writeFileSync(join(ext, "herdr-agent-state.ts"), "herdr\n");
+  const first = f.run("--activate", "--sessions-closed", "--backup-dir", f.backup);
+  assert.equal(first.status, 0, first.stderr);
+  writeFileSync(join(ext, "workspace-old.txt"), "força nova substituição\n");
+  const again = f.run("--activate", "--sessions-closed", "--backup-dir", `${f.backup}-2`);
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(readFileSync(join(rtk, "config.json"), "utf8"), "privado\n");
+  assert.equal(readFileSync(join(ext, "herdr-agent-state.ts"), "utf8"), "herdr\n");
+  assert.equal(f.run("--rollback", `${f.backup}-2`, "--sessions-closed").status, 0);
+  assert.equal(readFileSync(join(rtk, "config.json"), "utf8"), "privado\n");
+});

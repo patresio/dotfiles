@@ -258,7 +258,10 @@ def prepare_operations(snapshot, backup):
             source = resolved_source(Path(source_text))
             destination = effective_target(target / relative)
             entry_sources.append(source)
-            if source == destination or within(destination, source) or within(source, destination):
+            # Preservar um arquivo privado que já está no lugar (cópia de si mesmo) é seguro: a cópia vai para o temporário
+            # antes da troca do diretório. Sem isso, toda reativação falhava depois que o overlay virava arquivo real.
+            preserved = e["mode"] == "source-copy" and relative in e.get("copies", {}) and source == destination
+            if not preserved and (source == destination or within(destination, source) or within(source, destination)):
                 raise RuntimeError(f"sobreposição em overlay interno: {source} -> {destination}")
         if not e["skip"] and within(target, root):
             raise RuntimeError(f"destino efetivo dentro do checkout de origem: {target}")
