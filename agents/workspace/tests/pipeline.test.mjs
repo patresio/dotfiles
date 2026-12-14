@@ -22,10 +22,11 @@ function repo() {
   return dir;
 }
 
-function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, clarify = false } = {}) {
+function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false } = {}) {
   const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
+    harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
     assess: async (_r, diff) => { diffs.push(diff); return { met: met(diffs.length), risk }; },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
@@ -123,6 +124,27 @@ test("artefatos das ferramentas de verificação não contam como mudança", () 
   const dir = repo(), base = tree(dir);
   for (const d of [".playwright-cli", "src/__pycache__"]) { mkdirSync(join(dir, d), { recursive: true }); writeFileSync(join(dir, d, "x"), "1"); }
   assert.equal(tree(dir), base);
+});
+
+test("reprovação sem dano concreto vira aviso; com dano, ou sem Jev, volta para correção", async () => {
+  const nit = "detalhe\nRESUMO: prefira method=post\nREVIEW_RESULT: FAIL";
+  const soft = setup({ harm: 0.18, stages: (id) => (id === "review" ? nit : pass) }); await soft.input(); await soft.turn();
+  assert.equal(soft.sent.length, 0);
+  assert.match(soft.said.at(-1), /✔ Concluído[\s\S]*Avisos[\s\S]*Review: prefira method=post/);
+  for (const harm of [0.9, null]) {
+    const hard = setup({ harm, stages: (id) => (id === "review" ? nit : pass) }); await hard.input(); await hard.turn();
+    assert.match(hard.sent[0], /Review reprovou[\s\S]*não faça: explique/);
+    assert.ok(!hard.ran.includes("qa"), "o QA só roda depois de quem lê aprovar");
+  }
+});
+
+test("quem só lê roda em paralelo e reprovações vão juntas numa única correção", async () => {
+  let open = 0, peak = 0;
+  const s = setup({ stages: async (id) => { peak = Math.max(peak, ++open); await new Promise((r) => setImmediate(r)); open--; return fail; } });
+  await s.input(); await s.turn("tela.css", "a{}");
+  assert.equal(peak, 2);
+  assert.equal(s.sent.length, 1);
+  assert.match(s.sent[0], /Review e Tela \(unslop\) reprovou/);
 });
 
 test("perguntas, comandos, estágio sem veredito, pedido vago e triagem", async () => {

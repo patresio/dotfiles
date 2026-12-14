@@ -1,5 +1,6 @@
 // Fluxo automático no Pi, sem comandos: pedido -> (falta detalhe? pergunta) -> o agente faz -> o Jev lê o diff ->
-// review -> segurança (se houver risco) -> tela com unslop (se mudou tela) -> QA (se mudou código). Reprovação volta ao agente, até MAX_FIXES.
+// [review | segurança (se houver risco) | tela com unslop (se mudou tela)] em paralelo -> QA (se mudou código).
+// Só dano concreto (julgado pelo Jev) volta ao agente, até MAX_FIXES; o resto vira aviso no fim.
 // Jev em dúvida ou fora do ar não interrompe e nunca conta como validação. Verificação interrompida continua pendente.
 // Não publica, não bloqueia ferramentas e não guarda estado em disco. JEV_PIPELINE=0 desliga.
 import { readFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { join, resolve } from "node:path";
 
 import { spawnGroup, WORKSPACE_ROOT } from "../orchestrator/src/executor.ts";
 import { between, edited as editedFiles, tree, type Changes } from "./changes.ts";
-import { API_URL, assess, MET_NO, MET_YES, MODEL, redact } from "./judge.ts";
+import { API_URL, assess, harm, HARM_YES, MET_NO, MET_YES, MODEL, redact } from "./judge.ts";
 import { DELEGATED_MARKER, planOrchestration } from "./orchestration.ts";
 
 export const MAX_FIXES = 3;
@@ -49,6 +50,7 @@ export function needs(request: string, changes: Changes, risk: number | null) {
 export type Deps = {
   triage(request: string, signal?: AbortSignal): Promise<"seguir" | "detalhar">;
   assess(request: string, diff: string, signal?: AbortSignal): Promise<{ met: number | null; risk: number | null }>;
+  harm(findings: string, diff: string, signal?: AbortSignal): Promise<number | null>;
   runStage(stage: Stage, prompt: string, cwd: string, signal: AbortSignal): Promise<string>;
 };
 
@@ -87,7 +89,7 @@ async function runStage(stage: Stage, prompt: string, cwd: string, signal: Abort
   return p.code === 0 ? p.stdout.slice(-8_000) : "";
 }
 
-export const realDeps: Deps = { triage, runStage, assess: (request, diff, signal) => assess(request, diff, { signal }) };
+export const realDeps: Deps = { triage, runStage, harm: (findings, diff, signal) => harm(findings, diff, { signal }), assess: (request, diff, signal) => assess(request, diff, { signal }) };
 
 const lastText = (messages: any[]) => {
   const m = [...messages].reverse().find((x) => x?.role === "assistant");
@@ -157,7 +159,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (fixes >= MAX_FIXES) { concluded = true; say(`⚠ Parei após ${MAX_FIXES} correções. Em aberto:\n${findings}`); return; }
     fixes++;
     say(`${from} reprovou. Voltando para correção (${fixes}/${MAX_FIXES}).`);
-    pi.sendUserMessage(`${from} reprovou a entrega. Corrija os achados abaixo, sem sair do pedido original.\n\n${detail}`, { deliverAs: "followUp" });
+    pi.sendUserMessage(`${from} reprovou a entrega. Corrija só o problema grave abaixo, sem mudar comportamento que o pedido não pede. Se a correção exigir isso ou ampliar o escopo, não faça: explique.\n\n${detail}`, { deliverAs: "followUp" });
   }
 
   // O Jev lê a mudança real: diff que não faz o pedido volta antes de gastar os revisores.
@@ -168,21 +170,39 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     return jev;
   }
 
-  async function runStages(stages: Stage[], changes: Changes, cwd: string, signal: AbortSignal, ctx: any): Promise<boolean> {
-    for (const stage of stages) {
-      ctx.ui.setStatus("pipeline", `${stage.label}…`);
-      const prompt = [stage.task, `Pedido original:\n${request}`, `Relato de quem implementou:\n${report.slice(0, 4_000)}`,
-        `Arquivos alterados: ${changes.files.join(", ")}`, `Mudança:\n${changes.diff}${changes.truncated ? "\n[diff cortado: leia os arquivos]" : ""}`,
-        "Não faça commit nem push. Capturas e arquivos temporários vão para fora do projeto (/tmp). Reprove só por problema que bloqueia E que esta mudança introduziu; o que já existia antes e sugestões viram observação, sem reprovar. A última linha deve ser exatamente REVIEW_RESULT: PASS ou REVIEW_RESULT: FAIL."].join("\n\n");
-      let output = await deps.runStage(stage, prompt, cwd, signal);
-      // Resposta sem veredito é falha do modelo, não do código: uma segunda tentativa.
-      if (!signal.aborted && !verdictLine(output)) output = await deps.runStage(stage, prompt, cwd, signal);
+  async function ask(stage: Stage, changes: Changes, cwd: string, signal: AbortSignal) {
+    const prompt = [stage.task, `Pedido original:\n${request}`, `Relato de quem implementou:\n${report.slice(0, 4_000)}`,
+      `Arquivos alterados: ${changes.files.join(", ")}`, `Mudança:\n${changes.diff}${changes.truncated ? "\n[diff cortado: leia os arquivos]" : ""}`,
+      "Não faça commit nem push. Capturas e arquivos temporários vão para fora do projeto (/tmp). Reprove só por dano concreto que esta mudança introduziu: pedido não atendido, algo que parou de funcionar, tela inutilizável ou falha explorável/perda de dados. O que já existia antes, endurecimento extra, estilo e sugestões não reprovam.",
+      "Termine com duas linhas: `RESUMO: <o principal em uma frase>` e, por último, exatamente REVIEW_RESULT: PASS ou REVIEW_RESULT: FAIL."].join("\n\n");
+    let output = await deps.runStage(stage, prompt, cwd, signal);
+    // Resposta sem veredito é falha do modelo, não do código: uma segunda tentativa.
+    if (!signal.aborted && !verdictLine(output)) output = await deps.runStage(stage, prompt, cwd, signal);
+    return { stage, output, verdict: verdictLine(output) };
+  }
+
+  // Roda as etapas juntas. Reprovação só devolve se o Jev vir dano concreto (ou não responder); senão vira aviso.
+  async function runStages(stages: Stage[], changes: Changes, cwd: string, signal: AbortSignal, ctx: any, warnings: Map<string, string>): Promise<boolean> {
+    if (!stages.length) return true;
+    ctx.ui.setStatus("pipeline", `${stages.map((s) => s.label).join(" + ")}…`);
+    const results = await Promise.all(stages.map((stage) => ask(stage, changes, cwd, signal)));
+    if (signal.aborted) return false;
+    const blocking: typeof results = [];
+    let unfinished = "";
+    for (const r of results) {
+      if (!r.verdict) { unfinished = r.stage.label; continue; }
+      if (r.verdict === "PASS") { say(`✔ ${r.stage.label} aprovou.`); continue; }
+      const score = await deps.harm(r.output, changes.diff, signal);
       if (signal.aborted) return false;
-      const verdict = verdictLine(output);
-      if (!verdict) { say(`⚠ ${stage.label} não concluiu (sem veredito). Não aprovado; segue pendente.`); return false; }
-      if (verdict === "FAIL") { sendBack(stage.label, output); return false; }
-      say(`✔ ${stage.label} aprovou.`);
+      if (score === null || score >= HARM_YES) blocking.push(r);
+      else {
+        const summary = r.output.match(/^\W*RESUMO:\s*(.+)$/m)?.[1] ?? r.output.trim().split("\n")[0];
+        warnings.set(r.stage.id, `${r.stage.label}: ${summary.slice(0, 240)}`);
+        say(`• ${r.stage.label} fez ressalva sem gravidade; segue como aviso.`);
+      }
     }
+    if (blocking.length) { sendBack(blocking.map((r) => r.stage.label).join(" e "), blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n")); return false; }
+    if (unfinished) { say(`⚠ ${unfinished} não concluiu (sem veredito). Não aprovado; segue pendente.`); return false; }
     return true;
   }
 
@@ -193,26 +213,32 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     let jev = await gate(changes, signal);
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
-    const before = state(cwd);
-    if (!await runStages([STAGES.review, ...(need.sec ? [STAGES.sec] : []), ...(need.ui ? [STAGES.ui] : []), ...(need.qa ? [STAGES.qa] : [])], changes, cwd, signal, ctx)) return;
-    // Revisor ou QA mexeram em arquivos: o diff final precisa passar de novo.
+    const before = state(cwd), warnings = new Map<string, string>();
+    const readers = (sec: boolean, ui: boolean) => [STAGES.review, ...(sec ? [STAGES.sec] : []), ...(ui ? [STAGES.ui] : [])];
+    // Quem só lê roda em paralelo; o QA escreve testes e por isso vem depois.
+    if (!await runStages(readers(need.sec, need.ui), changes, cwd, signal, ctx, warnings)) return;
+    if (need.qa && !await runStages([STAGES.qa], changes, cwd, signal, ctx, warnings)) return;
+    // Arquivos mudaram durante a verificação: o diff final passa de novo. Só testes novos pedem apenas a review.
     let final = state(cwd);
     let sec = need.sec, ui = need.ui;
     if (final !== before) {
       say("Arquivos mudaram durante a verificação; reavaliando o diff final.");
+      const verified = changes.diff;
       changes = changesIn(cwd);
       if (!(jev = await gate(changes, signal))) return;
       const again = needs(request, changes, jev.risk);
       sec ||= again.sec;
       ui ||= again.ui;
-      if (!await runStages([STAGES.review, ...(sec ? [STAGES.sec] : []), ...(ui ? [STAGES.ui] : [])], changes, cwd, signal, ctx)) return;
+      const product = (diff: string) => diff.split(/^(?=diff --git )/m).filter((part) => !TEST.test(part.split("\n")[0])).join("");
+      const onlyTests = !changes.truncated && product(changes.diff) === product(verified);
+      if (!await runStages(onlyTests ? [STAGES.review] : readers(sec, ui), changes, cwd, signal, ctx, warnings)) return;
       if (state(cwd) !== final) { say("⚠ Os arquivos continuam mudando durante a revisão. Não aprovado; segue pendente."); return; }
       final = state(cwd);
     }
     concluded = true;
     const ran = ["review", ...(sec ? ["segurança"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
     const skipped = [...(sec ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
-    const note = skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "";
+    const note = (skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "") + (warnings.size ? `\nAvisos (não bloquearam, você decide):\n- ${[...warnings.values()].join("\n- ")}` : "");
     if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o diff (${jev.met.toFixed(2)}).${note}`);
     const why = jev.met === null ? "indisponível" : changes.truncated ? "o diff não coube inteiro" : `em dúvida (${jev.met.toFixed(2)})`;
     say(`⚠ Concluído sem validação do Jev (${why}). ${ran} aprovaram.${note}`);
