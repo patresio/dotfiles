@@ -126,6 +126,25 @@ export async function assess(request: string, diff: string, o: { apiKey?: string
   } catch { return none; }
 }
 
+const HARM = "Would a user or attacker be concretely harmed if this change shipped as is, according to `findings`? Harm means: something the person asked for does not work, something that worked before stopped working, the screen cannot be used, or an attacker can read, change or destroy data today. Missing best practices, extra hardening, possible logging, style and suggestions are not harm.";
+export const HARM_YES = 0.5;
+
+/** Quão concreto é o dano apontado por um revisor. null = sem resposta. */
+export async function harm(findings: string, diff: string, o: { apiKey?: string; fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<number | null> {
+  const apiKey = o.apiKey ?? process.env.TYPESAFE_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const res = await (o.fetch ?? fetch)(API_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, state: { findings: redact(findings).slice(-6_000), diff: redact(diff) }, questions: { harm: { type: "noul", instructions: HARM } } }),
+      signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(o.signal ? [o.signal] : [])]),
+    });
+    const value = res.ok ? (await res.json() as any).answers?.harm?.noul : null;
+    return typeof value === "number" ? value : null;
+  } catch { return null; }
+}
+
 export function buildRequest(input: Input) {
   const questions: Record<string, unknown> = {
     verdict: {

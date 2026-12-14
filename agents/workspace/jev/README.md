@@ -28,13 +28,15 @@ jev-decide evaluate --request @pedido.md --report @relatorio.md \
 
 ```
 pedido -> (falta detalhe? o agente pergunta) -> agente faz -> Jev lê o diff: fez o pedido?
-   -> review -> segurança (se houver risco) -> QA (se mudou código) -> fim
+   -> [review | segurança (se houver risco) | tela/unslop (se mudou tela)] -> QA (se mudou código) -> fim
 ```
 
 - **Jev sobre o diff:** abaixo de 0,3 volta para o agente; entre 0,3 e 0,6, ou sem resposta, segue e a conclusão diz que não houve validação.
 - **Segurança:** sempre em arquivo ou código sensível; também quando o Jev vê risco (0,2 ou mais), não responde ou o diff não cabe inteiro.
+- **Tela:** toda mudança em arquivo de interface (ou marcação/estilo em JS/TS) é auditada com o `unslop`; reprovação volta para correção.
+- **Só dano concreto volta:** o Jev julga cada reprovação (pedido não atendido, algo quebrado, falha explorável, perda de dados). O resto aparece como aviso no fim.
 - **Documento puro:** só review.
-- **Arquivos mudados por revisor ou QA:** o diff final passa de novo por Jev, review e segurança.
+- **Arquivos mudados por revisor ou QA:** o diff final passa de novo por Jev e review; segurança e tela só se o código de produto mudou.
 - **Correções:** até 3; o que sobrar é listado.
 - **Interrupção:** mensagem nova para a verificação, que fica pendente e é refeita ao fim da resposta (enquanto a sessão estiver aberta).
 - `JEV_PIPELINE=0` desliga.

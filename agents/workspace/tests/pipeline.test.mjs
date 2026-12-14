@@ -1,7 +1,7 @@
 // Fluxo automático do Pi com Pi simulado e Git real; sem modelo e sem rede.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { between, tree } from "../jev/changes.ts";
 import { assess, evaluate } from "../jev/judge.ts";
-import pipeline, { MAX_FIXES, needs, triage, verdictLine } from "../jev/pipeline.ts";
+import pipeline, { MAX_FIXES, needs, touchesUi, triage, verdictLine } from "../jev/pipeline.ts";
 
 delete process.env.JEV_PIPELINE;
 const pass = "ok\nREVIEW_RESULT: PASS", fail = "achado X\nREVIEW_RESULT: FAIL";
@@ -22,10 +22,11 @@ function repo() {
   return dir;
 }
 
-function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, clarify = false } = {}) {
+function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false } = {}) {
   const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
+    harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
     assess: async (_r, diff) => { diffs.push(diff); return { met: met(diffs.length), risk }; },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
@@ -57,6 +58,18 @@ test("mudança sensível sempre passa por segurança, mesmo com o Jev achando qu
   assert.equal(needs("x", files("src/auth/session.ts"), 0).sec, true);
   assert.equal(needs("x", files("a.js"), null).sec, true, "sem Jev, revisa");
   assert.equal(needs("x", files(".env"), 0).sec, true);
+});
+
+test("toda mudança de tela passa pelo unslop; reprovação volta; código sem tela não passa", async () => {
+  const s = setup(); await s.input(); await s.turn("tela.css", ".a{color:red}");
+  assert.deepEqual(s.ran, ["review", "ui", "qa"]);
+  assert.match(s.said.at(-1), /tela/);
+  const bad = setup({ stages: (id) => (id === "ui" ? fail : pass) }); await bad.input(); await bad.turn("Card.tsx", "x");
+  assert.match(bad.sent[0], /Tela \(unslop\) reprovou/);
+  assert.ok(!bad.ran.includes("qa"));
+  const ui = (f, diff = "") => touchesUi({ files: [f], diff, truncated: false });
+  assert.ok(ui("src/view.ts", "+el.innerHTML = html") && ui("app/page.blade.php"));
+  assert.ok(!ui("src/api.ts", "+return 1") && !ui("src/Card.test.tsx") && !ui("README.md", "<div>"));
 });
 
 test("diff que não faz o pedido volta antes dos revisores; há limite e o que sobra é informado", async () => {
@@ -105,6 +118,33 @@ test("sujeira anterior ao pedido não entra; commit do agente entra; segredo nã
   const c = between(dir, base, tree(dir));
   assert.deepEqual(c.files.sort(), [".env", "novo.js"]);
   assert.ok(!/SEGREDO=valor|antigo/.test(c.diff));
+});
+
+test("artefatos das ferramentas de verificação não contam como mudança", () => {
+  const dir = repo(), base = tree(dir);
+  for (const d of [".playwright-cli", "src/__pycache__"]) { mkdirSync(join(dir, d), { recursive: true }); writeFileSync(join(dir, d, "x"), "1"); }
+  assert.equal(tree(dir), base);
+});
+
+test("reprovação sem dano concreto vira aviso; com dano, ou sem Jev, volta para correção", async () => {
+  const nit = "detalhe\nRESUMO: prefira method=post\nREVIEW_RESULT: FAIL";
+  const soft = setup({ harm: 0.18, stages: (id) => (id === "review" ? nit : pass) }); await soft.input(); await soft.turn();
+  assert.equal(soft.sent.length, 0);
+  assert.match(soft.said.at(-1), /✔ Concluído[\s\S]*Avisos[\s\S]*Review: prefira method=post/);
+  for (const harm of [0.9, null]) {
+    const hard = setup({ harm, stages: (id) => (id === "review" ? nit : pass) }); await hard.input(); await hard.turn();
+    assert.match(hard.sent[0], /Review reprovou[\s\S]*não faça: explique/);
+    assert.ok(!hard.ran.includes("qa"), "o QA só roda depois de quem lê aprovar");
+  }
+});
+
+test("quem só lê roda em paralelo e reprovações vão juntas numa única correção", async () => {
+  let open = 0, peak = 0;
+  const s = setup({ stages: async (id) => { peak = Math.max(peak, ++open); await new Promise((r) => setImmediate(r)); open--; return fail; } });
+  await s.input(); await s.turn("tela.css", "a{}");
+  assert.equal(peak, 2);
+  assert.equal(s.sent.length, 1);
+  assert.match(s.sent[0], /Review e Tela \(unslop\) reprovou/);
 });
 
 test("perguntas, comandos, estágio sem veredito, pedido vago e triagem", async () => {

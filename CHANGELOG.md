@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- Review, security and UI audit run in parallel; only concrete harm goes back for correction, the rest is listed as warnings.
+- Every UI change is audited with the unslop skill before QA.
 - Jev judges the real diff against the request; security and QA run in proportion to the change; unfinished verification survives a new message. `--pi-only --activate` now activates.
 
 - Pi runs review, security, QA and Jev automatically after a change, sending failures back for correction; no commands needed.
