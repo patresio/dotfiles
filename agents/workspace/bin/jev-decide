@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JEV: veredito ACCEPT | CONTINUE | BLOCKED num checkpoint de entrega. Ver agents/workspace/jev/README.md.
+# JEV: veredito ACCEPT | CONTINUE | ESCALATE num checkpoint de execução. Ver agents/workspace/jev/README.md.
 set -euo pipefail
 R="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 exec node --no-warnings "$R/jev/jev-decide.ts" "$@"

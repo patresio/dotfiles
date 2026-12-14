@@ -373,6 +373,17 @@ def doctor(root, home):
         ok = target.is_symlink() and target.resolve() == expected.resolve()
         add(f"runtime:{name}", ok, f"{target} -> {target.resolve() if target.exists() else 'missing'}")
 
+    lock = root / "agents/workspace/orchestrator/package-lock.json"
+    try:
+        locked = json.loads(lock.read_text())["packages"]
+        for package in ("@langchain/langgraph",):
+            installed = root / "agents/workspace/orchestrator/node_modules" / package / "package.json"
+            expected = locked[f"node_modules/{package}"]["version"]
+            actual = json.loads(installed.read_text())["version"] if installed.is_file() else None
+            add(f"langgraph:{package}", actual == expected, f"locked={expected}; installed={actual or 'missing'}")
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        add("langgraph:lock", False, f"lockfile check failed ({type(exc).__name__})")
+
     try:
         pi_lock = json.loads((root / "agents/workspace/pi/npm/package-lock.json").read_text())["packages"]
         for package in pi_lock[""]["dependencies"]:

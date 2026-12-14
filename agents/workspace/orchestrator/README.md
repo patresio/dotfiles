@@ -1,12 +1,25 @@
-# Ferramentas de documentos (`jev-run`)
+# `jev-run`: ciclo de correção e ferramentas de documentos
 
-Apoio à skill `docs`: resolve documentos, dependências e pré-requisitos, planeja workers, tria eventos do GitHub e ordena a fila de merge. Não conduz demandas, não julga entrega, não publica e não integra: isso é do orquestrador, do JEV (`jev-decide evaluate`) e do GitHub.
+## Ciclo (LangGraph)
 
 ```sh
-jev-run docs-check PATH...        jev-run docs-deps          jev-run docs-plan ID
-jev-run docs-id PREFIXO           jev-run docs-dispatch ID   jev-run docs-route DECISAO.json
-jev-run docs-integrate ID --merged-sha SHA                   jev-run event FILE --name NOME
-jev-run queue --deliveries F.json --baseline REF@SHA
+jev-run start --repo DIR --goal "..." --verify "npm test" [--accept "a;b"] [--doc docs/x.md] [--review codex|grok] [--attempts 3]
 ```
 
-Sem dependências npm. Detalhes no cabeçalho de `src/cli.ts`.
+```
+implement (Pi isolado) -> verify (seus comandos) -> evaluate (Jev) -- CONTINUE --> implement
+                                                        └─ ACCEPT: done · ESCALATE: volta ao modelo principal
+```
+
+- Só roda quando chamado. Não publica, não faz commit, não registra demanda.
+- Área sensível (segurança, autorização, tenant, schema) passa por `team-delegate review` antes da avaliação.
+- Tentativa que não altera nada escala sem reavaliar; tentativas esgotadas escalam.
+- Um escritor por worktree (mesma trava do `herdr-delegate`). Ctrl-C cancela e mata os processos.
+- O executor roda em `bubblewrap`, só lê e edita dentro do repositório, sem shell e sem MCP.
+- Não há retomada: rode de novo; o trabalho já feito está na worktree.
+
+Saída JSON; código 0 done, 2 escalado, 130 cancelado. Dependências: `workspace-install --deps`.
+
+## Documentos (skill `docs`)
+
+`jev-run docs-check | docs-deps | docs-plan | docs-id | docs-dispatch | docs-route | docs-integrate | event | queue`. Detalhes no cabeçalho de `src/cli.ts`.

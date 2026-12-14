@@ -1,14 +1,20 @@
-// JEV: um julgamento por checkpoint de entrega. Recebe o pedido original, a documentação relevante, o relatório do
-// agente, as verificações e os achados de revisão; devolve ACCEPT, CONTINUE ou BLOCKED com motivo e próxima ação.
-// O julgamento é do modelo Jev (TypeSafe). Dois pisos locais nunca são superados por ele: verificação com saída != 0
-// e revisão com REVIEW_RESULT: FAIL nunca viram ACCEPT. Sem estado, sem hooks, sem efeitos.
+// Jev (TypeSafe) como modelo de decisão tipado e probabilístico: uma avaliação por checkpoint de execução.
+// Devolve ACCEPT (seguir), CONTINUE (corrigir os achados) ou ESCALATE (o modelo principal resolve a incerteza).
+// Dois pisos locais nunca são superados: verificação com saída != 0 e revisão com REVIEW_RESULT: FAIL nunca viram ACCEPT.
+// A mesma entrada não é avaliada de novo (cache por hash do pedido enviado). Sem hooks, sem gate, sem demanda.
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 export const API_URL = "https://api.typesafe.ai/v1/systemone";
 export const MODEL = "jev-latest";
-export const MIN_CONFIDENCE = 0.6;
+/** Abaixo disso a escolha não é usada: quem resolve é o modelo principal. */
+export const MIN_CONFIDENCE = 0.7;
+export const cacheDir = () => join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "jev");
 const TIMEOUT_MS = 20_000;
 
-export type Verdict = "ACCEPT" | "CONTINUE" | "BLOCKED";
+export type Verdict = "ACCEPT" | "CONTINUE" | "ESCALATE";
 export type Check = { command: string; exit: number };
 export type Input = {
   request: string;
@@ -20,12 +26,17 @@ export type Input = {
   criteria?: string[];
 };
 export type Decision = {
-  /** null = não avaliado (sem chave, sem rede, resposta inválida). Nunca é tratado como aceite. */
-  verdict: Verdict | null;
+  verdict: Verdict;
   reason: string;
+  /** O que corrigir (CONTINUE) ou o que o modelo principal precisa resolver (ESCALATE). */
+  findings: string[];
   nextAction: string;
+  /** false = o modelo não foi consultado ou não respondeu; nunca é aceite. */
+  evaluated: boolean;
   confidence?: number;
+  probabilities?: Record<string, number>;
   model?: string;
+  cached?: boolean;
 };
 
 const REDACTIONS: Array<[RegExp, string]> = [
@@ -69,17 +80,22 @@ export function buildState(input: Input) {
 const VERDICTS: Record<string, string> = {
   accept: "All local work requested in `original_request` is done and verified. Choose this also when the only step left is to push, open a pull request, merge, publish or deploy and it was not done for lack of authorization, even if the request mentions that step. Remaining optional suggestions do not matter.",
   continue: "Requested work is missing, incorrect or unverified, or there are actionable corrections from checks or review that the agent can do by itself.",
-  blocked: "Requested implementation or verification work is unfinished and cannot proceed without something the agent cannot provide: a product decision, access, credentials or an unavailable external service. A push, pull request, merge, publication or deploy waiting for authorization is not this.",
+  escalate: "The evidence is not enough to tell whether the request is met, or unfinished work cannot proceed without something the agent cannot provide: a product decision, access, credentials, an unavailable external service or a real authorization boundary. An ordinary technical choice is never a reason to escalate, and neither is a push, pull request, merge, publication or deploy waiting for authorization.",
 };
 
-const GAPS: Record<string, [reason: string, next: string]> = {
-  none: ["o trabalho pedido está atendido", "relatar o resultado; publicação e integração seguem pelo GitHub quando autorizadas"],
-  missing_work: ["falta parte do que foi pedido", "implementar o que falta do pedido original e reportar de novo"],
-  failing_checks: ["há verificação falhando", "corrigir a causa e rodar a verificação de novo"],
-  review_findings: ["há achados de revisão sem correção", "corrigir os achados confirmados e verificar de novo"],
-  unverified: ["o resultado não foi demonstrado", "rodar a verificação que prova o pedido e incluir o resultado no relatório"],
-  external: ["há um impedimento externo", "registrar o impedimento e informar ao responsável o que destrava"],
-  decision: ["falta uma decisão que só o responsável pode tomar", "perguntar ao responsável, com as opções e uma recomendação"],
+const GAPS: Record<string, string> = {
+  none: "o trabalho pedido está atendido",
+  missing_work: "falta parte do que foi pedido",
+  failing_checks: "há verificação falhando",
+  review_findings: "há achados de revisão sem correção",
+  unverified: "o resultado não foi demonstrado",
+  external: "há um impedimento externo",
+  decision: "falta uma decisão do responsável",
+};
+const NEXT: Record<Verdict, string> = {
+  ACCEPT: "seguir; o trabalho local está concluído, publicação e integração são pelo GitHub quando autorizadas",
+  CONTINUE: "corrigir os achados, verificar de novo e reavaliar",
+  ESCALATE: "o modelo principal decide com as evidências; pergunte à pessoa só em decisão de produto, acesso ou autorização",
 };
 
 export function buildRequest(input: Input) {
@@ -119,17 +135,29 @@ export function floor(input: Input): { gap: "failing_checks" | "review_findings"
   return null;
 }
 
-const decide = (verdict: Verdict, gap: string, detail: string, extra: Partial<Decision> = {}): Decision => {
-  const [reason, nextAction] = GAPS[gap] ?? GAPS.unverified;
-  return { verdict, reason: detail ? `${reason}: ${detail}` : reason, nextAction, ...extra };
-};
+const decide = (verdict: Verdict, gap: string, findings: string[], extra: Partial<Decision> = {}): Decision =>
+  ({ verdict, reason: GAPS[gap] ?? GAPS.unverified, findings, nextAction: NEXT[verdict], evaluated: true, ...extra });
 
-export async function evaluate(input: Input, o: { apiKey?: string; fetch?: typeof fetch } = {}): Promise<Decision> {
-  if (!input.request.trim() || !input.report.trim()) return { verdict: null, reason: "pedido original e relatório são obrigatórios", nextAction: "informar --request e --report" };
+// Achados acionáveis vêm de fatos locais: o Jev escolhe entre opções, não redige.
+function localFindings(input: Input): string[] {
+  const out = (input.checks ?? []).filter((c) => c.exit !== 0).map((c) => `verificação falhou: ${redact(c.command)} saiu ${c.exit}`);
+  if (floor({ ...input, checks: [] })) out.push(`revisão reprovou:\n${clip(input.review ?? "", 4_000)}`);
+  if (out.length && input.testOutput?.trim()) out.push(`saída dos testes:\n${clip(input.testOutput, 3_000)}`);
+  return out;
+}
+
+export async function evaluate(input: Input, o: { apiKey?: string; fetch?: typeof fetch; cache?: string } = {}): Promise<Decision> {
+  if (!input.request.trim() || !input.report.trim()) return decide("ESCALATE", "unverified", ["pedido original e relatório são obrigatórios"], { evaluated: false });
   const hard = floor(input);
-  const fallback = (why: string): Decision => hard
-    ? decide("CONTINUE", hard.gap, hard.detail)
-    : { verdict: null, reason: `não avaliado: ${why}`, nextAction: "conferir o pedido contra o resultado e dizer no resumo que o JEV não avaliou" };
+  const local = localFindings(input);
+  // Sem modelo: um fato local que reprova continua exigindo correção; o resto é incerteza para o modelo principal.
+  const fallback = (why: string) => hard
+    ? decide("CONTINUE", hard.gap, local, { evaluated: false })
+    : decide("ESCALATE", "unverified", [`Jev não avaliou: ${why}`], { evaluated: false });
+
+  const request = JSON.stringify(buildRequest(input));
+  const file = o.cache ? join(o.cache, `${createHash("sha256").update(request).digest("hex")}.json`) : "";
+  if (file) { try { return { ...JSON.parse(readFileSync(file, "utf8")), cached: true }; } catch { /* ainda não avaliado */ } }
   const apiKey = o.apiKey ?? process.env.TYPESAFE_API_KEY;
   if (!apiKey) return fallback("TYPESAFE_API_KEY ausente");
 
@@ -138,7 +166,7 @@ export async function evaluate(input: Input, o: { apiKey?: string; fetch?: typeo
     const res = await (o.fetch ?? fetch)(API_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify(buildRequest(input)),
+      body: request,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) return fallback(`TypeSafe respondeu HTTP ${res.status}`);
@@ -149,16 +177,23 @@ export async function evaluate(input: Input, o: { apiKey?: string; fetch?: typeo
 
   const answer = body?.answers?.verdict;
   if (!VERDICTS[answer?.choice] || typeof answer.confidence !== "number") return fallback("resposta inesperada da TypeSafe");
+  const choice = answer.choice.toUpperCase() as Verdict;
   const gap = String(body.answers.gap?.choice ?? "unverified");
-  const meta = { confidence: answer.confidence, model: String(body.model ?? MODEL) };
-  const unmet = (input.criteria ?? []).filter((_, i) => !(body.answers[`c${i}`]?.noul >= 0.5));
-  const unmetText = unmet.length ? `critério não demonstrado: ${unmet.map(redact).join("; ")}` : "";
-  const verdict = answer.choice.toUpperCase() as Verdict;
+  const unmet = (input.criteria ?? []).filter((_, i) => !(body.answers[`c${i}`]?.noul >= 0.5)).map((c) => `critério não demonstrado: ${redact(c)}`);
+  const meta = { confidence: answer.confidence, probabilities: answer.probabilities, model: String(body.model ?? MODEL) };
+  const why = gap === "none" ? "unverified" : gap;
+  const findings = [...local, ...unmet];
 
-  if (verdict === "BLOCKED") return decide("BLOCKED", gap === "decision" ? "decision" : "external", unmetText, meta);
-  if (hard) return decide("CONTINUE", hard.gap, hard.detail, meta);
-  if (unmet.length) return decide("CONTINUE", gap === "none" ? "unverified" : gap, unmetText, meta);
-  if (verdict === "CONTINUE") return decide("CONTINUE", gap === "none" ? "unverified" : gap, "", meta);
-  if (answer.confidence < MIN_CONFIDENCE) return decide("CONTINUE", "unverified", `julgamento incerto (confiança ${answer.confidence.toFixed(2)})`, meta);
-  return decide("ACCEPT", "none", "", meta);
+  let decision: Decision;
+  if (choice === "ESCALATE") decision = decide("ESCALATE", why, findings, meta);
+  else if (hard) decision = decide("CONTINUE", hard.gap, findings, meta);
+  else if (unmet.length) decision = decide("CONTINUE", why, findings, meta);
+  else if (answer.confidence < MIN_CONFIDENCE) decision = decide("ESCALATE", "unverified", [`julgamento incerto: ${choice} com confiança ${answer.confidence.toFixed(2)}`], meta);
+  else if (choice === "CONTINUE") decision = decide("CONTINUE", why, [GAPS[why] ?? GAPS.unverified], meta);
+  else decision = decide("ACCEPT", "none", [], meta);
+  if (file) {
+    try { mkdirSync(o.cache!, { recursive: true, mode: 0o700 }); writeFileSync(file, JSON.stringify(decision), { mode: 0o600 }); }
+    catch { /* cache é conveniência */ }
+  }
+  return decision;
 }

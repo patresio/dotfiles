@@ -1,5 +1,7 @@
-// jev-run: ferramentas de documentos usadas pelas skills. Não orquestra nem publica: isso é do orquestrador e do GitHub.
+// jev-run: ciclo de execução e correção (`start`) e ferramentas de documentos usadas pelas skills. Nada aqui publica.
 //
+//   jev-run start --repo DIR --goal TEXTO|@arquivo --verify CMD [--verify CMD]... [--accept "a;b"] [--doc ARQUIVO]...
+//                 [--review codex|grok] [--attempts N]              implement -> verify -> Jev -> corrige (padrão: 3 tentativas)
 //   jev-run docs-check PATH...
 //   jev-run docs-deps [--root DIR] [--paths p1,p2]                   grafo de documentos: ausentes, ciclos, estado de cada um
 //   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
@@ -9,10 +11,11 @@
 //   jev-run docs-id PREFIXO [--root DIR]                             próxima identidade estável livre (ex.: ADR -> ADR-015)
 //   jev-run event FILE --name NOME [--delivery ID] --bot L,.. --reviewer L,..   triagem de evento do GitHub (dedupe, anti-laço, conteúdo não confiável)
 //   jev-run queue --deliveries F.json --baseline REF@SHA [--root DIR] [--second-brain FILE]   ordem de merge e registro no Second Brain
-// Saída: JSON. Exit: 0 ok · 1 não executável/falha · 64 uso.
+// Saída: JSON. Exit: 0 ok · 1 não executável/falha · 2 escalado ao modelo principal · 64 uso · 130 cancelado.
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { acquire, release } from "../../jev/worktree-lock.ts";
 import { docsCheck } from "./docscheck.ts";
 import { allocateId, dependents, loadDocs, resolvePlan, setStatus } from "./docdeps.ts";
 import { handleEvent } from "./events.ts";
@@ -28,11 +31,43 @@ function canonicalRepo(repo: string): string {
   try { return realpathSync(gitTop(repo)); } catch { return resolve(repo); }
 }
 
+async function start(args: string[], out: (v: unknown) => void): Promise<number> {
+  const all = (n: string) => args.flatMap((x, i) => (x === n && args[i + 1] ? [args[i + 1]] : []));
+  const goal = flag("--goal", args) ?? "";
+  const reviewer = flag("--review", args) ?? "codex";
+  const attempts = Number(flag("--attempts", args) ?? 3);
+  const verify = all("--verify");
+  if (!goal || !verify.length || !["codex", "grok"].includes(reviewer) || !Number.isInteger(attempts) || attempts < 1 || attempts > 6) {
+    console.error("uso: jev-run start --repo DIR --goal TEXTO|@arquivo --verify CMD [--accept \"a;b\"] [--doc F] [--review codex|grok] [--attempts 1..6]");
+    return 64;
+  }
+  const repo = canonicalRepo(flag("--repo", args) ?? process.cwd());
+  // Um escritor por worktree, na mesma trava do herdr-delegate.
+  const owner = `jev-run-${process.pid}`;
+  const lock = acquire({ worktree: repo, owner, kind: "jev-run", probe: () => null });
+  if (!lock.ok) { console.error(`jev-run start: ${lock.reason}`); return 1; }
+  const cancel = new AbortController();
+  const stop = () => cancel.abort();
+  process.once("SIGINT", stop).once("SIGTERM", stop);
+  try {
+    const { execute } = await import("./graph.ts");
+    const result = await execute({ repo, request: goal.startsWith("@") ? readFileSync(goal.slice(1), "utf8") : goal, verify, maxAttempts: attempts,
+      accept: (flag("--accept", args) ?? "").split(";").map((x) => x.trim()).filter(Boolean),
+      docs: all("--doc").map((f) => ({ name: f, text: readFileSync(resolve(repo, f), "utf8") })), reviewer: reviewer as "codex" | "grok" }, undefined, cancel.signal);
+    out(result);
+    return result.status === "done" ? 0 : result.status === "cancelled" ? 130 : 2;
+  } finally {
+    process.off("SIGINT", stop).off("SIGTERM", stop);
+    release({ worktree: repo, owner });
+  }
+}
+
 export async function main(argv: string[], o: Opts): Promise<number> {
   const [cmd, ...rest] = argv;
   const out = (v: unknown) => {
     if (!o.quiet) console.log(JSON.stringify(v, null, 2));
   };
+  if (cmd === "start") return start(rest, out);
   const dir = join(o.stateDir, "orchestrator");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
@@ -156,7 +191,7 @@ export async function main(argv: string[], o: Opts): Promise<number> {
     out(rest.includes("--stateless") ? { ...d, stateless: true } : d);
     return 0;
   }
-  console.error("uso: jev-run docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
+  console.error("uso: jev-run start|docs-check|docs-deps|docs-plan|docs-dispatch|docs-route|docs-integrate|docs-id|event|queue (ver cabeçalho de orchestrator/src/cli.ts)");
   return 64;
 }
 
