@@ -147,3 +147,16 @@ test("mcp-sync --apply: falha do cliente aparece como 'falhou' e sai com erro", 
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stdout, /claude\s+context7\s+falhou/); assert.match(r.stdout, /codex\s+shadcn\s+falhou/);
 });
+
+test("mcp-sync: cliente ausente é informado e ignorado; cliente instalado que não responde falha", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { spawnSync } = await import("node:child_process");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  const run = () => spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { encoding: "utf8", env: { HOME: d, PATH: d } });
+  let r = run();
+  assert.equal(r.status, 0, r.stdout); assert.match(r.stdout, /claude.*ausente/); assert.match(r.stdout, /codex.*ausente/);
+  writeFileSync(join(d, "codex"), "#!/bin/sh\nexit 1\n"); chmodSync(join(d, "codex"), 0o755);
+  r = run();
+  assert.equal(r.status, 1, r.stdout); assert.match(r.stdout, /codex.*falhou/);
+});

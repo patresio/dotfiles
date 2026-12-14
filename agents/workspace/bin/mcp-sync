@@ -15,6 +15,15 @@ const want = manifest.servers;
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }); } catch (e) { return null; } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let drift = 0, failed = 0;
+// Cliente não instalado é ignorado (e informado); instalado mas sem responder é falha.
+function available(client) {
+  try { execFileSync(client, ["--version"], { stdio: "ignore", timeout: 30000 }); return true; }
+  catch (e) {
+    if (e.code === "ENOENT") console.log(`${client.padEnd(7)} -         ausente (cliente não instalado; ignorado)`);
+    else { failed++; console.log(`${client.padEnd(7)} -         falhou (cliente não respondeu a --version)`); }
+    return false;
+  }
+}
 const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; if (state === "falhou") failed++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
 
 // Pi: ~/.pi/agent/mcp.json
@@ -34,7 +43,7 @@ const report = (client, name, state, info = false) => { if (state !== "ok" && !i
 }
 
 // Claude Code: escopo de usuário, via CLI
-if (sh("claude", ["--version"]) !== null) {
+if (available("claude")) {
   const cfgf = join(home, ".claude.json");
   const cur = existsSync(cfgf) ? (JSON.parse(readFileSync(cfgf, "utf8")).mcpServers ?? {}) : {};
   for (const [n, s] of Object.entries(want)) {
@@ -48,7 +57,7 @@ if (sh("claude", ["--version"]) !== null) {
 }
 
 // Codex: ~/.codex/config.toml, via CLI
-if (sh("codex", ["--version"]) !== null) {
+if (available("codex")) {
   for (const [n, s] of Object.entries(want)) {
     const out = sh("codex", ["mcp", "get", n, "--json"]);
     let ok = false;
