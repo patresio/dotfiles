@@ -22,4 +22,15 @@ jev-decide evaluate --request @pedido.md --report @relatorio.md \
 - **Privacidade:** só o que você passa sai da máquina, com segredos e dados pessoais redigidos por padrões. Não passe arquivo de segredo nem dump de dados.
 - `jev-decide hook` existe só para configurações antigas e não faz nada.
 
+## Fluxo automático no Pi
+
+`pipeline.ts`, carregado pela extensão do workspace. Você só escreve o pedido:
+
+```
+pedido -> (falta detalhe? o agente pergunta) -> agente faz -> review -> segurança -> QA -> Jev
+                                                  ^___________ reprovou: corrige e recomeça ___|
+```
+
+Só dispara quando arquivos mudam (pergunta e conversa não passam por revisão). Até 3 correções. Mensagem nova cancela a verificação em andamento. `JEV_PIPELINE=0` desliga.
+
 O ciclo automático de correção que usa este avaliador é o `jev-run start` (`../orchestrator/README.md`). Os demais arquivos desta pasta não são o JEV: `orchestration.ts`, `worktree-lock.ts`, `router-drift.ts`, `shared.ts`.

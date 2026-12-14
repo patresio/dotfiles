@@ -25,10 +25,11 @@ function fixture() {
   return { root, handlers, commands, entries, messages, ctx, pi, telemetryFile: join(root, "telemetry/pi/demands.jsonl") };
 }
 
-test("a extensão não bloqueia ferramentas, não continua sessões e não tem comandos de demanda", () => {
+test("a extensão não bloqueia ferramentas nem tem comandos de demanda; o fluxo automático fica ligado", () => {
   const f = fixture();
   assert.deepEqual(Object.keys(f.commands), ["profile"]);
-  for (const name of ["tool_call", "agent_before_settle", "agent_settled", "input", "session_before_compact"]) assert.equal(f.handlers[name], undefined, name);
+  for (const name of ["tool_call", "agent_before_settle", "session_before_compact"]) assert.equal(f.handlers[name], undefined, name);
+  for (const name of ["input", "agent_settled"]) assert.ok(f.handlers[name], name);
 });
 
 test("profiles require validated mappings, discovered limits and supported reasoning", () => {

@@ -1,10 +1,11 @@
 // Extensão do workspace no Pi: perfis 9Router, telemetria de uso, aviso de contexto e sinais de competência.
-// Não administra demandas, não bloqueia ferramentas e não continua sessões; o JEV é chamado pelo agente (jev-decide evaluate).
+// Não administra demandas nem bloqueia ferramentas. O fluxo automático (review, segurança, QA, Jev) está em jev/pipeline.ts.
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { describePlan, planOrchestration, DELEGATED_MARKER } from "../../jev/orchestration.ts";
+import pipeline from "../../jev/pipeline.ts";
 
 export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -67,6 +68,7 @@ export function orchestrationAdvice(prompt: string, env: NodeJS.ProcessEnv = pro
 export default function workspace(pi: ExtensionAPI) {
   process.env.PI_LENS_HOME ??= join(homedir(), ".pi-lens");
   let contextWarned = false;
+  pipeline(pi);
 
   function telemetry(ctx: ExtensionContext, event: string, fields: Record<string, unknown> = {}) {
     try {
