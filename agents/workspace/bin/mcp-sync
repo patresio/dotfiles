@@ -34,8 +34,9 @@ if (available("pi")) {
   let changed = false;
   for (const [n, s] of Object.entries(want)) {
     const cur = cfg.mcpServers[n];
-    const ok = cur && cur.command === s.command && same(cur.args, s.args);
-    if (!ok) { if (apply) { cfg.mcpServers[n] = { ...(cur ?? {}), command: s.command, args: s.args }; changed = true; } }
+    const ok = cur && cur.command === s.command && same(cur.args, s.args) && !cur.url && !["http", "sse"].includes(cur.type);
+    if (!ok) { if (apply) { const { url, type, headers, auth, bearerToken, bearerTokenEnv, oauth, ...keep } = cur ?? {}; // campos de transporte remoto não se misturam com stdio
+      cfg.mcpServers[n] = { ...keep, command: s.command, args: s.args }; changed = true; } }
     report("pi", n, ok ? "ok" : apply ? "registrado" : "divergente");
   }
   for (const n of manifest.retired) if (cfg.mcpServers[n]) { if (prune) { delete cfg.mcpServers[n]; changed = true; } report("pi", n, prune ? "removido" : "obsoleto (use --prune)", true); }

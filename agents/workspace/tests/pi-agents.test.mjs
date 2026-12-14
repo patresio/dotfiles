@@ -161,3 +161,16 @@ test("mcp-sync: cliente ausente é informado e ignorado; cliente instalado que n
   r = run();
   assert.equal(r.status, 1, r.stdout); assert.match(r.stdout, /codex.*falhou/);
 });
+
+test("mcp-sync --apply: entrada HTTP antiga no Pi vira stdio sem campos de transporte remoto", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync, mkdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  writeFileSync(join(d, "pi"), "#!/bin/sh\nexit 0\n"); chmodSync(join(d, "pi"), 0o755);
+  mkdirSync(join(d, ".pi", "agent"), { recursive: true });
+  const f = join(d, ".pi", "agent", "mcp.json");
+  writeFileSync(f, JSON.stringify({ mcpServers: { context7: { type: "http", url: "https://x", headers: { a: "b" }, lifecycle: "lazy" } } }));
+  (await import("node:child_process")).spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { env: { HOME: d, PATH: d } });
+  const e = JSON.parse(readFileSync(f, "utf8")).mcpServers.context7;
+  assert.deepEqual(Object.keys(e).sort(), ["args", "command", "lifecycle"]);
+});
