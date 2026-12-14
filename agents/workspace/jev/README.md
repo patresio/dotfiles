@@ -1,10 +1,25 @@
-# JEV: controle de qualidade da entrega
+# JEV: decisão tipada no checkpoint de execução
 
-Determinístico: nenhuma chamada de modelo em hooks nem no gate. Serve a qualidade, não à administração.
+O Jev (TypeSafe, `POST https://api.typesafe.ai/v1/systemone`) é um modelo de decisão probabilístico. Aqui ele escolhe entre três caminhos, com confiança e probabilidades:
 
-- `jev-decide hook`: adaptador único dos hooks do Claude Code, Codex e Pi (`hook.ts`). Registra objetivo, edições e evidência; barra repetição de comando que falhou com o mesmo estado; no `Stop` e antes de `git push`/`gh pr create` roda o gate.
-- `jev-decide deliver`: avalia a entrega (`delivery.ts`). Códigos de saída: 0 accept, 1 incomplete, 2 review_required. Regras: evidência verde ligada ao hash do diff atual (obrigatória quando há código); critérios com fato Git (commit, push, merge, baseline) só valem com fato tipado e autêntico (`obligations.ts`); segurança, autorização, tenant e schema exigem recibo de revisão independente emitido pelo `team-delegate` para este diff (`receipts.ts`); escopo é só aviso.
-- `jev-decide task|evidence|review|pending|status|kill`: usados por agentes e hooks, nunca exigidos do usuário. `task` é opcional: sem critérios declarados, o critério implícito é evidência verde atual.
-- `taskstate.ts` guarda o estado da demanda e os limites anti-loop; `orchestration.ts` é o planejador determinístico (direto ou orquestrar, agentes e skills); `core.ts` tem configuração, redação de segredos e regras de classificação de diff; `worktree-lock.ts` garante um escritor por worktree.
-- Configuração: `jev.config.json` (guardas `loop` e `stop`, `requireCriteria`). Kill switch: `jev-decide kill on`, `JEV_DECISIONS_KILL=1` ou `killSwitch: true`. Config ausente ou inválida = kill switch.
-- Uma entrega sem aceite é registrada como pendente; encerrar a sessão não a aceita.
+| veredito | significado | código |
+|---|---|---|
+| `ACCEPT` | seguir | 0 |
+| `CONTINUE` | corrigir os `findings` e verificar de novo | 1 |
+| `ESCALATE` | o modelo principal resolve a incerteza | 2 |
+
+```sh
+jev-decide evaluate --request @pedido.md --report @relatorio.md \
+  --doc docs/spec.md --check "npm test=0" --tests @saida.txt --review @revisao.md \
+  --accept "critério 1;critério 2"
+```
+
+- **Quando:** depois de trabalho significativo. Nunca por ferramenta, nunca obrigatório em projeto simples.
+- **Pisos locais:** verificação com saída diferente de 0 ou `REVIEW_RESULT: FAIL` nunca viram `ACCEPT`.
+- **Incerteza:** confiança abaixo de 0,7 vira `ESCALATE`. Sem chave, rede ou resposta válida: `ESCALATE` com `evaluated: false`.
+- **Sem repetição:** a mesma entrada devolve a decisão anterior (`cached: true`, em `~/.local/state/jev`).
+- **Publicação:** falta de autorização para push/PR/merge/deploy não invalida trabalho local concluído.
+- **Privacidade:** só o que você passa sai da máquina, com segredos e dados pessoais redigidos por padrões. Não passe arquivo de segredo nem dump de dados.
+- `jev-decide hook` existe só para configurações antigas e não faz nada.
+
+O ciclo automático de correção que usa este avaliador é o `jev-run start` (`../orchestrator/README.md`). Os demais arquivos desta pasta não são o JEV: `orchestration.ts`, `worktree-lock.ts`, `router-drift.ts`, `shared.ts`.

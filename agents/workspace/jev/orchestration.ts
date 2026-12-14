@@ -107,7 +107,7 @@ export function describePlan(p: Plan): string {
   if (p.competencies.length) parts.push(`competências: ${p.competencies.map((c) => `${c.agent}[${c.skills.join("+")}]`).join(", ")}`);
   if (p.documentRef) parts.push("há referência a documento/módulo/pendência: resolva com `jev-run docs-plan`/`docs-deps` (skill docs) antes de dividir; não peça IDs ao proprietário");
   if (p.groups.length > 1) parts.push(`áreas de escopo disjuntas: ${p.groups.map((g) => g[0]).join(", ")} (até ${p.maxWorkers} em paralelo, uma worktree cada)`);
-  if (p.independentReview) parts.push("área sensível (segurança/autorização/tenant/schema): recibo de revisão independente (team-delegate) exigido na entrega");
+  if (p.independentReview) parts.push("área sensível (segurança/autorização/tenant/schema): pede revisão independente (team-delegate review) antes de entregar");
   parts.push(p.herdr ? "paralelo visível: herdr-delegate; um escritor por worktree" : "sem Herdr: subagent nativo em primeiro plano (nunca async)");
   parts.push("em cada tarefa delegada, nomeie as skills especialistas sugeridas");
   return parts.join(" | ");

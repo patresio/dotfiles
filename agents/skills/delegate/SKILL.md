@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Delegate to Codex (OpenAI) or Grok (xAI) through team-delegate when it brings concrete gain — independent review, second opinion, wide investigation, or an independent part implemented in parallel in its own worktree. Use when the user asks for the team, a second opinion, a review by another model, or work in parallel; and for the independent review receipt that security, authorization, tenant and schema changes require.
+description: Delegate to Codex (OpenAI) or Grok (xAI) through team-delegate when it brings concrete gain — independent review, second opinion, wide investigation, or an independent part implemented in parallel in its own worktree. Use when the user asks for the team, a second opinion, a review by another model, or work in parallel; and for the independent review that security, authorization, tenant and schema changes require.
 ---
 
 # Delegate
@@ -34,10 +34,10 @@ team-delegate grok  implement --cwd /backup/workingtrees/<repo>/<branch> --task 
 
 Parallel writers: one worktree each. Create it with `herdr-delegate --repo <abs path> --branch <branch> --create --base <base> --prepare-only` (it lives in `/backup/workingtrees/<repo>/<branch>`), then pass it as `--cwd`. For a visible pane use `herdr-delegate --kind codex|pi|claude`. While read-only reviewers run, do not write to the tree.
 
-## Independent review receipt
+## Independent review
 
-Security, authorization, tenant or schema changes are accepted by `jev-decide deliver` only with a receipt: `team-delegate <codex|grok> review --uncommitted` (or `--base <SHA>` with everything committed) issues it, bound to the exact diff. Declaring that you reviewed does not count and any later edit invalidates it.
+Security, authorization, tenant or schema changes need one: `team-delegate <codex|grok> review --uncommitted` (or `--base <SHA>` with everything committed). Pass its output to `jev-decide evaluate --review`; a final `REVIEW_RESULT: FAIL` is never accepted.
 
 ## After
 
-Check every claim against the code and tests. Classify each review finding as confirmed, hypothesis or false positive; fix only confirmed ones inside the authorized scope; re-run the affected tests; if the diff changed and a receipt is required, review again.
+Check every claim against the code and tests. Classify each review finding as confirmed, hypothesis or false positive; fix only confirmed ones inside the authorized scope; re-run the affected tests; if the fixes were substantial, review again.

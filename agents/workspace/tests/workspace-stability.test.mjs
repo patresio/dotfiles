@@ -46,8 +46,7 @@ console.log(JSON.stringify({result}));
 test("wrappers usam o checkout de origem mesmo com outro HOME; --pi-only preserva Codex", () => {
   const home = mkdtempSync(join(tmpdir(), "ws001-home-"));
   const env = { ...process.env, HOME: home, TEAM_DELEGATE_ACTIVE: "", JEV_DECISIONS_CONFIG: join(home, "missing.json") };
-  const status = JSON.parse(execFileSync("bash", [join(root, "agents/workspace/bin/jev-decide"), "status"], { env, encoding: "utf8" }));
-  assert.equal(status.killed, true);
+  assert.match(execFileSync("bash", [join(root, "agents/workspace/bin/jev-decide"), "help"], { env, encoding: "utf8" }), /jev-decide evaluate/);
   mkdirSync(join(home, ".codex"));
   const codex = join(home, ".codex/AGENTS.md");
   writeFileSync(codex, "sessão ativa\n");

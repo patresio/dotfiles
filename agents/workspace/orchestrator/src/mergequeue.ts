@@ -1,5 +1,5 @@
 // Fila de merge consciente de dependências + registro no Second Brain. Determinística; não faz merge.
-// Quem integra continua sendo o `mergeGate` do jev-run (identidade do remoto, SHA exato, checks, revisão, política do projeto).
+// Só calcula a ordem. Quem integra é o GitHub (PR, checks e proteção de branch), com autorização.
 // Aqui só se decide a ORDEM e o que está elegível, adiado ou bloqueado, e se grava o estado real.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";

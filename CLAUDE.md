@@ -5,6 +5,6 @@
 Use as regras, a estrutura e os comandos de validação de `AGENTS.md` como referência do projeto. Este arquivo contém somente orientações específicas do Claude; não mantém outra descrição da arquitetura.
 
 - Código Zsh: `shell/zsh/`; configurações de terminal: `terminal/`; Neovim: `editors/nvim/`.
-- Workspace assistido: siga `agents/workspace/docs/guia-operacional.md`. JEV e seus contratos ficam em `agents/workspace/jev/`.
+- Workspace assistido: siga `agents/workspace/docs/guia-operacional.md`. O JEV (decisão no checkpoint de entrega) fica em `agents/workspace/jev/`.
 - Em trabalho sem efeitos externos, execute testes locais e o dry-run. `nvim '+Lazy! sync'` instala/atualiza plugins e não faz parte desse baseline.
 - Leia apenas a skill pertinente à demanda. Perfis, hooks e permissões do Claude não devem ser copiados para Pi ou Codex como se fossem equivalentes.

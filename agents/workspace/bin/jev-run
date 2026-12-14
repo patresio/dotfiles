@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Orquestrador global (LangGraph) das demandas de código. Ver agents/workspace/orchestrator/src/cli.ts.
+# Ciclo de execução/correção (start) e ferramentas de documentos. Ver agents/workspace/orchestrator/README.md.
 set -euo pipefail
 D="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/orchestrator"
-[ -d "$D/node_modules/@langchain/langgraph" ] || { echo "jev-run: dependências ausentes. Rode: workspace-install (ou: npm ci --prefix $D)" >&2; exit 64; }
+if [ "${1:-}" = start ] && [ ! -d "$D/node_modules/@langchain/langgraph" ]; then echo "jev-run: dependências ausentes. Rode: workspace-install --deps" >&2; exit 64; fi
 exec node --no-warnings "$D/src/cli.ts" "$@"
