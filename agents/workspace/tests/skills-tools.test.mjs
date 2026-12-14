@@ -32,7 +32,7 @@ test("planejador: pedidos curtos que escondem trabalho grande são reconhecidos 
   const names = sec.competencies.map((c) => `${c.agent}:${c.skills.join("+")}`);
   assert.ok(names.some((n) => n.startsWith("worker:") && n.includes("security-engineering")));
   assert.ok(names.some((n) => n.includes("backend-engineering")));
-  assert.match(describePlan(sec), /recibo de revisão independente/);
+  assert.match(describePlan(sec), /revisão independente/);
 });
 
 test("planejador: competências por conteúdo e por caminho; áreas disjuntas viram delegações com skills especialistas", () => {

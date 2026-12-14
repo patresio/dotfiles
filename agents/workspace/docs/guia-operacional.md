@@ -15,7 +15,7 @@ Um único workspace para Pi, Claude Code e Codex. O usuário abre o cliente na r
 | `qa` | verificação independente: casos, testes, exploratório, regressões (`qa-engineering`, `tdd`, `playwright-cli`, `break-ui`, `fix-layout-shift`) |
 | `reviewer` | revisão independente (`review`, `delegate`, `security-engineering`) |
 | `devops` | CI, PR, release, integração (`delivery`, `docs`) |
-| JEV (`jev-decide`) | controle de qualidade para trabalho governado: evidência ligada ao diff, recibo de revisão independente, fatos Git tipados |
+| JEV (`jev-decide evaluate`) | decisão no checkpoint de entrega: `ACCEPT`, `CONTINUE` ou `BLOCKED` |
 | Herdr | execução paralela visível (`herdr-delegate`) |
 | GitHub | Issues, PRs, CI, revisão e integração |
 | Second Brain | índice do conhecimento operacional de cada projeto (não duplica especificações) |
@@ -24,7 +24,7 @@ A definição canônica de cada agente está em `agents/pi/agents/` (frontmatter
 
 ## Proporção
 
-O método nunca é obstáculo. Script, utilitário, protótipo, aplicação pequena ou correção simples: implementa-se e valida-se direto, com as skills de competência que o trabalho pedir, sem documento formal, ADR, Second Brain, worktree, Issue, PR, delegação nem revisão independente. O gate de entrega do JEV só atua onde existe política: repositório em `~/.config/jev/projects.json`, demanda registrada explicitamente (`jev-decide task`, `/demand`, `jev-run`) ou execução orquestrada. Projeto complexo (documentos com dependências, vários módulos, segurança/tenant/schema) usa o fluxo completo abaixo. O tamanho vem do entendimento do pedido e do projeto, nunca do tamanho do texto; `plan.mjs` só lista sinais de competência e formas de delegar.
+O método nunca é obstáculo. Script, utilitário, protótipo, aplicação pequena ou correção simples: implementa-se e valida-se direto, com as skills de competência que o trabalho pedir, sem documento formal, ADR, Second Brain, worktree, Issue, PR, delegação nem revisão independente. O JEV não é obrigatório nesses casos. Projeto complexo (documentos com dependências, vários módulos, segurança/tenant/schema) usa o fluxo completo abaixo. O tamanho vem do entendimento do pedido e do projeto, nunca do tamanho do texto; `plan.mjs` só lista sinais de competência e formas de delegar.
 
 ## Ferramentas (MCPs e instrumentos)
 
@@ -37,7 +37,7 @@ O método nunca é obstáculo. Script, utilitário, protótipo, aplicação pequ
 | **context7** (MCP, `@upstash/context7-mcp@4.9.9`) | todos os agentes (documentação de bibliotecas antes de codar) | global nos três clientes | conectado em Claude Code, Codex e Pi; 2 ferramentas (`resolve-library-id`, `query-docs`); sem chave (limite público) |
 | **shadcn** (MCP, `shadcn@4.24.1 mcp`) | frontend (e worker em tarefa de UI) | global nos três clientes; só age em projeto com `components.json` | conectado; 7 ferramentas; registro `@react-bits` verificado |
 | `team-delegate codex|grok` | reviewer, orchestrator | global | CLIs instaladas; login do usuário |
-| `jev-decide`, `jev-run` | orchestrator, devops, reviewer | global | instalados por `workspace-install` |
+| `jev-decide` (veredito), `jev-run` (documentos) | orchestrator, devops, reviewer | global | instalados por `workspace-install`; o veredito precisa de `TYPESAFE_API_KEY` |
 
 **MCPs globais = os dois da tabela, declarados em `agents/workspace/mcp/servers.json` (versões fixas, sem credenciais).** `agents/workspace/bin/mcp-sync` confere (`--check`) ou registra (`--apply`) em Pi (`~/.pi/agent/mcp.json`), Claude Code (escopo de usuário) e Codex (`~/.codex/config.toml`) pelo mecanismo nativo de cada um, e, só com `--apply --prune`, remove os servidores listados em `retired`. Em Pi a associação a agentes é por instrução (o agente chama a ferramenta pelo adaptador); a skill `frontend-engineering` e o agente `frontend` já mandam usar o shadcn, e todos os engenheiros consultam o context7 conforme as instruções do servidor.
 
@@ -49,13 +49,13 @@ React Bits é fonte opcional de componentes (registro shadcn `@react-bits`, grat
 
 1. Pedido em linguagem natural. Documentação não inicia implementação; execução explícita autoriza a revisão atual do documento e seus pré-requisitos, sem etapa de aprovação.
 2. `docs` resolve documento/módulo e dependências (`jev-run docs-plan`/`docs-deps`); `orchestrate` planeja e delega (até 4 workers, uma worktree cada em `/backup/workingtrees/<repo>/<branch>`).
-3. Hooks (`jev-decide hook`) registram edições, evidência de testes e protegem contra repetição de comandos que falharam; nada chama modelo. O gate `jev-decide deliver` roda no encerramento, em `git push` e `gh pr create`.
-4. Revisão: `reviewer`; segurança/autorização/tenant/schema exigem o recibo do `team-delegate codex|grok review`. Achados vão para a PR e voltam ao worker responsável (mesma branch e PR), são revalidados e repetidos enquanto houver progresso.
-5. Integração só com autorização e política do projeto (`~/.config/jev/projects.json`); alvos protegidos exigem `jev-run approve`. Depois: verificar a revisão integrada e atualizar o Second Brain.
+3. O orquestrador executa, verifica e corrige. No checkpoint de entrega chama `jev-decide evaluate` uma vez com pedido, documentos, relatório, verificações e achados.
+4. Revisão: `reviewer`; segurança/autorização/tenant/schema pedem `team-delegate codex|grok review`. Achados vão para a PR e voltam ao worker responsável (mesma branch e PR), são revalidados e repetidos enquanto houver progresso.
+5. Publicação e integração pelo GitHub, só com autorização; proteção de branch e checks não são contornados. Depois: verificar a revisão integrada e atualizar o Second Brain.
 
-## Hooks (Claude Code e Codex)
+## Hooks
 
-`SessionStart` (entregas pendentes), `UserPromptSubmit` (objetivo da demanda), `PreToolUse` só `Bash` (anti-repetição e gate de push/PR), `PostToolUse`/`PostToolUseFailure` (edições e evidência), `Stop` (gate). Kill switch: `jev-decide kill on`. Configuração: `agents/workspace/jev/jev.config.json`; política privada de projetos: `~/.config/jev/projects.json`.
+O workspace não instala hooks do JEV. Configurações antigas em `~/.claude/settings.json` e `~/.codex/hooks.json` que chamam `jev-decide hook` não fazem nada e podem ser removidas. O guard de operações destrutivas do Pi e as permissões nativas de cada cliente continuam valendo.
 
 ## Instalação e manutenção
 
@@ -66,7 +66,7 @@ agents/workspace/bin/workspace-install --plan       # plano revisável
 agents/workspace/bin/workspace-install --activate --sessions-closed   # só com as sessões Pi/Claude/Codex fechadas
 agents/workspace/bin/workspace-install --doctor     # confere links, config do Pi e links quebrados
 agents/workspace/bin/skills-check                   # valida as skills canônicas e os links nos clientes
-agents/workspace/bin/workspace-backup create        # checkpoint (git, WIP, configs, estado do JEV)
+agents/workspace/bin/workspace-backup create        # checkpoint (git, WIP, configs, estado local)
 bash agents/workspace/tests/run-tests.sh            # testes do workspace
 ```
 

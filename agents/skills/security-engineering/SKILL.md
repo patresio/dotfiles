@@ -5,7 +5,7 @@ description: Apply security during design and implementation — threat modeling
 
 # Security engineering
 
-Security is a property of the design and of every change, not a final review. Do the threat model before coding, put the controls in the code path that cannot be bypassed (the server), and prove each with a failing-then-passing test. An independent review receipt (`review`, `delegate`) is still required for security, authorization, tenant and schema changes; this skill makes that review find little.
+Security is a property of the design and of every change, not a final review. Do the threat model before coding, put the controls in the code path that cannot be bypassed (the server), and prove each with a failing-then-passing test. An independent review (`review`, `delegate`) is still required for security, authorization, tenant and schema changes; this skill makes that review find little.
 
 ## 1. Threat model (10 minutes, written in the task or the document)
 

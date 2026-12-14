@@ -262,16 +262,4 @@ if [ "$rc" != 0 ] && [ -s "$err_file" ]; then
   printf '\n--- stderr (últimas 40 linhas) ---\n'
   tail -n 40 "$err_file"
 fi
-# Recibo de revisão: prova de origem para o gate de entrega (jev-decide deliver / hook Stop). Só para revisão bem-sucedida,
-# com árvore e índice intactos e escopo que identifica o diff (--uncommitted ou --base). Falha em emitir não muda o resultado.
-if [ "$rc" = 0 ] && [ "$mode" = review ] && [ "$in_git" = 1 ] && { [ "$scope" = uncommitted ] || [ "$scope" = base ]; }; then
-  jd="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)/jev-decide"; [ -x "$jd" ] || jd="$(command -v jev-decide || true)"
-  rcpt_args=(receipt --agent "$agent" --cwd "$cwd" --scope "$scope" --run-dir "$run_dir" --rc "$rc")
-  [ "$scope" = base ] && rcpt_args+=(--base "$scope_arg")
-  if rcpt="$("$jd" "${rcpt_args[@]}" 2>"$run_dir/receipt.err")"; then
-    printf '\nrecibo de revisão: %s\n' "$(printf '%s' "$rcpt" | tr -d '\n ')" >&2
-  else
-    printf '\nsem recibo de revisão: %s\n' "$(cat "$run_dir/receipt.err" 2>/dev/null)" >&2
-  fi
-fi
 exit "$rc"

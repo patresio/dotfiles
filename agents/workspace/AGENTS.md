@@ -1,10 +1,10 @@
 # Regras globais do workspace
 
-Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do repositório (`AGENTS.md`/`CLAUDE.md` do projeto) prevalecem quando forem mais específicas. O usuário conversa em linguagem natural; agentes, skills, worktrees, identificadores, evidências e comandos do JEV são responsabilidade do workspace, não dele.
+Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do repositório (`AGENTS.md`/`CLAUDE.md` do projeto) prevalecem quando forem mais específicas. O usuário conversa em linguagem natural; agentes, skills, worktrees, identificadores e comandos são responsabilidade do workspace, não dele.
 
 ## Proporção
 
-- O fluxo documental, a orquestração, as worktrees, o JEV, as PRs e a revisão independente existem para trabalho complexo ou governado; nunca são impostos a um script, protótipo, aplicação pequena ou correção simples. Repositório sem política de entrega (sem registro em `~/.config/jev/projects.json`, sem demanda registrada) = desenvolvimento direto: implemente e valide, sem gate de entrega. Proteções de segurança e de operações destrutivas valem em qualquer lugar.
+- O fluxo documental, a orquestração, as worktrees, o JEV, as PRs e a revisão independente existem para trabalho complexo; nunca são impostos a um script, protótipo, aplicação pequena ou correção simples. Projeto simples = desenvolvimento direto: implemente e valide, sem JEV. Proteções de segurança e de operações destrutivas valem em qualquer lugar.
 - O tamanho do trabalho vem do entendimento do pedido, do projeto e dos documentos, nunca do tamanho do texto nem de um classificador.
 
 ## Intenção e autonomia
@@ -26,7 +26,7 @@ Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do rep
 ## Segurança
 
 - Não leia nem exponha segredos, tokens ou dados pessoais em código, logs, commits ou respostas.
-- Sem deploy, publicação, push em `main`/`develop`/`staging`, force-push ou merge sem autorização explícita nesta tarefa e sem a política do projeto (`~/.config/jev/projects.json`) permitir. Alvos protegidos exigem `jev-run approve` de uma pessoa.
+- Sem deploy, publicação, push em `main`/`develop`/`staging`, force-push ou merge sem autorização explícita nesta tarefa. Proteções de branch, checks e permissões nativas não são contornados.
 - Sem `reset --hard`, `clean -f`, `branch -D`, remoção de worktree com trabalho não commitado, exclusão de branch remota ou de dados reais sem confirmação. Preserve trabalho que você não fez.
 
 ## Git e worktrees
@@ -36,8 +36,7 @@ Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do rep
 
 ## Entrega
 
-- O JEV é o controle de qualidade independente: hooks registram edições e evidências automaticamente e o gate de entrega (`jev-decide deliver`, também no encerramento da sessão e em `git push`/`gh pr create`) confere evidência verde ligada ao diff atual e, para segurança/autorização/tenant/schema, o recibo de revisão independente do `team-delegate`. Sem aceite a entrega fica **pendente**; diga isso. Encerrar a sessão não aceita a entrega.
-- Defeitos achados em revisão ou CI voltam ao worker responsável, na mesma branch e PR, são revalidados e repetidos enquanto houver progresso. Mesmo estado e mesma falha: não repita; troque a abordagem, reatribua ou registre o bloqueio real na PR.
+- O JEV só decide: `jev-decide evaluate` recebe pedido original, documentação relevante, relatório, verificações e achados de revisão e devolve `ACCEPT`, `CONTINUE` ou `BLOCKED` com motivo e próxima ação (ver `agents/workspace/jev/README.md`). Chame uma vez, num checkpoint de entrega de trabalho que justifique segunda conferência; nunca durante o desenvolvimento nem em projeto simples. Quem executa e corrige é o orquestrador; quem publica e integra é o GitHub; o conhecimento e o progresso ficam no Second Brain. Falta de autorização para publicar não invalida o trabalho local. Sem avaliação (código 3), diga isso no resumo; não é aceite.
+- `CONTINUE`, revisão ou CI com defeito voltam ao worker responsável, na mesma branch e PR, são revalidados e repetidos enquanto houver progresso. Mesmo estado e mesma falha: não repita; troque a abordagem, reatribua ou registre o bloqueio real na PR.
 - Pronto = critério atendido + verificações afetadas passando + integração verificada quando exigida + Second Brain atualizado + resumo curto (o que mudou, como validou, o que ficou pendente). Um registro basta: a PR ou o resumo final.
-- Testes proporcionais ao impacto: mudança de comportamento, permissão ou bug corrigido ganha teste. Não declare teste, commit ou PR sem evidência.
-- Execução headless opcional para demandas longas: `jev-run start --repo DIR --goal "..." --accept "a;b" --verify "<teste>" [--publish]`. Não é requisito para uma demanda interativa.
+- Testes proporcionais ao impacto: mudança de comportamento, permissão ou bug corrigido ganha teste. Não declare teste, commit ou PR sem tê-los feito. Segurança, autorização, tenant e schema pedem revisão independente (`team-delegate <codex|grok> review`).

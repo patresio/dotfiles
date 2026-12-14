@@ -22,6 +22,6 @@ Priorities: correctness and regressions; security and data isolation; missing or
 
 Each finding: affected file or component (`file:line`), problem, supporting evidence, affected requirement, expected correction, and whether it blocks. If no material issue exists, say so explicitly. When asked to publish on a pull request, post the findings as one review tied to the reviewed SHA (`gh pr review` or a comment); never merge or approve on GitHub.
 
-If the change is security, authorization, tenant or schema related, state that the independent receipt (`team-delegate <codex|grok> review`) is required; only that receipt counts as independent evidence.
+If the change is security, authorization, tenant or schema related, state that an independent review (`team-delegate <codex|grok> review`) is required.
 
 This is one review round: list what would need re-checking after the fixes under the findings. End with exactly one line: `VERDICT: APPROVED` (no blocking findings) or `VERDICT: CHANGES_REQUIRED`.

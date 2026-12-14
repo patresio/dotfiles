@@ -9,7 +9,7 @@
 | Arquitetura do dotfiles | [architecture.md](architecture.md) |
 | Perfis de instalação | [profiles.md](profiles.md) |
 | Operação do workspace/JEV | [guia operacional](../agents/workspace/docs/guia-operacional.md) |
-| JEV (controle de qualidade da entrega) | [README JEV](../agents/workspace/jev/README.md) |
+| JEV (decisão no checkpoint de entrega) | [README JEV](../agents/workspace/jev/README.md) |
 | Catálogo e roteamento 9Router | [9router-catalogo-final.md](../agents/workspace/docs/9router-catalogo-final.md) |
 | Skills e gatilhos | frontmatter em `agents/skills/*/SKILL.md`; leia o corpo somente quando pertinente |
 
@@ -17,4 +17,4 @@ Instruções obrigatórias do projeto e do executor são lidas pelo runtime. Nã
 
 ## Histórico
 
-O histórico das mudanças está no Git e no CHANGELOG. Pendências de uma tarefa ficam no JEV; um handoff curto pode apontar para elas sem copiar transcrições.
+O histórico das mudanças está no Git e no CHANGELOG. Progresso e pendências ficam no Second Brain do projeto e nas PRs; um handoff curto aponta para eles sem copiar transcrições.

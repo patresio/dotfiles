@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Orquestrador global (LangGraph) das demandas de código. Ver agents/workspace/orchestrator/src/cli.ts.
+# Ferramentas de documentos (docs-check, docs-deps, docs-plan...). Ver agents/workspace/orchestrator/src/cli.ts.
 set -euo pipefail
-D="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/orchestrator"
-[ -d "$D/node_modules/@langchain/langgraph" ] || { echo "jev-run: dependências ausentes. Rode: workspace-install (ou: npm ci --prefix $D)" >&2; exit 64; }
-exec node --no-warnings "$D/src/cli.ts" "$@"
+exec node --no-warnings "$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)/orchestrator/src/cli.ts" "$@"

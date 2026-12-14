@@ -169,7 +169,7 @@ def plan(root, home):
             extension_copies[Path(relative).name] = str(private.resolve())
     # destructive-guard.ts é symlink na fonte; copytree(symlinks=False) o instala como arquivo real (verificado por `pi:destructive-guard` no doctor).
     source_copy("agents/workspace/pi/extensions", ".pi/agent/extensions",
-                exclude=("workspace.ts", "continuity.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
+                exclude=("workspace.ts", "pi-rtk-optimizer", "herdr-agent-state.ts"),
                 links={"workspace.ts": str(root / "agents/workspace/pi/extensions/workspace.ts")}, copies=extension_copies)
     for e in entries:
         e["effectiveTarget"] = str(effective_target(Path(e["target"])))
@@ -372,17 +372,6 @@ def doctor(root, home):
         expected = root / "agents/workspace/bin" / name
         ok = target.is_symlink() and target.resolve() == expected.resolve()
         add(f"runtime:{name}", ok, f"{target} -> {target.resolve() if target.exists() else 'missing'}")
-
-    lock = root / "agents/workspace/orchestrator/package-lock.json"
-    try:
-        locked = json.loads(lock.read_text())["packages"]
-        for package in ("@langchain/langgraph", "@langchain/langgraph-checkpoint-sqlite"):
-            installed = root / "agents/workspace/orchestrator/node_modules" / package / "package.json"
-            expected = locked[f"node_modules/{package}"]["version"]
-            actual = json.loads(installed.read_text())["version"] if installed.is_file() else None
-            add(f"langgraph:{package}", actual == expected, f"locked={expected}; installed={actual or 'missing'}")
-    except (OSError, KeyError, json.JSONDecodeError) as exc:
-        add("langgraph:lock", False, f"lockfile check failed ({type(exc).__name__})")
 
     try:
         pi_lock = json.loads((root / "agents/workspace/pi/npm/package-lock.json").read_text())["packages"]

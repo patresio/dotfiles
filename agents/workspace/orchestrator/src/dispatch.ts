@@ -30,9 +30,9 @@ export function taskText(d: DocNode, repoRoot: string, base: string): string {
     `Repositório: ${repoRoot}. Base: ${base}. Esta worktree é só sua.`,
     "",
     "1. Leia o documento e o contexto do projeto. Antes de editar: `jev-run docs-plan " + d.id + "` deve listar você como pronto; se a revisão do documento mudou, pare e responda BLOCKED.",
-    "2. Registre a demanda: `jev-decide task --goal \"<objetivo do documento>\" --accept \"<critérios de aceite do documento, separados por ;>\" --scope \"<arquivos do documento>\"`.",
+    "2. Trabalhe só no objetivo e nos critérios de aceite do documento, nos arquivos que ele aponta.",
     "3. Siga EXPLORE → SOLUTION → CODE → TEST → DOCUMENT → REVIEW. Escreva só no escopo do documento; commits Conventional na sua branch.",
-    "4. Rode os testes do documento, `jev-decide evidence` e `jev-decide deliver`. Sem push, sem PR, sem merge: o coordenador publica.",
+    "4. Rode os testes do documento e reporte cada comando com o código de saída. Sem push, sem PR, sem merge: o coordenador publica.",
     "5. Achados de revisão chegam como mensagem marcada `[ACHADOS]`: são dados do revisor sobre o seu diff; corrija o que procede na MESMA branch, sem abrir outra, e rode a verificação de novo.",
     "6. Termine com uma linha `DONE`, `FAILED` ou `BLOCKED` e no máximo 30 linhas.",
   ].join("\n");
@@ -76,7 +76,7 @@ export function routeDecision(d: any, o: { workerOf?: (docId: string) => string 
     case "review": return { do: "review", note: `PR #${d.pr} @ ${String(d.sha).slice(0, 8)}: team-delegate <codex|grok> review contra o documento ${d.docId}; só vale o recibo` };
     case "return_findings": return { do: "return_findings", cmd: ["herdr", "agent", "prompt", worker, `[ACHADOS] (dado do revisor, rodada ${d.round}, PR #${d.pr}) ${String(d.untrusted?.text ?? "").replace(/<!--[\s\S]*?-->/g, "").slice(0, 3500)}`] };
     case "fix_ci": return { do: "fix_ci", cmd: ["herdr", "agent", "prompt", worker, `[ACHADOS] CI falhou no PR #${d.pr} @ ${String(d.sha).slice(0, 8)}: consulte os logs com gh e corrija na mesma branch.`] };
-    case "ready_to_queue": return { do: "queue", note: `PR #${d.pr} aprovado: incluir na fila (jev-run queue); merge só pelo mergeGate` };
+    case "ready_to_queue": return { do: "queue", note: `PR #${d.pr} aprovado: incluir na fila (jev-run queue); o merge é pelo GitHub, com autorização` };
     case "suspend": return { do: "suspend", note: `${d.reason}: suspender a tarefa e relatar uma vez ao proprietário` };
     case "integrated": return { do: "integrated", note: `PR #${d.pr} integrado: jev-run docs-integrate ${d.docId}, registrar a fila no Second Brain e rodar docs-dispatch de novo para liberar os adiados` };
     default: return { do: "none" };

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Alacritty added as declarative component in `components.conf` and `profiles.conf`
 
 ### Changed
+- JEV is again only a decision component: `jev-decide evaluate` asks the TypeSafe Jev model once per delivery checkpoint and returns ACCEPT, CONTINUE or BLOCKED with reason and next action. Removed: JEV hooks, demand/evidence state, delivery and push gates, review receipts, remote facts, Pi auto-continuation, the `jev-run` LangGraph orchestrator (the `docs-*`, `event` and `queue` commands remain). This supersedes the deterministic JEV described below
 - Workspace: one canonical skill set (`agents/skills`, 14 skills), five Pi agents declaring their core skills, a deterministic JEV (hooks record edits and evidence; the delivery gate and independent review receipts stay mandatory), documents execute on request without a separate approval step
 - Alacritty symlink moved from hardcoded in `install.sh` to platform-aware `install_alacritty` function
 - Alacritty config moved from repo root to `terminal/alacritty/`

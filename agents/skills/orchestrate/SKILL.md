@@ -5,7 +5,7 @@ description: Plan and run a multi-agent delivery — size the request, pick agen
 
 # Orchestrate
 
-The orchestrator manages the team; the user never picks agents or skills. Small or self-contained requests (a script, a small app, a text fix) are done directly or by one agent with no document, worktree, JEV registration, PR or review ritual: do not fan out.
+The orchestrator manages the team; the user never picks agents or skills. Small or self-contained requests (a script, a small app, a text fix) are done directly or by one agent with no document, worktree, JEV evaluation, PR or review ritual: do not fan out.
 
 1. **Understand the intent.** Documentation request (write docs only), execution request (implement within scope), investigation or review. Exploratory talk starts nothing. Load the project knowledge first: `AGENTS.md`/`CLAUDE.md`, Second Brain, relevant documents (`docs` skill resolves documents, modules and prerequisites; no approval step).
 2. **Size from understanding, not from the prompt.** Read the project, the documents the request names or implies, the Second Brain, the real code and open work first. `node scripts/plan.mjs --prompt "<request>" --scope "<paths>"` is an assistant: it lists competency signals (agent + specialist skills), disjoint scope groups, whether the request references a document/module (then resolve it with `jev-run docs-plan`), whether the area is sensitive, and a delegation form per group (`herdr-delegate` when Herdr is active, native foreground `subagent` otherwise). It never decides "direct vs orchestrate"; a request with no signals returns "faça direto". Short prompts can hide large work ("Execute a ADR-001"); long prompts can be one change.
@@ -18,7 +18,7 @@ The orchestrator manages the team; the user never picks agents or skills. Small 
 | APIs, services, business rules, data, security hardening | `worker` | `backend-engineering`, `database-engineering`, `security-engineering`, `tdd`, `diagnosing-bugs`, `refactor-safe` |
 | UI, design system, accessibility, interaction | `frontend` | `frontend-engineering`, `impeccable`, `unslop`, `playwright-cli`; as needed `emil-design-eng`, `animate`, `mobile-native`, `break-ui`, `fix-layout-shift`, `prototype`, `learn-taste` |
 | Verification, test strategy, exploratory, regressions | `qa` | `qa-engineering`, `playwright-cli`, `break-ui` |
-| Independent review | `reviewer` (+ Codex/Grok receipt) | `review`, `delegate`, `security-engineering`, `review-animations`, `unslop` |
+| Independent review | `reviewer` (+ Codex/Grok review) | `review`, `delegate`, `security-engineering`, `review-animations`, `unslop` |
 | CI, PR, release, integration | `devops` | `delivery`, `docs` |
 | Recon, research, second opinion | builtin `scout`, `researcher`, `oracle` | — |
 
