@@ -128,3 +128,12 @@ test("MCPs globais: manifesto com versões fixas, sem credenciais; mcp-sync inst
   const help = (await import("node:child_process")).spawnSync("node", ["--check", join(root, "agents/workspace/bin/mcp-sync")]);
   assert.equal(help.status, 0);
 });
+
+test("frontend e revisor: impeccable/unslop/playwright associados, proporção explícita, identidade do projeto preservada", () => {
+  const fe = readFileSync(join(root, "agents/pi/agents/frontend.md"), "utf8");
+  const rv = readFileSync(join(root, "agents/pi/agents/reviewer.md"), "utf8");
+  for (const k of ["impeccable", "unslop", "playwright-cli", "frontend-engineering"]) assert.match(fe.match(/^skills:.*$/m)[0], new RegExp(k));
+  assert.match(fe, /Proportion/); assert.match(fe, /DESIGN\.md/); assert.match(fe, /emil-design-eng/);
+  assert.match(rv, /UI diffs/); assert.match(rv, /`unslop`/); assert.match(rv, /project's own `DESIGN\.md`/);
+  for (const sk of ["impeccable", "unslop", "emil-design-eng", "animate", "playwright-cli", "review-animations", "break-ui"]) assert.ok(existsSync(join(root, "agents/skills", sk, "SKILL.md")), sk);
+});
