@@ -115,7 +115,7 @@ def plan(root, home):
         link(str(p.relative_to(root)), f".claude/agents/{p.name}")
     for p in sorted((root / "agents/workspace/codex/agents").glob("*.toml")):
         link(str(p.relative_to(root)), f".codex/agents/{p.name}")
-    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "agents-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
+    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "agents-sync", "mcp-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [

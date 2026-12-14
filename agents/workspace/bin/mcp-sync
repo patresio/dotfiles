@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Registra os MCPs globais de mcp/servers.json em Pi, Claude Code e Codex pelo mecanismo nativo de cada um.
+// Uso: mcp-sync [--check|--apply [--prune]]   (padrão: --check; sai com 1 se houver divergência). Nunca grava credenciais.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+
+const apply = process.argv.includes("--apply");
+const prune = apply && process.argv.includes("--prune"); // só com --prune remove os servidores listados em "retired"; --apply nunca apaga entradas do usuário
+const home = process.env.HOME || homedir();
+const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "mcp", "servers.json"), "utf8"));
+const want = manifest.servers;
+const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000 }); } catch (e) { return null; } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let drift = 0, failed = 0;
+// Cliente não instalado é ignorado (e informado); instalado mas sem responder é falha.
+function available(client) {
+  try { execFileSync(client, ["--version"], { stdio: "ignore", timeout: 30000 }); return true; }
+  catch (e) {
+    if (e.code === "ENOENT") console.log(`${client.padEnd(7)} -         ausente (cliente não instalado; ignorado)`);
+    else { failed++; console.log(`${client.padEnd(7)} -         falhou (cliente não respondeu a --version)`); }
+    return false;
+  }
+}
+const report = (client, name, state, info = false) => { if (state !== "ok" && !info) drift++; if (state === "falhou") failed++; console.log(`${client.padEnd(7)} ${name.padEnd(9)} ${state}`); };
+
+// Pi: ~/.pi/agent/mcp.json
+if (available("pi")) {
+  const f = join(home, ".pi", "agent", "mcp.json");
+  const cfg = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
+  cfg.mcpServers ??= {};
+  let changed = false;
+  for (const [n, s] of Object.entries(want)) {
+    const cur = cfg.mcpServers[n];
+    const ok = cur && cur.command === s.command && same(cur.args, s.args) && !cur.url && !["http", "sse"].includes(cur.type);
+    if (!ok) { if (apply) { const { url, type, headers, auth, bearerToken, bearerTokenEnv, oauth, ...keep } = cur ?? {}; // campos de transporte remoto não se misturam com stdio
+      cfg.mcpServers[n] = { ...keep, command: s.command, args: s.args }; changed = true; } }
+    report("pi", n, ok ? "ok" : apply ? "registrado" : "divergente");
+  }
+  for (const n of manifest.retired) if (cfg.mcpServers[n]) { if (prune) { delete cfg.mcpServers[n]; changed = true; } report("pi", n, prune ? "removido" : "obsoleto (use --prune)", true); }
+  if (changed) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(cfg, null, 2) + "\n"); }
+}
+
+// Claude Code: escopo de usuário, via CLI
+if (available("claude")) {
+  const cfgf = join(home, ".claude.json");
+  const cur = existsSync(cfgf) ? (JSON.parse(readFileSync(cfgf, "utf8")).mcpServers ?? {}) : {};
+  for (const [n, s] of Object.entries(want)) {
+    const c = cur[n];
+    const ok = c && c.type !== "http" && c.command === s.command && same(c.args, s.args);
+    let done = false;
+    if (!ok && apply) { if (c) sh("claude", ["mcp", "remove", "--scope", "user", n]); done = sh("claude", ["mcp", "add", "--scope", "user", n, "--", s.command, ...s.args]) !== null; }
+    report("claude", n, ok ? "ok" : !apply ? "divergente" : done ? "registrado" : "falhou");
+  }
+  for (const n of manifest.retired) if (cur[n]) { const gone = prune && sh("claude", ["mcp", "remove", "--scope", "user", n]) !== null; report("claude", n, !prune ? "obsoleto (use --prune)" : gone ? "removido" : "falhou", true); }
+}
+
+// Codex: ~/.codex/config.toml, via CLI
+if (available("codex")) {
+  for (const [n, s] of Object.entries(want)) {
+    const out = sh("codex", ["mcp", "get", n, "--json"]);
+    let ok = false;
+    if (out) { try { const t = JSON.parse(out).transport ?? {}; ok = t.command === s.command && same(t.args, s.args); } catch { ok = false; } }
+    let done = false;
+    if (!ok && apply) { if (out) sh("codex", ["mcp", "remove", n]); done = sh("codex", ["mcp", "add", n, "--", s.command, ...s.args]) !== null; }
+    report("codex", n, ok ? "ok" : !apply ? "divergente" : done ? "registrado" : "falhou");
+  }
+  for (const n of manifest.retired) if (sh("codex", ["mcp", "get", n, "--json"])) { const gone = prune && sh("codex", ["mcp", "remove", n]) !== null; report("codex", n, !prune ? "obsoleto (use --prune)" : gone ? "removido" : "falhou", true); }
+}
+process.exit(failed || (!apply && drift) ? 1 : 0);

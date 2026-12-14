@@ -115,3 +115,62 @@ test("adaptadores de Claude Code e Codex estão em dia com a definição canôni
   assert.ok(!/^model\s*=/m.test(codex));
   assert.ok(!existsSync(join(root, "agents/workspace/claude/agents/orchestrator.md")), "o próprio cliente orquestra");
 });
+
+test("MCPs globais: manifesto com versões fixas, sem credenciais; mcp-sync instalado pela ativação; sem .mcp.json duplicado", async () => {
+  const m = JSON.parse(readFileSync(join(root, "agents/workspace/mcp/servers.json"), "utf8"));
+  assert.deepEqual(Object.keys(m.servers).sort(), ["context7", "shadcn"]);
+  for (const [n, s] of Object.entries(m.servers)) {
+    assert.ok(s.args.some((a) => /@\d+\.\d+\.\d+$/.test(a)), `${n}: versão fixa`);
+    assert.ok(!("env" in s) && !("headers" in s), `${n}: sem credenciais no manifesto`);
+  }
+  assert.match(readFileSync(join(root, "agents/workspace/activation.py"), "utf8"), /"mcp-sync"/);
+  assert.ok(!existsSync(join(root, ".mcp.json")), "context7 é global; sem registro duplicado no repositório");
+  const help = (await import("node:child_process")).spawnSync("node", ["--check", join(root, "agents/workspace/bin/mcp-sync")]);
+  assert.equal(help.status, 0);
+});
+
+test("frontend e revisor: impeccable/unslop/playwright associados, proporção explícita, identidade do projeto preservada", () => {
+  const fe = readFileSync(join(root, "agents/pi/agents/frontend.md"), "utf8");
+  const rv = readFileSync(join(root, "agents/pi/agents/reviewer.md"), "utf8");
+  for (const k of ["impeccable", "unslop", "playwright-cli", "frontend-engineering"]) assert.match(fe.match(/^skills:.*$/m)[0], new RegExp(k));
+  assert.match(fe, /Proportion/); assert.match(fe, /DESIGN\.md/); assert.match(fe, /emil-design-eng/);
+  assert.match(rv, /UI diffs/); assert.match(rv, /`unslop`/); assert.match(rv, /project's own `DESIGN\.md`/);
+  for (const sk of ["impeccable", "unslop", "emil-design-eng", "animate", "playwright-cli", "review-animations", "break-ui"]) assert.ok(existsSync(join(root, "agents/skills", sk, "SKILL.md")), sk);
+});
+
+test("mcp-sync --apply: falha do cliente aparece como 'falhou' e sai com erro", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  for (const c of ["claude", "codex"]) { writeFileSync(join(d, c), '#!/bin/sh\n[ "$1" = --version ] && exit 0\nexit 1\n'); chmodSync(join(d, c), 0o755); }
+  const r = (await import("node:child_process")).spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { encoding: "utf8", env: { HOME: d, PATH: `${d}:/usr/bin:/bin` } });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /claude\s+context7\s+falhou/); assert.match(r.stdout, /codex\s+shadcn\s+falhou/);
+});
+
+test("mcp-sync: cliente ausente é informado e ignorado; cliente instalado que não responde falha", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { spawnSync } = await import("node:child_process");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  const run = () => spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { encoding: "utf8", env: { HOME: d, PATH: d } });
+  let r = run();
+  assert.equal(r.status, 0, r.stdout); assert.match(r.stdout, /claude.*ausente/); assert.match(r.stdout, /codex.*ausente/); assert.match(r.stdout, /pi.*ausente/);
+  assert.ok(!existsSync(join(d, ".pi", "agent", "mcp.json")), "sem Pi, nada é gravado");
+  writeFileSync(join(d, "codex"), "#!/bin/sh\nexit 1\n"); chmodSync(join(d, "codex"), 0o755);
+  r = run();
+  assert.equal(r.status, 1, r.stdout); assert.match(r.stdout, /codex.*falhou/);
+});
+
+test("mcp-sync --apply: entrada HTTP antiga no Pi vira stdio sem campos de transporte remoto", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync, mkdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const d = mkdtempSync(join(tmpdir(), "mcpsync-"));
+  writeFileSync(join(d, "pi"), "#!/bin/sh\nexit 0\n"); chmodSync(join(d, "pi"), 0o755);
+  mkdirSync(join(d, ".pi", "agent"), { recursive: true });
+  const f = join(d, ".pi", "agent", "mcp.json");
+  writeFileSync(f, JSON.stringify({ mcpServers: { context7: { type: "http", url: "https://x", headers: { a: "b" }, lifecycle: "lazy" } } }));
+  (await import("node:child_process")).spawnSync(process.execPath, [join(root, "agents/workspace/bin/mcp-sync"), "--apply"], { env: { HOME: d, PATH: d } });
+  const e = JSON.parse(readFileSync(f, "utf8")).mcpServers.context7;
+  assert.deepEqual(Object.keys(e).sort(), ["args", "command", "lifecycle"]);
+});
