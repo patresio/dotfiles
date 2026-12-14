@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
+import { between, tree } from "./changes.ts";
 import { cacheDir, evaluate, type Input } from "./judge.ts";
 
 const HELP = `jev-decide — veredito de um checkpoint de execução: ACCEPT, CONTINUE ou ESCALATE
@@ -13,6 +14,7 @@ Uso: jev-decide evaluate --request <texto|@arquivo> --report <texto|@arquivo> [o
   --tests <texto|@arquivo> saída dos testes
   --review <texto|@arquivo> achados da revisão
   --accept "a;b"           critérios de aceite a conferir um a um
+  --diff <texto|@arquivo>  a mudança; padrão: o que difere do HEAD no diretório atual
 
 Envia à TypeSafe o conteúdo acima, com segredos e dados pessoais redigidos (TYPESAFE_API_KEY).
 A mesma entrada não é avaliada de novo.
@@ -21,7 +23,7 @@ Saída: JSON. Código: 0 ACCEPT · 1 CONTINUE · 2 ESCALATE · 64 uso.`;
 const EXIT = { ACCEPT: 0, CONTINUE: 1, ESCALATE: 2 };
 
 export function parse(argv: string[]): Input {
-  const input: Required<Input> = { request: "", report: "", docs: [], checks: [], testOutput: "", review: "", criteria: [] };
+  const input: Required<Input> = { request: "", report: "", docs: [], checks: [], testOutput: "", review: "", criteria: [], diff: "" };
   const text = (v: string) => (v.startsWith("@") ? readFileSync(v.slice(1), "utf8") : v);
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
@@ -30,6 +32,7 @@ export function parse(argv: string[]): Input {
     else if (flag === "--report") input.report = text(value);
     else if (flag === "--tests") input.testOutput = text(value);
     else if (flag === "--review") input.review = text(value);
+    else if (flag === "--diff") input.diff = text(value);
     else if (flag === "--doc") input.docs.push({ name: basename(value), text: readFileSync(value, "utf8") });
     else if (flag === "--accept") input.criteria = value.split(";").map((x) => x.trim()).filter(Boolean);
     else if (flag === "--check") {
@@ -49,6 +52,7 @@ async function main(): Promise<number> {
   if (cmd !== "evaluate") { console.error(`jev-decide: comando desconhecido: ${cmd}\n\n${HELP}`); return 64; }
   let input: Input;
   try { input = parse(rest); } catch (e) { console.error(`jev-decide evaluate: ${(e as Error).message}`); return 64; }
+  if (!input.diff) { const now = tree(process.cwd()); if (now) try { input.diff = between(process.cwd(), "HEAD", now).diff; } catch { /* repositório sem commit */ } }
   const decision = await evaluate(input, { cache: cacheDir() });
   console.log(JSON.stringify(decision, null, 2));
   return EXIT[decision.verdict];

@@ -5,7 +5,9 @@ D="${WORKSPACE_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../..
 if [ "$#" -eq 0 ]; then set -- --plan; fi
 case "$1" in
   --plan|--activate|--rollback|--doctor) exec python3 "$D/agents/workspace/activation.py" --repo "$D" "$@" ;;
-  --pi-only) exec python3 "$D/agents/workspace/activation.py" --repo "$D" --plan --pi-only ;;
+  # Sozinho mostra o plano do Pi; com --activate ou --rollback, na ordem que vier, faz o que foi pedido.
+  --pi-only) case " $* " in *" --activate "*|*" --rollback "*) ;; *) set -- --plan "$@" ;; esac
+    exec python3 "$D/agents/workspace/activation.py" --repo "$D" "$@" ;;
   --deps)
     for O in "$D/agents/pi/extensions" "$D/agents/workspace/pi/npm" "$D/agents/workspace/orchestrator"; do
       npm ci --prefix "$O" --no-audit --no-fund
@@ -22,5 +24,5 @@ case "$1" in
       if patch -p1 -d "$PKG" --dry-run -R -s <"$P" >/dev/null 2>&1; then echo "patch $B: já aplicado"
       else patch -p1 -d "$PKG" --forward -s <"$P" && echo "patch $B: aplicado"; fi
     done ;;
-  *) echo 'uso: workspace-install [--plan | --activate --sessions-closed | --rollback DIR --sessions-closed | --doctor | --pi-only | --deps]' >&2; exit 64 ;;
+  *) echo 'uso: workspace-install [--plan | --activate --sessions-closed | --rollback DIR --sessions-closed | --doctor | --pi-only [--activate --sessions-closed] | --deps]' >&2; exit 64 ;;
 esac

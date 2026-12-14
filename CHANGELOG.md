@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Jev judges the real diff against the request; security and QA run in proportion to the change; unfinished verification survives a new message. `--pi-only --activate` now activates.
+
 - Pi runs review, security, QA and Jev automatically after a change, sending failures back for correction; no commands needed.
 
 ### Added

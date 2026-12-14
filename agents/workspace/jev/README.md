@@ -11,7 +11,7 @@ O Jev (TypeSafe, `POST https://api.typesafe.ai/v1/systemone`) é um modelo de de
 ```sh
 jev-decide evaluate --request @pedido.md --report @relatorio.md \
   --doc docs/spec.md --check "npm test=0" --tests @saida.txt --review @revisao.md \
-  --accept "critério 1;critério 2"
+  --accept "critério 1;critério 2"   # --diff @arquivo; padrão: o que difere do HEAD
 ```
 
 - **Quando:** depois de trabalho significativo. Nunca por ferramenta, nunca obrigatório em projeto simples.
@@ -27,10 +27,16 @@ jev-decide evaluate --request @pedido.md --report @relatorio.md \
 `pipeline.ts`, carregado pela extensão do workspace. Você só escreve o pedido:
 
 ```
-pedido -> (falta detalhe? o agente pergunta) -> agente faz -> review -> segurança -> QA -> Jev
-                                                  ^___________ reprovou: corrige e recomeça ___|
+pedido -> (falta detalhe? o agente pergunta) -> agente faz -> Jev lê o diff: fez o pedido?
+   -> review -> segurança (se houver risco) -> QA (se mudou código) -> fim
 ```
 
-Só dispara quando arquivos mudam (pergunta e conversa não passam por revisão). Até 3 correções. Mensagem nova cancela a verificação em andamento. `JEV_PIPELINE=0` desliga.
+- **Jev sobre o diff:** abaixo de 0,3 volta para o agente; entre 0,3 e 0,6, ou sem resposta, segue e a conclusão diz que não houve validação.
+- **Segurança:** sempre em arquivo ou código sensível; também quando o Jev vê risco (0,2 ou mais), não responde ou o diff não cabe inteiro.
+- **Documento puro:** só review.
+- **Arquivos mudados por revisor ou QA:** o diff final passa de novo por Jev, review e segurança.
+- **Correções:** até 3; o que sobrar é listado.
+- **Interrupção:** mensagem nova para a verificação, que fica pendente e é refeita ao fim da resposta (enquanto a sessão estiver aberta).
+- `JEV_PIPELINE=0` desliga.
 
 O ciclo automático de correção que usa este avaliador é o `jev-run start` (`../orchestrator/README.md`). Os demais arquivos desta pasta não são o JEV: `orchestration.ts`, `worktree-lock.ts`, `router-drift.ts`, `shared.ts`.

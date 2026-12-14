@@ -20,6 +20,8 @@ export type Input = {
   request: string;
   report: string;
   docs?: Array<{ name: string; text: string }>;
+  /** O que mudou no código: o Jev julga a mudança, não só o relato. */
+  diff?: string;
   checks?: Check[];
   testOutput?: string;
   review?: string;
@@ -74,6 +76,7 @@ export function buildState(input: Input) {
     test_output: clip(input.testOutput ?? "", 8_000),
     review_findings: clip(input.review ?? "", 12_000),
     acceptance_criteria: (input.criteria ?? []).map((c) => clip(c, 500)),
+    ...(input.diff?.trim() ? { diff: clip(input.diff, 24_000) } : {}),
   };
 }
 
@@ -98,6 +101,31 @@ const NEXT: Record<Verdict, string> = {
   ESCALATE: "o modelo principal decide com as evidências; pergunte à pessoa só em decisão de produto, acesso ou autorização",
 };
 
+export const MET = "Does the code change in `diff` do everything `original_request` asks, correctly?";
+const RISK = "Does `diff` touch authentication, authorization, user data, external input, files, secrets, database queries or anything else that needs a security review?";
+/** Abaixo: o diff não faz o pedido. Entre os dois: dúvida. */
+export const MET_NO = 0.3, MET_YES = 0.6;
+
+/** Perguntas curtas sobre a mudança real. null = o modelo não respondeu (nunca conta como validado). */
+export async function assess(request: string, diff: string, o: { apiKey?: string; fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<{ met: number | null; risk: number | null }> {
+  const none = { met: null, risk: null };
+  const apiKey = o.apiKey ?? process.env.TYPESAFE_API_KEY;
+  if (!apiKey || !diff.trim()) return none;
+  try {
+    const res = await (o.fetch ?? fetch)(API_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, state: { original_request: redact(request).slice(0, 8_000), diff: redact(diff) },
+        questions: { met: { type: "noul", instructions: MET }, risk: { type: "noul", instructions: RISK } } }),
+      signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(o.signal ? [o.signal] : [])]),
+    });
+    if (!res.ok) return none;
+    const answers: any = (await res.json() as any).answers;
+    const num = (v: unknown) => (typeof v === "number" ? v : null);
+    return { met: num(answers?.met?.noul), risk: num(answers?.risk?.noul) };
+  } catch { return none; }
+}
+
 export function buildRequest(input: Input) {
   const questions: Record<string, unknown> = {
     verdict: {
@@ -119,6 +147,7 @@ export function buildRequest(input: Input) {
       },
     },
   };
+  if (input.diff?.trim()) questions.met = { type: "noul", instructions: MET };
   (input.criteria ?? []).forEach((_, i) => {
     questions[`c${i}`] = { type: "noul", instructions: `The report and checks demonstrate that \`acceptance_criteria[${i}]\` is met.` };
   });
@@ -182,11 +211,16 @@ export async function evaluate(input: Input, o: { apiKey?: string; fetch?: typeo
   const unmet = (input.criteria ?? []).filter((_, i) => !(body.answers[`c${i}`]?.noul >= 0.5)).map((c) => `critério não demonstrado: ${redact(c)}`);
   const meta = { confidence: answer.confidence, probabilities: answer.probabilities, model: String(body.model ?? MODEL) };
   const why = gap === "none" ? "unverified" : gap;
-  const findings = [...local, ...unmet];
+  // A mudança real pesa mais que o relato.
+  const met = input.diff?.trim() ? body.answers.met?.noul : undefined;
+  const wrong = typeof met === "number" && met < MET_NO;
+  const findings = [...local, ...unmet, ...(wrong ? [`o diff não atende o pedido (${met.toFixed(2)})`] : [])];
 
   let decision: Decision;
   if (choice === "ESCALATE") decision = decide("ESCALATE", why, findings, meta);
   else if (hard) decision = decide("CONTINUE", hard.gap, findings, meta);
+  else if (wrong) decision = decide("CONTINUE", "missing_work", findings, meta);
+  else if (choice === "ACCEPT" && input.diff?.trim() && !(met >= MET_YES)) decision = decide("ESCALATE", "unverified", ["o Jev ficou em dúvida se o diff atende o pedido"], meta);
   else if (unmet.length) decision = decide("CONTINUE", why, findings, meta);
   else if (answer.confidence < MIN_CONFIDENCE) decision = decide("ESCALATE", "unverified", [`julgamento incerto: ${choice} com confiança ${answer.confidence.toFixed(2)}`], meta);
   else if (choice === "CONTINUE") decision = decide("CONTINUE", why, [GAPS[why] ?? GAPS.unverified], meta);
