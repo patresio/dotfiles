@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { between, tree } from "../../jev/changes.ts";
 import { planOrchestration } from "../../jev/orchestration.ts";
 import { cacheDir, evaluate, type Check, type Decision, type Input } from "../../jev/judge.ts";
 import { implement, review, spawnGroup, type Work } from "./executor.ts";
@@ -41,6 +42,7 @@ const escalate = (reason: string, findings: string[] = []): Decision =>
   ({ verdict: "ESCALATE", reason, findings, nextAction: "o modelo principal assume com as evidências desta execução", evaluated: false });
 
 export function buildGraph(task: Task, agents: Agents, signal?: AbortSignal) {
+  const base = tree(task.repo);
   const work = async (s: S) => {
     const prompt = [
       "Você implementa uma tarefa no diretório atual; siga o AGENTS.md/CLAUDE.md do projeto.",
@@ -78,7 +80,7 @@ export function buildGraph(task: Task, agents: Agents, signal?: AbortSignal) {
       reviewText = await agents.review(task.repo, task.reviewer, signal);
       if (!/^REVIEW_RESULT:\s*(PASS|FAIL)\s*$/m.test(reviewText)) return { decision: escalate("a revisão independente exigida não foi concluída") };
     }
-    const decision = await agents.evaluate({ request: task.request, criteria: task.accept, docs: task.docs, checks: s.checks, testOutput: s.testOutput, review: reviewText,
+    const decision = await agents.evaluate({ diff: between(task.repo, base, tree(task.repo)).diff, request: task.request, criteria: task.accept, docs: task.docs, checks: s.checks, testOutput: s.testOutput, review: reviewText,
       report: `${s.report}\n\nArquivos alterados: ${s.files.join(", ")}` });
     return { reviewText, decision };
   };
