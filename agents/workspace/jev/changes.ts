@@ -1,13 +1,16 @@
 // O que mudou de verdade: a árvore de trabalho inteira (rastreados e novos, respeitando o .gitignore) como objeto do Git.
 // Comparar duas árvores ignora o que já estava sujo antes do pedido e continua valendo se o agente fizer commit.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 
 const LIMIT = 24_000;
 // Conteúdo destes nunca sai da máquina; o nome continua contando para decidir a revisão de segurança.
 const SECRET = /(^|\/)(\.env[^/]*|[^/]*\.(pem|key|p12|pfx)|id_(rsa|ed25519)[^/]*|[^/]*(secret|credential)s?[^/]*\.(json|ya?ml|toml|env|txt))$/i;
+
+// Rastros das próprias ferramentas de verificação não são mudança do projeto.
+const ARTIFACTS = [".playwright-cli", ".pi-lens", ".pi-lens-probe-home", ".story-frames", "test-results", "playwright-report", "coverage", "__pycache__", "node_modules"];
 
 const git = (cwd: string, args: string[], env?: NodeJS.ProcessEnv) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", maxBuffer: 32_000_000, stdio: ["ignore", "pipe", "ignore"], env: env ?? process.env });
@@ -18,8 +21,10 @@ export function tree(cwd: string): string {
   try {
     const index = resolve(cwd, git(cwd, ["rev-parse", "--git-path", "index"]).trim());
     const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "index") };
-    if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE);
-    git(cwd, ["add", "-A"], env);
+    // O horário do índice tem de ser preservado: com horário novo o Git confia no stat e deixa de ver uma edição
+    // de mesmo tamanho feita no mesmo instante.
+    if (existsSync(index)) cpSync(index, env.GIT_INDEX_FILE, { preserveTimestamps: true });
+    git(cwd, ["add", "-A", "--", ":(top)", ...ARTIFACTS.map((d) => `:(top,exclude,glob)**/${d}/**`)], env);
     return git(cwd, ["write-tree"], env).trim();
   } catch { return ""; } finally { rmSync(scratch, { recursive: true, force: true }); }
 }

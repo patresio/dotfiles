@@ -1,5 +1,5 @@
 // Fluxo automático no Pi, sem comandos: pedido -> (falta detalhe? pergunta) -> o agente faz -> o Jev lê o diff ->
-// review -> segurança (se houver risco) -> QA (se mudou código). Reprovação volta ao agente, até MAX_FIXES.
+// review -> segurança (se houver risco) -> tela com unslop (se mudou tela) -> QA (se mudou código). Reprovação volta ao agente, até MAX_FIXES.
 // Jev em dúvida ou fora do ar não interrompe e nunca conta como validação. Verificação interrompida continua pendente.
 // Não publica, não bloqueia ferramentas e não guarda estado em disco. JEV_PIPELINE=0 desliga.
 import { readFileSync } from "node:fs";
@@ -16,6 +16,8 @@ export const STAGES = {
     task: "Revise a mudança: corretude, regressões, requisitos não atendidos e testes ausentes." },
   sec: { id: "sec", label: "Segurança", agent: "reviewer", tools: "read,bash,grep,find,ls",
     task: "Revise só segurança, com a skill security-engineering: entrada não validada, autenticação e autorização, isolamento, segredos e exposição de dados, injeção e operações destrutivas." },
+  ui: { id: "ui", label: "Tela (unslop)", agent: "reviewer", tools: "read,bash,grep,find,ls", skill: "unslop",
+    task: "A mudança mexe em tela. Audite o resultado com a skill unslop, que está no seu contexto: cores, espaçamento, ícones, textos, tipografia, layout, detalhes e movimento. Respeite o DESIGN.md e a identidade do projeto. Renderize com playwright-cli quando der. Aqui você só audita: não altere arquivos. Reprove por sinal claro de tela genérica de IA ou quebra visual introduzidos por esta mudança, dizendo como corrigir." },
   qa: { id: "qa", label: "QA", agent: "qa", tools: "read,write,edit,bash,grep,find,ls",
     task: "Verifique na prática que o pedido funciona: rode os testes, escreva os que faltarem (sem alterar código de produto) e tente quebrar." },
 } as const;
@@ -26,13 +28,22 @@ const DOC = /(\.(md|mdx|txt|rst|adoc)|(^|\/)(LICENSE|CHANGELOG))$/i;
 const SENSITIVE_FILE = /(auth|login|session|permission|role|polic|secret|token|passw|crypt|\.env|migration|schema|\.sql|upload|payment|admin|middleware|security|docker|\.github\/workflows|install|hook)/i;
 const SENSITIVE_CODE = /(password|secret|token|api[_-]?key|authoriz|permission|tenant|owner_?id|user_?id|req\.(body|query|params|headers)|request\.(args|form|json)|exec(Sync|File|FileSync)?\(|spawn\(|eval\(|innerHTML|dangerouslySet|SELECT .+ FROM|INSERT INTO|DELETE FROM|DROP TABLE|chmod|sudo |rm -rf|cors|cookie|jwt)/i;
 
+// Tela: pelo tipo de arquivo ou, em JS/TS, por marcação e estilo no diff. Testes não contam.
+const UI_FILE = /\.(tsx|jsx|vue|svelte|astro|html?|css|scss|sass|less|styl|erb|twig|hbs|ejs|cshtml|blade\.php)$/i;
+const UI_CODE = /(className=|class=["']|styled[.(]|css`|innerHTML|createElement\(|<(div|button|form|input|section|main|header|nav|table|img|h[1-6])[\s>/])/;
+const TEST = /(\.(test|spec)\.|(^|\/)(__tests__|tests?|e2e)\/)/i;
+export function touchesUi(changes: Changes): boolean {
+  const product = changes.files.filter((f) => !DOC.test(f) && !TEST.test(f));
+  return product.some((f) => UI_FILE.test(f)) || (product.some((f) => /\.[cm]?[jt]s$/i.test(f)) && UI_CODE.test(changes.diff));
+}
+
 export function needs(request: string, changes: Changes, risk: number | null) {
   const code = changes.files.some((f) => !DOC.test(f));
   const sensitive = changes.files.some((f) => !DOC.test(f) && SENSITIVE_FILE.test(f)) || (code && SENSITIVE_CODE.test(changes.diff))
     || planOrchestration({ prompt: request, scope: changes.files }).independentReview
     // Sem resposta do Jev ou com o diff cortado não se sabe o risco: revisa.
     || (code && (risk === null || risk >= 0.2 || changes.truncated));
-  return { sec: sensitive, qa: code };
+  return { sec: sensitive, ui: touchesUi(changes), qa: code };
 }
 
 export type Deps = {
@@ -69,7 +80,9 @@ async function runStage(stage: Stage, prompt: string, cwd: string, signal: Abort
   const [, front = "", body = ""] = definition.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
   const model = front.match(/^model:\s*(\S+)/m)?.[1];
   const p = await spawnGroup(process.env.JEV_PIPELINE_PI_BIN ?? "pi",
-    ["--print", "--no-session", ...(model ? ["--model", model] : []), "--thinking", "low", "--tools", stage.tools, "--append-system-prompt", body, prompt],
+    ["--print", "--no-session", ...(model ? ["--model", model] : []), "--thinking", "low", "--tools", stage.tools, "--append-system-prompt", body,
+      // A skill entra no contexto: não depende de o modelo decidir carregá-la.
+      ...("skill" in stage ? ["--append-system-prompt", join(WORKSPACE_ROOT, "..", "skills", stage.skill, "SKILL.md")] : []), prompt],
     { cwd, env: { ...process.env, JEV_PIPELINE: "0" }, timeoutMs: 600_000, signal });
   return p.code === 0 ? p.stdout.slice(-8_000) : "";
 }
@@ -160,7 +173,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       ctx.ui.setStatus("pipeline", `${stage.label}…`);
       const prompt = [stage.task, `Pedido original:\n${request}`, `Relato de quem implementou:\n${report.slice(0, 4_000)}`,
         `Arquivos alterados: ${changes.files.join(", ")}`, `Mudança:\n${changes.diff}${changes.truncated ? "\n[diff cortado: leia os arquivos]" : ""}`,
-        "Não faça commit nem push. Reprove só por problema que bloqueia; sugestões não reprovam. A última linha deve ser exatamente REVIEW_RESULT: PASS ou REVIEW_RESULT: FAIL."].join("\n\n");
+        "Não faça commit nem push. Capturas e arquivos temporários vão para fora do projeto (/tmp). Reprove só por problema que bloqueia E que esta mudança introduziu; o que já existia antes e sugestões viram observação, sem reprovar. A última linha deve ser exatamente REVIEW_RESULT: PASS ou REVIEW_RESULT: FAIL."].join("\n\n");
       let output = await deps.runStage(stage, prompt, cwd, signal);
       // Resposta sem veredito é falha do modelo, não do código: uma segunda tentativa.
       if (!signal.aborted && !verdictLine(output)) output = await deps.runStage(stage, prompt, cwd, signal);
@@ -181,21 +194,23 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
     const before = state(cwd);
-    if (!await runStages([STAGES.review, ...(need.sec ? [STAGES.sec] : []), ...(need.qa ? [STAGES.qa] : [])], changes, cwd, signal, ctx)) return;
+    if (!await runStages([STAGES.review, ...(need.sec ? [STAGES.sec] : []), ...(need.ui ? [STAGES.ui] : []), ...(need.qa ? [STAGES.qa] : [])], changes, cwd, signal, ctx)) return;
     // Revisor ou QA mexeram em arquivos: o diff final precisa passar de novo.
     let final = state(cwd);
-    let sec = need.sec;
+    let sec = need.sec, ui = need.ui;
     if (final !== before) {
       say("Arquivos mudaram durante a verificação; reavaliando o diff final.");
       changes = changesIn(cwd);
       if (!(jev = await gate(changes, signal))) return;
-      sec ||= needs(request, changes, jev.risk).sec;
-      if (!await runStages([STAGES.review, ...(sec ? [STAGES.sec] : [])], changes, cwd, signal, ctx)) return;
+      const again = needs(request, changes, jev.risk);
+      sec ||= again.sec;
+      ui ||= again.ui;
+      if (!await runStages([STAGES.review, ...(sec ? [STAGES.sec] : []), ...(ui ? [STAGES.ui] : [])], changes, cwd, signal, ctx)) return;
       if (state(cwd) !== final) { say("⚠ Os arquivos continuam mudando durante a revisão. Não aprovado; segue pendente."); return; }
       final = state(cwd);
     }
     concluded = true;
-    const ran = ["review", ...(sec ? ["segurança"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
+    const ran = ["review", ...(sec ? ["segurança"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
     const skipped = [...(sec ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
     const note = skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "";
     if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o diff (${jev.met.toFixed(2)}).${note}`);

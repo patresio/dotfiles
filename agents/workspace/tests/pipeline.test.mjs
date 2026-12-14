@@ -1,7 +1,7 @@
 // Fluxo automático do Pi com Pi simulado e Git real; sem modelo e sem rede.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { between, tree } from "../jev/changes.ts";
 import { assess, evaluate } from "../jev/judge.ts";
-import pipeline, { MAX_FIXES, needs, triage, verdictLine } from "../jev/pipeline.ts";
+import pipeline, { MAX_FIXES, needs, touchesUi, triage, verdictLine } from "../jev/pipeline.ts";
 
 delete process.env.JEV_PIPELINE;
 const pass = "ok\nREVIEW_RESULT: PASS", fail = "achado X\nREVIEW_RESULT: FAIL";
@@ -59,6 +59,18 @@ test("mudança sensível sempre passa por segurança, mesmo com o Jev achando qu
   assert.equal(needs("x", files(".env"), 0).sec, true);
 });
 
+test("toda mudança de tela passa pelo unslop; reprovação volta; código sem tela não passa", async () => {
+  const s = setup(); await s.input(); await s.turn("tela.css", ".a{color:red}");
+  assert.deepEqual(s.ran, ["review", "ui", "qa"]);
+  assert.match(s.said.at(-1), /tela/);
+  const bad = setup({ stages: (id) => (id === "ui" ? fail : pass) }); await bad.input(); await bad.turn("Card.tsx", "x");
+  assert.match(bad.sent[0], /Tela \(unslop\) reprovou/);
+  assert.ok(!bad.ran.includes("qa"));
+  const ui = (f, diff = "") => touchesUi({ files: [f], diff, truncated: false });
+  assert.ok(ui("src/view.ts", "+el.innerHTML = html") && ui("app/page.blade.php"));
+  assert.ok(!ui("src/api.ts", "+return 1") && !ui("src/Card.test.tsx") && !ui("README.md", "<div>"));
+});
+
 test("diff que não faz o pedido volta antes dos revisores; há limite e o que sobra é informado", async () => {
   const s = setup({ met: () => 0.02 }); await s.input();
   for (let i = 0; i <= MAX_FIXES; i++) await s.turn();
@@ -105,6 +117,12 @@ test("sujeira anterior ao pedido não entra; commit do agente entra; segredo nã
   const c = between(dir, base, tree(dir));
   assert.deepEqual(c.files.sort(), [".env", "novo.js"]);
   assert.ok(!/SEGREDO=valor|antigo/.test(c.diff));
+});
+
+test("artefatos das ferramentas de verificação não contam como mudança", () => {
+  const dir = repo(), base = tree(dir);
+  for (const d of [".playwright-cli", "src/__pycache__"]) { mkdirSync(join(dir, d), { recursive: true }); writeFileSync(join(dir, d, "x"), "1"); }
+  assert.equal(tree(dir), base);
 });
 
 test("perguntas, comandos, estágio sem veredito, pedido vago e triagem", async () => {
