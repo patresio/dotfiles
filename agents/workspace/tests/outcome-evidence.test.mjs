@@ -104,3 +104,18 @@ test('falha no meio de muitas observações sobrevive ao corte de 16 mil do eval
  assert.deepEqual(sent.state.failed_tools,[{tool:'bash',command:'npm test',exit:1,output_tail:'MIDDLE-FAILED\nCommand exited with code 1'}]);
  assert.equal(failedTools(list).length,1);
 });
+
+test('mais de 12 falhas: todas chegam ao modelo com comando e código; saída só nas recentes',async()=>{
+ const obs=[];for(let i=0;i<4;i++) obs.push(bash(`ok-${i}`,false,'log '.repeat(500)));
+ for(let i=0;i<13;i++) obs.push(bash(i===0?'UNIQUE_OLDEST_FAILURE':`fail-${i}`,true,`marker-${i} `+'falha '.repeat(200)+'\nCommand exited with code 1'));
+ let sent;const fetch=async(_u,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{verdict:{choice:'accept',confidence:.95},gap:{choice:'none'},met:{noul:.95}}})}};
+ await evaluate({request:'r',report:'ok',evidence:{report:'',observations:obs}},{apiKey:'k',fetch});
+ const oldest=sent.state.failed_tools.find((f)=>f.command==='UNIQUE_OLDEST_FAILURE');
+ assert.deepEqual(oldest,{tool:'bash',command:'UNIQUE_OLDEST_FAILURE',exit:1,output_tail:''});
+ assert.equal(sent.state.failed_tools.length,13);
+ assert.equal(sent.state.failed_tools.filter((f)=>f.output_tail).length,12);
+});
+test('modo SpaceX no julgamento: exigência pulada em silêncio é trabalho faltando; autoconferência não é prova',()=>{
+ assert.match(MET,/declared unmet in the agent report with the reason; a requirement skipped silently is missing work/);
+ assert.match(MET,/self-check, verify each item against the evidence instead of trusting it/);
+});

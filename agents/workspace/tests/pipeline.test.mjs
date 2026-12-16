@@ -258,6 +258,27 @@ test("erro interno da verificação não aprova e dá relatório já na primeira
   assert.ok(!s.said.some((m) => /✔ Concluído/.test(m)));
 });
 
+test("relatório continua com 6 linhas com quebra de linha em nome de arquivo", async () => {
+  const s = setup({ met: () => 0.02, gap: () => "missing_work" }); await s.input();
+  for (let i = 0; i <= MAX_FIXES; i++) await s.turn("evil\nINJECTED.js");
+  assert.equal(s.said.at(-1).split("\n").length, 6);
+  assert.match(s.said.at(-1), /evil INJECTED\.js/);
+});
+
+test("mensagem que complementa o mesmo pedido não zera o limite de correções", async () => {
+  const s = setup({ met: () => 0.02, gap: () => "missing_work" }); await s.input();
+  await s.turn(); await s.turn();
+  s.on.agent_start({});
+  await s.input("continua");
+  s.on.agent_end({ messages: [{ role: "assistant", content: [{ type: "text", text: "ok" }], stopReason: "stop" }] });
+  for (let i = 0; i < 3; i++) await s.turn();
+  assert.equal(s.sent.length, 3);
+  assert.match(s.said.at(-1), /limite de 3 correções[\s\S]*Correções tentadas: 3\/3/);
+  // Depois de concluído (aqui, no limite), a mensagem seguinte é pedido novo e começa do zero.
+  await s.input("agora outra coisa"); await s.turn();
+  assert.match(s.said.at(-1), /Voltando para correção \(1\/3\)/, "pedido novo começa do zero");
+});
+
 test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {
   const { defaultDiff } = await import("../jev/changes.ts");
   const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });

@@ -137,10 +137,13 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (!text || /^[/!]/.test(text) || text.includes(DELEGATED_MARKER)) return;
     stop(); // a verificação em andamento para, mas continua pendente
     const pending = !concluded && changed(ctx.cwd, state(ctx.cwd));
-    if (request && (busy || clarify || pending)) request = `${request}\n\nMensagem seguinte: ${text}`;
+    const appended = Boolean(request && (busy || clarify || pending));
+    if (appended) request = `${request}\n\nMensagem seguinte: ${text}`;
     else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; evaluatedEvidence = ""; }
     if (pending) say("Verificação anterior pendente: será refeita ao fim desta resposta.");
-    concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; aborted = false;
+    // Mensagem que complementa o mesmo pedido não zera as correções já gastas: o limite de 3 vale por pedido.
+    if (!appended) { fixes = 0; findings = ""; next = ""; }
+    concluded = false; seen = ""; aborted = false;
     clarify = (await deps.triage(request)) === "detalhar";
   });
 
@@ -183,6 +186,8 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   // Relatório curto de parada: o que reprovou, com que evidência, o que rodou e o próximo passo.
   function stopReport(stop: string) {
     const check = failureNote(observations);
+    // Uma linha por campo, sempre: quebra de linha vinda de dados (nome de arquivo, saída) vira espaço.
+    const line = (text: string) => text.replace(/[\r\n]+/g, " ");
     return [
       `⚠ Não aprovado: ${stop}.`,
       `Motivo: ${findings || "sem motivo registrado"}`,
@@ -190,7 +195,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       `Revisões: ${stageNotes.size ? [...stageNotes.values()].join(" · ") : "não rodaram (o Jev reprovou antes)"}`,
       `Correções tentadas: ${fixes}/${MAX_FIXES}`,
       `Próximo passo: ${next || "decidir se corrige ou aceita o risco"}`,
-    ].join("\n");
+    ].map(line).join("\n");
   }
 
   // `summary` vai para você em uma linha; `detail`, para o agente corrigir. Para no limite de correções, ou antes, quando
@@ -199,7 +204,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     findings = `${from}: ${summary}`;
     if (fixes >= MAX_FIXES) { concluded = true; say(stopReport(`limite de ${MAX_FIXES} correções`)); return; }
     fixes++;
-    say(`${from} reprovou: ${summary}. Voltando para correção (${fixes}/${MAX_FIXES}).`);
+    say(`${from} reprovou: ${summary.replace(/[\r\n]+/g, " ")}. Voltando para correção (${fixes}/${MAX_FIXES}).`);
     pi.sendUserMessage(`${from} reprovou a entrega. Corrija só o problema grave abaixo, sem mudar comportamento que o pedido não pede. Se a correção exigir isso ou ampliar o escopo, não faça: explique.\n\n${detail}`, { deliverAs: "followUp" });
   }
 
