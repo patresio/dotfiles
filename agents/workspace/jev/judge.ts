@@ -3,7 +3,7 @@
 // Dois pisos locais nunca são superados: verificação com saída != 0 e revisão com REVIEW_RESULT: FAIL nunca viram ACCEPT.
 // A mesma entrada não é avaliada de novo (cache por hash do pedido enviado). Sem hooks, sem gate, sem demanda.
 import { createHash } from "node:crypto";
-import { blockingFailure, OUTCOME, type Evidence } from "./evidence.ts";
+import { blockingCheck, describeFailure, ledgerOf, OUTCOME, type Evidence } from "./evidence.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -119,16 +119,18 @@ const RISK = "Does `diff` touch authentication, authorization, user data, extern
 /** Abaixo: o diff não faz o pedido. Entre os dois: dúvida. */
 export const MET_NO = 0.3, MET_YES = 0.6;
 
-export type Assessment = { met: number | null; risk: number | null; gap?: string; failure?: string };
+export type Assessment = { met: number | null; risk: number | null; gap?: string; failure?: string; failureKey?: string };
+
+const evidenceFailure = (e?: Evidence) => blockingCheck(e?.checks ?? ledgerOf(e?.observations ?? []));
 
 /** Perguntas curtas sobre a mudança real. null = o modelo não respondeu (nunca conta como validado).
  * `gap` diz o que falta (chave de GAPS); `failure` é a falha observada que reprova sem consultar o modelo. */
 export async function assess(request: string, diff: string, o: { apiKey?: string; fetch?: typeof fetch; signal?: AbortSignal; evidence?: Evidence } = {}): Promise<Assessment> {
   const none = { met: null, risk: null };
-  // Uma verificação que falhou por último não passa. Consulta sem resultado (grep, test, diff) não conta como falha;
-  // falhas anteriores continuam visíveis ao modelo: uma verificação posterior bem-sucedida pode resolvê-las.
-  const failure = blockingFailure(o.evidence?.observations ?? []);
-  if (failure) return { met: 0, risk: null, gap: "failing_checks", failure };
+  // Piso local: verificação reconhecida (teste, build, lint, tipos) cuja última execução conclusiva falhou não passa,
+  // até a mesma verificação passar de novo. Qualquer outro comando que falhou segue visível para o modelo julgar.
+  const failing = evidenceFailure(o.evidence);
+  if (failing) return { met: 0, risk: null, gap: "failing_checks", failure: describeFailure(failing), failureKey: failing.key };
   const apiKey = o.apiKey ?? process.env.TYPESAFE_API_KEY;
   if (!apiKey || (!diff.trim() && !o.evidence?.observations.length)) return none;
   try {
@@ -191,6 +193,8 @@ export function buildRequest(input: Input) {
 export function floor(input: Input): { gap: "failing_checks" | "review_findings"; detail: string } | null {
   const failed = (input.checks ?? []).filter((c) => c.exit !== 0);
   if (failed.length) return { gap: "failing_checks", detail: failed.map((c) => `${redact(c.command)} saiu ${c.exit}`).join("; ") };
+  const observed = evidenceFailure(input.evidence);
+  if (observed) return { gap: "failing_checks", detail: redact(describeFailure(observed)) };
   // Vale o último resultado declarado: um PASS posterior à correção supera o FAIL anterior.
   const results = (input.review ?? "").match(/^[ \t]*REVIEW_RESULT:[ \t]*(PASS|FAIL)[ \t]*$/gm);
   if (results?.at(-1)?.includes("FAIL")) return { gap: "review_findings", detail: "a revisão terminou com REVIEW_RESULT: FAIL" };
@@ -203,7 +207,9 @@ const decide = (verdict: Verdict, gap: string, findings: string[], extra: Partia
 // Achados acionáveis vêm de fatos locais: o Jev escolhe entre opções, não redige.
 function localFindings(input: Input): string[] {
   const out = (input.checks ?? []).filter((c) => c.exit !== 0).map((c) => `verificação falhou: ${redact(c.command)} saiu ${c.exit}`);
-  if (floor({ ...input, checks: [] })) out.push(`revisão reprovou:\n${clip(input.review ?? "", 4_000)}`);
+  const observed = evidenceFailure(input.evidence);
+  if (observed) out.push(`verificação observada falhou: ${redact(describeFailure(observed))}`);
+  if (floor({ ...input, checks: [], evidence: undefined })) out.push(`revisão reprovou:\n${clip(input.review ?? "", 4_000)}`);
   if (out.length && input.testOutput?.trim()) out.push(`saída dos testes:\n${clip(input.testOutput, 3_000)}`);
   return out;
 }

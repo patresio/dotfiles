@@ -85,7 +85,7 @@ test("diff que não faz o pedido volta antes dos revisores; há limite e o relat
   assert.match(report, /Próximo passo: completar a parte do pedido que falta/);
   assert.ok(report.split("\n").length <= 6, "relatório curto");
   const same = setup({ stages: () => fail }); await same.input(); await same.turn(); await same.turn(null);
-  assert.match(same.said.at(-1), /não alterou nada[\s\S]*achado X/);
+  assert.match(same.said.at(-1), /não trouxe mudança nem evidência nova[\s\S]*achado X/);
 });
 
 test("Jev em dúvida ou fora do ar não interrompe e não é dado como validação", async () => {
@@ -195,39 +195,85 @@ test("--pi-only respeita --activate em qualquer ordem", () => {
   await s.turn(null); assert.equal(s.diffs.length, 1); assert.equal(s.sent.length, 0);
  });
 
-test("a mesma reprovação duas vezes seguidas encerra com relatório, sem repetir a mensagem", async () => {
+const tool = (s, command, failed = false) => s.on.tool_result({ toolName: "bash", input: { command }, content: [{ type: "text", text: failed ? "Command exited with code 1" : "ok" }], isError: failed });
+
+test("juiz 12: mudança nova é nova tentativa; mesma reprovação sobre a mesma árvore encerra", async () => {
   const s = setup({ met: () => 0.02, gap: () => "missing_work" }); await s.input();
   await s.turn(); await s.turn();
-  assert.equal(s.sent.length, 1, "não devolve a mesma reprovação de novo");
-  assert.match(s.said.at(-1), /Não aprovado: mesma reprovação repetida[\s\S]*Correções tentadas: 1\/3/);
+  assert.equal(s.sent.length, 2, "a.js mudou: segunda tentativa conta");
+  tool(s, "ls src"); await s.turn(null);
+  assert.equal(s.sent.length, 2);
+  assert.match(s.said.at(-1), /Não aprovado: mesma reprovação repetida[\s\S]*Correções tentadas: 2\/3/);
 });
 
 test("falha observada aparece com o comando para você e para o agente", async () => {
   const s = setup({ met: () => 0, gap: () => "failing_checks", failure: () => "`npm test` saiu 1" }); await s.input();
-  s.on.tool_result({ toolName: "bash", input: { command: "npm test" }, content: [{ type: "text", text: "1 failing\nCommand exited with code 1" }], isError: true });
-  await s.turn();
+  tool(s, "npm test", true); await s.turn();
   assert.match(s.said.at(-1), /Jev reprovou: há verificação falhando \(`npm test` saiu 1\)/);
-  assert.match(s.sent[0], /Falha observada: `npm test` saiu 1/);
+  assert.match(s.sent[0], /Falha observada: `npm test` saiu 1[\s\S]*sem pipe/);
 });
 
-test("revisor que reprova aparece em uma linha; a saída inteira vai só para o agente", async () => {
-  const long = "linha 1 do revisor\n" + "detalhe\n".repeat(50) + "RESUMO: rota sem autorização\nREVIEW_RESULT: FAIL";
-  const s = setup({ stages: (id) => (id === "review" ? long : pass) }); await s.input();
+test("juiz 13: revisor reprova em uma linha; mesma árvore reprovada de novo encerra, árvore nova não", async () => {
+  const long = (resumo) => "linha 1\n" + "detalhe\n".repeat(50) + `RESUMO: ${resumo}\nREVIEW_RESULT: FAIL`;
+  let n = 0;
+  const s = setup({ stages: (id) => (id === "review" ? long(`rota sem autorização ${++n}`) : pass) }); await s.input();
   await s.turn(); await s.turn();
-  assert.match(s.said.find((m) => /Review reprovou:/.test(m)), /Review reprovou: rota sem autorização\. Voltando/);
+  assert.equal(s.sent.length, 2, "RESUMO reescrito com árvore nova: nova tentativa");
+  assert.match(s.said.find((m) => /Review reprovou:/.test(m)), /Review reprovou: rota sem autorização 1\. Voltando/);
   assert.match(s.sent[0], /detalhe\ndetalhe/);
-  assert.match(s.said.at(-1), /Revisões: Review reprovou/);
+  tool(s, "cat a.js"); await s.turn(null);
+  assert.equal(s.sent.length, 2);
+  assert.match(s.said.at(-1), /mesma reprovação repetida[\s\S]*Revisões: Review reprovou/);
   assert.ok(!/detalhe/.test(s.said.at(-1)));
 });
 
-test("jev-decide: com tudo commitado na branch, o diff padrão vem da base da branch", async () => {
-  const { defaultDiff } = await import("../jev/changes.ts");
+test("juiz 15: revisão sem veredito duas vezes encerra com relatório", async () => {
+  const s = setup({ stages: () => "" }); await s.input();
+  await s.turn();
+  assert.match(s.said.at(-1), /sem veredito[\s\S]*pendente/);
+  tool(s, "ls"); await s.turn(null);
+  assert.match(s.said.at(-1), /Não aprovado: revisão sem veredito repetida[\s\S]*Próximo passo: rodar de novo mais tarde/);
+});
+
+test("juiz 19: reavaliação mostra só o resultado final de cada estágio", async () => {
+  let reviews = 0;
+  const s = setup({ met: (n) => (n <= MAX_FIXES ? 0.02 : 0.9), gap: () => "missing_work", stages: (id, _n, dir) => {
+    if (id === "qa") { writeFileSync(join(dir, "novo.js"), "x"); return pass; }
+    return ++reviews === 1 ? pass : fail;
+  } });
+  await s.input();
+  for (let i = 0; i <= MAX_FIXES; i++) await s.turn();
+  const report = s.said.at(-1);
+  assert.match(report, /limite de 3 correções[\s\S]*Revisões: Review reprovou · QA aprovou/);
+  assert.ok(!/Review aprovou/.test(report), "a primeira passada do review não aparece junto com a segunda");
+});
+
+test("erro interno da verificação não aprova e, repetido, encerra com relatório", async () => {
+  const s = setup({ met: () => { throw new Error("rede caiu\ndetalhe"); } }); await s.input();
+  await s.turn();
+  assert.match(s.said.at(-1), /Verificação interrompida por erro \(rede caiu\)\. Não aprovado/);
+  await s.turn();
+  assert.match(s.said.at(-1), /Não aprovado: a verificação falhou duas vezes[\s\S]*Motivo: erro interno da verificação: rede caiu[\s\S]*Próximo passo: rodar de novo/);
+  assert.ok(!s.said.some((m) => /✔ Concluído/.test(m)));
+});
+
+test("juiz 17/18: diff padrão vem da base mais próxima, com commitado e não commitado juntos", async () => {
+  const { defaultDiff, branchBase } = await import("../jev/changes.ts");
   const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });
+  const commit = (f, c) => { writeFileSync(join(dir, f), c); git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", f); };
   git("branch", "-M", "main");
-  assert.equal(defaultDiff(dir), "", "sem mudança e sem base distinta: vazio");
-  git("checkout", "-qb", "feat"); writeFileSync(join(dir, "novo.js"), "feito");
-  git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "w");
-  assert.match(defaultDiff(dir), /novo\.js[\s\S]*\+feito/);
+  assert.equal(defaultDiff(dir), "", "main limpo: vazio");
+  git("checkout", "-qb", "develop"); commit("d.js", "develop");
+  git("checkout", "-q", "main"); commit("m.js", "main");
+  assert.equal(branchBase(dir), null, "branch principal não tem base");
+  assert.equal(defaultDiff(dir), "", "main limpo com develop divergente: vazio");
+  git("checkout", "-q", "develop"); git("checkout", "-qb", "feat");
+  assert.equal(defaultDiff(dir), "", "branch nova sem commit: vazio");
+  commit("f.js", "feito");
+  const d = defaultDiff(dir);
+  assert.match(d, /f\.js[\s\S]*\+feito/);
+  assert.ok(!/d\.js|m\.js/.test(d), "nem o develop nem o main entram na entrega do feat");
   writeFileSync(join(dir, "sujo.js"), "x");
-  assert.ok(!/novo\.js/.test(defaultDiff(dir)) && /sujo\.js/.test(defaultDiff(dir)), "com mudança não commitada, vale o diff contra o HEAD");
+  const both = defaultDiff(dir);
+  assert.ok(/f\.js/.test(both) && /sujo\.js/.test(both), "commitado e não commitado juntos");
 });

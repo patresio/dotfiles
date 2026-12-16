@@ -3,8 +3,9 @@
 // Só dano concreto (julgado pelo Jev) volta ao agente, até MAX_FIXES; o resto vira aviso no fim.
 // Jev em dúvida ou fora do ar não interrompe e nunca conta como validação. Verificação interrompida continua pendente.
 // Não publica, não bloqueia ferramentas e não guarda estado em disco. JEV_PIPELINE=0 desliga.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { lastCheck, observation, type Evidence, type Observation } from "./evidence.ts";
+import { lastCheck, observation, record, remember, type Check, type Evidence, type Observation } from "./evidence.ts";
 import { join, resolve } from "node:path";
 
 import { spawnGroup, WORKSPACE_ROOT } from "../orchestrator/src/executor.ts";
@@ -113,14 +114,20 @@ const NEXT_STEP: Record<string, string> = {
   decision: "você decide o ponto de produto em aberto",
 };
 
+// Identidade do conteúdo julgado: a árvore Git inteira quando há (o diff pode vir cortado), senão arquivos e diff.
+const digest = (c: Changes, treeId = "") => createHash("sha256").update(treeId || [...c.files].sort().join("\0") + "\0" + c.diff).digest("hex").slice(0, 16);
+
 export default function pipeline(pi: any, deps: Deps = realDeps) {
   if (process.env.JEV_PIPELINE === "0") return;
   // base = árvore antes da primeira mudança ainda não verificada; só avança quando a verificação termina.
   let request = "", base = "", seen = "", report = "", findings = "", next = "", lastBack = "", aborted = false, clarify = false, busy = false, concluded = true, fixes = 0;
-  let lastFiles: string[] = [], stageNotes: string[] = [];
+  let lastFiles: string[] = [], unfinishedRuns = 0, errorRuns = 0;
+  const stageNotes = new Map<string, string>();
+  const ledger = new Map<string, Check>();
   const edited = new Set<string>();
   let observations: Observation[] = [], evaluatedEvidence = "";
-  const evidenceKey = () => JSON.stringify({ report, observations });
+  const evidence = (): Evidence => ({ report, observations, checks: [...ledger.values()] });
+  const evidenceKey = () => JSON.stringify(evidence());
   let running: AbortController | null = null;
   const stop = () => { running?.abort(); running = null; };
   const say = (content: string) => pi.sendMessage({ customType: "pipeline", content, display: true }, { triggerTurn: false });
@@ -135,9 +142,9 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     stop(); // a verificação em andamento para, mas continua pendente
     const pending = !concluded && changed(ctx.cwd, state(ctx.cwd));
     if (request && (busy || clarify || pending)) request = `${request}\n\nMensagem seguinte: ${text}`;
-    else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; evaluatedEvidence = ""; }
+    else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; ledger.clear(); evaluatedEvidence = ""; }
     if (pending) say("Verificação anterior pendente: será refeita ao fim desta resposta.");
-    concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; lastBack = ""; aborted = false;
+    concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; lastBack = ""; unfinishedRuns = 0; errorRuns = 0; aborted = false;
     clarify = (await deps.triage(request)) === "detalhar";
   });
 
@@ -149,7 +156,8 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   pi.on("agent_start", () => { busy = true; });
   pi.on("tool_result", (event: any) => {
     const item = observation(event);
-    if (item) { observations.push(item); if (observations.length > 32) observations.splice(1, 1); }
+    // O registro de verificações não tem janela: uma falha antiga só some quando a mesma verificação passa de novo.
+    if (item) { remember(observations, item); record(ledger, item); }
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && event.input?.path) edited.add(String(event.input.path));
   });
   pi.on("agent_end", (event: any) => { const last = lastText(event.messages ?? []); report = last.text; aborted = last.aborted; });
@@ -159,12 +167,21 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (!ctx.hasUI || !request || concluded || aborted || running) return;
     const now = state(ctx.cwd);
     if ((!changed(ctx.cwd, now) || now === seen) && (!observations.length || evidenceKey() === evaluatedEvidence)) {
-      if (fixes) { concluded = true; say(stopReport("a correção não alterou nada")); }
+      if (fixes) { concluded = true; say(stopReport("a correção não trouxe mudança nem evidência nova")); }
       return;
     }
     seen = now; evaluatedEvidence = evidenceKey(); clarify = false;
     const run = (running = new AbortController());
-    void verify(ctx, run.signal).catch((e) => { if (!run.signal.aborted) say(`⚠ Verificação falhou e não aprovou: ${e instanceof Error ? e.message : e}`); })
+    void verify(ctx, run.signal).catch((e) => {
+      if (run.signal.aborted) return;
+      // Erro interno (Git, rede, processo) nunca aprova. Na segunda vez no mesmo pedido, encerra com relatório em vez de repetir.
+      const why = (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 200);
+      if (++errorRuns >= 2) {
+        concluded = true; findings = `erro interno da verificação: ${why}`;
+        next = "rodar de novo; se repetir, verificar Git, rede e TYPESAFE_API_KEY (JEV_PIPELINE=0 desliga o fluxo)";
+        say(stopReport("a verificação falhou duas vezes"));
+      } else say(`⚠ Verificação interrompida por erro (${why}). Não aprovado; segue pendente.`);
+    })
       .finally(() => { ctx.ui.setStatus("pipeline", undefined); if (running === run) running = null; });
   });
 
@@ -177,13 +194,14 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       `⚠ Não aprovado: ${stop}.`,
       `Motivo: ${findings || "sem motivo registrado"}`,
       `Evidência: ${lastFiles.length} arquivo(s) alterado(s)${lastFiles.length ? ` (${lastFiles.slice(0, 3).join(", ")}${lastFiles.length > 3 ? ", …" : ""})` : ""}${check ? `; ${check}` : ""}`,
-      `Revisões: ${stageNotes.length ? stageNotes.join(" · ") : "não rodaram (o Jev reprovou antes)"}`,
+      `Revisões: ${stageNotes.size ? [...stageNotes.values()].join(" · ") : "não rodaram (o Jev reprovou antes)"}`,
       `Correções tentadas: ${fixes}/${MAX_FIXES}`,
       `Próximo passo: ${next || "decidir se corrige ou aceita o risco"}`,
     ].join("\n");
   }
 
-  // `summary` vai para você em uma linha; `detail`, para o agente corrigir. A mesma reprovação duas vezes seguidas encerra.
+  // `summary` vai para você em uma linha; `detail`, para o agente corrigir. A assinatura é o conteúdo julgado (motivo, verificação
+  // e hash do diff), nunca o texto do modelo: a mesma reprovação sobre a mesma mudança encerra; mudança nova é outra tentativa.
   function sendBack(from: string, summary: string, detail: string, signature: string) {
     findings = `${from}: ${summary}`;
     if (signature === lastBack) { concluded = true; say(stopReport("mesma reprovação repetida")); return; }
@@ -195,17 +213,17 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   }
 
   // O Jev lê a mudança real: diff que não faz o pedido volta antes de gastar os revisores.
-  async function gate(changes: Changes, signal: AbortSignal) {
+  async function gate(changes: Changes, signal: AbortSignal, treeId = "") {
     lastFiles = changes.files;
-    const jev = await deps.assess(request, changes.diff, signal, { report, observations });
+    const jev = await deps.assess(request, changes.diff, signal, evidence());
     if (signal.aborted) return null;
     if (jev.met !== null && jev.met < MET_NO) {
       const gap = jev.gap && jev.gap !== "none" ? jev.gap : "unverified";
       const summary = `${GAPS[gap]}${jev.failure ? ` (${jev.failure})` : ""} · nota ${jev.met.toFixed(2)}`;
       next = NEXT_STEP[gap];
-      sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(jev.failure ? [`Falha observada: ${jev.failure}. Corrija a causa e rode a mesma verificação de novo.`] : []),
+      sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(jev.failure ? [`Falha observada: ${jev.failure}. Corrija a causa e rode a mesma verificação de novo, sem pipe (\`| tail\`), para o código de saída valer.`] : []),
         `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"),
-        ["Jev", gap, jev.failure ?? "", [...changes.files].sort().join(",")].join("|"));
+        ["Jev", gap, jev.failureKey ?? "", digest(changes, treeId)].join("|"));
       return null;
     }
     return jev;
@@ -232,13 +250,13 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     let unfinished = "";
     const summaryOf = (output: string) => (output.match(/^\W*RESUMO:\s*(.+)$/m)?.[1] ?? output.trim().split("\n")[0] ?? "").slice(0, 240);
     for (const r of results) {
-      if (!r.verdict) { unfinished = r.stage.label; stageNotes.push(`${r.stage.label} sem veredito`); continue; }
-      if (r.verdict === "PASS") { stageNotes.push(`${r.stage.label} aprovou`); say(`✔ ${r.stage.label} aprovou.`); continue; }
+      if (!r.verdict) { unfinished = r.stage.label; stageNotes.set(r.stage.id, `${r.stage.label} sem veredito`); continue; }
+      if (r.verdict === "PASS") { stageNotes.set(r.stage.id, `${r.stage.label} aprovou`); say(`✔ ${r.stage.label} aprovou.`); continue; }
       const score = await deps.harm(r.output, changes.diff, signal);
       if (signal.aborted) return false;
-      if (score === null || score >= HARM_YES) { blocking.push(r); stageNotes.push(`${r.stage.label} reprovou`); }
+      if (score === null || score >= HARM_YES) { blocking.push(r); stageNotes.set(r.stage.id, `${r.stage.label} reprovou`); }
       else {
-        stageNotes.push(`${r.stage.label} fez ressalva`);
+        stageNotes.set(r.stage.id, `${r.stage.label} fez ressalva`);
         warnings.set(r.stage.id, `${r.stage.label}: ${summaryOf(r.output)}`);
         say(`• ${r.stage.label} fez ressalva sem gravidade; segue como aviso.`);
       }
@@ -246,19 +264,27 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (blocking.length) {
       const from = blocking.map((r) => r.stage.label).join(" e "), summary = blocking.map((r) => summaryOf(r.output)).join(" | ");
       next = "tratar o achado da revisão ou decidir se aceita o risco";
-      sendBack(from, summary, blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n"), `${from}|${summary}`);
+      sendBack(from, summary, blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n"), `${from}|${digest(changes, tree(cwd))}`);
       return false;
     }
-    if (unfinished) { say(`⚠ ${unfinished} não concluiu (sem veredito). Não aprovado; segue pendente.`); return false; }
+    if (unfinished) {
+      // Sem veredito é falha do modelo ou do provedor, não do código. Na segunda vez no mesmo pedido, encerra com relatório.
+      if (++unfinishedRuns >= 2) {
+        concluded = true; findings = `${unfinished}: sem veredito em ${unfinishedRuns} rodadas`;
+        next = "rodar de novo mais tarde ou trocar o perfil de revisão (o modelo não respondeu: limite ou falha do provedor)";
+        say(stopReport("revisão sem veredito repetida"));
+      } else say(`⚠ ${unfinished} não concluiu (sem veredito). Não aprovado; segue pendente.`);
+      return false;
+    }
     return true;
   }
 
   async function verify(ctx: any, signal: AbortSignal) {
     const cwd = resolve(ctx.cwd);
-    stageNotes = [];
+    stageNotes.clear();
     let changes = changesIn(cwd);
     ctx.ui.setStatus("pipeline", "Jev…");
-    let jev = await gate(changes, signal);
+    let jev = await gate(changes, signal, tree(cwd));
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
     const before = state(cwd), warnings = new Map<string, string>();
@@ -273,7 +299,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       say("Arquivos mudaram durante a verificação; reavaliando o diff final.");
       const verified = changes.diff;
       changes = changesIn(cwd);
-      if (!(jev = await gate(changes, signal))) return;
+      if (!(jev = await gate(changes, signal, tree(cwd)))) return;
       const again = needs(request, changes, jev.risk);
       sec ||= again.sec;
       ui ||= again.ui;
