@@ -197,13 +197,13 @@ test("--pi-only respeita --activate em qualquer ordem", () => {
 
 const tool = (s, command, failed = false) => s.on.tool_result({ toolName: "bash", input: { command }, content: [{ type: "text", text: failed ? "Command exited with code 1" : "ok" }], isError: failed });
 
-test("juiz 12: mudança nova é nova tentativa; mesma reprovação sobre a mesma árvore encerra", async () => {
+test("juiz 12: sem parada por texto; o limite de 3 vale e a correção sem nada novo para", async () => {
   const s = setup({ met: () => 0.02, gap: () => "missing_work" }); await s.input();
-  await s.turn(); await s.turn();
-  assert.equal(s.sent.length, 2, "a.js mudou: segunda tentativa conta");
-  tool(s, "ls src"); await s.turn(null);
+  await s.turn(); tool(s, "ls src"); await s.turn(null);
+  assert.equal(s.sent.length, 2, "evidência nova na mesma árvore é reavaliada e volta");
+  await s.turn(null);
   assert.equal(s.sent.length, 2);
-  assert.match(s.said.at(-1), /Não aprovado: mesma reprovação repetida[\s\S]*Correções tentadas: 2\/3/);
+  assert.match(s.said.at(-1), /Não aprovado: a correção não trouxe mudança nem evidência nova[\s\S]*Correções tentadas: 2\/3/);
 });
 
 test("falha observada aparece descrita para você e para o agente, sem decidir a nota", async () => {
@@ -216,26 +216,26 @@ test("falha observada aparece descrita para você e para o agente, sem decidir a
   assert.match(ok.said.at(-1), /✔ Concluído/, "o modelo decide; nenhuma regra local zera a nota");
 });
 
-test("juiz 13: revisor reprova em uma linha; mesma árvore reprovada de novo encerra, árvore nova não", async () => {
+test("juiz 13: achado novo na mesma árvore volta ao agente; você vê uma linha", async () => {
   const long = (resumo) => "linha 1\n" + "detalhe\n".repeat(50) + `RESUMO: ${resumo}\nREVIEW_RESULT: FAIL`;
   let n = 0;
-  const s = setup({ stages: (id) => (id === "review" ? long(`rota sem autorização ${++n}`) : pass) }); await s.input();
-  await s.turn(); await s.turn();
-  assert.equal(s.sent.length, 2, "RESUMO reescrito com árvore nova: nova tentativa");
-  assert.match(s.said.find((m) => /Review reprovou:/.test(m)), /Review reprovou: rota sem autorização 1\. Voltando/);
-  assert.match(s.sent[0], /detalhe\ndetalhe/);
-  tool(s, "cat a.js"); await s.turn(null);
-  assert.equal(s.sent.length, 2);
-  assert.match(s.said.at(-1), /mesma reprovação repetida[\s\S]*Revisões: Review reprovou/);
+  const s = setup({ stages: (id) => (id === "review" ? long(`achado ${++n}`) : pass) }); await s.input();
+  await s.turn(); tool(s, "cat a.js"); await s.turn(null);
+  assert.equal(s.sent.length, 2, "o achado 2 chega ao agente");
+  assert.match(s.sent[1], /achado 2/);
+  assert.match(s.said.find((m) => /Review reprovou:/.test(m)), /Review reprovou: achado 1\. Voltando/);
+  tool(s, "ls"); await s.turn(null); tool(s, "ls -a"); await s.turn(null);
+  assert.match(s.said.at(-1), /limite de 3 correções[\s\S]*Revisões: Review reprovou/);
   assert.ok(!/detalhe/.test(s.said.at(-1)));
 });
 
-test("juiz 15: revisão sem veredito duas vezes encerra com relatório", async () => {
+test("juiz 15: revisão sem veredito dá relatório já na primeira vez e segue pendente", async () => {
   const s = setup({ stages: () => "" }); await s.input();
   await s.turn();
-  assert.match(s.said.at(-1), /sem veredito[\s\S]*pendente/);
-  tool(s, "ls"); await s.turn(null);
-  assert.match(s.said.at(-1), /Não aprovado: revisão sem veredito repetida[\s\S]*Próximo passo: rodar de novo mais tarde/);
+  assert.match(s.said.at(-1), /Não aprovado: Review não concluiu \(sem veredito\); segue pendente[\s\S]*Próximo passo: a revisão é refeita/);
+  await s.input("e aí?"); await s.turn(null);
+  assert.match(s.said.join("\n"), /pendente/);
+  assert.ok(!s.said.some((m) => /✔ Concluído/.test(m)));
 });
 
 test("juiz 19: reavaliação mostra só o resultado final de cada estágio", async () => {
@@ -251,12 +251,10 @@ test("juiz 19: reavaliação mostra só o resultado final de cada estágio", asy
   assert.ok(!/Review aprovou/.test(report), "a primeira passada do review não aparece junto com a segunda");
 });
 
-test("erro interno da verificação não aprova e, repetido, encerra com relatório", async () => {
+test("erro interno da verificação não aprova e dá relatório já na primeira vez", async () => {
   const s = setup({ met: () => { throw new Error("rede caiu\ndetalhe"); } }); await s.input();
   await s.turn();
-  assert.match(s.said.at(-1), /Verificação interrompida por erro \(rede caiu\)\. Não aprovado/);
-  await s.turn();
-  assert.match(s.said.at(-1), /Não aprovado: a verificação falhou duas vezes[\s\S]*Motivo: erro interno da verificação: rede caiu[\s\S]*Próximo passo: rodar de novo/);
+  assert.match(s.said.at(-1), /Não aprovado: verificação interrompida por erro; segue pendente[\s\S]*Motivo: erro interno da verificação: rede caiu\n/);
   assert.ok(!s.said.some((m) => /✔ Concluído/.test(m)));
 });
 

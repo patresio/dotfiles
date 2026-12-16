@@ -3,7 +3,6 @@
 // Só dano concreto (julgado pelo Jev) volta ao agente, até MAX_FIXES; o resto vira aviso no fim.
 // Jev em dúvida ou fora do ar não interrompe e nunca conta como validação. Verificação interrompida continua pendente.
 // Não publica, não bloqueia ferramentas e não guarda estado em disco. JEV_PIPELINE=0 desliga.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { failureNote, observation, remember, type Evidence, type Observation } from "./evidence.ts";
 import { join, resolve } from "node:path";
@@ -114,14 +113,12 @@ const NEXT_STEP: Record<string, string> = {
   decision: "você decide o ponto de produto em aberto",
 };
 
-// Identidade do conteúdo julgado: a árvore Git inteira quando há (o diff pode vir cortado), senão arquivos e diff.
-const digest = (c: Changes, treeId = "") => createHash("sha256").update(treeId || [...c.files].sort().join("\0") + "\0" + c.diff).digest("hex").slice(0, 16);
 
 export default function pipeline(pi: any, deps: Deps = realDeps) {
   if (process.env.JEV_PIPELINE === "0") return;
   // base = árvore antes da primeira mudança ainda não verificada; só avança quando a verificação termina.
-  let request = "", base = "", seen = "", report = "", findings = "", next = "", lastBack = "", aborted = false, clarify = false, busy = false, concluded = true, fixes = 0;
-  let lastFiles: string[] = [], unfinishedRuns = 0, errorRuns = 0;
+  let request = "", base = "", seen = "", report = "", findings = "", next = "", aborted = false, clarify = false, busy = false, concluded = true, fixes = 0;
+  let lastFiles: string[] = [];
   const stageNotes = new Map<string, string>();
   const edited = new Set<string>();
   let observations: Observation[] = [], evaluatedEvidence = "";
@@ -143,7 +140,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (request && (busy || clarify || pending)) request = `${request}\n\nMensagem seguinte: ${text}`;
     else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; evaluatedEvidence = ""; }
     if (pending) say("Verificação anterior pendente: será refeita ao fim desta resposta.");
-    concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; lastBack = ""; unfinishedRuns = 0; errorRuns = 0; aborted = false;
+    concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; aborted = false;
     clarify = (await deps.triage(request)) === "detalhar";
   });
 
@@ -172,13 +169,11 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     const run = (running = new AbortController());
     void verify(ctx, run.signal).catch((e) => {
       if (run.signal.aborted) return;
-      // Erro interno (Git, rede, processo) nunca aprova. Na segunda vez no mesmo pedido, encerra com relatório em vez de repetir.
+      // Erro interno (Git, rede, processo) nunca aprova: relatório curto já na primeira vez; a verificação fica pendente.
       const why = (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 200);
-      if (++errorRuns >= 2) {
-        concluded = true; findings = `erro interno da verificação: ${why}`;
-        next = "rodar de novo; se repetir, verificar Git, rede e TYPESAFE_API_KEY (JEV_PIPELINE=0 desliga o fluxo)";
-        say(stopReport("a verificação falhou duas vezes"));
-      } else say(`⚠ Verificação interrompida por erro (${why}). Não aprovado; segue pendente.`);
+      findings = `erro interno da verificação: ${why}`;
+      next = "a verificação é refeita na próxima mensagem; se repetir, verificar Git, rede e TYPESAFE_API_KEY (JEV_PIPELINE=0 desliga o fluxo)";
+      say(stopReport("verificação interrompida por erro; segue pendente"));
     })
       .finally(() => { ctx.ui.setStatus("pipeline", undefined); if (running === run) running = null; });
   });
@@ -198,12 +193,10 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     ].join("\n");
   }
 
-  // `summary` vai para você em uma linha; `detail`, para o agente corrigir. A assinatura é o conteúdo julgado (motivo, verificação
-  // e hash do diff), nunca o texto do modelo: a mesma reprovação sobre a mesma mudança encerra; mudança nova é outra tentativa.
-  function sendBack(from: string, summary: string, detail: string, signature: string) {
+  // `summary` vai para você em uma linha; `detail`, para o agente corrigir. Para no limite de correções, ou antes, quando
+  // uma correção não traz mudança nem evidência nova (agent_settled). Não há comparação de texto: achado novo sempre volta.
+  function sendBack(from: string, summary: string, detail: string) {
     findings = `${from}: ${summary}`;
-    if (signature === lastBack) { concluded = true; say(stopReport("mesma reprovação repetida")); return; }
-    lastBack = signature;
     if (fixes >= MAX_FIXES) { concluded = true; say(stopReport(`limite de ${MAX_FIXES} correções`)); return; }
     fixes++;
     say(`${from} reprovou: ${summary}. Voltando para correção (${fixes}/${MAX_FIXES}).`);
@@ -211,7 +204,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   }
 
   // O Jev lê a mudança real: diff que não faz o pedido volta antes de gastar os revisores.
-  async function gate(changes: Changes, signal: AbortSignal, treeId = "") {
+  async function gate(changes: Changes, signal: AbortSignal) {
     lastFiles = changes.files;
     const jev = await deps.assess(request, changes.diff, signal, evidence());
     if (signal.aborted) return null;
@@ -221,8 +214,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       next = NEXT_STEP[gap];
       const failed = failureNote(observations);
       sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(failed ? [`Ferramentas com falha nesta sessão: ${failed}. Se for verificação, corrija a causa e rode de novo sem pipe (\`| tail\`), para o código de saída valer.`] : []),
-        `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"),
-        ["Jev", gap, digest(changes, treeId)].join("|"));
+        `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"));
       return null;
     }
     return jev;
@@ -263,16 +255,14 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (blocking.length) {
       const from = blocking.map((r) => r.stage.label).join(" e "), summary = blocking.map((r) => summaryOf(r.output)).join(" | ");
       next = "tratar o achado da revisão ou decidir se aceita o risco";
-      sendBack(from, summary, blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n"), `${from}|${digest(changes, tree(cwd))}`);
+      sendBack(from, summary, blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n"));
       return false;
     }
     if (unfinished) {
-      // Sem veredito é falha do modelo ou do provedor, não do código. Na segunda vez no mesmo pedido, encerra com relatório.
-      if (++unfinishedRuns >= 2) {
-        concluded = true; findings = `${unfinished}: sem veredito em ${unfinishedRuns} rodadas`;
-        next = "rodar de novo mais tarde ou trocar o perfil de revisão (o modelo não respondeu: limite ou falha do provedor)";
-        say(stopReport("revisão sem veredito repetida"));
-      } else say(`⚠ ${unfinished} não concluiu (sem veredito). Não aprovado; segue pendente.`);
+      // Sem veredito é falha do modelo ou do provedor, não do código: relatório curto já na primeira vez; segue pendente.
+      findings = `${unfinished}: sem veredito`;
+      next = "a revisão é refeita na próxima mensagem; se repetir, trocar o perfil de revisão (limite ou falha do provedor)";
+      say(stopReport(`${unfinished} não concluiu (sem veredito); segue pendente`));
       return false;
     }
     return true;
@@ -283,7 +273,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     stageNotes.clear();
     let changes = changesIn(cwd);
     ctx.ui.setStatus("pipeline", "Jev…");
-    let jev = await gate(changes, signal, tree(cwd));
+    let jev = await gate(changes, signal);
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
     const before = state(cwd), warnings = new Map<string, string>();
@@ -298,7 +288,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       say("Arquivos mudaram durante a verificação; reavaliando o diff final.");
       const verified = changes.diff;
       changes = changesIn(cwd);
-      if (!(jev = await gate(changes, signal, tree(cwd)))) return;
+      if (!(jev = await gate(changes, signal))) return;
       const again = needs(request, changes, jev.risk);
       sec ||= again.sec;
       ui ||= again.ui;
