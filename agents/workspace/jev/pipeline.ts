@@ -5,7 +5,7 @@
 // Não publica, não bloqueia ferramentas e não guarda estado em disco. JEV_PIPELINE=0 desliga.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { lastCheck, observation, record, remember, type Check, type Evidence, type Observation } from "./evidence.ts";
+import { failureNote, observation, remember, type Evidence, type Observation } from "./evidence.ts";
 import { join, resolve } from "node:path";
 
 import { spawnGroup, WORKSPACE_ROOT } from "../orchestrator/src/executor.ts";
@@ -123,10 +123,9 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   let request = "", base = "", seen = "", report = "", findings = "", next = "", lastBack = "", aborted = false, clarify = false, busy = false, concluded = true, fixes = 0;
   let lastFiles: string[] = [], unfinishedRuns = 0, errorRuns = 0;
   const stageNotes = new Map<string, string>();
-  const ledger = new Map<string, Check>();
   const edited = new Set<string>();
   let observations: Observation[] = [], evaluatedEvidence = "";
-  const evidence = (): Evidence => ({ report, observations, checks: [...ledger.values()] });
+  const evidence = (): Evidence => ({ report, observations });
   const evidenceKey = () => JSON.stringify(evidence());
   let running: AbortController | null = null;
   const stop = () => { running?.abort(); running = null; };
@@ -142,7 +141,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     stop(); // a verificação em andamento para, mas continua pendente
     const pending = !concluded && changed(ctx.cwd, state(ctx.cwd));
     if (request && (busy || clarify || pending)) request = `${request}\n\nMensagem seguinte: ${text}`;
-    else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; ledger.clear(); evaluatedEvidence = ""; }
+    else { request = text; base = tree(ctx.cwd); edited.clear(); observations = []; evaluatedEvidence = ""; }
     if (pending) say("Verificação anterior pendente: será refeita ao fim desta resposta.");
     concluded = false; fixes = 0; seen = ""; findings = ""; next = ""; lastBack = ""; unfinishedRuns = 0; errorRuns = 0; aborted = false;
     clarify = (await deps.triage(request)) === "detalhar";
@@ -156,8 +155,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   pi.on("agent_start", () => { busy = true; });
   pi.on("tool_result", (event: any) => {
     const item = observation(event);
-    // O registro de verificações não tem janela: uma falha antiga só some quando a mesma verificação passa de novo.
-    if (item) { remember(observations, item); record(ledger, item); }
+    if (item) remember(observations, item);
     if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && event.input?.path) edited.add(String(event.input.path));
   });
   pi.on("agent_end", (event: any) => { const last = lastText(event.messages ?? []); report = last.text; aborted = last.aborted; });
@@ -189,7 +187,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
 
   // Relatório curto de parada: o que reprovou, com que evidência, o que rodou e o próximo passo.
   function stopReport(stop: string) {
-    const check = lastCheck(observations);
+    const check = failureNote(observations);
     return [
       `⚠ Não aprovado: ${stop}.`,
       `Motivo: ${findings || "sem motivo registrado"}`,
@@ -219,11 +217,12 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (signal.aborted) return null;
     if (jev.met !== null && jev.met < MET_NO) {
       const gap = jev.gap && jev.gap !== "none" ? jev.gap : "unverified";
-      const summary = `${GAPS[gap]}${jev.failure ? ` (${jev.failure})` : ""} · nota ${jev.met.toFixed(2)}`;
+      const summary = `${GAPS[gap]} · nota ${jev.met.toFixed(2)}`;
       next = NEXT_STEP[gap];
-      sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(jev.failure ? [`Falha observada: ${jev.failure}. Corrija a causa e rode a mesma verificação de novo, sem pipe (\`| tail\`), para o código de saída valer.`] : []),
+      const failed = failureNote(observations);
+      sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(failed ? [`Ferramentas com falha nesta sessão: ${failed}. Se for verificação, corrija a causa e rode de novo sem pipe (\`| tail\`), para o código de saída valer.`] : []),
         `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"),
-        ["Jev", gap, jev.failureKey ?? "", digest(changes, treeId)].join("|"));
+        ["Jev", gap, digest(changes, treeId)].join("|"));
       return null;
     }
     return jev;

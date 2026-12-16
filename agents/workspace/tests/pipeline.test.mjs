@@ -206,11 +206,14 @@ test("juiz 12: mudança nova é nova tentativa; mesma reprovação sobre a mesma
   assert.match(s.said.at(-1), /Não aprovado: mesma reprovação repetida[\s\S]*Correções tentadas: 2\/3/);
 });
 
-test("falha observada aparece com o comando para você e para o agente", async () => {
-  const s = setup({ met: () => 0, gap: () => "failing_checks", failure: () => "`npm test` saiu 1" }); await s.input();
+test("falha observada aparece descrita para você e para o agente, sem decidir a nota", async () => {
+  const s = setup({ met: () => 0.1, gap: () => "failing_checks" }); await s.input();
   tool(s, "npm test", true); await s.turn();
-  assert.match(s.said.at(-1), /Jev reprovou: há verificação falhando \(`npm test` saiu 1\)/);
-  assert.match(s.sent[0], /Falha observada: `npm test` saiu 1[\s\S]*sem pipe/);
+  assert.match(s.said.at(-1), /Jev reprovou: há verificação falhando · nota 0\.10/);
+  assert.match(s.sent[0], /Ferramentas com falha nesta sessão: 1 ferramenta\(s\) com falha \(última: `npm test` saiu 1\)[\s\S]*sem pipe/);
+  const ok = setup({ met: () => 0.9 }); await ok.input();
+  tool(ok, "npm test", true); await ok.turn();
+  assert.match(ok.said.at(-1), /✔ Concluído/, "o modelo decide; nenhuma regra local zera a nota");
 });
 
 test("juiz 13: revisor reprova em uma linha; mesma árvore reprovada de novo encerra, árvore nova não", async () => {

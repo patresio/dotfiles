@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assess, evaluate, MET } from '../jev/judge.ts';
-import { blockingFailure, classify, exitCode, lastCheck, observation, remember, segments, WINDOW } from '../jev/evidence.ts';
+import { exitCode, failureNote, observation, remember, WINDOW } from '../jev/evidence.ts';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,16 +32,12 @@ test('empty implementation or unsupported operational claim is not auto-accepted
  }
  assert.match(MET,/Missing evidence or actual failed checks must not pass/);
 });
-test('failed verification cannot be overridden by model; only the same verification passing again clears it',async()=>{
- let calls=0;const fetch=async()=>{calls++;return {ok:true,json:async()=>({answers:{met:{noul:.9}}})}};
- const t=(failed)=>({tool:'bash',input:'{"command":"npm test"}',output:failed?'1 failing\nCommand exited with code 1':'ok',failed});
- assert.equal((await assess('verify','',{apiKey:'x',fetch,evidence:{report:'success',observations:[t(true)]}})).met,0);
- assert.equal(calls,0);
- const other={tool:'bash',input:'{"command":"ls"}',output:'a',failed:false};
- assert.equal((await assess('verify','',{apiKey:'x',fetch,evidence:{report:'resolved',observations:[t(true),other]}})).met,0,'outra observação não limpa a falha');
- assert.equal((await assess('verify','',{apiKey:'x',fetch,evidence:{report:'success',observations:[t(true),t(false)]}})).met,.9);
- const unknown={tool:'bash',input:'{"command":"verify"}',output:'failed',failed:true};
- assert.equal((await assess('verify','',{apiKey:'x',fetch,evidence:{report:'?',observations:[unknown]}})).met,.9,'comando não reconhecido: quem julga é o modelo');
+test('nenhuma falha observada reprova sozinha: o modelo julga, vendo failed',async()=>{
+ let calls=0,sent;const fetch=async(_u,o)=>{calls++;sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{met:{noul:.2}}})}};
+ const t={tool:'bash',input:'{"command":"npm test"}',output:'1 failing\nCommand exited with code 1',failed:true};
+ const r=await assess('verify','',{apiKey:'x',fetch,evidence:{report:'success',observations:[t]}});
+ assert.equal(calls,1);assert.equal(r.met,.2);assert.equal(sent.state.evidence.observations[0].failed,true);
+ assert.equal('checks' in sent.state.evidence,false);
 });
 test('observation handles Pi tool content and bounds output',()=>{
  const r=observation({toolName:'bash',input:{command:'test'},content:[{type:'text',text:'x'.repeat(10000)}],isError:true});
@@ -50,52 +46,34 @@ test('observation handles Pi tool content and bounds output',()=>{
 
 
 const bash = (command, failed = false, text = '') => ({tool:'bash',input:JSON.stringify({command}),output:failed&&!text?'Command exited with code 1':text,failed});
-const fails = (command) => blockingFailure([bash(command,true)]);
-test('juiz 1-5: aspas, sh -c, wrappers e cadeias ambíguas',()=>{
- for (const c of ['[ -f dist/a.js ]','[[ -f dist/a.js ]]','test -f a','grep -rn TODO src','rg "foo|bar" src','sudo -n grep x y','sh -c "grep -q TODO src"',
-  "find . -name '*.test.js' -exec node {} \\;",'git diff --check','git merge-base --is-ancestor a b','diff -q a b','cmp a b','pgrep -f x','ls dist/index.js',
-  'git diff --quiet && npm test','npm test | grep FAIL','cd pasta-inexistente']) assert.equal(fails(c),null,c);
- for (const [c,key] of [['command npm test','npm test'],['cd "my dir" && npm test','npm test'],['sh -c "npm test"','npm test'],['bash -c \'cd x && pnpm run test:unit\'','pnpm run test:unit'],
-  ['sudo -n -u ci npm run build','npm run build'],['NODE_ENV=test npx vitest run','vitest run'],['uv run pytest -q','pytest -q'],['python3 -m pytest','pytest'],['node --test tests/*.mjs','node --test tests/*.mjs'],
-  ['bash agents/workspace/tests/run-tests.sh','bash agents/workspace/tests/run-tests.sh'],['make check','make check'],['cargo test','cargo test'],['npm test 2>&1 | tail -20','npm test'],['npm test > out.txt 2>&1','npm test'],['npm test &> log','npm test']]) {
-  assert.equal(classify(c).attributable,true,c); assert.equal(classify(c).key,key,c); assert.match(fails(c),/saiu 1/,c);
+// Casos dos juízes (três rodadas): nenhum comando do agente decide a nota sem o modelo, nos dois sentidos.
+const JUDGE_CASES = ['npm test','cd /missing && npm test','npm ci','npm test || true','npm test && echo done','npm test &','pnpm --filter app test',
+ 'bash -lc "npm test"','node server.js --test','go test -c','npx vitest','[ -f dist/a.js ]','grep -rn TODO src','rg "foo|bar" src','git diff --check',
+ 'git diff --quiet && npm test','npm test | tail -20','sh -c "grep -q TODO src"'];
+test('juízes: falha ou sucesso de qualquer comando chega ao modelo, sem piso local',async()=>{
+ for (const command of JUDGE_CASES) for (const failed of [true,false]) {
+  let calls=0;const fetch=async()=>{calls++;return {ok:true,json:async()=>({answers:{met:{noul:.7}}})}};
+  const r=await assess('x','d',{apiKey:'k',fetch,evidence:{report:'r',observations:[bash('npm test',true),bash(command,failed)]}});
+  assert.equal(calls,1,command);assert.equal(r.met,.7,command);
  }
- assert.deepEqual(segments('rg "a|b" x && y').map((s)=>s.words),[['rg','a|b','x'],['y']]);
- assert.deepEqual(segments('npm test 2>&1 | tail').map((s)=>s.words),[['npm','test'],['tail']]);
 });
-test('juiz 3/5: falha não atribuível vai para o modelo com failed visível',async()=>{
- let sent;const fetch=async(_u,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{met:{noul:.1},gap:{choice:'failing_checks'}}})}};
- const r=await assess('verifique com git diff --check','d',{apiKey:'k',fetch,evidence:{report:'ok',observations:[bash('git diff --check',true)]}});
- assert.equal(sent.state.evidence.observations[0].failed,true);assert.match(sent.questions.met.instructions,/pipe/);
- assert.deepEqual(r,{met:.1,risk:null,gap:'failing_checks'});
-});
-test('juiz 6: registro por comando, sem pipe e fora da janela',()=>{
- assert.match(blockingFailure([bash('npm test',true),bash('ls')]),/npm test/);
- assert.equal(blockingFailure([bash('npm test',true),bash('npm test')]),null);
- assert.match(blockingFailure([bash('npm test',true),bash('npm test | tail -5')]),/npm test/,'sucesso com pipe não prova (sem pipefail)');
- const list=[];remember(list,bash('npm test',true));for(let i=0;i<40;i++) remember(list,bash(`ls ${i}`));
- assert.equal(list.length,WINDOW);assert.ok(list.some((o)=>o.failed),'falha continua na janela');
-});
-test('juiz 7/8/9: outra ferramenta vai ao modelo; comando em lista; código do sufixo do Pi',()=>{
- assert.equal(blockingFailure([{tool:'edit',input:'{}',output:'not found',failed:true}]),null);
- assert.equal(blockingFailure([{tool:'bash',input:JSON.stringify({command:['npm','test']}),output:'Command exited with code 2',failed:true}]),'`npm test` saiu 2');
- assert.equal(exitCode('exit code 0 em outro passo\n\nCommand exited with code 1'),1);
- assert.equal(blockingFailure([bash('npm test',true,'pass: exit code 0\nCommand exited with code 3')]),'`npm test` saiu 3');
- assert.equal(blockingFailure([bash('npm test',true,'killed')]),'`npm test` falhou');
-});
-test('juiz 10: lastCheck só fala de verificação, e de pipe com cautela',()=>{
- assert.equal(lastCheck([bash('git commit -qm x')]),null);
- assert.equal(lastCheck([bash('npm test'),bash('grep x a',true)]),'última verificação: `npm test` passou');
- assert.match(lastCheck([bash('npm test | tail')]),/rodou com pipe/);
- assert.equal(lastCheck([bash('npm test',true,'Command exited with code 2')]),'última verificação: `npm test` saiu 2');
-});
-test('juiz 11: evaluate aplica o mesmo piso das evidências',async()=>{
+test('evaluate não ganha piso pelas evidências; --check declarado continua valendo',async()=>{
  const fetch=async()=>({ok:true,json:async()=>({answers:{verdict:{choice:'accept',confidence:.95},gap:{choice:'none'},met:{noul:.95}}})});
- const d=await evaluate({request:'corrigir',report:'ok',evidence:{report:'ok',observations:[bash('npm test',true)]}},{apiKey:'k',fetch});
- assert.equal(d.verdict,'CONTINUE');assert.ok(d.findings.some((f)=>/verificação observada falhou: `npm test` saiu 1/.test(f)));
- assert.ok(!d.findings.some((f)=>/revisão reprovou/.test(f)));
+ const ok=await evaluate({request:'r',report:'ok',evidence:{report:'ok',observations:[bash('npm test',true)]}},{apiKey:'k',fetch});
+ assert.equal(ok.verdict,'ACCEPT','evidência vai ao modelo; quem decide é ele');
+ const declared=await evaluate({request:'r',report:'ok',checks:[{command:'npm test',exit:1}]},{apiKey:'k',fetch});
+ assert.equal(declared.verdict,'CONTINUE');
 });
-test('juiz 20: conteúdo do Pi em lista vira texto, não JSON cortado',()=>{
+test('janela mantém falhas; código de saída e nota de falha só descrevem',()=>{
+ const list=[];remember(list,bash('npm test',true));for(let i=0;i<40;i++) remember(list,bash(`ls ${i}`));
+ assert.equal(list.length,WINDOW);assert.ok(list.some((o)=>o.failed));
+ assert.equal(exitCode('exit code 0 em outro passo\n\nCommand exited with code 1'),1);assert.equal(exitCode('ok'),null);
+ assert.equal(failureNote([bash('ls')]),null);
+ assert.equal(failureNote([bash('npm test',true),bash('grep x a',true,'Command exited with code 1')]),'2 ferramenta(s) com falha (última: `grep x a` saiu 1)');
+ assert.equal(failureNote([{tool:'edit',input:'{}',output:'nope',failed:true}]),'1 ferramenta(s) com falha (última: edit falhou)');
+ assert.equal(failureNote([{tool:'bash',input:JSON.stringify({command:['npm','test']}),output:'Command exited with code 2',failed:true}]),'1 ferramenta(s) com falha (última: `npm test` saiu 2)');
+});
+test('conteúdo do Pi em lista vira texto, não JSON cortado',()=>{
  const r=observation({toolName:'bash',input:{},content:[{type:'text',text:'linha 1'},{type:'text',text:'linha 2'}]});
  assert.equal(r.output,'linha 1\nlinha 2');
  assert.equal(observation({toolName:'bash',input:{},content:'a'.repeat(1500)+'b'.repeat(1500)}).output.length,3000);
@@ -105,8 +83,6 @@ test('assess pergunta e devolve o motivo (gap)',async()=>{
  assert.equal(sent.questions.gap.type,'choice');assert.deepEqual(r,{met:.1,risk:0,gap:'missing_work'});
  const odd=await assess('x','d',{apiKey:'k',fetch:async()=>({ok:true,json:async()=>({answers:{met:{noul:.1},gap:{choice:'inventado'}}})})});
  assert.equal(odd.gap,undefined);
- const local=await assess('x','d',{apiKey:'',evidence:{report:'',observations:[bash('cd app && npm test',true)]}});
- assert.deepEqual(local,{met:0,risk:null,gap:'failing_checks',failure:'`cd app && npm test` saiu 1',failureKey:'npm test'});
 });
 test('resposta em cache avisa que a mesma entrada já foi avaliada',async()=>{
  const cache=mkdtempSync(join(tmpdir(),'jev-cache-'));
