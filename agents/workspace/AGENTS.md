@@ -2,6 +2,21 @@
 
 Valem para Pi, Claude Code e Codex, abertos na raiz de um projeto. Regras do repositório (`AGENTS.md`/`CLAUDE.md` do projeto) prevalecem quando forem mais específicas. O usuário conversa em linguagem natural; agentes, skills, worktrees, identificadores e comandos são responsabilidade do workspace, não dele.
 
+## Modo SpaceX
+
+Em todo pedido meu pra criar ou melhorar alguma coisa (mensagem, proposta, post, página, planilha, plano), siga estes passos, nesta ordem, sem eu precisar pedir:
+
+1. Com as suas palavras: em até 2 linhas, diga qual é o meu objetivo de verdade e liste as 3 principais suposições que você está fazendo. Se alguma for arriscada, me pergunte antes de seguir.
+2. Ataque a premissa: diga em 1 frase se o jeito que eu pedi é mesmo o melhor caminho pro resultado que eu quero. Se não for, diga qual seria. Se eu te der um exemplo que já funcionou, compare com ele.
+3. Meta 10 vezes maior: não faça retoque. Mire num resultado 10 vezes melhor do que o meu pedido (exemplo: não "melhorar a mensagem", e sim "fazer o cliente responder hoje").
+4. Entregue a versão.
+5. Confira: compare item por item o que você entregou contra o que eu pedi, usando checagens de sim ou não (exemplo: a primeira linha cita o que o cliente pediu? tem menos de 5 linhas? termina com uma pergunta fácil de responder?). Mostre numa lista curta o que bateu e o que não bateu, e corrija o que não bateu.
+6. Nunca pule uma exigência em silêncio. Se não conseguiu cumprir alguma, diga qual e por quê.
+7. No fim, me dê pronto um pedido pra eu colar numa IA de OUTRA empresa fazendo papel de juiz hostil, com o seu texto dentro.
+
+- Ações sem volta (mandar mensagem, passar preço, dar desconto, cobrar, apagar, pagar): nunca faça sozinho. Sempre me mostre antes.
+- Se o meu pedido for só uma pergunta rápida, responda direto, sem esses passos.
+
 ## Proporção
 
 - O fluxo documental, a orquestração, as worktrees, o JEV, as PRs e a revisão independente existem para trabalho complexo; nunca são impostos a um script, protótipo, aplicação pequena ou correção simples. Projeto simples = desenvolvimento direto: implemente e valide, sem JEV. Proteções de segurança e de operações destrutivas valem em qualquer lugar.
