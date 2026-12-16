@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import { between, tree } from "./changes.ts";
+import { defaultDiff } from "./changes.ts";
 import { cacheDir, evaluate, type Input } from "./judge.ts";
 
 const HELP = `jev-decide — veredito de um checkpoint de execução: ACCEPT, CONTINUE ou ESCALATE
@@ -14,7 +14,7 @@ Uso: jev-decide evaluate --request <texto|@arquivo> --report <texto|@arquivo> [o
   --tests <texto|@arquivo> saída dos testes
   --review <texto|@arquivo> achados da revisão
   --accept "a;b"           critérios de aceite a conferir um a um
-  --diff <texto|@arquivo>  a mudança; padrão: o que difere do HEAD no diretório atual
+  --diff <texto|@arquivo>  a mudança; padrão: o que difere do HEAD ou, com tudo commitado, da base da branch
 
 Envia à TypeSafe o conteúdo acima, com segredos e dados pessoais redigidos (TYPESAFE_API_KEY).
 A mesma entrada não é avaliada de novo.
@@ -52,7 +52,7 @@ async function main(): Promise<number> {
   if (cmd !== "evaluate") { console.error(`jev-decide: comando desconhecido: ${cmd}\n\n${HELP}`); return 64; }
   let input: Input;
   try { input = parse(rest); } catch (e) { console.error(`jev-decide evaluate: ${(e as Error).message}`); return 64; }
-  if (!input.diff) { const now = tree(process.cwd()); if (now) try { input.diff = between(process.cwd(), "HEAD", now).diff; } catch { /* repositório sem commit */ } }
+  if (!input.diff) input.diff = defaultDiff(process.cwd());
   const decision = await evaluate(input, { cache: cacheDir() });
   console.log(JSON.stringify(decision, null, 2));
   return EXIT[decision.verdict];

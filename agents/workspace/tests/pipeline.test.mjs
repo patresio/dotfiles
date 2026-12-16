@@ -22,13 +22,13 @@ function repo() {
   return dir;
 }
 
-function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false } = {}) {
+function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap, failure } = {}) {
   const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
     harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
-    assess: async (_r, diff) => { diffs.push(diff); return { met: met(diffs.length), risk }; },
+    assess: async (_r, diff) => { diffs.push(diff); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}), ...(failure ? { failure: failure(n) } : {}) }; },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
   });
   let n = 0;
@@ -72,11 +72,18 @@ test("toda mudança de tela passa pelo unslop; reprovação volta; código sem t
   assert.ok(!ui("src/api.ts", "+return 1") && !ui("src/Card.test.tsx") && !ui("README.md", "<div>"));
 });
 
-test("diff que não faz o pedido volta antes dos revisores; há limite e o que sobra é informado", async () => {
-  const s = setup({ met: () => 0.02 }); await s.input();
+test("diff que não faz o pedido volta antes dos revisores; há limite e o relatório diz motivo e próximo passo", async () => {
+  const gaps = ["missing_work", "unverified", "failing_checks", "missing_work"];
+  const s = setup({ met: () => 0.02, gap: (n) => gaps[n - 1] }); await s.input();
   for (let i = 0; i <= MAX_FIXES; i++) await s.turn();
   assert.deepEqual([s.sent.length, s.ran.length], [MAX_FIXES, 0]);
-  assert.match(s.said.at(-1), /Parei após 3[\s\S]*Jev: O diff não faz/);
+  const report = s.said.at(-1);
+  assert.match(report, /^⚠ Não aprovado: limite de 3 correções\./);
+  assert.match(report, /Motivo: Jev: falta parte do que foi pedido · nota 0\.02/);
+  assert.match(report, /Evidência: 1 arquivo\(s\) alterado\(s\) \(a\.js\)/);
+  assert.match(report, /Revisões: não rodaram/);
+  assert.match(report, /Próximo passo: completar a parte do pedido que falta/);
+  assert.ok(report.split("\n").length <= 6, "relatório curto");
   const same = setup({ stages: () => fail }); await same.input(); await same.turn(); await same.turn(null);
   assert.match(same.said.at(-1), /não alterou nada[\s\S]*achado X/);
 });
@@ -177,4 +184,50 @@ test("--pi-only respeita --activate em qualquer ordem", () => {
     const r = spawnSync(bin, args, { encoding: "utf8", env: { ...process.env, HOME: mkdtempSync(join(tmpdir(), "home-")) } });
     assert.match(r.stderr, /--sessions-closed/, "sem a declaração, recusa ativar em vez de só mostrar o plano");
   }
+});
+
+ test("non-diff observation triggers evaluation once; unchanged evidence never loops", async () => {
+  const s = setup(); await s.input("Read-only investigation; do not modify files");
+  s.on.tool_result({toolName:"bash", input:{command:"rg callers"}, content:[{type:"text",text:"caller.ts:12; exit=0"}]});
+  await s.turn(null);
+  assert.equal(s.diffs.length, 1); assert.equal(s.diffs[0], "");
+  assert.match(s.said.at(-1), /Concluído/);
+  await s.turn(null); assert.equal(s.diffs.length, 1); assert.equal(s.sent.length, 0);
+ });
+
+test("a mesma reprovação duas vezes seguidas encerra com relatório, sem repetir a mensagem", async () => {
+  const s = setup({ met: () => 0.02, gap: () => "missing_work" }); await s.input();
+  await s.turn(); await s.turn();
+  assert.equal(s.sent.length, 1, "não devolve a mesma reprovação de novo");
+  assert.match(s.said.at(-1), /Não aprovado: mesma reprovação repetida[\s\S]*Correções tentadas: 1\/3/);
+});
+
+test("falha observada aparece com o comando para você e para o agente", async () => {
+  const s = setup({ met: () => 0, gap: () => "failing_checks", failure: () => "`npm test` saiu 1" }); await s.input();
+  s.on.tool_result({ toolName: "bash", input: { command: "npm test" }, content: [{ type: "text", text: "1 failing\nCommand exited with code 1" }], isError: true });
+  await s.turn();
+  assert.match(s.said.at(-1), /Jev reprovou: há verificação falhando \(`npm test` saiu 1\)/);
+  assert.match(s.sent[0], /Falha observada: `npm test` saiu 1/);
+});
+
+test("revisor que reprova aparece em uma linha; a saída inteira vai só para o agente", async () => {
+  const long = "linha 1 do revisor\n" + "detalhe\n".repeat(50) + "RESUMO: rota sem autorização\nREVIEW_RESULT: FAIL";
+  const s = setup({ stages: (id) => (id === "review" ? long : pass) }); await s.input();
+  await s.turn(); await s.turn();
+  assert.match(s.said.find((m) => /Review reprovou:/.test(m)), /Review reprovou: rota sem autorização\. Voltando/);
+  assert.match(s.sent[0], /detalhe\ndetalhe/);
+  assert.match(s.said.at(-1), /Revisões: Review reprovou/);
+  assert.ok(!/detalhe/.test(s.said.at(-1)));
+});
+
+test("jev-decide: com tudo commitado na branch, o diff padrão vem da base da branch", async () => {
+  const { defaultDiff } = await import("../jev/changes.ts");
+  const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });
+  git("branch", "-M", "main");
+  assert.equal(defaultDiff(dir), "", "sem mudança e sem base distinta: vazio");
+  git("checkout", "-qb", "feat"); writeFileSync(join(dir, "novo.js"), "feito");
+  git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "w");
+  assert.match(defaultDiff(dir), /novo\.js[\s\S]*\+feito/);
+  writeFileSync(join(dir, "sujo.js"), "x");
+  assert.ok(!/novo\.js/.test(defaultDiff(dir)) && /sujo\.js/.test(defaultDiff(dir)), "com mudança não commitada, vale o diff contra o HEAD");
 });

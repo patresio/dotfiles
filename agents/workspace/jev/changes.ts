@@ -45,3 +45,32 @@ export function edited(cwd: string, paths: string[]): Changes {
   }).join("\n");
   return pack(paths, body);
 }
+
+/** Onde a branch atual saiu da principal (origin/HEAD, main, master ou develop); null sem base distinta do HEAD.
+ * Trabalho já commitado numa worktree de delegação não aparece no diff contra o HEAD; contra a base, aparece. */
+export function branchBase(cwd: string): string | null {
+  const refs: string[] = [];
+  try { refs.push(git(cwd, ["rev-parse", "--abbrev-ref", "origin/HEAD"]).trim()); } catch { /* sem remoto */ }
+  refs.push("origin/main", "main", "origin/master", "master", "origin/develop", "develop");
+  let head = "";
+  try { head = git(cwd, ["rev-parse", "HEAD"]).trim(); } catch { return null; }
+  for (const ref of refs) {
+    try {
+      const base = git(cwd, ["merge-base", "HEAD", ref]).trim();
+      if (base && base !== head) return base;
+    } catch { /* ref ausente */ }
+  }
+  return null;
+}
+
+/** O que difere do HEAD; se nada (trabalho já commitado na branch), o que difere da base da branch. */
+export function defaultDiff(cwd: string): string {
+  const now = tree(cwd);
+  if (!now) return "";
+  try {
+    const head = between(cwd, "HEAD", now).diff;
+    if (head.trim()) return head;
+  } catch { /* repositório sem commit */ }
+  const base = branchBase(cwd);
+  try { return base ? between(cwd, base, now).diff : ""; } catch { return ""; }
+}
