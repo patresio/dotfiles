@@ -11,7 +11,7 @@ O Jev (TypeSafe, `POST https://api.typesafe.ai/v1/systemone`) é um modelo de de
 ```sh
 jev-decide evaluate --request @pedido.md --report @relatorio.md \
   --doc docs/spec.md --check "npm test=0" --tests @saida.txt --review @revisao.md \
-  --accept "critério 1;critério 2"   # --diff @arquivo; padrão: da base da branch (a principal mais próxima) até a árvore atual
+  --accept "critério 1;critério 2"   # --diff @arquivo ou --base REF (origem da branch: commitado + não commitado); padrão: o que difere do HEAD
 ```
 
 - **Quando:** depois de trabalho significativo. Nunca por ferramenta, nunca obrigatório em projeto simples.

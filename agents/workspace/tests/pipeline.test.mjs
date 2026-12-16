@@ -258,23 +258,18 @@ test("erro interno da verificação não aprova e dá relatório já na primeira
   assert.ok(!s.said.some((m) => /✔ Concluído/.test(m)));
 });
 
-test("juiz 17/18: diff padrão vem da base mais próxima, com commitado e não commitado juntos", async () => {
-  const { defaultDiff, branchBase } = await import("../jev/changes.ts");
+test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {
+  const { defaultDiff } = await import("../jev/changes.ts");
   const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });
   const commit = (f, c) => { writeFileSync(join(dir, f), c); git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", f); };
-  git("branch", "-M", "main");
-  assert.equal(defaultDiff(dir), "", "main limpo: vazio");
-  git("checkout", "-qb", "develop"); commit("d.js", "develop");
-  git("checkout", "-q", "main"); commit("m.js", "main");
-  assert.equal(branchBase(dir), null, "branch principal não tem base");
-  assert.equal(defaultDiff(dir), "", "main limpo com develop divergente: vazio");
-  git("checkout", "-q", "develop"); git("checkout", "-qb", "feat");
-  assert.equal(defaultDiff(dir), "", "branch nova sem commit: vazio");
-  commit("f.js", "feito");
-  const d = defaultDiff(dir);
-  assert.match(d, /f\.js[\s\S]*\+feito/);
-  assert.ok(!/d\.js|m\.js/.test(d), "nem o develop nem o main entram na entrega do feat");
+  git("branch", "-M", "main"); git("checkout", "-qb", "develop"); commit("d.js", "develop");
+  const origin = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  git("checkout", "-qb", "feat"); commit("f1.js", "um"); git("branch", "-f", "master"); commit("f2.js", "dois");
+  assert.equal(defaultDiff(dir), "", "sem --base: contra o HEAD (limpo = vazio)");
   writeFileSync(join(dir, "sujo.js"), "x");
-  const both = defaultDiff(dir);
-  assert.ok(/f\.js/.test(both) && /sujo\.js/.test(both), "commitado e não commitado juntos");
+  const d = defaultDiff(dir, origin);
+  for (const f of ["f1.js", "f2.js", "sujo.js"]) assert.match(d, new RegExp(f.replace(".", "\\.")), f);
+  assert.ok(!/d\.js/.test(d), "o develop de origem não entra");
+  assert.throws(() => defaultDiff(dir, "nao-existe"), /--base não é um commit/);
 });
+

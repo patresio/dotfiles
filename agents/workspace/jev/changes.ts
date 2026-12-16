@@ -46,37 +46,14 @@ export function edited(cwd: string, paths: string[]): Changes {
   return pack(paths, body);
 }
 
-const MAIN_BRANCHES = ["main", "master", "develop", "trunk"];
-
-/** De onde a branch atual saiu: entre as principais (locais e de origin), a base mais próxima do HEAD.
- * null quando o HEAD é uma branch principal, quando já está contido numa delas (nada exclusivo) ou sem candidatas.
- * Trabalho já commitado numa worktree de delegação não aparece no diff contra o HEAD; contra a base, aparece. */
-export function branchBase(cwd: string): string | null {
-  let head = "", current = "";
-  try { head = git(cwd, ["rev-parse", "HEAD"]).trim(); current = git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]).trim(); } catch { return null; }
-  let originHead = "";
-  try { originHead = git(cwd, ["rev-parse", "--abbrev-ref", "origin/HEAD"]).trim(); } catch { /* sem remoto */ }
-  const short = (ref: string) => ref.replace(/^origin\//, "");
-  if (MAIN_BRANCHES.includes(current) || (originHead && short(originHead) === current)) return null;
-  const refs = [...new Set([originHead, ...MAIN_BRANCHES.flatMap((b) => [b, `origin/${b}`])].filter(Boolean))];
-  let best: { base: string; distance: number } | null = null;
-  for (const ref of refs) {
-    if (short(ref) === current) continue;
-    let base = "";
-    try { base = git(cwd, ["merge-base", "HEAD", ref]).trim(); } catch { continue; }
-    if (!base) continue;
-    if (base === head) return null;
-    const distance = Number(git(cwd, ["rev-list", "--count", `${base}..HEAD`]).trim());
-    if (Number.isFinite(distance) && (!best || distance < best.distance)) best = { base, distance };
+/** O que será julgado: de `base` (a origem da branch, informada por quem criou a worktree) até a árvore atual,
+ * commitado e não commitado juntos. Sem `base`, o que difere do HEAD. A base nunca é adivinhada:
+ * heurísticas de "branch principal mais próxima" erravam com branches empilhadas, develop à frente ou main no meio. */
+export function defaultDiff(cwd: string, base?: string): string {
+  if (base) {
+    try { git(cwd, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]); } catch { throw new Error(`--base não é um commit neste repositório: ${base}`); }
   }
-  return best?.base ?? null;
-}
-
-/** O que esta branch entrega: da base da branch até a árvore atual (commitado e não commitado juntos).
- * Sem base distinta (branch principal ou nada commitado na branch), o que difere do HEAD. */
-export function defaultDiff(cwd: string): string {
   const now = tree(cwd);
   if (!now) return "";
-  const from = branchBase(cwd) ?? "HEAD";
-  try { return between(cwd, from, now).diff; } catch { return ""; }
+  try { return between(cwd, base ?? "HEAD", now).diff; } catch { return ""; }
 }
