@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assess, evaluate, MET } from '../jev/judge.ts';
-import { exitCode, failureNote, observation, remember, WINDOW } from '../jev/evidence.ts';
+import { exitCode, failedTools, failureNote, observation, remember, WINDOW } from '../jev/evidence.ts';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,9 +52,11 @@ const JUDGE_CASES = ['npm test','cd /missing && npm test','npm ci','npm test || 
  'git diff --quiet && npm test','npm test | tail -20','sh -c "grep -q TODO src"'];
 test('juízes: falha ou sucesso de qualquer comando chega ao modelo, sem piso local',async()=>{
  for (const command of JUDGE_CASES) for (const failed of [true,false]) {
-  let calls=0;const fetch=async()=>{calls++;return {ok:true,json:async()=>({answers:{met:{noul:.7}}})}};
+  let calls=0,sent;const fetch=async(_u,o)=>{calls++;sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{met:{noul:.7}}})}};
   const r=await assess('x','d',{apiKey:'k',fetch,evidence:{report:'r',observations:[bash('npm test',true),bash(command,failed)]}});
   assert.equal(calls,1,command);assert.equal(r.met,.7,command);
+  const seen=sent.state.failed_tools.map((f)=>f.command);
+  assert.ok(seen.includes('npm test'),command);assert.equal(seen.includes(command),failed||command==='npm test',command);
  }
 });
 test('evaluate não ganha piso pelas evidências; --check declarado continua valendo',async()=>{
@@ -91,4 +93,14 @@ test('resposta em cache avisa que a mesma entrada já foi avaliada',async()=>{
  assert.equal((await evaluate(input,{apiKey:'k',fetch,cache})).cached,undefined);
  const again=await evaluate(input,{apiKey:'k',fetch,cache});
  assert.equal(again.cached,true);assert.match(again.nextAction,/^mesma entrada já avaliada; para reavaliar, mude a evidência/);
+});
+
+test('falha no meio de muitas observações sobrevive ao corte de 16 mil do evaluate',async()=>{
+ const list=[];const big=(i)=>`saida ${i} `+'linha de log comum '.repeat(150);
+ for(let i=0;i<32;i++) remember(list,observation({toolName:'bash',input:{command:i===15?'npm test':`build ${i}`},content:i===15?'MIDDLE-FAILED\nCommand exited with code 1':big(i),isError:i===15}));
+ let sent;const fetch=async(_u,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{verdict:{choice:'accept',confidence:.95},gap:{choice:'none'},met:{noul:.95}}})}};
+ await evaluate({request:'r',report:'ok',evidence:{report:'ok',observations:list}},{apiKey:'k',fetch});
+ assert.ok(!sent.state.observed_evidence.includes('MIDDLE-FAILED'),'pré-condição: o corte apaga o meio');
+ assert.deepEqual(sent.state.failed_tools,[{tool:'bash',command:'npm test',exit:1,output_tail:'MIDDLE-FAILED\nCommand exited with code 1'}]);
+ assert.equal(failedTools(list).length,1);
 });

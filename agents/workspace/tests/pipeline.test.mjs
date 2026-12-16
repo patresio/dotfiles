@@ -22,13 +22,13 @@ function repo() {
   return dir;
 }
 
-function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap, failure } = {}) {
+function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap } = {}) {
   const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
     harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
-    assess: async (_r, diff) => { diffs.push(diff); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}), ...(failure ? { failure: failure(n) } : {}) }; },
+    assess: async (_r, diff) => { diffs.push(diff); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}) }; },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
   });
   let n = 0;

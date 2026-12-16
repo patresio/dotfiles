@@ -1,9 +1,10 @@
 // Jev (TypeSafe) como modelo de decisão tipado e probabilístico: uma avaliação por checkpoint de execução.
 // Devolve ACCEPT (seguir), CONTINUE (corrigir os achados) ou ESCALATE (o modelo principal resolve a incerteza).
-// Dois pisos locais nunca são superados: verificação com saída != 0 e revisão com REVIEW_RESULT: FAIL nunca viram ACCEPT.
+// Dois pisos locais nunca são superados: verificação declarada (--check, jev-run --verify) com saída != 0 e revisão com
+// REVIEW_RESULT: FAIL nunca viram ACCEPT. Comandos que o agente rodou são evidência para o modelo, não piso.
 // A mesma entrada não é avaliada de novo (cache por hash do pedido enviado). Sem hooks, sem gate, sem demanda.
 import { createHash } from "node:crypto";
-import { OUTCOME, type Evidence } from "./evidence.ts";
+import { failedTools, OUTCOME, type Evidence } from "./evidence.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -75,6 +76,8 @@ export function buildState(input: Input) {
     documentation: docs.map((d) => ({ name: d.name, text: clip(d.text, Math.floor(40_000 / docs.length)) })),
     agent_report: clip(input.report, 16_000),
     observed_evidence: clip(JSON.stringify(input.evidence ?? {}), 16_000),
+    // Fora do corte acima: uma falha no meio das observações não pode sumir antes de chegar ao modelo.
+    failed_tools: JSON.parse(redact(JSON.stringify(failedTools(input.evidence?.observations ?? [])))),
     checks: (input.checks ?? []).map((c) => ({ command: clip(c.command, 300), exit_code: c.exit })),
     test_output: clip(input.testOutput ?? "", 8_000),
     review_findings: clip(input.review ?? "", 12_000),
@@ -131,7 +134,8 @@ export async function assess(request: string, diff: string, o: { apiKey?: string
     const res = await (o.fetch ?? fetch)(API_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, state: { original_request: redact(request).slice(0, 12_000), diff: redact(diff), evidence: JSON.parse(redact(JSON.stringify(o.evidence ?? {}))) },
+      body: JSON.stringify({ model: MODEL, state: { original_request: redact(request).slice(0, 12_000), diff: redact(diff), evidence: JSON.parse(redact(JSON.stringify(o.evidence ?? {}))),
+        failed_tools: JSON.parse(redact(JSON.stringify(failedTools(o.evidence?.observations ?? [])))) },
         questions: { met: { type: "noul", instructions: MET }, risk: { type: "noul", instructions: RISK },
           gap: { type: "choice", instructions: "What is the main thing still standing between the evidence and satisfying `original_request`?", criteria: GAP_CRITERIA } } }),
       signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(o.signal ? [o.signal] : [])]),
