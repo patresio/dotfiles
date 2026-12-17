@@ -34,6 +34,8 @@ const SENSITIVE_CODE = /(password|secret|token|api[_-]?key|authoriz|permission|t
 const UI_FILE = /\.(tsx|jsx|vue|svelte|astro|html?|css|scss|sass|less|styl|erb|twig|hbs|ejs|cshtml|blade\.php)$/i;
 const UI_CODE = /(className=|class=["']|styled[.(]|css`|innerHTML|createElement\(|<(div|button|form|input|section|main|header|nav|table|img|h[1-6])[\s>/])/;
 const TEST = /(\.(test|spec)\.|(^|\/)(__tests__|tests?|e2e)\/)/i;
+const readers = (sec: boolean, ui: boolean): Stage[] => [STAGES.review, ...(sec ? [STAGES.sec] : []), ...(ui ? [STAGES.ui] : [])];
+
 export function touchesUi(changes: Changes): boolean {
   const product = changes.files.filter((f) => !DOC.test(f) && !TEST.test(f));
   return product.some((f) => UI_FILE.test(f)) || (product.some((f) => /\.[cm]?[jt]s$/i.test(f)) && UI_CODE.test(changes.diff));
@@ -210,7 +212,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   }
 
   // O Jev lê a mudança real: diff que não faz o pedido volta antes de gastar os revisores.
-  async function gate(changes: Changes, signal: AbortSignal) {
+  async function gate(changes: Changes, signal: AbortSignal, cwd: string, ctx: any) {
     lastFiles = changes.files;
     const jev = await deps.assess(request, changes.diff, signal, evidence());
     if (signal.aborted) return null;
@@ -219,11 +221,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       const summary = `${GAPS[gap]} · nota ${jev.met.toFixed(2)}`;
       next = NEXT_STEP[gap];
       // Decisão do responsável ou impedimento externo não se corrigem pelo agente: devolver só gasta rodadas.
-      if (gap === "decision" || gap === "external") {
-        findings = `Jev: ${summary}`; concluded = true;
-        say(stopReport("o que falta não é correção do agente", true));
-        return null;
-      }
+      if (gap === "decision" || gap === "external") { await handOver(summary, changes, cwd, ctx, signal); return null; }
       const failed = failureNote(observations);
       sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(failed ? [`Ferramentas com falha nesta sessão: ${failed}. Se for verificação, corrija a causa e rode de novo sem pipe (\`| tail\`), para o código de saída valer.`] : []),
         `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"));
@@ -244,7 +242,20 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   }
 
   // Roda as etapas juntas. Reprovação só devolve se o Jev vir dano concreto (ou não responder); senão vira aviso.
-  async function runStages(stages: Stage[], changes: Changes, cwd: string, signal: AbortSignal, ctx: any, warnings: Map<string, string>): Promise<boolean> {
+  // Antes de devolver a decisão a você, quem só lê olha o que já mudou, como aviso: mudança fora do escopo não passa sem revisão.
+  async function handOver(summary: string, changes: Changes, cwd: string, ctx: any, signal: AbortSignal) {
+    findings = `Jev: ${summary}`;
+    if (changes.files.some((f) => !DOC.test(f))) {
+      const need = needs(request, changes, 0);
+      await runStages(readers(need.sec, need.ui), changes, cwd, signal, ctx, new Map(), true);
+      if (signal.aborted) return;
+    }
+    concluded = true;
+    say(stopReport("o que falta não é correção do agente", true));
+  }
+
+  /** `advisory`: só registra o resultado de cada estágio para o relatório; nada volta ao agente nem encerra. */
+  async function runStages(stages: Stage[], changes: Changes, cwd: string, signal: AbortSignal, ctx: any, warnings: Map<string, string>, advisory = false): Promise<boolean> {
     if (!stages.length) return true;
     ctx.ui.setStatus("pipeline", `${stages.map((s) => s.label).join(" + ")}…`);
     const results = await Promise.all(stages.map((stage) => ask(stage, changes, cwd, signal)));
@@ -255,6 +266,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     for (const r of results) {
       if (!r.verdict) { unfinished = r.stage.label; stageNotes.set(r.stage.id, `${r.stage.label} sem veredito`); continue; }
       if (r.verdict === "PASS") { stageNotes.set(r.stage.id, `${r.stage.label} aprovou`); say(`✔ ${r.stage.label} aprovou.`); continue; }
+      if (advisory) { stageNotes.set(r.stage.id, `${r.stage.label} reprovou (aviso): ${summaryOf(r.output).slice(0, 120)}`); continue; }
       const score = await deps.harm(r.output, changes.diff, signal);
       if (signal.aborted) return false;
       if (score === null || score >= HARM_YES) { blocking.push(r); stageNotes.set(r.stage.id, `${r.stage.label} reprovou`); }
@@ -264,6 +276,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
         say(`• ${r.stage.label} fez ressalva sem gravidade; segue como aviso.`);
       }
     }
+    if (advisory) return true;
     if (blocking.length) {
       const from = blocking.map((r) => r.stage.label).join(" e "), summary = blocking.map((r) => summaryOf(r.output)).join(" | ");
       next = "tratar o achado da revisão ou decidir se aceita o risco";
@@ -285,11 +298,10 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     stageNotes.clear();
     let changes = changesIn(cwd);
     ctx.ui.setStatus("pipeline", "Jev…");
-    let jev = await gate(changes, signal);
+    let jev = await gate(changes, signal, cwd, ctx);
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
     const before = state(cwd), warnings = new Map<string, string>();
-    const readers = (sec: boolean, ui: boolean) => [STAGES.review, ...(sec ? [STAGES.sec] : []), ...(ui ? [STAGES.ui] : [])];
     // Quem só lê roda em paralelo; o QA escreve testes e por isso vem depois.
     if (!await runStages(readers(need.sec, need.ui), changes, cwd, signal, ctx, warnings)) return;
     if (need.qa && !await runStages([STAGES.qa], changes, cwd, signal, ctx, warnings)) return;
@@ -300,7 +312,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       say("Arquivos mudaram durante a verificação; reavaliando o diff final.");
       const verified = changes.diff;
       changes = changesIn(cwd);
-      if (!(jev = await gate(changes, signal))) return;
+      if (!(jev = await gate(changes, signal, cwd, ctx))) return;
       const again = needs(request, changes, jev.risk);
       sec ||= again.sec;
       ui ||= again.ui;

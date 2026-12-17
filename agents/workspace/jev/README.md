@@ -40,7 +40,7 @@ pedido -> (falta detalhe? o agente pergunta) -> agente faz -> Jev compara o resu
 - **Só dano concreto volta:** o Jev julga cada reprovação (pedido não atendido, algo quebrado, falha explorável, perda de dados). O resto aparece como aviso no fim.
 - **Documento puro:** só review.
 - **Arquivos mudados por revisor ou QA:** o diff final passa de novo por Jev e review; segurança e tela só se o código de produto mudou.
-- **Decisão ou impedimento externo:** quando o Jev aponta que falta uma decisão sua ou há um impedimento externo, nada volta ao agente: o relatório sai na hora como "⏸ Aguardando você".
+- **Decisão ou impedimento externo:** quando o Jev aponta que falta uma decisão sua ou há um impedimento externo, nada volta ao agente: o relatório sai como "⏸ Aguardando você". Antes, se houve mudança de código, review (e segurança/tela quando cabem) olham o que já mudou só como aviso: a linha "Revisões" mostra, por exemplo, uma alteração fora do escopo.
 - **Correções:** até 3 por pedido (mensagem que complementa o mesmo pedido não zera a contagem); para antes se a correção não trouxer mudança nem evidência nova (só ferramentas contam; explicar de novo não reabre a verificação). Sem comparação de texto: achado novo sempre volta ao agente. Revisão sem veredito ou erro interno nunca aprovam: relatório curto já na primeira vez, e a verificação fica pendente para a próxima mensagem. A parada é um relatório de até 6 linhas: status, motivo, evidência, revisões, correções tentadas e próximo passo; a saída completa dos revisores vai só para o agente.
 - **Interrupção:** mensagem nova para a verificação, que fica pendente e é refeita ao fim da resposta (enquanto a sessão estiver aberta).
 - `JEV_PIPELINE=0` desliga.

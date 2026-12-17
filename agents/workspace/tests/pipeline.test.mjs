@@ -289,6 +289,17 @@ test("Pi real (teste C): decisão do responsável ou impedimento externo não vo
   }
 });
 
+test("Pi real (teste C, ressalva): antes de devolver a decisão, a revisão olha o que mudou e avisa, sem voltar ao agente", async () => {
+  const s = setup({ met: () => 0.03, gap: () => "decision", stages: (id) => (id === "review" ? "x\nRESUMO: alterou o teste fora do escopo\nREVIEW_RESULT: FAIL" : pass) });
+  await s.input(); await s.turn("soma.test.mjs", "mudou");
+  assert.deepEqual(s.ran, ["review"]);
+  assert.equal(s.sent.length, 0);
+  assert.match(s.said.at(-1), /^⏸ Aguardando você[\s\S]*Revisões: Review reprovou \(aviso\): alterou o teste fora do escopo/);
+  assert.equal(s.said.at(-1).split("\n").length, 6);
+  const doc = setup({ met: () => 0.03, gap: () => "decision" }); await doc.input(); await doc.turn("notas.md", "x");
+  assert.deepEqual(doc.ran, [], "só documento: não revisa");
+});
+
 test("Pi real (teste B): resposta só com explicação, sem ferramenta nem arquivo, não reabre a verificação", async () => {
   const s = setup({ met: () => 0.02, gap: () => "failing_checks" }); await s.input();
   await s.turn();
