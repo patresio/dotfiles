@@ -89,11 +89,13 @@ tree_state() {
 
 # Estado do Git antes (leitura sem locks opcionais: não reescreve o índice).
 export GIT_OPTIONAL_LOCKS=0
-in_git=0 index_path="" index_before="" status_before=""
+in_git=0 index_before="" status_before=""
+# Conteúdo registrado no índice (modo, objeto, estágio e caminho), não os bytes de .git/index: um `git status` de outro
+# processo (hook, outro especialista do conselho em paralelo) reescreve só as datas guardadas no índice e não é escrita.
+index_state() { git -C "$cwd" ls-files --stage -z 2>/dev/null | sha256sum | cut -d' ' -f1; }
 if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   in_git=1
-  index_path="$(git -C "$cwd" rev-parse --path-format=absolute --git-path index)"
-  index_before="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  index_before="$(index_state)"
   status_before="$(tree_state)"
 fi
 
@@ -249,7 +251,7 @@ elapsed=$(( $(date +%s) - started ))
 # Estado do Git depois.
 index_note="não é repositório Git"
 if [ "$in_git" = 1 ]; then
-  index_after="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  index_after="$(index_state)"
   status_after="$(tree_state)"
   if [ "$index_before" != "$index_after" ]; then
     index_note="ALTERADO (índice do Git modificado pelo especialista)"

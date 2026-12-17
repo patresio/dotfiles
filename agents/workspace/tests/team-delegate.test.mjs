@@ -85,3 +85,21 @@ cat > /dev/null; printf 'REVIEW_RESULT: PASS\\n'
   const args = readFileSync(join(out, "args"), "utf8").split("\n");
   for (const a of ["exec", "-s", "read-only", "--disable", "multi_agent"]) assert.ok(args.includes(a), a);
 });
+
+test("índice: datas reescritas por outro git status não contam; mudança registrada (git add) conta", { skip: !hasBwrap && "bwrap indisponível" }, () => {
+  const root = mkdtempSync(join(tmpdir(), "tdi-")), home = join(root, "home"), repo = join(root, "repo");
+  for (const d of [join(home, ".claude"), repo]) mkdirSync(d, { recursive: true });
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { stdio: "ignore" });
+  git("init", "-q"); writeFileSync(join(repo, "a.js"), "1"); git("add", "."); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "b");
+  const fake = (script) => { const f = join(root, `claude-${Math.random().toString(16).slice(2)}`); writeFileSync(f, `#!/usr/bin/env bash\ncat > /dev/null\n${script}\nprintf 'ok\\nREVIEW_RESULT: PASS\\n'\n`); chmodSync(f, 0o755); return f; };
+  const run = (bin) => spawnSync(fileURLToPath(new URL("../bin/team-delegate", import.meta.url)), ["claude", "investigate", "--task", "x"],
+    { cwd: repo, encoding: "utf8", env: { ...process.env, HOME: home, TMPDIR: root, TEAM_CLAUDE_BIN: bin, TEAM_DELEGATE_ACTIVE: "" } });
+  const before = readFileSync(join(repo, ".git/index"));
+  const stat = run(fake(`touch -d '2030-01-01' "${repo}/a.js"; GIT_OPTIONAL_LOCKS=1 git -C "${repo}" status --porcelain >/dev/null`));
+  assert.ok(!readFileSync(join(repo, ".git/index")).equals(before), "pré-condição: o arquivo de índice foi reescrito");
+  assert.equal(stat.status, 0, stat.stdout);
+  assert.match(stat.stdout, /índice Git: inalterado/);
+  const add = run(fake(`echo 2 > "${repo}/novo.js"; GIT_OPTIONAL_LOCKS=1 git -C "${repo}" add novo.js`));
+  assert.equal(add.status, 6);
+  assert.match(add.stdout, /índice Git: ALTERADO/);
+});
