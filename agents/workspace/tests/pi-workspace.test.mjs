@@ -119,6 +119,16 @@ test("9Router upstream header metadata lowers only the current session model", a
   assert.equal(request.routedModel, "cf/fallback");
 });
 
+test("sem cabeçalho de rota, o modelo do corpo da resposta vira routedModel; igual ao perfil não conta", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  f.ctx.model = { provider: "9router", id: "DEV", contextWindow: 128000, maxTokens: 16384 };
+  f.ctx.modelRegistry = { find: () => undefined };
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "DEV", responseModel: "cf/@cf/openai/gpt-oss-120b", stopReason: "stop" } }, f.ctx);
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "DEV", responseModel: "DEV", stopReason: "stop" } }, f.ctx);
+  const rows = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse).filter((row) => row.event === "request");
+  assert.deepEqual(rows.map((r) => [r.responseModel, r.routedModel]), [["cf/@cf/openai/gpt-oss-120b", "cf/@cf/openai/gpt-oss-120b"], ["DEV", null]]);
+});
+
 test("sinais de competência: demanda ampla recebe sugestões; pedido simples, comando, notificação e delegado não", async () => {
   const f = fixture();
   const big = "Implemente a autenticação com tenant, migre o schema, atualize a documentação e escreva testes para api e web, e valide tudo";
