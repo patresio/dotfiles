@@ -24,6 +24,15 @@ team-delegate grok  implement --cwd /backup/workingtrees/<repo>/<branch> --task 
 - Task contract: goal, directory/worktree, branch and SHA, files the specialist owns, restrictions, acceptance criteria, tests to run, forbidden operations. Never the conversation history or secrets.
 - Long runs: Bash with `run_in_background`, keep working, no sleep loops. `--timeout SEC` (default 1200). Exit codes: 2 usage (including `claude implement`), 3 nested call refused, 4 not logged in (ask the user to run `! codex login`, `! grok login` or `! claude` then `/login`), 5 CLI missing, 6 index/tree changed during a read-only mode (incident: discard the result), 124 timeout.
 
+## Council (several vendors at once)
+
+```bash
+team-council investigate --task '<full context: the specialists do not see the conversation>'   # second opinions, quorum 2
+team-council review --uncommitted [--task "focus"]                                              # risky change: every vendor reviews the same snapshot
+```
+
+Same request to Claude, Codex and Grok in parallel through `team-delegate`, read-only. Members that do not answer are listed with the reason; review needs verdicts from `--quorum` distinct vendors (default 2), any FAIL fails, below quorum exits 7 and never passes. Full answers in `.jev/council/<time>-<mode>/`, the vote in the branch record (`jev-registro ver`). Report agreements and disagreements; you still decide what to fix.
+
 ## Modes of work
 
 | Mode | When |

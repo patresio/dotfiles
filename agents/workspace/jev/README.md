@@ -45,4 +45,4 @@ pedido -> (falta detalhe? o agente pergunta) -> agente faz -> Jev compara o resu
 - **Interrupção:** mensagem nova para a verificação, que fica pendente e é refeita ao fim da resposta (enquanto a sessão estiver aberta).
 - `JEV_PIPELINE=0` desliga.
 
-O ciclo automático de correção que usa este avaliador é o `jev-run start` (`../orchestrator/README.md`). Os demais arquivos desta pasta não são o JEV: `orchestration.ts`, `worktree-lock.ts`, `router-drift.ts`, `shared.ts`.
+O ciclo automático de correção que usa este avaliador é o `jev-run start` (`../orchestrator/README.md`). Os demais arquivos desta pasta não são o JEV: `orchestration.ts`, `worktree-lock.ts`, `router-drift.ts`, `shared.ts`, `council.ts` (conselho de revisão). `registro.ts` é o registro da branch que o Jev lê e grava (`docs/conselho.md`).

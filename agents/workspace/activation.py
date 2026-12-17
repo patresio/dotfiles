@@ -115,7 +115,7 @@ def plan(root, home):
         link(str(p.relative_to(root)), f".claude/agents/{p.name}")
     for p in sorted((root / "agents/workspace/codex/agents").glob("*.toml")):
         link(str(p.relative_to(root)), f".codex/agents/{p.name}")
-    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "agents-sync", "mcp-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
+    for name in ["jev-decide", "jev-run", "jev-registro", "team-delegate", "team-council", "crg-sync", "skills-check", "agents-sync", "mcp-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [
@@ -373,7 +373,7 @@ def doctor(root, home):
     herdr_config = home / ".config/herdr"
     add("herdr:config", herdr_config.is_dir(), f"configuration directory {'present' if herdr_config.is_dir() else 'missing (optional: Herdr is only needed for visible workers)'}", "optional")
 
-    for name in ("jev-decide", "jev-run", "team-delegate", "workspace-install", "workspace-backup"):
+    for name in ("jev-decide", "jev-run", "jev-registro", "team-delegate", "team-council", "workspace-install", "workspace-backup"):
         target = home / ".local/bin" / name
         expected = root / "agents/workspace/bin" / name
         ok = target.is_symlink() and target.resolve() == expected.resolve()
