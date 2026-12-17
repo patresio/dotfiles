@@ -138,3 +138,7 @@ test('segredo dentro da evidência é redigido sem quebrar o JSON (antes o Jev f
  assert.ok(!body.includes('ghp_abcdefghijklmnopqrstuvwx123')&&!body.includes('sk-123456789012345678'));
  assert.equal(sent.state.failed_tools[0].command,'env | grep TOKEN');
 });
+
+test('etapa pedida pelo responsável: o que ele adiou não conta como trabalho faltando',()=>{
+ assert.match(MET,/Work the owner explicitly scoped out of this step \("only step 1", "stop before step 2", "later"\) is not missing work/);
+});
