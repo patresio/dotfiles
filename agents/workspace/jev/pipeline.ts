@@ -139,7 +139,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   if (process.env.JEV_PIPELINE === "0") return;
   // base = árvore antes da primeira mudança ainda não verificada; só avança quando a verificação termina.
   let request = "", base = "", seen = "", report = "", findings = "", next = "", aborted = false, clarify = false, busy = false, concluded = true, fixes = 0;
-  let lastFiles: string[] = [];
+  let lastFiles: string[] = [], awaitingFix = false;
   const stageNotes = new Map<string, string>();
   const edited = new Set<string>();
   let observations: Observation[] = [], evaluatedEvidence = "";
@@ -200,7 +200,12 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       next = "a verificação é refeita na próxima mensagem; se repetir, verificar Git, rede e TYPESAFE_API_KEY (JEV_PIPELINE=0 desliga o fluxo)";
       say(stopReport("verificação interrompida por erro; segue pendente"));
     })
-      .finally(() => { ctx.ui.setStatus("pipeline", undefined); if (running === run) running = null; });
+      .finally(() => {
+        if (running !== run) return; // cancelado por mensagem nova: quem assumiu cuida do status
+        running = null;
+        // Sinal explícito de quando escrever: livre (terminou), correção a caminho (o agente responde sozinho) ou pendente.
+        ctx.ui.setStatus("pipeline", awaitingFix ? "pipeline: correção a caminho — aguarde" : concluded ? "pipeline: livre — pode escrever" : "pipeline: pendente — refeito na próxima mensagem");
+      });
   });
 
   pi.on("session_shutdown", stop);
@@ -226,6 +231,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     findings = `${from}: ${summary}`;
     if (fixes >= MAX_FIXES) { concluded = true; say(stopReport(`limite de ${MAX_FIXES} correções`)); return; }
     fixes++;
+    awaitingFix = true;
     say(`${from} reprovou: ${summary.replace(/[\r\n]+/g, " ")}. Voltando para correção (${fixes}/${MAX_FIXES}).`);
     pi.sendUserMessage(`${from} reprovou a entrega. Corrija só o problema grave abaixo, sem mudar comportamento que o pedido não pede. Se a correção exigir isso ou ampliar o escopo, não faça: explique.\n\n${detail}`, { deliverAs: "followUp" });
   }
@@ -354,6 +360,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   async function verify(ctx: any, signal: AbortSignal) {
     const cwd = resolve(ctx.cwd);
     stageNotes.clear();
+    awaitingFix = false;
     let changes = changesIn(cwd);
     ctx.ui.setStatus("pipeline", "Jev…");
     let jev = await gate(changes, signal, cwd, ctx);

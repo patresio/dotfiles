@@ -367,6 +367,21 @@ test("Jev em dúvida numa mudança de código: o conselho desempata; reprovaçã
   assert.equal(doc.councils.length, 0, "documento em dúvida não chama o conselho");
 });
 
+test("barra de status diz quando escrever: livre, correção a caminho ou pendente", async () => {
+  const statusOf = async (opts, file = "a.js") => {
+    const s = setup(opts), seen = [];
+    const ctx = { cwd: s.dir, hasUI: true, ui: { setStatus: (_k, v) => seen.push(v) } };
+    await s.input(); s.on.agent_start({}); writeFileSync(join(s.dir, file), "mudou");
+    s.on.agent_end({ messages: [{ role: "assistant", content: [{ type: "text", text: "feito" }], stopReason: "stop" }] });
+    s.on.agent_settled({}, ctx); for (let i = 0; i < 80; i++) await new Promise((r) => setImmediate(r));
+    return seen.at(-1);
+  };
+  assert.equal(await statusOf({}), "pipeline: livre — pode escrever");
+  assert.equal(await statusOf({ met: () => 0.02, gap: () => "missing_work" }), "pipeline: correção a caminho — aguarde");
+  assert.equal(await statusOf({ stages: () => "" }), "pipeline: pendente — refeito na próxima mensagem");
+  assert.equal(await statusOf({ met: () => 0.03, gap: () => "decision" }, "notas.md"), "pipeline: livre — pode escrever", "aguardando você também libera");
+});
+
 test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {
   const { defaultDiff } = await import("../jev/changes.ts");
   const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });
