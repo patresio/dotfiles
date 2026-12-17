@@ -159,6 +159,12 @@ def plan(root, home):
     prompts = home / ".pi/agent/prompts"
     if prompts.is_symlink() and "/agents/pi/prompts" in os.readlink(prompts):
         entries.append({"target": str(prompts), "mode": "retire"})
+    # Cópias de skills sincronizadas por outros apps (~/.agents/skills/synced/<id>/<nome>) com o nome de uma skill canônica
+    # não carregam no Pi: ele respeita .ignore na pasta de skills e só avisaria a colisão. O skills-check já ignora synced/.
+    canonical_skills = sorted(p.parent.name for p in (root / "agents/skills").glob("*/SKILL.md"))
+    entries.append({"target": str(home / ".agents/skills/.ignore"), "mode": "instructions", "content":
+                    "# Gerado por workspace-install. Não edite: cópias sincronizadas com nome de skill canônica.\n"
+                    + "".join(f"synced/*/{name}/\n" for name in canonical_skills)})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
