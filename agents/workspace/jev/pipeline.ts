@@ -51,11 +51,29 @@ export function needs(request: string, changes: Changes, risk: number | null) {
   return { sec: sensitive, ui: touchesUi(changes), qa: code };
 }
 
+// Conselho automático (Claude, Codex e Grok pelo team-council): só em mudança claramente sensível (arquivo de autenticação,
+// permissão, tenant, schema, migration ou segredo, ou pedido nesses termos), no lugar do revisor de segurança, e quando o Jev
+// fica em dúvida numa mudança de código. Nunca em documento, teste ou tarefa só de leitura. JEV_COUNCIL=0 desliga.
+const CLEAR_SENSITIVE_FILE = /(auth|login|session|permission|role|polic|tenant|secret|token|passw|crypt|\.env|migration|schema|\.sql|middleware|security)/i;
+export function needsCouncil(request: string, changes: Changes, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.JEV_COUNCIL === "0" || env.TEAM_DELEGATE_ACTIVE) return false;
+  const product = changes.files.filter((f) => !DOC.test(f) && !TEST.test(f));
+  return product.length > 0 && (product.some((f) => CLEAR_SENSITIVE_FILE.test(f)) || planOrchestration({ prompt: request, scope: product }).independentReview);
+}
+export type CouncilResult = { verdict: "PASS" | "FAIL" | "SEM_QUORUM" | "ERRO"; text: string };
+
+async function council(task: string, cwd: string, signal: AbortSignal): Promise<CouncilResult> {
+  const p = await spawnGroup(join(WORKSPACE_ROOT, "bin", "team-council"), ["review", "--cwd", cwd, "--task", task], { cwd, timeoutMs: 1_500_000, signal });
+  const verdict = p.code === 0 ? "PASS" : p.code === 1 ? "FAIL" : p.code === 7 ? "SEM_QUORUM" : "ERRO";
+  return { verdict, text: verdict === "ERRO" ? `team-council saiu ${p.code}${p.timedOut ? " (tempo esgotado)" : ""}: ${(p.stderr || p.stdout).trim().split("\n").at(-1) ?? ""}` : p.stdout.trim() };
+}
+
 export type Deps = {
   triage(request: string, signal?: AbortSignal): Promise<"seguir" | "detalhar">;
   assess(request: string, diff: string, signal?: AbortSignal, evidence?: Evidence): Promise<Assessment>;
   harm(findings: string, diff: string, signal?: AbortSignal): Promise<number | null>;
   runStage(stage: Stage, prompt: string, cwd: string, signal: AbortSignal): Promise<string>;
+  council(task: string, cwd: string, signal: AbortSignal): Promise<CouncilResult>;
 };
 
 /** Pergunta só quando o pedido é de execução e falta decisão de produto. Na dúvida, ou sem modelo, segue. */
@@ -93,7 +111,7 @@ async function runStage(stage: Stage, prompt: string, cwd: string, signal: Abort
   return p.code === 0 ? p.stdout.slice(-8_000) : "";
 }
 
-export const realDeps: Deps = { triage, runStage, harm: (findings, diff, signal) => harm(findings, diff, { signal }), assess: (request, diff, signal, evidence) => assess(request, diff, { signal, evidence }) };
+export const realDeps: Deps = { triage, runStage, council, harm: (findings, diff, signal) => harm(findings, diff, { signal }), assess: (request, diff, signal, evidence) => assess(request, diff, { signal, evidence }) };
 
 const lastText = (messages: any[]) => {
   const m = [...messages].reverse().find((x) => x?.role === "assistant");
@@ -298,6 +316,41 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     return true;
   }
 
+  function councilTask(changes: Changes, why: string) {
+    return [`Revisão independente (${why}). Reprove só por dano concreto que esta mudança introduziu: falha de segurança, autorização ou isolamento de tenant, perda ou exposição de dados, ou o pedido não atendido. Estilo, endurecimento extra e o que já existia não reprovam.`,
+      `Pedido original:\n${request.slice(0, 4_000)}`, `Arquivos alterados: ${changes.files.join(", ")}`,
+      `Mudança:\n${changes.diff}${changes.truncated ? "\n[diff cortado: leia os arquivos]" : ""}`].join("\n\n");
+  }
+
+  /** Aplica o resultado do conselho: "pass" segue; "blocked" voltou ao agente; "pending" sem quórum ou erro (nunca aprova). */
+  async function applyCouncil(r: CouncilResult, changes: Changes, cwd: string, signal: AbortSignal, warnings: Map<string, string>, why: string): Promise<"pass" | "blocked" | "pending"> {
+    const head = r.text.split("\n")[0];
+    const count = head.match(/\d+ de \d+/)?.[0] ?? "";
+    if (r.verdict === "PASS") { stageNotes.set("council", `Conselho aprovou (${count})`); say(`✔ Conselho aprovou (${count}).`); return "pass"; }
+    if (r.verdict === "FAIL") {
+      const failing = r.text.split("\n").filter((l) => /^- \w+: FAIL — /.test(l)).map((l) => l.slice(2)).join(" | ") || head;
+      const score = await deps.harm(r.text, changes.diff, signal);
+      if (signal.aborted) return "pending";
+      if (score === null || score >= HARM_YES) {
+        stageNotes.set("council", "Conselho reprovou");
+        next = "tratar o achado do conselho ou decidir se aceita o risco";
+        registrar(cwd, { kind: "jev", source: "pipeline", verdict: "CONTINUE", reason: `Conselho: ${failing}` });
+        sendBack("Conselho", failing, r.text);
+        return "blocked";
+      }
+      stageNotes.set("council", "Conselho fez ressalva");
+      warnings.set("council", `Conselho: ${failing.slice(0, 240)}`);
+      say("• Conselho fez ressalva sem gravidade; segue como aviso.");
+      return "pass";
+    }
+    stageNotes.set("council", r.verdict === "SEM_QUORUM" ? `Conselho sem quórum (${count})` : "Conselho falhou");
+    findings = `Conselho: ${r.verdict === "SEM_QUORUM" ? head : r.text}`;
+    next = "ver o motivo de cada membro (login, cota, tempo) em .jev/council e pedir de novo; JEV_COUNCIL=0 desliga";
+    registrar(cwd, { kind: "jev", source: "pipeline", verdict: "UNVERIFIED", reason: `${why}: conselho sem quórum` });
+    say(stopReport(`${why}: o conselho não teve quórum; segue pendente`));
+    return "pending";
+  }
+
   async function verify(ctx: any, signal: AbortSignal) {
     const cwd = resolve(ctx.cwd);
     stageNotes.clear();
@@ -307,8 +360,16 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (!jev) return;
     const need = needs(request, changes, jev.risk);
     const before = state(cwd), warnings = new Map<string, string>();
-    // Quem só lê roda em paralelo; o QA escreve testes e por isso vem depois.
-    if (!await runStages(readers(need.sec, need.ui), changes, cwd, signal, ctx, warnings)) return;
+    // Quem só lê roda em paralelo; o QA escreve testes e por isso vem depois. Mudança claramente sensível: o conselho
+    // revisa junto e assume o papel do revisor de segurança.
+    let councilRan = needsCouncil(request, changes);
+    if (councilRan) ctx.ui.setStatus("pipeline", "Review + Conselho…");
+    const [readersOk, councilResult] = await Promise.all([
+      runStages(readers(need.sec && !councilRan, need.ui), changes, cwd, signal, ctx, warnings),
+      councilRan ? deps.council(councilTask(changes, "mudança sensível"), cwd, signal) : Promise.resolve(null),
+    ]);
+    if (!readersOk || signal.aborted) return;
+    if (councilResult && await applyCouncil(councilResult, changes, cwd, signal, warnings, "mudança sensível") !== "pass") return;
     if (need.qa && !await runStages([STAGES.qa], changes, cwd, signal, ctx, warnings)) return;
     // Arquivos mudaram durante a verificação: o diff final passa de novo. Só testes novos pedem apenas a review.
     let final = state(cwd);
@@ -327,13 +388,27 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       if (state(cwd) !== final) { say("⚠ Os arquivos continuam mudando durante a revisão. Não aprovado; segue pendente."); return; }
       final = state(cwd);
     }
+    // Jev em dúvida numa mudança de código: o conselho desempata antes de concluir (se ainda não rodou nesta verificação).
+    const doubt = jev.met !== null && jev.met >= MET_NO && jev.met < MET_YES;
+    let councilBreaksTie = false;
+    if (doubt && !councilRan && changes.files.some((f) => !DOC.test(f)) && process.env.JEV_COUNCIL !== "0" && !process.env.TEAM_DELEGATE_ACTIVE) {
+      ctx.ui.setStatus("pipeline", "Conselho (Jev em dúvida)…");
+      const r = await deps.council(councilTask(changes, "o Jev ficou em dúvida"), cwd, signal);
+      if (signal.aborted) return;
+      if (await applyCouncil(r, changes, cwd, signal, warnings, "Jev em dúvida") !== "pass") return;
+      councilRan = true; councilBreaksTie = stageNotes.get("council")?.startsWith("Conselho aprovou") ?? false;
+    }
     concluded = true;
-    const ran = ["review", ...(sec ? ["segurança"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
-    const skipped = [...(sec ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
+    const ran = ["review", ...(sec && !councilRan ? ["segurança"] : []), ...(councilRan ? ["conselho"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
+    const skipped = [...(sec || councilRan ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
     const note = (skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "") + (warnings.size ? `\nAvisos (não bloquearam, você decide):\n- ${[...warnings.values()].join("\n- ")}` : "");
     if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) {
       registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: `${ran} aprovaram`, met: jev.met });
       return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o resultado (${jev.met.toFixed(2)}).${note}`);
+    }
+    if (councilBreaksTie && jev.met !== null) {
+      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: `Jev em dúvida (${jev.met.toFixed(2)}); conselho aprovou`, met: jev.met });
+      return say(`✔ Concluído: ${ran} aprovaram; o Jev ficou em dúvida (${jev.met.toFixed(2)}) e o conselho desempatou.${note}`);
     }
     const why = jev.met === null ? "indisponível" : changes.truncated ? "o diff não coube inteiro" : `em dúvida (${jev.met.toFixed(2)})`;
     registrar(cwd, { kind: "jev", source: "pipeline", verdict: "UNVERIFIED", reason: `sem validação do Jev (${why})`, met: jev.met });

@@ -19,7 +19,11 @@ team-council review --uncommitted [--task "foco"]                               
 
 - **Fallback:** quem não responde (sem login, cota, CLI ausente, tempo esgotado, violou o modo leitura) aparece com o motivo e não conta; os outros seguem.
 - **Saída:** resumo no terminal; respostas completas e `resumo.md` em `.jev/council/<data>-<modo>/`; o voto vai para o registro.
-- **Quando:** gatilho fixo — você pede, o coordenador usa para segunda opinião, ou a regra de revisão independente (segurança, autorização, tenant, schema). Não é decisão do modelo a cada passo; o pipeline automático do Pi continua com a própria revisão.
+- **Quando (automático no Pi, regra fixa):**
+  - mudança claramente sensível — arquivo de autenticação, permissão, tenant, schema, migration ou segredo, ou pedido nesses termos: o conselho revisa junto com o review e assume o papel do revisor de segurança;
+  - o Jev fica em dúvida (nota entre 0,3 e 0,6) numa mudança de código: o conselho desempata antes de concluir.
+  - Nunca em documento, teste ou tarefa só de leitura. Reprovação passa pelo filtro de dano concreto como os outros revisores; sem quórum, fica pendente e nunca aprova. `JEV_COUNCIL=0` desliga.
+- **Quando (pelo agente ou por você):** segunda opinião sobre plano ou estrutura antes de trabalho grande (`team-council investigate`), ou quando você pedir.
 - **Isolamento:** o do `team-delegate` (segredos mascarados, sem escrita, sem delegação recursiva); dentro de uma delegação o conselho é recusado (saída 3).
 - **Ainda não:** Antigravity e OpenCode como membros (falta adaptador no `team-delegate` e confirmar modo somente leitura de cada um); servidor MCP como porta de entrada para clientes sem terminal.
 

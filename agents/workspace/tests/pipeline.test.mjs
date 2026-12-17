@@ -22,24 +22,26 @@ function repo() {
   return dir;
 }
 
-function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap } = {}) {
-  const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [], evidences = [];
+const COUNCIL_PASS = { verdict: "PASS", text: "Conselho (review): PASS — 3 de 3 contaram (quórum 2)\n- claude: PASS — ok\n- codex: PASS — ok\n- grok: PASS — ok" };
+function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap, council = () => COUNCIL_PASS } = {}) {
+  const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [], evidences = [], councils = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
     harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
     assess: async (_r, diff, _signal, evidence) => { diffs.push(diff); evidences.push(evidence); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}) }; },
+    council: async (task) => { councils.push(task); return council(councils.length); },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
   });
   let n = 0;
   const settle = async () => { on.agent_settled({}, ctx); for (let i = 0; i < 60; i++) await new Promise((r) => setImmediate(r)); };
   const turn = async (file = "a.js", content) => {
     on.agent_start({});
-    if (file) writeFileSync(join(dir, file), content ?? String(++n));
+    if (file) { mkdirSync(join(dir, file, ".."), { recursive: true }); writeFileSync(join(dir, file), content ?? String(++n)); }
     on.agent_end({ messages: [{ role: "assistant", content: [{ type: "text", text: "feito" }], stopReason: "stop" }] });
     await settle();
   };
-  return { on, dir, said, sent, ran, diffs, evidences, turn, input: (text = "faça X") => on.input({ text, source: "interactive" }, ctx) };
+  return { on, dir, said, sent, ran, diffs, evidences, councils, turn, input: (text = "faça X") => on.input({ text, source: "interactive" }, ctx) };
 }
 
 test("proporção: código sem risco dispensa segurança; documento dispensa também o QA; o Jev lê o diff real", async () => {
@@ -90,11 +92,13 @@ test("diff que não faz o pedido volta antes dos revisores; há limite e o relat
 
 test("Jev em dúvida ou fora do ar não interrompe e não é dado como validação", async () => {
   for (const [value, why] of [[0.45, /em dúvida/], [null, /indisponível/]]) {
+    process.env.JEV_COUNCIL = "0";
     const s = setup({ met: () => value }); await s.input(); await s.turn();
     assert.equal(s.sent.length, 0);
     assert.match(s.said.at(-1), /⚠ Concluído sem validação do Jev/);
     assert.match(s.said.at(-1), why);
     assert.ok(!/✔ Concluído/.test(s.said.at(-1)));
+    delete process.env.JEV_COUNCIL;
   }
 });
 
@@ -322,6 +326,44 @@ test("registro: o Jev recebe decisões anteriores da branch e o pipeline grava c
   const verdicts = read(s.dir).filter((i) => i.kind === "jev").map((i) => i.verdict);
   assert.deepEqual(verdicts, ["ESCALATE", "ACCEPT"]);
   assert.equal(execFileSync("git", ["-C", s.dir, "status", "--porcelain"], { encoding: "utf8" }).includes(".jev"), false);
+});
+
+test("conselho automático: mudança claramente sensível tem o conselho no lugar do revisor de segurança", async () => {
+  const s = setup(); await s.input("ajuste o login"); await s.turn("src/auth/session.ts", "export const x = 1");
+  assert.equal(s.councils.length, 1);
+  assert.match(s.councils[0], /Revisão independente \(mudança sensível\)[\s\S]*src\/auth\/session\.ts/);
+  assert.ok(!s.ran.includes("sec"), "o conselho substitui o revisor de segurança");
+  assert.ok(s.said.includes("✔ Conselho aprovou (3 de 3)."));
+  assert.match(s.said.at(-1), /✔ Concluído: review, conselho, QA aprovaram/);
+});
+
+test("conselho reprova com dano: volta ao agente; sem quórum: nunca aprova; com JEV_COUNCIL=0 ou em documento, não roda", async () => {
+  const fail = { verdict: "FAIL", text: "Conselho (review): FAIL — 3 de 3 contaram (quórum 2); divergem\n- claude: FAIL — tenant vaza no filtro\n- codex: PASS — ok\n- grok: PASS — ok" };
+  const bad = setup({ council: () => fail }); await bad.input(); await bad.turn("db/migrations/001.sql", "ALTER TABLE x");
+  assert.match(bad.said.find((m) => /Conselho reprovou/.test(m)), /Conselho reprovou: claude: FAIL — tenant vaza no filtro\. Voltando/);
+  assert.match(bad.sent[0], /Conselho reprovou a entrega[\s\S]*divergem/);
+  const none = setup({ council: () => ({ verdict: "SEM_QUORUM", text: "Conselho (review): SEM_QUORUM — 1 de 3 contaram (quórum 2)" }) });
+  await none.input(); await none.turn("src/auth/x.ts", "1");
+  assert.match(none.said.at(-1), /Não aprovado: mudança sensível: o conselho não teve quórum; segue pendente[\s\S]*Revisões: .*Conselho sem quórum \(1 de 3\)/);
+  assert.ok(!none.said.some((m) => /✔ Concluído/.test(m)));
+  process.env.JEV_COUNCIL = "0";
+  const off = setup(); await off.input(); await off.turn("src/auth/x.ts", "1");
+  delete process.env.JEV_COUNCIL;
+  assert.equal(off.councils.length, 0); assert.ok(off.ran.includes("sec"), "desligado: volta o revisor de segurança");
+  const doc = setup(); await doc.input("documente o login"); await doc.turn("docs/auth.md", "x");
+  const test_ = setup(); await test_.input(); await test_.turn("tests/auth.test.js", "x");
+  assert.equal(doc.councils.length + test_.councils.length, 0);
+});
+
+test("Jev em dúvida numa mudança de código: o conselho desempata; reprovação volta ao agente", async () => {
+  const ok = setup({ met: () => 0.45 }); await ok.input(); await ok.turn();
+  assert.match(ok.councils[0], /Revisão independente \(o Jev ficou em dúvida\)/);
+  assert.match(ok.said.at(-1), /✔ Concluído: review, conselho, QA aprovaram; o Jev ficou em dúvida \(0\.45\) e o conselho desempatou/);
+  const no = setup({ met: () => 0.45, council: () => ({ verdict: "FAIL", text: "Conselho (review): FAIL — 2 de 3\n- codex: FAIL — soma errada" }) });
+  await no.input(); await no.turn();
+  assert.match(no.sent[0], /Conselho reprovou a entrega/);
+  const doc = setup({ met: () => 0.45 }); await doc.input(); await doc.turn("notas.md", "x");
+  assert.equal(doc.councils.length, 0, "documento em dúvida não chama o conselho");
 });
 
 test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {
