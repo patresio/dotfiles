@@ -33,8 +33,12 @@ export function classify(code: number | null, output: string): string {
 export function digest(output: string): { body: string; verdict?: "PASS" | "FAIL"; summary: string } {
   const body = output.split(/\n\s*\n/).slice(1).join("\n\n").split("\n--- stderr")[0].trim();
   const verdict = [...body.matchAll(/^\W*(?:REVIEW_RESULT|VERDICT):\s*(PASS|FAIL|APPROVED|CHANGES_REQUIRED)\W*$/gm)].at(-1)?.[1];
-  const line = body.match(/^\W*RESUMO:\s*(.+)$/m)?.[1]
-    ?? body.split("\n").map((l) => l.trim()).find((l) => l && !/^(REVIEW_RESULT|VERDICT):/.test(l)) ?? "";
+  // RESUMO pedido no contrato; sem ele, a linha "Resultado" ou a última linha com conteúdo: a resposta costuma
+  // vir no fim, e a primeira linha muitas vezes é só o anúncio do que o modelo vai fazer.
+  const lines = body.split("\n").map((l) => l.replace(/\*\*/g, "").trim()).filter((l) => l && !/^\W*(REVIEW_RESULT|VERDICT):/.test(l));
+  const line = body.match(/^\W*RESUMO:\s*(.+)$/m)?.[1]?.replace(/\*\*/g, "").trim()
+    ?? lines.find((l) => /^\W*Resultado\W/i.test(l))?.replace(/^\W*Resultado\W*\s*/i, "")
+    ?? lines.at(-1) ?? "";
   return { body, verdict: verdict ? (verdict === "PASS" || verdict === "APPROVED" ? "PASS" : "FAIL") : undefined, summary: line.slice(0, 200) };
 }
 

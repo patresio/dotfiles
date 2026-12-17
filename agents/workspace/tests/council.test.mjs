@@ -90,3 +90,11 @@ test("cadeia real: conselho → team-delegate → bwrap → CLIs (falsos) de Cla
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /PASS — 2 de 2[\s\S]*- claude: PASS — claude vê risco baixo\n- codex: PASS — codex concorda/);
 });
+
+test("resumo: RESUMO primeiro; sem ele, a linha Resultado ou a última, nunca o anúncio inicial", () => {
+  const h = "## h\ncwd\n\n";
+  assert.equal(digest(`${h}Vou listar o handoff primeiro.\nResultado: Brasília. · Arquivos: nenhum.`).summary, "Brasília. · Arquivos: nenhum.");
+  assert.equal(digest(`${h}**Resultado:** A capital é Brasília.`).summary, "A capital é Brasília.");
+  assert.equal(digest(`${h}Vou olhar.\nAchei.\nBrasília.`).summary, "Brasília.");
+  assert.equal(digest(`${h}Vou olhar.\nRESUMO: **Brasília**\nREVIEW_RESULT: PASS`).summary, "Brasília");
+});

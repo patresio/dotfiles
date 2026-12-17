@@ -116,6 +116,7 @@ fi
     implement) printf -- '- Altere apenas arquivos dentro do diretório de trabalho e dentro do escopo pedido.\n';;
   esac
   printf '\n## Formato da resposta\n'
+  printf 'Inclua uma linha exata `RESUMO: <a resposta ou o achado principal em uma frase>` (antes do REVIEW_RESULT, quando houver).\n'
   if [ "$mode" = review ]; then
     printf 'Para cada achado: arquivo:linha · impacto · evidência · classificação (confirmado | hipótese). Estilo não é bug. Sem achados, diga isso explicitamente. Termine com uma linha exata REVIEW_RESULT: PASS se a revisão estiver completa e sem achados bloqueantes, ou REVIEW_RESULT: FAIL caso contrário.\n'
   else
