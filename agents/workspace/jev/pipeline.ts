@@ -400,18 +400,19 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     }
     concluded = true;
     const ran = ["review", ...(sec && !councilRan ? ["segurança"] : []), ...(councilRan ? ["conselho"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
+    const approved = `${ran} ${ran.includes(",") ? "aprovaram" : "aprovou"}`;
     const skipped = [...(sec || councilRan ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
     const note = (skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "") + (warnings.size ? `\nAvisos (não bloquearam, você decide):\n- ${[...warnings.values()].join("\n- ")}` : "");
     if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) {
-      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: `${ran} aprovaram`, met: jev.met });
-      return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o resultado (${jev.met.toFixed(2)}).${note}`);
+      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: approved, met: jev.met });
+      return say(`✔ Concluído: ${approved} e o Jev confirmou o resultado (${jev.met.toFixed(2)}).${note}`);
     }
     if (councilBreaksTie && jev.met !== null) {
       registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: `Jev em dúvida (${jev.met.toFixed(2)}); conselho aprovou`, met: jev.met });
-      return say(`✔ Concluído: ${ran} aprovaram; o Jev ficou em dúvida (${jev.met.toFixed(2)}) e o conselho desempatou.${note}`);
+      return say(`✔ Concluído: ${approved}; o Jev ficou em dúvida (${jev.met.toFixed(2)}) e o conselho desempatou.${note}`);
     }
     const why = jev.met === null ? "indisponível" : changes.truncated ? "o diff não coube inteiro" : `em dúvida (${jev.met.toFixed(2)})`;
     registrar(cwd, { kind: "jev", source: "pipeline", verdict: "UNVERIFIED", reason: `sem validação do Jev (${why})`, met: jev.met });
-    say(`⚠ Concluído sem validação do Jev (${why}). ${ran} aprovaram.${note}`);
+    say(`⚠ Concluído sem validação do Jev (${why}). ${approved}.${note}`);
   }
 }

@@ -51,6 +51,7 @@ test("proporção: código sem risco dispensa segurança; documento dispensa tam
   assert.match(code.said.at(-1), /✔ Concluído[\s\S]*Jev confirmou[\s\S]*Não se aplicou: segurança/);
   const doc = setup(); await doc.input(); await doc.turn("notas.md", "texto");
   assert.deepEqual(doc.ran, ["review"]);
+  assert.match(doc.said.at(-1), /✔ Concluído: review aprovou e o Jev/, "um estágio só: singular");
 });
 
 test("mudança sensível sempre passa por segurança, mesmo com o Jev achando que não há risco", async () => {
