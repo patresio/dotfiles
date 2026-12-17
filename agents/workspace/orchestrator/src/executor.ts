@@ -140,7 +140,7 @@ export async function implement(repo: string, prompt: string, signal?: AbortSign
   return { ok, report: text || (p.timedOut ? "executor excedeu o prazo" : p.stderr.slice(-500) || `executor saiu ${p.code}`) };
 }
 
-export async function review(repo: string, agent: "codex" | "grok", signal?: AbortSignal): Promise<string> {
+export async function review(repo: string, agent: "codex" | "grok" | "claude", signal?: AbortSignal): Promise<string> {
   const task = "Revise o diff por bugs reais, regressões e riscos de segurança/autorização. No máximo 10 linhas. Termine com uma linha exata REVIEW_RESULT: PASS se não houver achados bloqueantes, ou REVIEW_RESULT: FAIL se houver.";
   const p = await spawnGroup(join(WORKSPACE_ROOT, "bin", "team-delegate"), [agent, "review", "--uncommitted", "--cwd", repo, "--task", task], { cwd: repo, timeoutMs: 540_000, signal });
   return p.code === 0 ? p.stdout.slice(-8_000) : "";

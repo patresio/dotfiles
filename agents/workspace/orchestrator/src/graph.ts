@@ -13,12 +13,12 @@ import { implement, review, spawnGroup, type Work } from "./executor.ts";
 
 export type Agents = {
   implement(repo: string, prompt: string, signal?: AbortSignal): Promise<Work>;
-  review(repo: string, agent: "codex" | "grok", signal?: AbortSignal): Promise<string>;
+  review(repo: string, agent: "codex" | "grok" | "claude", signal?: AbortSignal): Promise<string>;
   evaluate(input: Input): Promise<Decision>;
 };
 export const realAgents: Agents = { implement, review, evaluate: (input) => evaluate(input, { cache: cacheDir() }) };
 
-export type Task = { repo: string; request: string; accept: string[]; verify: string[]; docs: Array<{ name: string; text: string }>; reviewer: "codex" | "grok"; maxAttempts: number };
+export type Task = { repo: string; request: string; accept: string[]; verify: string[]; docs: Array<{ name: string; text: string }>; reviewer: "codex" | "grok" | "claude"; maxAttempts: number };
 
 const git = (repo: string, ...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 16_000_000, stdio: ["ignore", "pipe", "ignore"] });
 

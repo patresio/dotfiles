@@ -3,7 +3,7 @@
 ## Ciclo (LangGraph)
 
 ```sh
-jev-run start --repo DIR --goal "..." --verify "npm test" [--accept "a;b"] [--doc docs/x.md] [--review codex|grok] [--attempts 3]
+jev-run start --repo DIR --goal "..." --verify "npm test" [--accept "a;b"] [--doc docs/x.md] [--review codex|grok|claude] [--attempts 3]
 ```
 
 ```

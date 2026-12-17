@@ -32,5 +32,5 @@ console.log(JSON.stringify({
   sourceWithoutTests: src.length > 0 && tests.length === 0,
   biggest: [...c.files].sort((x, y) => y.added + y.removed - (x.added + x.removed)).slice(0, 5).map((f) => `${f.file} (+${f.added}/-${f.removed})`),
   independentReviewRequired: sensitive,
-  next: sensitive ? "team-delegate <codex|grok> review --uncommitted (ou --base SHA); passe o resultado ao jev-decide --review" : "revisão consultiva (agente reviewer) basta",
+  next: sensitive ? "team-delegate <codex|grok|claude> review --uncommitted (ou --base SHA); passe o resultado ao jev-decide --review" : "revisão consultiva (agente reviewer) basta",
 }, null, 1));

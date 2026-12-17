@@ -36,7 +36,7 @@ O método nunca é obstáculo. Script, utilitário, protótipo, aplicação pequ
 | code-review-graph (`graph-investigation`) | spec-writer, architect, qa | por repositório com grafo | skill canônica |
 | **context7** (MCP, `@upstash/context7-mcp@4.9.9`) | todos os agentes (documentação de bibliotecas antes de codar) | global nos três clientes | conectado em Claude Code, Codex e Pi; 2 ferramentas (`resolve-library-id`, `query-docs`); sem chave (limite público) |
 | **shadcn** (MCP, `shadcn@4.24.1 mcp`) | frontend (e worker em tarefa de UI) | global nos três clientes; só age em projeto com `components.json` | conectado; 7 ferramentas; registro `@react-bits` verificado |
-| `team-delegate codex|grok` | reviewer, orchestrator | global | CLIs instaladas; login do usuário |
+| `team-delegate codex|grok|claude` | reviewer, orchestrator | global | CLIs instaladas; login do usuário; Claude só em review/investigate |
 | `jev-decide` (veredito), `jev-run` (ciclo de correção e documentos) | orchestrator, devops, reviewer | global | instalados por `workspace-install`; o veredito precisa de `TYPESAFE_API_KEY` |
 
 **MCPs globais = os dois da tabela, declarados em `agents/workspace/mcp/servers.json` (versões fixas, sem credenciais).** `agents/workspace/bin/mcp-sync` confere (`--check`) ou registra (`--apply`) em Pi (`~/.pi/agent/mcp.json`), Claude Code (escopo de usuário) e Codex (`~/.codex/config.toml`) pelo mecanismo nativo de cada um, e, só com `--apply --prune`, remove os servidores listados em `retired`. Em Pi a associação a agentes é por instrução (o agente chama a ferramenta pelo adaptador); a skill `frontend-engineering` e o agente `frontend` já mandam usar o shadcn, e todos os engenheiros consultam o context7 conforme as instruções do servidor.
@@ -50,7 +50,7 @@ React Bits é fonte opcional de componentes (registro shadcn `@react-bits`, grat
 1. Pedido em linguagem natural. Documentação não inicia implementação; execução explícita autoriza a revisão atual do documento e seus pré-requisitos, sem etapa de aprovação.
 2. `docs` resolve documento/módulo e dependências (`jev-run docs-plan`/`docs-deps`); `orchestrate` planeja e delega (até 4 workers, uma worktree cada em `/backup/workingtrees/<repo>/<branch>`).
 3. O orquestrador executa, verifica e corrige. Depois de trabalho significativo chama `jev-decide evaluate`; para tarefa bem delimitada pode usar o ciclo `jev-run start`.
-4. Revisão: `reviewer`; segurança/autorização/tenant/schema pedem `team-delegate codex|grok review`. Achados vão para a PR e voltam ao worker responsável (mesma branch e PR), são revalidados e repetidos enquanto houver progresso.
+4. Revisão: `reviewer`; segurança/autorização/tenant/schema pedem `team-delegate codex|grok|claude review`. Achados vão para a PR e voltam ao worker responsável (mesma branch e PR), são revalidados e repetidos enquanto houver progresso.
 5. Publicação e integração pelo GitHub, só com autorização; proteção de branch e checks não são contornados. Depois: verificar a revisão integrada e atualizar o Second Brain.
 
 ## Hooks
