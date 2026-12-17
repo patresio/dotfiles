@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { describePlan, planOrchestration, DELEGATED_MARKER } from "../../jev/orchestration.ts";
 import pipeline from "../../jev/pipeline.ts";
 
-export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
+export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const CONTEXT_WARNING_RATIO = 0.75;
 const CONTEXT_WARNING_FALLBACK = 80_000;

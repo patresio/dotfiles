@@ -90,7 +90,7 @@ function confinedPiCommand(repoPath: string, sourceAgentDir: string, argsForPi: 
     if (existsSync(modelsStore)) cpSync(modelsStore, join(tmpAgent, "models-store.json"));
     writeFileSync(join(tmpAgent, "settings.json"), JSON.stringify({
       defaultProvider: "9router", defaultModel: "DEV", defaultThinkingLevel: "low",
-      enabledModels: ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW", "9router/pi-memory"],
+      enabledModels: ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW"],
       packages: [join(sandboxAgent, "npm", "node_modules", "pi-9router-ext")], extensions: [], defaultTools: [],
     }));
 

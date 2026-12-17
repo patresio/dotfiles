@@ -34,10 +34,9 @@ test("a extensão não bloqueia ferramentas nem tem comandos de demanda; o fluxo
 
 test("profiles require validated mappings, discovered limits and supported reasoning", () => {
   const registry = { find: (_provider, id) => id === "fixture" ? { id, contextWindow: 64000, maxTokens: 8000, reasoning: false } : undefined };
-  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" }, "PI-MEMORY": { provider: "9router", model: "fixture" } } };
+  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" } } };
   for (const profile of PROFILES) assert.throws(() => profileTarget({}, profile, registry), /catálogo validado/);
   assert.equal(profileTarget(catalog, "DEV", registry).thinking, "off");
-  assert.equal(profileTarget(catalog, "PI-MEMORY", registry).thinking, "off");
   catalog.profiles.DEV.authorized = false;
   assert.throws(() => profileTarget(catalog, "DEV", registry), /autorização efetiva/);
   delete catalog.profiles.DEV.authorized;
@@ -62,8 +61,8 @@ test("Pi defaults to economical DEV and only cycles through named combos", () =>
   assert.equal(settings.defaultProvider, "9router");
   assert.equal(settings.defaultModel, "DEV");
   assert.equal(settings.defaultThinkingLevel, "low");
-  assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"]);
-  assert.deepEqual(settings.enabledModels, ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW", "9router/pi-memory"]);
+  assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW"]);
+  assert.deepEqual(settings.enabledModels, ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW"]);
   assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
 });
 

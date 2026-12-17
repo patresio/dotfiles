@@ -8,8 +8,7 @@
     "9router/FAST",
     "9router/DEV",
     "9router/REASON",
-    "9router/REVIEW",
-    "9router/pi-memory"
+    "9router/REVIEW"
   ],
   "packages": [
     "~/.pi/agent/npm/node_modules/pi-9router-ext",
