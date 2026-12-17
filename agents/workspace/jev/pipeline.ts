@@ -123,7 +123,8 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   const edited = new Set<string>();
   let observations: Observation[] = [], evaluatedEvidence = "";
   const evidence = (): Evidence => ({ report, observations });
-  const evidenceKey = () => JSON.stringify(evidence());
+  // Só ferramentas contam como evidência nova: o relato do agente é alegação, e explicar de novo não reabre a verificação.
+  const evidenceKey = () => JSON.stringify(observations);
   let running: AbortController | null = null;
   const stop = () => { running?.abort(); running = null; };
   const say = (content: string) => pi.sendMessage({ customType: "pipeline", content, display: true }, { triggerTurn: false });
@@ -184,12 +185,12 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   pi.on("session_shutdown", stop);
 
   // Relatório curto de parada: o que reprovou, com que evidência, o que rodou e o próximo passo.
-  function stopReport(stop: string) {
+  function stopReport(stop: string, waiting = false) {
     const check = failureNote(observations);
     // Uma linha por campo, sempre: quebra de linha vinda de dados (nome de arquivo, saída) vira espaço.
     const line = (text: string) => text.replace(/[\r\n]+/g, " ");
     return [
-      `⚠ Não aprovado: ${stop}.`,
+      waiting ? `⏸ Aguardando você: ${stop}.` : `⚠ Não aprovado: ${stop}.`,
       `Motivo: ${findings || "sem motivo registrado"}`,
       `Evidência: ${lastFiles.length} arquivo(s) alterado(s)${lastFiles.length ? ` (${lastFiles.slice(0, 3).join(", ")}${lastFiles.length > 3 ? ", …" : ""})` : ""}${check ? `; ${check}` : ""}`,
       `Revisões: ${stageNotes.size ? [...stageNotes.values()].join(" · ") : "não rodaram (o Jev reprovou antes)"}`,
@@ -217,6 +218,12 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       const gap = jev.gap && jev.gap !== "none" ? jev.gap : "unverified";
       const summary = `${GAPS[gap]} · nota ${jev.met.toFixed(2)}`;
       next = NEXT_STEP[gap];
+      // Decisão do responsável ou impedimento externo não se corrigem pelo agente: devolver só gasta rodadas.
+      if (gap === "decision" || gap === "external") {
+        findings = `Jev: ${summary}`; concluded = true;
+        say(stopReport("o que falta não é correção do agente", true));
+        return null;
+      }
       const failed = failureNote(observations);
       sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(failed ? [`Ferramentas com falha nesta sessão: ${failed}. Se for verificação, corrija a causa e rode de novo sem pipe (\`| tail\`), para o código de saída valer.`] : []),
         `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"));

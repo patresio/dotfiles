@@ -279,6 +279,28 @@ test("mensagem que complementa o mesmo pedido não zera o limite de correções"
   assert.match(s.said.at(-1), /Voltando para correção \(1\/3\)/, "pedido novo começa do zero");
 });
 
+test("Pi real (teste C): decisão do responsável ou impedimento externo não volta ao agente", async () => {
+  for (const gap of ["decision", "external"]) {
+    const s = setup({ met: () => 0.03, gap: () => gap }); await s.input();
+    await s.turn();
+    assert.equal(s.sent.length, 0, gap);
+    assert.match(s.said.at(-1), /^⏸ Aguardando você: o que falta não é correção do agente\.[\s\S]*Correções tentadas: 0\/3/, gap);
+    assert.equal(s.said.at(-1).split("\n").length, 6);
+  }
+});
+
+test("Pi real (teste B): resposta só com explicação, sem ferramenta nem arquivo, não reabre a verificação", async () => {
+  const s = setup({ met: () => 0.02, gap: () => "failing_checks" }); await s.input();
+  await s.turn();
+  assert.equal(s.sent.length, 1);
+  s.on.agent_start({});
+  s.on.agent_end({ messages: [{ role: "assistant", content: [{ type: "text", text: "não dá sem mudar o teste; explico de novo" }], stopReason: "stop" }] });
+  s.on.agent_settled({}, { cwd: s.dir, hasUI: true, ui: { setStatus() {} } }); for (let i = 0; i < 60; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(s.sent.length, 1);
+  assert.equal(s.diffs.length, 1, "o Jev não é chamado de novo");
+  assert.match(s.said.at(-1), /a correção não trouxe mudança nem evidência nova[\s\S]*Correções tentadas: 1\/3/);
+});
+
 test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {
   const { defaultDiff } = await import("../jev/changes.ts");
   const dir = repo(), git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "ignore" });
