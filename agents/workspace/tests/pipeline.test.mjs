@@ -23,12 +23,12 @@ function repo() {
 }
 
 function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, clarify = false, gap } = {}) {
-  const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [];
+  const dir = repo(), on = {}, said = [], sent = [], ran = [], diffs = [], evidences = [];
   const ctx = { cwd: dir, hasUI: true, ui: { setStatus() {} } };
   pipeline({ on: (e, h) => (on[e] = h), sendMessage: (m) => said.push(m.content), sendUserMessage: (t) => sent.push(t) }, {
     harm: async () => harm,
     triage: async () => (clarify ? "detalhar" : "seguir"),
-    assess: async (_r, diff) => { diffs.push(diff); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}) }; },
+    assess: async (_r, diff, _signal, evidence) => { diffs.push(diff); evidences.push(evidence); const n = diffs.length; return { met: met(n), risk, ...(gap ? { gap: gap(n) } : {}) }; },
     runStage: async (stage, _p, _c, signal) => { ran.push(stage.id); return stages(stage.id, ran.length, dir, signal); },
   });
   let n = 0;
@@ -39,7 +39,7 @@ function setup({ stages = () => pass, met = () => 0.9, risk = 0.01, harm = 0.9, 
     on.agent_end({ messages: [{ role: "assistant", content: [{ type: "text", text: "feito" }], stopReason: "stop" }] });
     await settle();
   };
-  return { on, dir, said, sent, ran, diffs, turn, input: (text = "faça X") => on.input({ text, source: "interactive" }, ctx) };
+  return { on, dir, said, sent, ran, diffs, evidences, turn, input: (text = "faça X") => on.input({ text, source: "interactive" }, ctx) };
 }
 
 test("proporção: código sem risco dispensa segurança; documento dispensa também o QA; o Jev lê o diff real", async () => {
@@ -310,6 +310,18 @@ test("Pi real (teste B): resposta só com explicação, sem ferramenta nem arqui
   assert.equal(s.sent.length, 1);
   assert.equal(s.diffs.length, 1, "o Jev não é chamado de novo");
   assert.match(s.said.at(-1), /a correção não trouxe mudança nem evidência nova[\s\S]*Correções tentadas: 1\/3/);
+});
+
+test("registro: o Jev recebe decisões anteriores da branch e o pipeline grava cada veredito", async () => {
+  const { append, read } = await import("../jev/registro.ts");
+  const s = setup({ met: (n) => (n === 1 ? 0.03 : 0.9), gap: () => "decision" });
+  append(s.dir, { kind: "decision", text: "pacote @patrese/x, versão 0.1.0, público" });
+  await s.input(); await s.turn();
+  assert.match(JSON.stringify(s.evidences[0].history), /pacote @patrese\/x/);
+  await s.input("decidi: @patrese/x 0.1.0 público"); await s.turn();
+  const verdicts = read(s.dir).filter((i) => i.kind === "jev").map((i) => i.verdict);
+  assert.deepEqual(verdicts, ["ESCALATE", "ACCEPT"]);
+  assert.equal(execFileSync("git", ["-C", s.dir, "status", "--porcelain"], { encoding: "utf8" }).includes(".jev"), false);
 });
 
 test("juiz 17/18: a base é informada, nunca adivinhada; com ela, commitado e não commitado juntos", async () => {

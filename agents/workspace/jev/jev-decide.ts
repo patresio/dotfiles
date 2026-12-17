@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import { defaultDiff } from "./changes.ts";
+import { append as registrar, summary as registro } from "./registro.ts";
 import { cacheDir, evaluate, type Input } from "./judge.ts";
 
 const HELP = `jev-decide — veredito de um checkpoint de execução: ACCEPT, CONTINUE ou ESCALATE
@@ -61,7 +62,9 @@ async function main(): Promise<number> {
     if (!input.diff) input.diff = defaultDiff(process.cwd(), base);
   } catch (e) { console.error(`jev-decide evaluate: ${(e as Error).message}`); return 64; }
   const emptyDiff = !input.diff.trim() && !base;
+  input.history = registro(process.cwd()) ?? undefined;
   const decision = await evaluate(input, { cache: cacheDir() });
+  registrar(process.cwd(), { kind: "jev", source: "jev-decide", verdict: decision.verdict, reason: decision.reason });
   // Trabalho já commitado não aparece contra o HEAD: diga isso em vez de deixar o Jev julgar só o relato.
   if (emptyDiff) decision.findings = [...decision.findings, "diff vazio contra o HEAD: se o trabalho já foi commitado, rode de novo com --base <ref de origem da branch>"];
   console.log(JSON.stringify(decision, null, 2));

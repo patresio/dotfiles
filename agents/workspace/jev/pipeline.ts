@@ -11,6 +11,7 @@ import { spawnGroup, WORKSPACE_ROOT } from "../orchestrator/src/executor.ts";
 import { between, edited as editedFiles, tree, type Changes } from "./changes.ts";
 import { API_URL, assess, GAPS, harm, HARM_YES, MET_NO, MET_YES, MODEL, redact, type Assessment } from "./judge.ts";
 import { DELEGATED_MARKER, planOrchestration } from "./orchestration.ts";
+import { append as registrar, summary as registro } from "./registro.ts";
 
 export const MAX_FIXES = 3;
 export const STAGES = {
@@ -214,7 +215,8 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   // O Jev lê a mudança real: diff que não faz o pedido volta antes de gastar os revisores.
   async function gate(changes: Changes, signal: AbortSignal, cwd: string, ctx: any) {
     lastFiles = changes.files;
-    const jev = await deps.assess(request, changes.diff, signal, evidence());
+    const history = registro(cwd);
+    const jev = await deps.assess(request, changes.diff, signal, { ...evidence(), ...(history ? { history } : {}) });
     if (signal.aborted) return null;
     if (jev.met !== null && jev.met < MET_NO) {
       const gap = jev.gap && jev.gap !== "none" ? jev.gap : "unverified";
@@ -223,6 +225,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
       // Decisão do responsável ou impedimento externo não se corrigem pelo agente: devolver só gasta rodadas.
       if (gap === "decision" || gap === "external") { await handOver(summary, changes, cwd, ctx, signal); return null; }
       const failed = failureNote(observations);
+      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "CONTINUE", reason: `Jev: ${summary}`, met: jev.met });
       sendBack("Jev", summary, [`Motivo: ${GAPS[gap]}.`, ...(failed ? [`Ferramentas com falha nesta sessão: ${failed}. Se for verificação, corrija a causa e rode de novo sem pipe (\`| tail\`), para o código de saída valer.`] : []),
         `Compare o pedido com as mudanças e resultados observados, sem criar alterações artificiais.`, `Pedido:\n${request}`].join("\n\n"));
       return null;
@@ -245,6 +248,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
   // Antes de devolver a decisão a você, quem só lê olha o que já mudou, como aviso: mudança fora do escopo não passa sem revisão.
   async function handOver(summary: string, changes: Changes, cwd: string, ctx: any, signal: AbortSignal) {
     findings = `Jev: ${summary}`;
+    registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ESCALATE", reason: `aguardando você: ${summary}` });
     if (changes.files.some((f) => !DOC.test(f))) {
       const need = needs(request, changes, 0);
       await runStages(readers(need.sec, need.ui), changes, cwd, signal, ctx, new Map(), true);
@@ -280,6 +284,7 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     if (blocking.length) {
       const from = blocking.map((r) => r.stage.label).join(" e "), summary = blocking.map((r) => summaryOf(r.output)).join(" | ");
       next = "tratar o achado da revisão ou decidir se aceita o risco";
+      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "CONTINUE", reason: `${from}: ${summary}` });
       sendBack(from, summary, blocking.map((r) => `## ${r.stage.label}\n${r.output}`).join("\n\n"));
       return false;
     }
@@ -326,8 +331,12 @@ export default function pipeline(pi: any, deps: Deps = realDeps) {
     const ran = ["review", ...(sec ? ["segurança"] : []), ...(ui ? ["tela"] : []), ...(need.qa ? ["QA"] : [])].join(", ");
     const skipped = [...(sec ? [] : ["segurança"]), ...(need.qa ? [] : ["QA"])];
     const note = (skipped.length ? ` Não se aplicou: ${skipped.join(" e ")}.` : "") + (warnings.size ? `\nAvisos (não bloquearam, você decide):\n- ${[...warnings.values()].join("\n- ")}` : "");
-    if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o resultado (${jev.met.toFixed(2)}).${note}`);
+    if (jev.met !== null && jev.met >= MET_YES && !changes.truncated) {
+      registrar(cwd, { kind: "jev", source: "pipeline", verdict: "ACCEPT", reason: `${ran} aprovaram`, met: jev.met });
+      return say(`✔ Concluído: ${ran} aprovaram e o Jev confirmou o resultado (${jev.met.toFixed(2)}).${note}`);
+    }
     const why = jev.met === null ? "indisponível" : changes.truncated ? "o diff não coube inteiro" : `em dúvida (${jev.met.toFixed(2)})`;
+    registrar(cwd, { kind: "jev", source: "pipeline", verdict: "UNVERIFIED", reason: `sem validação do Jev (${why})`, met: jev.met });
     say(`⚠ Concluído sem validação do Jev (${why}). ${ran} aprovaram.${note}`);
   }
 }

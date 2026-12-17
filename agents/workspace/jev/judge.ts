@@ -29,6 +29,8 @@ export type Input = {
   testOutput?: string;
   review?: string;
   criteria?: string[];
+  /** Resumo do registro da branch (jev/registro.ts): decisões do responsável, conselho e vereditos anteriores. */
+  history?: unknown;
 };
 export type Decision = {
   verdict: Verdict;
@@ -61,6 +63,15 @@ const REDACTIONS: Array<[RegExp, string]> = [
 
 export const redact = (text: string) => REDACTIONS.reduce((out, [re, to]) => out.replace(re, to), text);
 
+/** Redige cada texto dentro de uma estrutura. Redigir o JSON serializado quebrava o próprio JSON (a regex engolia aspas
+ * e colchetes depois de "token=…"), o parse falhava e o Jev ficava indisponível em silêncio. */
+export function redactDeep<T>(value: T): T {
+  if (typeof value === "string") return redact(value) as T;
+  if (Array.isArray(value)) return value.map(redactDeep) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactDeep(v)])) as T;
+  return value;
+}
+
 // Redige e corta: o limite do modelo é 32k tokens de estado. Mantém começo e fim (conclusões costumam estar no fim).
 function clip(text: string, max: number): string {
   const clean = redact(text).replace(/\r/g, "").trim();
@@ -77,10 +88,11 @@ export function buildState(input: Input) {
     agent_report: clip(input.report, 16_000),
     observed_evidence: clip(JSON.stringify(input.evidence ?? {}), 16_000),
     // Fora do corte acima: uma falha no meio das observações não pode sumir antes de chegar ao modelo.
-    failed_tools: JSON.parse(redact(JSON.stringify(failedTools(input.evidence?.observations ?? [])))),
+    failed_tools: redactDeep(failedTools(input.evidence?.observations ?? [])),
     checks: (input.checks ?? []).map((c) => ({ command: clip(c.command, 300), exit_code: c.exit })),
     test_output: clip(input.testOutput ?? "", 8_000),
     review_findings: clip(input.review ?? "", 12_000),
+    ...(input.history ? { history: clip(JSON.stringify(input.history), 6_000) } : {}),
     acceptance_criteria: (input.criteria ?? []).map((c) => clip(c, 500)),
     ...(input.diff?.trim() ? { diff: clip(input.diff, 24_000) } : {}),
   };
@@ -134,8 +146,8 @@ export async function assess(request: string, diff: string, o: { apiKey?: string
     const res = await (o.fetch ?? fetch)(API_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, state: { original_request: redact(request).slice(0, 12_000), diff: redact(diff), evidence: JSON.parse(redact(JSON.stringify(o.evidence ?? {}))),
-        failed_tools: JSON.parse(redact(JSON.stringify(failedTools(o.evidence?.observations ?? [])))) },
+      body: JSON.stringify({ model: MODEL, state: { original_request: redact(request).slice(0, 12_000), diff: redact(diff), evidence: redactDeep(o.evidence ?? {}),
+        failed_tools: redactDeep(failedTools(o.evidence?.observations ?? [])) },
         questions: { met: { type: "noul", instructions: MET }, risk: { type: "noul", instructions: RISK },
           gap: { type: "choice", instructions: "What is the main thing still standing between the evidence and satisfying `original_request`?", criteria: GAP_CRITERIA } } }),
       signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(o.signal ? [o.signal] : [])]),

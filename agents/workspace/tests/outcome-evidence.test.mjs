@@ -119,3 +119,22 @@ test('modo SpaceX no julgamento: exigência pulada em silêncio é trabalho falt
  assert.match(MET,/declared unmet in the agent report with the reason; a requirement skipped silently is missing work/);
  assert.match(MET,/self-check, verify each item against the evidence instead of trusting it/);
 });
+
+test('histórico do registro vai ao modelo no evaluate e no assess, com a regra de que não prova a entrega',async()=>{
+ let sent;const fetch=async(_u,o)=>{sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{verdict:{choice:'accept',confidence:.9},gap:{choice:'none'},met:{noul:.9}}})}};
+ await evaluate({request:'r',report:'ok',history:{decisions:[{at:'x',text:'versão 0.1.0'}]}},{apiKey:'k',fetch});
+ assert.match(sent.state.history,/versão 0\.1\.0/);
+ await assess('r','d',{apiKey:'k',fetch,evidence:{report:'',observations:[],history:{decisions:[{text:'token=abc123secretvalue'}]}}});
+ assert.match(JSON.stringify(sent.state.evidence.history),/token=\[redigido\]/,'histórico passa pela redação');
+ assert.match(MET,/history never proves the current work is done/);
+});
+
+test('segredo dentro da evidência é redigido sem quebrar o JSON (antes o Jev ficava indisponível em silêncio)',async()=>{
+ let calls=0,sent;const fetch=async(_u,o)=>{calls++;sent=JSON.parse(o.body);return {ok:true,json:async()=>({answers:{met:{noul:.8}}})}};
+ const obs=[{tool:'bash',input:'{"command":"env | grep TOKEN"}',output:'GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwx123',failed:true}];
+ const r=await assess('r','d',{apiKey:'k',fetch,evidence:{report:'api_key: sk-123456789012345678',observations:obs}});
+ assert.equal(calls,1);assert.equal(r.met,.8);
+ const body=JSON.stringify(sent);
+ assert.ok(!body.includes('ghp_abcdefghijklmnopqrstuvwx123')&&!body.includes('sk-123456789012345678'));
+ assert.equal(sent.state.failed_tools[0].command,'env | grep TOKEN');
+});
