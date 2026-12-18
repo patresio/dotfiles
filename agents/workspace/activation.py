@@ -115,7 +115,7 @@ def plan(root, home):
         link(str(p.relative_to(root)), f".claude/agents/{p.name}")
     for p in sorted((root / "agents/workspace/codex/agents").glob("*.toml")):
         link(str(p.relative_to(root)), f".codex/agents/{p.name}")
-    for name in ["jev-decide", "jev-run", "team-delegate", "crg-sync", "skills-check", "agents-sync", "mcp-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
+    for name in ["jev-decide", "jev-run", "jev-registro", "team-delegate", "team-council", "crg-sync", "skills-check", "agents-sync", "mcp-sync", "worktree-lock", "workspace-install", "workspace-backup"]:
         link(f"agents/workspace/bin/{name}", f".local/bin/{name}")
     link("scripts/herdr-delegate", ".local/bin/herdr-delegate")  # executor único do lock de escritor; link (não cópia) para achar worktree-lock
     for source, target in [
@@ -159,6 +159,12 @@ def plan(root, home):
     prompts = home / ".pi/agent/prompts"
     if prompts.is_symlink() and "/agents/pi/prompts" in os.readlink(prompts):
         entries.append({"target": str(prompts), "mode": "retire"})
+    # Cópias de skills sincronizadas por outros apps (~/.agents/skills/synced/<id>/<nome>) com o nome de uma skill canônica
+    # não carregam no Pi: ele respeita .ignore na pasta de skills e só avisaria a colisão. O skills-check já ignora synced/.
+    canonical_skills = sorted(p.parent.name for p in (root / "agents/skills").glob("*/SKILL.md"))
+    entries.append({"target": str(home / ".agents/skills/.ignore"), "mode": "instructions", "content":
+                    "# Gerado por workspace-install. Não edite: cópias sincronizadas com nome de skill canônica.\n"
+                    + "".join(f"synced/*/{name}/\n" for name in canonical_skills)})
     entries.append({"target": str(home / ".claude/CLAUDE.md"), "mode": "instructions", "content":
                     f"# Preferências globais\n\n@{root}/agents/workspace/AGENTS.md\n"})
     # Integrações geradas pelo Herdr e overrides RTK são estado privado, não fonte Git.
@@ -367,7 +373,7 @@ def doctor(root, home):
     herdr_config = home / ".config/herdr"
     add("herdr:config", herdr_config.is_dir(), f"configuration directory {'present' if herdr_config.is_dir() else 'missing (optional: Herdr is only needed for visible workers)'}", "optional")
 
-    for name in ("jev-decide", "jev-run", "team-delegate", "workspace-install", "workspace-backup"):
+    for name in ("jev-decide", "jev-run", "jev-registro", "team-delegate", "team-council", "workspace-install", "workspace-backup"):
         target = home / ".local/bin" / name
         expected = root / "agents/workspace/bin" / name
         ok = target.is_symlink() and target.resolve() == expected.resolve()

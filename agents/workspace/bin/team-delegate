@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# team-delegate — envia UMA tarefa a um especialista externo (Codex ou Grok) com
+# team-delegate — envia UMA tarefa a um especialista externo (Codex, Grok ou Claude) com
 # contrato fixo, sandbox do próprio CLI, timeout e captura de saída.
 # Usado pelas skills do Claude Code (~/.claude/skills); não é orquestrador: uma chamada, um resultado.
 #
-#   team-delegate <codex|grok> <review|investigate|implement> [--cwd DIR]
+#   team-delegate <codex|grok|claude> <review|investigate|implement> [--cwd DIR]
 #                 (--task-file F | --task TEXTO | --task -)
 #                 [--uncommitted | --base BRANCH | --commit SHA]   # só review
 #                 [--timeout SEGUNDOS] [--model MODELO]
 #
 # review/investigate: sandbox somente leitura do kernel/CLI (codex read-only,
-#   grok perfil team-review). implement: escrita limitada ao --cwd
-#   (codex workspace-write, grok perfil team-write).
-# Segredos: Codex roda dentro de bwrap com segredos do HOME e .env/chaves do
-#   projeto mascarados; Grok usa os perfis com deny do kernel (~/.grok/sandbox.toml).
+#   grok perfil team-review, claude --safe-mode só com Read/Grep/Glob). implement: escrita limitada ao --cwd
+#   (codex workspace-write, grok perfil team-write); claude ainda só consulta (review|investigate).
+# Segredos: Codex e Claude rodam dentro de bwrap com segredos do HOME e .env/chaves do
+#   projeto mascarados (cada um vê só a própria credencial); Grok usa os perfis com deny do kernel.
 # Saídas: 0 ok · 2 uso · 3 recursão · 4 sem autenticação · 5 CLI/bwrap ausente ·
 #         6 índice do Git alterado · 124 timeout · 130 cancelado · outro = falha do CLI.
 set -euo pipefail
@@ -24,9 +24,9 @@ if [ -n "${TEAM_DELEGATE_ACTIVE:-}" ]; then
   die "recusado: já dentro de uma delegação (${TEAM_DELEGATE_ACTIVE}); delegação recursiva é proibida" 3
 fi
 
-[ $# -ge 2 ] || die "uso: team-delegate <codex|grok> <review|investigate|implement> --cwd DIR --task-file F"
+[ $# -ge 2 ] || die "uso: team-delegate <codex|grok|claude> <review|investigate|implement> --cwd DIR --task-file F"
 agent="$1"; mode="$2"; shift 2
-case "$agent" in codex|grok) ;; *) die "agente inválido: $agent (codex|grok)";; esac
+case "$agent" in codex|grok|claude) ;; *) die "agente inválido: $agent (codex|grok|claude)";; esac
 case "$mode" in review|investigate|implement) ;; *) die "modo inválido: $mode";; esac
 
 cwd="" task="" task_file="" scope="" scope_arg="" timeout_s="${TEAM_DELEGATE_TIMEOUT:-1200}" model=""
@@ -49,6 +49,8 @@ done
 cwd="$(cd "$cwd" && pwd -P)"
 [[ "$timeout_s" =~ ^[0-9]+$ ]] && [ "$timeout_s" -gt 0 ] || die "--timeout inválido: $timeout_s"
 if [ -n "$scope" ] && [ "$mode" != review ]; then die "--uncommitted/--base/--commit só valem para review"; fi
+# Claude entra como consulta (o mesmo recorte do Frenemy para ask_claude): escrita delegada a ele ainda não existe.
+if [ "$agent" = claude ] && [ "$mode" = implement ]; then die "claude só em review|investigate (consulta); para escrita use codex|grok implement"; fi
 
 if [ "$task" = "-" ]; then task="$(cat)"; fi
 if [ -n "$task_file" ]; then [ -r "$task_file" ] || die "--task-file ilegível: $task_file"; task="$(cat -- "$task_file")"; fi
@@ -57,6 +59,7 @@ if [ "$mode" = review ] && [ -z "$scope" ] && [ -z "$task" ]; then die "review p
 
 CODEX_BIN="${TEAM_CODEX_BIN:-$HOME/.local/bin/codex}"
 GROK_BIN="${TEAM_GROK_BIN:-$HOME/.local/bin/grok}"
+CLAUDE_BIN="${TEAM_CLAUDE_BIN:-$(command -v claude 2>/dev/null || echo "$HOME/.local/bin/claude")}"
 
 # Diretório de trabalho próprio, fora do repositório, removível pelo usuário.
 run_dir="$(mktemp -d "${TMPDIR:-/tmp}/team-delegate.XXXXXXXX")"
@@ -86,11 +89,13 @@ tree_state() {
 
 # Estado do Git antes (leitura sem locks opcionais: não reescreve o índice).
 export GIT_OPTIONAL_LOCKS=0
-in_git=0 index_path="" index_before="" status_before=""
+in_git=0 index_before="" status_before=""
+# Conteúdo registrado no índice (modo, objeto, estágio e caminho), não os bytes de .git/index: um `git status` de outro
+# processo (hook, outro especialista do conselho em paralelo) reescreve só as datas guardadas no índice e não é escrita.
+index_state() { git -C "$cwd" ls-files --stage -z 2>/dev/null | sha256sum | cut -d' ' -f1; }
 if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   in_git=1
-  index_path="$(git -C "$cwd" rev-parse --path-format=absolute --git-path index)"
-  index_before="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  index_before="$(index_state)"
   status_before="$(tree_state)"
 fi
 
@@ -105,11 +110,13 @@ fi
   printf -- '- Não delegue a outros agentes nem crie sub-agentes; trabalhe sozinho.\n'
   printf -- '- Proibido: git add, commit, reset, checkout, stash, rebase, merge, push, init; deploy; instalar dependências globais.\n'
   printf -- '- Não leia nem cite credenciais, arquivos de autenticação, .env ou chaves.\n'
+  printf -- '- Leia antes as regras do projeto (AGENTS.md, CLAUDE.md) quando existirem no diretório de trabalho.\n'
   case "$mode" in
     review|investigate) printf -- '- Somente leitura: não altere nenhum arquivo.\n';;
     implement) printf -- '- Altere apenas arquivos dentro do diretório de trabalho e dentro do escopo pedido.\n';;
   esac
   printf '\n## Formato da resposta\n'
+  printf 'Inclua uma linha exata `RESUMO: <a resposta ou o achado principal em uma frase>` (antes do REVIEW_RESULT, quando houver).\n'
   if [ "$mode" = review ]; then
     printf 'Para cada achado: arquivo:linha · impacto · evidência · classificação (confirmado | hipótese). Estilo não é bug. Sem achados, diga isso explicitamente. Termine com uma linha exata REVIEW_RESULT: PASS se a revisão estiver completa e sem achados bloqueantes, ou REVIEW_RESULT: FAIL caso contrário.\n'
   else
@@ -134,6 +141,28 @@ if [ "$mode" = review ] && [ -n "$scope" ]; then
   printf '\n' >> "$prompt_file"
 fi
 
+# Máscara de segredos (bwrap): diretórios e arquivos de credencial do HOME e chaves/.env do projeto viram vazios.
+# O argumento é a credencial do próprio especialista, que ele precisa ler para autenticar.
+secret_mask() {
+  local own="$1"
+  mask=(bwrap --dev-bind / / --die-with-parent)
+  for d in .ssh .gnupg .aws .kube .docker; do
+    [ -d "$HOME/$d" ] && mask+=(--tmpfs "$HOME/$d")
+  done
+  for f in .zshenv.local .netrc .git-credentials .config/gh/hosts.yml .claude/.credentials.json .codex/auth.json \
+           .pi/agent/auth.json .pi/agent/laya-shadow.key .grok/auth.json; do
+    [ "$f" = "$own" ] && continue
+    [ -f "$HOME/$f" ] && mask+=(--ro-bind /dev/null "$HOME/$f")
+  done
+  while IFS= read -r -d '' f; do
+    mask+=(--ro-bind /dev/null "$f")
+  done < <(find "$cwd" \( -name .git -o -name node_modules \) -prune -o -type f \
+             \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' \
+                -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'credentials*.json' \) \
+             ! -name '*.example' ! -name '*.sample' -print0 2>/dev/null)
+  mask+=(--)
+}
+
 # Montagem do comando nativo.
 cmd=()
 case "$agent" in
@@ -145,22 +174,7 @@ case "$agent" in
     fi
     # O sandbox do Codex restringe escrita, não leitura: segredos do HOME e do
     # projeto ficam mascarados por bwrap (já instalado), por fora do sandbox dele.
-    command -v bwrap >/dev/null 2>&1 || die "bwrap ausente: sem máscara de segredos, delegação ao Codex desativada" 5
-    mask=(bwrap --dev-bind / / --die-with-parent)
-    for d in .ssh .gnupg .aws .kube .docker; do
-      [ -d "$HOME/$d" ] && mask+=(--tmpfs "$HOME/$d")
-    done
-    for f in .zshenv.local .netrc .git-credentials .config/gh/hosts.yml .claude/.credentials.json \
-             .pi/agent/auth.json .pi/agent/laya-shadow.key .grok/auth.json; do
-      [ -f "$HOME/$f" ] && mask+=(--ro-bind /dev/null "$HOME/$f")
-    done
-    while IFS= read -r -d '' f; do
-      mask+=(--ro-bind /dev/null "$f")
-    done < <(find "$cwd" \( -name .git -o -name node_modules \) -prune -o -type f \
-               \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' \
-                  -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'credentials*.json' \) \
-               ! -name '*.example' ! -name '*.sample' -print0 2>/dev/null)
-    mask+=(--)
+    secret_mask .codex/auth.json
     # Sem conectores do ChatGPT (Gmail, Drive...), sem navegador/computador e
     # um único thread de agente.
     base=("${mask[@]}" "$CODEX_BIN"
@@ -176,6 +190,17 @@ case "$agent" in
       implement)
         cmd=("${base[@]}" exec -s workspace-write -C "$cwd" --skip-git-repo-check -o "$last_file" -);;
     esac;;
+  claude)
+    [ -x "$CLAUDE_BIN" ] || die "Claude Code não encontrado (TEAM_CLAUDE_BIN ou claude no PATH)" 5
+    # Assinatura do próprio Claude Code: nada de chave de API nem de base URL (o 9Router, por exemplo) herdada do ambiente.
+    unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL
+    command -v bwrap >/dev/null 2>&1 || die "bwrap ausente: sem máscara de segredos, delegação ao Claude desativada" 5
+    secret_mask .claude/.credentials.json
+    # --safe-mode: sem hooks, plugins, MCP, CLAUDE.md e skills (não alcança outro agente, logo não há recursão);
+    # --tools: só leitura. O diff gerado fica em run_dir, liberado com --add-dir.
+    cmd=("${mask[@]}" "$CLAUDE_BIN" -p --safe-mode --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob"
+      --disallowedTools "mcp__*" --add-dir "$run_dir" --max-turns 60 --output-format text)
+    [ -n "$model" ] && cmd+=(--model "$model");;
   grok)
     [ -x "$GROK_BIN" ] || die "Grok não encontrado em $GROK_BIN" 5
     unset XAI_API_KEY GROK_API_KEY
@@ -227,7 +252,7 @@ elapsed=$(( $(date +%s) - started ))
 # Estado do Git depois.
 index_note="não é repositório Git"
 if [ "$in_git" = 1 ]; then
-  index_after="$( [ -f "$index_path" ] && sha256sum "$index_path" | cut -d' ' -f1 || echo none)"
+  index_after="$(index_state)"
   status_after="$(tree_state)"
   if [ "$index_before" != "$index_after" ]; then
     index_note="ALTERADO (índice do Git modificado pelo especialista)"
@@ -250,7 +275,7 @@ case "$rc" in
   *) status="falha (exit $rc)";;
 esac
 case "$rc" in 0|3|6|124|130|137) auth_check=0;; *) auth_check=1;; esac
-if [ "$auth_check" = 1 ] && command grep -qiE 'not logged in|login required|unauthori[sz]ed|\b401\b|please (re-?)?login|auth(entication)? (failed|required|expired)' "$err_file" 2>/dev/null; then
+if [ "$auth_check" = 1 ] && command grep -qiE 'not logged in|login required|unauthori[sz]ed|\b401\b|please (re-?)?login|run /login|invalid api key|auth(entication)? (failed|required|expired)' "$err_file" 2>/dev/null; then
   status="$status — provável falta de autenticação (rode: ! $agent login)"
 fi
 

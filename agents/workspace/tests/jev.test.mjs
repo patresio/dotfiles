@@ -94,5 +94,9 @@ test("CLI: códigos de saída, hook antigo inerte e nenhum efeito no repositóri
   assert.equal(cli("evaluate", "--request", "x", "--report", "y", "--check", "npm test=1").status, 1);
   assert.equal(cli("evaluate", "--bogus", "x").status, 64);
   assert.equal(cli("deliver").status, 64);
+  assert.equal(cli("evaluate", "--request", "x", "--report", "y", "--base", "nao-existe").status, 64);
+  assert.equal(cli("evaluate", "--request", "x", "--report", "y", "--base", "HEAD", "--diff", "d").status, 64);
+  const empty = JSON.parse(cli("evaluate", "--request", "x", "--report", "y").stdout);
+  assert.ok(empty.findings.some((f) => /diff vazio contra o HEAD[\s\S]*--base/.test(f)));
   assert.equal(execFileSync("git", ["-C", dir, "status", "--porcelain"], { encoding: "utf8" }).trim(), "?? report.md");
 });

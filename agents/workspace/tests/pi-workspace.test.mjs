@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import workspace, { conservativeRoutedModel, contextWarningThreshold, orchestrationAdvice, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
@@ -34,10 +34,9 @@ test("a extensão não bloqueia ferramentas nem tem comandos de demanda; o fluxo
 
 test("profiles require validated mappings, discovered limits and supported reasoning", () => {
   const registry = { find: (_provider, id) => id === "fixture" ? { id, contextWindow: 64000, maxTokens: 8000, reasoning: false } : undefined };
-  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" }, "PI-MEMORY": { provider: "9router", model: "fixture" } } };
+  const catalog = { version: 1, validated: true, profiles: { DEV: { provider: "9router", model: "fixture" } } };
   for (const profile of PROFILES) assert.throws(() => profileTarget({}, profile, registry), /catálogo validado/);
   assert.equal(profileTarget(catalog, "DEV", registry).thinking, "off");
-  assert.equal(profileTarget(catalog, "PI-MEMORY", registry).thinking, "off");
   catalog.profiles.DEV.authorized = false;
   assert.throws(() => profileTarget(catalog, "DEV", registry), /autorização efetiva/);
   delete catalog.profiles.DEV.authorized;
@@ -62,8 +61,12 @@ test("Pi defaults to economical DEV and only cycles through named combos", () =>
   assert.equal(settings.defaultProvider, "9router");
   assert.equal(settings.defaultModel, "DEV");
   assert.equal(settings.defaultThinkingLevel, "low");
-  assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"]);
-  assert.deepEqual(settings.enabledModels, ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW", "9router/pi-memory"]);
+  assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW"]);
+  const agentFiles = readdirSync(join(process.cwd(), "agents/pi/agents")).filter((f) => f.endsWith(".md"));
+  for (const f of agentFiles) {
+    const m = readFileSync(join(process.cwd(), "agents/pi/agents", f), "utf8").match(/^model:\s*(\S+)/m)?.[1];
+    if (m) assert.ok(settings.enabledModels.includes(m), `${f}: ${m} must be in enabledModels`);
+  }
   assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
 });
 
@@ -73,6 +76,30 @@ test("Pi loads the yolo default before pi-nolo", () => {
   assert.ok(defaultYolo >= 0, "default yolo package is configured");
   assert.ok(nolo >= 0, "pi-nolo package is configured");
   assert.ok(defaultYolo < nolo, "the default mode is written before pi-nolo initializes");
+});
+
+test("agents/pi/agents/*.md não mandam rodar jev-decide sem ressalva de fora do Pi", () => {
+  const dir = join(process.cwd(), "agents/pi/agents");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".md"))) {
+    const lines = readFileSync(join(dir, f), "utf8").split("\n");
+    for (const [i, line] of lines.entries()) {
+      if (line.includes("jev-decide") && !/(outside Pi|fora do Pi|never call jev-decide)/i.test(line)) {
+        assert.fail(`${f}:${i + 1} cita jev-decide sem ressalva (outside Pi / fora do Pi)`);
+      }
+    }
+  }
+});
+
+test("todos os paths ~/.agents/skills/<skill> citados em agents/ existem em agents/skills/", () => {
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.name === "node_modules" ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".md") ? [join(d, e.name)] : []
+  );
+  for (const file of walk(join(process.cwd(), "agents"))) {
+    const txt = readFileSync(file, "utf8");
+    for (const m of txt.matchAll(/~\/\.agents\/skills\/([^/\s`]+)/g)) {
+      assert.ok(existsSync(join(process.cwd(), "agents/skills", m[1])), `${file} cita skill inexistente: ${m[1]}`);
+    }
+  }
 });
 
 test("Nolo abre em yolo full por padrão; projeto e arquivo global podem sobrepor", () => {
@@ -117,6 +144,16 @@ test("9Router upstream header metadata lowers only the current session model", a
   assert.equal(f.ctx.model.maxTokens, 4096);
   const request = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse).find((row) => row.event === "request");
   assert.equal(request.routedModel, "cf/fallback");
+});
+
+test("sem cabeçalho de rota, o modelo do corpo da resposta vira routedModel; igual ao perfil não conta", async () => {
+  const f = fixture(); await f.handlers.session_start({}, f.ctx);
+  f.ctx.model = { provider: "9router", id: "DEV", contextWindow: 128000, maxTokens: 16384 };
+  f.ctx.modelRegistry = { find: () => undefined };
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "DEV", responseModel: "cf/@cf/openai/gpt-oss-120b", stopReason: "stop" } }, f.ctx);
+  await f.handlers.message_end({ message: { role: "assistant", provider: "9router", model: "DEV", responseModel: "DEV", stopReason: "stop" } }, f.ctx);
+  const rows = readFileSync(f.telemetryFile, "utf8").trim().split("\n").map(JSON.parse).filter((row) => row.event === "request");
+  assert.deepEqual(rows.map((r) => [r.responseModel, r.routedModel]), [["cf/@cf/openai/gpt-oss-120b", "cf/@cf/openai/gpt-oss-120b"], ["DEV", null]]);
 });
 
 test("sinais de competência: demanda ampla recebe sugestões; pedido simples, comando, notificação e delegado não", async () => {

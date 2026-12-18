@@ -2,6 +2,11 @@
 
 Atualizado em 2026-12-08. Composição baseada no inventário e nas provas salvas em `~/.9router/audit/infra-001-20261207/`, `infra-002-20261207/`, `ops-20261207/` e `ops-diverse-20261207/`. Os combos foram aplicados pelo script operacional existente. Não foram feitas novas inferências.
 
+## Estado em 2026-12-16 (leia antes do resto)
+
+- `pi-memory` foi retirado do repositório (`settings.json`, `/profile`, exemplo de catálogo e executor): o combo não existe no 9Router (`pi --list-models 9router` e `/9router-reload` não o listam) e os dois modelos dele também não estão mais no catálogo.
+- O catálogo atual não lista nenhum modelo `cf/…` (Cloudflare) nem `groq/openai/gpt-oss-20b`, que aparecem como primeiros destinos de FAST, DEV, REVIEW e REASON abaixo. Hipótese: essas cadeias hoje caem direto nos fallbacks seguintes. Confirme com `router-drift` (somente leitura) antes de confiar nesta tabela.
+
 ## Combos principais
 
 O delimitador `>` indica fallback sequencial: o 9Router avança quando o modelo anterior falha, está indisponível ou devolve limite/cota. O primeiro candidato saudável é mantido para favorecer o cache de prompt. Não há paralelismo ou consenso entre os modelos.

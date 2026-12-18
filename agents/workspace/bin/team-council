@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Conselho de revisão (Claude, Codex, Grok em paralelo, quórum, resultado em .jev/council). Ver agents/workspace/docs/conselho.md.
+set -euo pipefail
+R="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec node --no-warnings "$R/jev/council-cli.ts" "$@"

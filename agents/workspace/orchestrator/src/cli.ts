@@ -1,7 +1,7 @@
 // jev-run: ciclo de execução e correção (`start`) e ferramentas de documentos usadas pelas skills. Nada aqui publica.
 //
 //   jev-run start --repo DIR --goal TEXTO|@arquivo --verify CMD [--verify CMD]... [--accept "a;b"] [--doc ARQUIVO]...
-//                 [--review codex|grok] [--attempts N]              implement -> verify -> Jev -> corrige (padrão: 3 tentativas)
+//                 [--review codex|grok|claude] [--attempts N]              implement -> verify -> Jev -> corrige (padrão: 3 tentativas)
 //   jev-run docs-check PATH...
 //   jev-run docs-deps [--root DIR] [--paths p1,p2]                   grafo de documentos: ausentes, ciclos, estado de cada um
 //   jev-run docs-plan ID [--root DIR] [--paths p1,p2]                pré-requisitos, ordem, grupos paralelos, adiados e bloqueados (exit 1 se não executável)
@@ -37,8 +37,8 @@ async function start(args: string[], out: (v: unknown) => void): Promise<number>
   const reviewer = flag("--review", args) ?? "codex";
   const attempts = Number(flag("--attempts", args) ?? 3);
   const verify = all("--verify");
-  if (!goal || !verify.length || !["codex", "grok"].includes(reviewer) || !Number.isInteger(attempts) || attempts < 1 || attempts > 6) {
-    console.error("uso: jev-run start --repo DIR --goal TEXTO|@arquivo --verify CMD [--accept \"a;b\"] [--doc F] [--review codex|grok] [--attempts 1..6]");
+  if (!goal || !verify.length || !["codex", "grok", "claude"].includes(reviewer) || !Number.isInteger(attempts) || attempts < 1 || attempts > 6) {
+    console.error("uso: jev-run start --repo DIR --goal TEXTO|@arquivo --verify CMD [--accept \"a;b\"] [--doc F] [--review codex|grok|claude] [--attempts 1..6]");
     return 64;
   }
   const repo = canonicalRepo(flag("--repo", args) ?? process.cwd());
@@ -53,7 +53,7 @@ async function start(args: string[], out: (v: unknown) => void): Promise<number>
     const { execute } = await import("./graph.ts");
     const result = await execute({ repo, request: goal.startsWith("@") ? readFileSync(goal.slice(1), "utf8") : goal, verify, maxAttempts: attempts,
       accept: (flag("--accept", args) ?? "").split(";").map((x) => x.trim()).filter(Boolean),
-      docs: all("--doc").map((f) => ({ name: f, text: readFileSync(resolve(repo, f), "utf8") })), reviewer: reviewer as "codex" | "grok" }, undefined, cancel.signal);
+      docs: all("--doc").map((f) => ({ name: f, text: readFileSync(resolve(repo, f), "utf8") })), reviewer: reviewer as "codex" | "grok" | "claude" }, undefined, cancel.signal);
     out(result);
     return result.status === "done" ? 0 : result.status === "cancelled" ? 130 : 2;
   } finally {

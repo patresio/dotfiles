@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Registro da demanda por branch (decisões do responsável, conselho, Jev). Ver agents/workspace/docs/conselho.md.
+set -euo pipefail
+R="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec node --no-warnings "$R/jev/registro-cli.ts" "$@"

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { describePlan, planOrchestration, DELEGATED_MARKER } from "../../jev/orchestration.ts";
 import pipeline from "../../jev/pipeline.ts";
 
-export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW", "PI-MEMORY"];
+export const PROFILES = ["FAST", "DEV", "REASON", "REVIEW"];
 const thinkingLevels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const CONTEXT_WARNING_RATIO = 0.75;
 const CONTEXT_WARNING_FALLBACK = 80_000;
@@ -42,6 +42,8 @@ export function usageRecord(message: any) {
     input: u.input ?? null, output: u.output ?? null,
     cacheRead: u.cacheRead ?? null, cacheWrite: u.cacheWrite ?? null,
     totalTokens: u.totalTokens ?? null, cost: u.cost?.total ?? null,
+    // Modelo que de fato respondeu, como o provedor devolveu no corpo (chunk.model); null se não veio.
+    responseModel: typeof message.responseModel === "string" ? message.responseModel : null,
     stopReason: message.stopReason,
     failed: message.stopReason === "error" || message.stopReason === "aborted",
   };
@@ -113,7 +115,10 @@ export default function workspace(pi: ExtensionAPI) {
     if (!usage) return;
     const route = [...ctx.sessionManager.getBranch()].reverse().find((entry) =>
       entry.type === "custom" && entry.customType === "9router-last-route");
-    const routedModel = route?.type === "custom" ? (route.data as any)?.model : undefined;
+    // Cabeçalho de roteamento (pi-9router-ext) quando o 9Router o envia; senão o modelo do corpo da resposta, se diferente do perfil.
+    const header = route?.type === "custom" ? (route.data as any)?.model : undefined;
+    const routedModel = typeof header === "string" ? header
+      : usage.responseModel && usage.responseModel !== usage.model ? usage.responseModel : undefined;
     telemetry(ctx, "request", { ...usage, routedModel: typeof routedModel === "string" ? routedModel : null });
     if (ctx.model?.provider !== "9router" || typeof routedModel !== "string") return;
     const upstream = ctx.modelRegistry.find("9router", routedModel);

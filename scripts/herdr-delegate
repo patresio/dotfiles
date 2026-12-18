@@ -183,6 +183,8 @@ else
   [[ "$create" == true ]] || die 3 "não há worktree para '$branch' em $repo_root; use --create para autorizar"
   wt_path="${HERDR_DELEGATE_ROOT:-/backup/workingtrees}/$repo_name/$branch"
   take_lock "$wt_path"
+  # A base vira SHA agora (a ref pode andar depois): é o que o worker passa ao jev-decide --base.
+  if [[ -n "$base" ]]; then base_sha="$(git -C "$repo_root" rev-parse --verify --quiet "$base^{commit}")" || die 2 "--base não é um commit: $base"; fi
   opened="$(h worktree create --cwd "$repo_root" --branch "$branch" --path "$wt_path" ${base:+--base "$base"} --no-focus)"
   worktree_action="created"
   already_open=false
@@ -264,6 +266,9 @@ if ! start_out="$(herdr agent start "$name" --kind "$kind" --pane "$pane_id" --t
 fi
 
 delegated=true # o worker existe: se o prompt falhar ele segue vivo e dono da worktree (órfão é recuperado pelo lock)
+[[ -n "${base_sha:-}" ]] && task="$task
+
+[workspace] Worktree criada a partir de $base ($base_sha). No checkpoint, avalie com: jev-decide evaluate --base $base_sha ..."
 prompt_args=(agent prompt "$name" "$task")
 [[ "$wait" == true ]] && prompt_args+=(--wait --timeout "$timeout")
 prompt_out="$(h "${prompt_args[@]}")"

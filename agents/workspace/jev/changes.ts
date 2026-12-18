@@ -45,3 +45,15 @@ export function edited(cwd: string, paths: string[]): Changes {
   }).join("\n");
   return pack(paths, body);
 }
+
+/** O que será julgado: de `base` (a origem da branch, informada por quem criou a worktree) até a árvore atual,
+ * commitado e não commitado juntos. Sem `base`, o que difere do HEAD. A base nunca é adivinhada:
+ * heurísticas de "branch principal mais próxima" erravam com branches empilhadas, develop à frente ou main no meio. */
+export function defaultDiff(cwd: string, base?: string): string {
+  if (base) {
+    try { git(cwd, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]); } catch { throw new Error(`--base não é um commit neste repositório: ${base}`); }
+  }
+  const now = tree(cwd);
+  if (!now) return "";
+  try { return between(cwd, base ?? "HEAD", now).diff; } catch { return ""; }
+}
