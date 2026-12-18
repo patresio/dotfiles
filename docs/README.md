@@ -4,6 +4,7 @@
 
 | Assunto | Fonte canônica |
 |---|---|
+| **Manual de instalação e estado atual** | [MANUAL.md](MANUAL.md) |
 | Regras do projeto | [AGENTS.md](../AGENTS.md) |
 | Instalação e componentes | [installation.md](installation.md), [components.md](components.md) |
 | Arquitetura do dotfiles | [architecture.md](architecture.md) |
