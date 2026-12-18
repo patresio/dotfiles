@@ -7,8 +7,10 @@
   "enabledModels": [
     "9router/FAST",
     "9router/DEV",
+    "9router/FRONTEND",
     "9router/REASON",
-    "9router/REVIEW"
+    "9router/REVIEW",
+    "freellmapi/nemotron-3.5-bolt-e4b"
   ],
   "packages": [
     "~/.pi/agent/npm/node_modules/pi-9router-ext",

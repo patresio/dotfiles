@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import workspace, { conservativeRoutedModel, contextWarningThreshold, orchestrationAdvice, profileTarget, usageRecord, PROFILES } from "../pi/extensions/workspace.ts";
@@ -62,7 +62,11 @@ test("Pi defaults to economical DEV and only cycles through named combos", () =>
   assert.equal(settings.defaultModel, "DEV");
   assert.equal(settings.defaultThinkingLevel, "low");
   assert.deepEqual(PROFILES, ["FAST", "DEV", "REASON", "REVIEW"]);
-  assert.deepEqual(settings.enabledModels, ["9router/FAST", "9router/DEV", "9router/REASON", "9router/REVIEW"]);
+  const agentFiles = readdirSync(join(process.cwd(), "agents/pi/agents")).filter((f) => f.endsWith(".md"));
+  for (const f of agentFiles) {
+    const m = readFileSync(join(process.cwd(), "agents/pi/agents", f), "utf8").match(/^model:\s*(\S+)/m)?.[1];
+    if (m) assert.ok(settings.enabledModels.includes(m), `${f}: ${m} must be in enabledModels`);
+  }
   assert.ok(!settings.enabledModels.some((model) => /^(9router\/)?(cc\/|cx\/|gcli\/|oc\/)/.test(model)));
 });
 
@@ -72,6 +76,30 @@ test("Pi loads the yolo default before pi-nolo", () => {
   assert.ok(defaultYolo >= 0, "default yolo package is configured");
   assert.ok(nolo >= 0, "pi-nolo package is configured");
   assert.ok(defaultYolo < nolo, "the default mode is written before pi-nolo initializes");
+});
+
+test("agents/pi/agents/*.md não mandam rodar jev-decide sem ressalva de fora do Pi", () => {
+  const dir = join(process.cwd(), "agents/pi/agents");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".md"))) {
+    const lines = readFileSync(join(dir, f), "utf8").split("\n");
+    for (const [i, line] of lines.entries()) {
+      if (line.includes("jev-decide") && !/(outside Pi|fora do Pi|never call jev-decide)/i.test(line)) {
+        assert.fail(`${f}:${i + 1} cita jev-decide sem ressalva (outside Pi / fora do Pi)`);
+      }
+    }
+  }
+});
+
+test("todos os paths ~/.agents/skills/<skill> citados em agents/ existem em agents/skills/", () => {
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.name === "node_modules" ? [] : e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith(".md") ? [join(d, e.name)] : []
+  );
+  for (const file of walk(join(process.cwd(), "agents"))) {
+    const txt = readFileSync(file, "utf8");
+    for (const m of txt.matchAll(/~\/\.agents\/skills\/([^/\s`]+)/g)) {
+      assert.ok(existsSync(join(process.cwd(), "agents/skills", m[1])), `${file} cita skill inexistente: ${m[1]}`);
+    }
+  }
 });
 
 test("Nolo abre em yolo full por padrão; projeto e arquivo global podem sobrepor", () => {
